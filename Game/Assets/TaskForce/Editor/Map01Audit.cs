@@ -35,6 +35,8 @@ namespace TaskForce.Rts.Editor
                 return errors;
             }
 
+            if (!data.matchGrowth.attributeGrowth.CanRestore)
+                errors.Add("Match AP attribute bonuses must be finite and nonnegative.");
             if (!data.matchGrowth.Valid)
                 errors.Add("Match growth needs 19 positive XP steps, nonnegative point grants, and four ordered R unlock levels from 1 to 20.");
             if (!data.matchExperienceSharing.Valid)

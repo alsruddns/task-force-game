@@ -47,9 +47,9 @@ namespace TaskForce.Rts
         }
         internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal int MaximumHealth => RoleDefinition.TrainingBaseStats.Health + HealthEnhancement +
-            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
+            Progression.CapacityBonus(GrowthAttribute.Health);
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
-            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
+            Progression.RecoveryBonus(GrowthAttribute.Health);
         private SkillRecharge selfAid = new();
         internal double SelfAidRemaining(double now) => CheckpointNumber.Remaining(selfAid.ReadyAt, now);
         internal bool AutoTransferEnabled { get; private set; }
@@ -93,7 +93,7 @@ namespace TaskForce.Rts
         }
 
         internal void ApplyHealthInvestment() =>
-            Health = Math.Min(MaximumHealth, Health + GrowthInvestment.VitalPerRank);
+            Health = Math.Min(MaximumHealth, Health + Progression.AttributeGrowth.healthCapacityPerRank);
 
         internal Func<double> SupportCooldownFactor { get; set; }
 

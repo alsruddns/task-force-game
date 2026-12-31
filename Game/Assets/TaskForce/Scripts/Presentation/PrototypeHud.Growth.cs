@@ -276,27 +276,28 @@ namespace TaskForce.Rts
 
         private string AttributeValues(Combatant actor, GrowthAttribute attribute, int rank)
         {
-            string current = AttributeValue(actor, attribute, rank, 0);
+            var growth = inspectedUnit.Progression.AttributeGrowth;
+            string current = AttributeValue(actor, attribute, rank, 0, growth);
             string values = rank == GrowthInvestment.Limit ? current :
-                UiText.Get("GrowthChange", current, AttributeValue(actor, attribute, rank + 1, 1));
+                UiText.Get("GrowthChange", current, AttributeValue(actor, attribute, rank + 1, 1, growth));
             if (attribute != GrowthAttribute.Mobility) return values;
             var navigation = inspectedUnit.Navigation;
             return UiText.Get("GrowthMobilityStamina", values, navigation.CheckpointStamina, navigation.StaminaCapacity);
         }
 
-        private static string AttributeValue(Combatant actor, GrowthAttribute attribute, int rank, int increase)
+        private static string AttributeValue(Combatant actor, GrowthAttribute attribute, int rank, int increase, MatchAttributeGrowth growth)
         {
             switch (attribute)
             {
                 case GrowthAttribute.Health:
-                    return UiText.Get("GrowthVital", (long)actor.Maximum + increase * GrowthInvestment.VitalPerRank,
-                        MatchCoreRules.RecoveryPerSecond + rank * GrowthInvestment.RecoveryPerRank);
                 case GrowthAttribute.Energy:
-                    return UiText.Get("GrowthVital", (long)actor.MaximumEnergy + increase * GrowthInvestment.VitalPerRank,
-                        actor.RecoveryRate(GrowthAttribute.Energy) + increase * GrowthInvestment.RecoveryPerRank);
+                    int maximum = attribute == GrowthAttribute.Health ? actor.Maximum : actor.MaximumEnergy;
+                    return UiText.Get("GrowthVital",
+                        System.Math.Min(int.MaxValue, (long)maximum + increase * growth.CapacityPerRank(attribute)),
+                        actor.RecoveryRate(attribute) + increase * growth.RecoveryPerRank(attribute));
                 case GrowthAttribute.Mobility:
-                    return UiText.Get("GrowthMobilityValue", actor.WalkSpeed +
-                        increase * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat);
+                    return UiText.Get("GrowthMobilityValue",
+                        actor.WalkSpeedAfterMobilityInvestment(increase * growth.movementStatPerRank));
                 case GrowthAttribute.Defense:
                     return UiText.Get("GrowthDefenseValue", actor.Defense + increase * GrowthInvestment.DefensePerRank,
                         rank * GrowthInvestment.StatusReductionPerRank * 100);

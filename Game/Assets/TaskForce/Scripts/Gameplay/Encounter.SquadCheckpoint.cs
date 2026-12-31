@@ -120,9 +120,9 @@ namespace TaskForce.Rts
                 _ => (Health: 0, Energy: 0)
             } : default;
             float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
-            long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
+            long hp = (long)stats.Health + progress.CapacityBonus(GrowthAttribute.Health) +
                 row.externalHealth + traitRun.HealthCapacityBonus + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
-            long mp = (long)stats.Energy + progress.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
+            long mp = (long)stats.Energy + progress.CapacityBonus(GrowthAttribute.Energy) +
                 row.externalEnergy + traitRun.EnergyCapacityBonus + (int)inventory.Passive(ItemEffect.VitalModule);
             if (row.balanceRevision >= 2)
                 mp += MatchCoreRules.RuntimeTrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Q),

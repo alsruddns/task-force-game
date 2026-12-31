@@ -10,6 +10,118 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentGrowthInputTests
     {
         [UnityTest]
+        public IEnumerator EditedAttributeBonusesDriveInvestmentAndRestoreInBothMatchPaths()
+        {
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            var field = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var tuned = MatchGrowthPolicy.Default;
+            tuned.initialAp = 3;
+            tuned.attributeGrowth.healthCapacityPerRank = 40;
+            tuned.attributeGrowth.energyCapacityPerRank = 65;
+            tuned.attributeGrowth.healthRecoveryPerRank = .75f;
+            tuned.attributeGrowth.energyRecoveryPerRank = 1.25f;
+            tuned.attributeGrowth.movementStatPerRank = .125f;
+            map.matchGrowth = tuned;
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            field.SetValue(command, map);
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var depleted = command.CaptureDevelopmentCheckpoint();
+                depleted.Members[0].LegacySupport.Health -= 75;
+                depleted.Members[0].LegacySupport.Energy -= 75;
+                Assert.That(command.RestoreDevelopmentCheckpoint(depleted), Is.Not.Null);
+                var member = command.DevelopmentSkillMember;
+                int hp = member.MaximumHealth, mp = member.MaximumEnergy;
+                float move = member.Move, stamina = member.StaminaCapacity;
+                double currentHp = member.Health;
+                Assert.That(panel.InvestTrainingAttribute(GrowthAttribute.Health, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(member.Health, Is.EqualTo(currentHp + 40));
+                yield return null;
+                double currentMp = member.Energy;
+                Assert.That(panel.InvestTrainingAttribute(GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(member.Energy, Is.EqualTo(currentMp + 65));
+                yield return null;
+                Assert.That(panel.InvestTrainingAttribute(GrowthAttribute.Mobility, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(member.MaximumHealth, Is.EqualTo(hp + 40));
+                Assert.That(member.MaximumEnergy, Is.EqualTo(mp + 65));
+                Assert.That(member.Move, Is.EqualTo(move + .125f).Within(.001f));
+                Assert.That(member.StaminaCapacity, Is.EqualTo(stamina));
+                Assert.That(member.Progression.AttributePoints, Is.Zero);
+
+                var encoded = DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint());
+                var saved = DevelopmentTrainingStore.Decode(encoded);
+                Assert.That(saved, Is.Not.Null);
+                map.matchGrowth = MatchGrowthPolicy.Default;
+                Assert.That(command.RestoreDevelopmentCheckpoint(saved), Is.Not.Null);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.MaximumHealth, Is.EqualTo(hp + 40));
+                Assert.That(member.MaximumEnergy, Is.EqualTo(mp + 65));
+                Assert.That(member.Move, Is.EqualTo(move + .125f).Within(.001f));
+                Assert.That(member.Progression.RecoveryBonus(GrowthAttribute.Health), Is.EqualTo(.75d));
+                Assert.That(member.Progression.RecoveryBonus(GrowthAttribute.Energy), Is.EqualTo(1.25d));
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchGrowth = tuned;
+                field.SetValue(command, map);
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var actor = unit.GetComponent<Combatant>();
+                hp = actor.Maximum;
+                mp = actor.MaximumEnergy;
+                move = actor.WalkSpeed;
+                double hpRecovery = actor.RecoveryRate(GrowthAttribute.Health), mpRecovery = actor.RecoveryRate(GrowthAttribute.Energy);
+                Assert.That(command.InvestAttribute(unit, GrowthAttribute.Health, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestAttribute(unit, GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestAttribute(unit, GrowthAttribute.Mobility, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.Maximum, Is.EqualTo(hp + 40));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(mp + 65));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(move + 1.25f).Within(.001f));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(hpRecovery + .75d).Within(.001d));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(mpRecovery + 1.25d).Within(.001d));
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchGrowth = MatchGrowthPolicy.Default;
+                field.SetValue(command, map);
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                actor = command.SquadMembers[0].GetComponent<Combatant>();
+                Assert.That(actor.Maximum, Is.EqualTo(hp + 40));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(mp + 65));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(move + 1.25f).Within(.001f));
+                Assert.That(default(MatchAttributeGrowth).Restore().healthCapacityPerRank, Is.EqualTo(25));
+                tuned.attributeGrowth.energyRecoveryPerRank = float.NaN;
+                Assert.That(tuned.CanRestore, Is.False);
+            }
+            finally
+            {
+                if (command != null) command.EndDevelopmentTraining();
+                if (panel != null) Object.Destroy(panel);
+                Object.Destroy(map);
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EditedGrowthCurveAndInvestmentGatesSurviveTrainingAndMapContinue()
         {
             float previousScale = Time.timeScale;

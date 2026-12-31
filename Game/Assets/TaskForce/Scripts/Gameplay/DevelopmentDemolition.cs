@@ -19,14 +19,14 @@ namespace TaskForce.Rts
         private double clock;
 
         internal UnitProgression Progression { get; }
-        internal int MaximumHealth => baseHealth + HealthEnhancement + Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
-        internal int MaximumEnergy => baseEnergy + energyGear.Capacity + Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
+        internal int MaximumHealth => baseHealth + HealthEnhancement + Progression.CapacityBonus(GrowthAttribute.Health);
+        internal int MaximumEnergy => baseEnergy + energyGear.Capacity + Progression.CapacityBonus(GrowthAttribute.Energy) +
             (Training >= 4 ? 50 : 0);
-        internal float Move => baseMove + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank;
+        internal float Move => baseMove + Progression.MovementBonus;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
-            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
+            Progression.RecoveryBonus(GrowthAttribute.Health);
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery +
-            Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank + (Training >= 4 ? .5 : 0);
+            Progression.RecoveryBonus(GrowthAttribute.Energy) + (Training >= 4 ? .5 : 0);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
@@ -105,8 +105,8 @@ namespace TaskForce.Rts
             if (!AdvanceTo(now) || Health <= 0) return InvestmentResult.Inactive;
             var result = Progression.InvestAttribute(attribute, expectedRank);
             if (result != InvestmentResult.Applied) return result;
-            if (attribute == GrowthAttribute.Health) Health = Math.Min(MaximumHealth, Health + GrowthInvestment.VitalPerRank);
-            if (attribute == GrowthAttribute.Energy) Energy = Math.Min(MaximumEnergy, Energy + GrowthInvestment.VitalPerRank);
+            if (attribute == GrowthAttribute.Health) Health = Math.Min(MaximumHealth, Health + Progression.AttributeGrowth.healthCapacityPerRank);
+            if (attribute == GrowthAttribute.Energy) Energy = Math.Min(MaximumEnergy, Energy + Progression.AttributeGrowth.energyCapacityPerRank);
             Progression.PublishInvestment();
             return result;
         }

@@ -9,9 +9,6 @@ namespace TaskForce.Rts
         internal const int Limit = 4;
         internal const int AttributeCount = 8;
         internal const int SkillCount = 5;
-        internal const int VitalPerRank = 25;
-        internal const float RecoveryPerRank = .25f;
-        internal const float MovementStatPerRank = .05f;
         internal const int DefensePerRank = 10;
         internal const int BaseDefense = 5;
         internal const float StatusReductionPerRank = .025f;

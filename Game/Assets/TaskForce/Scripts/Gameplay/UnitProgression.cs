@@ -7,6 +7,10 @@ namespace TaskForce.Rts
         private readonly ProgressionSettings.LevelStep[] steps;
         private readonly bool finiteMatch;
         private readonly int[] ultimateLevels;
+        internal MatchAttributeGrowth AttributeGrowth { get; } = MatchAttributeGrowth.Default;
+        internal int CapacityBonus(GrowthAttribute attribute) => AttributeRank(attribute) * AttributeGrowth.CapacityPerRank(attribute);
+        internal double RecoveryBonus(GrowthAttribute attribute) => AttributeRank(attribute) * AttributeGrowth.RecoveryPerRank(attribute);
+        internal float MovementBonus => AttributeRank(GrowthAttribute.Mobility) * AttributeGrowth.movementStatPerRank;
         private readonly int[] attributes = new int[GrowthInvestment.AttributeCount];
         private readonly int[] skills = new int[GrowthInvestment.SkillCount];
 
@@ -86,6 +90,7 @@ namespace TaskForce.Rts
             if (!policy.Valid) throw new ArgumentException("Invalid match growth policy.", nameof(policy));
             steps = (ProgressionSettings.LevelStep[])policy.steps.Clone();
             ultimateLevels = (int[])policy.ultimateLevels.Clone();
+            AttributeGrowth = policy.attributeGrowth.Restore();
             finiteMatch = true;
             AttributePoints = policy.initialAp;
             SkillPoints = policy.initialSp;

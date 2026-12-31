@@ -666,7 +666,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(bio.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(bio.InvestAttribute(GrowthAttribute.Health, 0), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(bio.InvestAttribute(GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
-                Assert.That(bio.MaximumEnergy, Is.EqualTo(300 + GrowthInvestment.VitalPerRank));
+                Assert.That(bio.MaximumEnergy, Is.EqualTo(300 + MatchAttributeGrowth.DefaultCapacityPerRank));
                 bio.SetExternalVitalModifiers(-10, 0);
                 bio.SetExternalVitalModifiers(0, 0);
                 double before = bio.CurrentHealth;

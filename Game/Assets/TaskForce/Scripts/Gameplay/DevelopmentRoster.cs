@@ -168,10 +168,10 @@ namespace TaskForce.Rts
             demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ?? logistics?.SupplyPreview(slot) ??
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
-            (baseline.Health + Vital(GrowthAttribute.Health) + TraitHealthCapacity +
+            (baseline.Health + Progression.CapacityBonus(GrowthAttribute.Health) + TraitHealthCapacity +
                 (UsesBasicResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
-            (baseline.Energy + Vital(GrowthAttribute.Energy) + TraitEnergyCapacity + (UsesBasicResources
+            (baseline.Energy + Progression.CapacityBonus(GrowthAttribute.Energy) + TraitEnergyCapacity + (UsesBasicResources
                 ? Inventory.EnergyPackBonuses.Capacity +
                     ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
@@ -186,8 +186,7 @@ namespace TaskForce.Rts
             {
                 float bonus = DevelopmentMedicMovement.Bonus + DevelopmentLeaderAura.Movement + DevelopmentTraitValue(CommonTrait.Physical, 1) + LastStandMove;
                 return vitals?.MoveWithBonus(bonus) ?? ((demolition?.Move ?? support?.Move ??
-                    (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) *
-                        GrowthInvestment.MovementStatPerRank + VeteranMove + (ActiveQa21TrainingBonus?.move ?? 0))) + bonus);
+                    (baseline.MoveStat + Progression.MovementBonus + VeteranMove + (ActiveQa21TrainingBonus?.move ?? 0))) + bonus);
             }
         }
         internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + (ActiveQa21TrainingBonus?.stamina ?? 0) + (developmentTraits?.StaminaCapacityBonus ?? 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
@@ -257,7 +256,14 @@ namespace TaskForce.Rts
             var result = Progression.InvestAttribute(attribute, rank);
             if (result == InvestmentResult.Applied)
             {
-                if (attribute == GrowthAttribute.Health) logistics?.ApplyHealthInvestment();
+                if (attribute == GrowthAttribute.Health)
+                {
+                    logistics?.ApplyHealthInvestment();
+                    if (UsesBasicResources && legacyHealth is > 0)
+                        RestoreDevelopmentHealth(Progression.AttributeGrowth.healthCapacityPerRank);
+                }
+                if (attribute == GrowthAttribute.Energy && UsesBasicResources && legacyEnergy.HasValue)
+                    RestoreDevelopmentEnergy(Progression.AttributeGrowth.energyCapacityPerRank);
                 Progression.PublishInvestment();
             }
             return result;
@@ -346,6 +352,5 @@ namespace TaskForce.Rts
             }
         }
 
-        private int Vital(GrowthAttribute attribute) => Progression.AttributeRank(attribute) * GrowthInvestment.VitalPerRank;
     }
 }

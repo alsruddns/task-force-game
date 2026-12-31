@@ -4,6 +4,45 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     [Serializable]
+    public struct MatchAttributeGrowth
+    {
+        private const int Version = 1;
+        private const int MaximumCapacityPerRank = int.MaxValue / (2 * GrowthInvestment.Limit);
+
+        [SerializeField, HideInInspector] private int version;
+        [Min(0)] public int healthCapacityPerRank, energyCapacityPerRank;
+        [Min(0)] public float healthRecoveryPerRank, energyRecoveryPerRank, movementStatPerRank;
+
+        internal const int DefaultCapacityPerRank = 25;
+        internal static MatchAttributeGrowth Default => new()
+        {
+            version = Version,
+            healthCapacityPerRank = DefaultCapacityPerRank, energyCapacityPerRank = DefaultCapacityPerRank,
+            healthRecoveryPerRank = .25f, energyRecoveryPerRank = .25f, movementStatPerRank = .05f
+        };
+
+        internal bool CanRestore => Valid || (version == 0 && healthCapacityPerRank == 0 && energyCapacityPerRank == 0 &&
+            healthRecoveryPerRank == 0 && energyRecoveryPerRank == 0 && movementStatPerRank == 0);
+
+        internal bool Valid => version == Version &&
+            healthCapacityPerRank is >= 0 and <= MaximumCapacityPerRank &&
+            energyCapacityPerRank is >= 0 and <= MaximumCapacityPerRank &&
+            NonnegativeFiniteBonus(healthRecoveryPerRank) && NonnegativeFiniteBonus(energyRecoveryPerRank) &&
+            NonnegativeFiniteBonus(movementStatPerRank * Map01Layout.MetersPerSecondPerStat);
+
+        internal MatchAttributeGrowth Restore() => Valid ? this : Default;
+
+        private static bool NonnegativeFiniteBonus(float value) =>
+            value >= 0 && float.IsFinite(value * (2 * GrowthInvestment.Limit));
+
+        internal int CapacityPerRank(GrowthAttribute attribute) =>
+            attribute == GrowthAttribute.Health ? healthCapacityPerRank : energyCapacityPerRank;
+
+        internal double RecoveryPerRank(GrowthAttribute attribute) =>
+            attribute == GrowthAttribute.Health ? healthRecoveryPerRank : energyRecoveryPerRank;
+    }
+
+    [Serializable]
     public struct MatchGrowthPolicy
     {
         internal const int MaximumLevel = 20;
@@ -19,6 +58,7 @@ namespace TaskForce.Rts
         public ProgressionSettings.LevelStep[] steps;
         [Tooltip("Minimum level for each R rank, in ascending order.")]
         public int[] ultimateLevels;
+        [System.Runtime.Serialization.OptionalField] public MatchAttributeGrowth attributeGrowth;
 
         internal static MatchGrowthPolicy Default => new()
         {
@@ -27,7 +67,7 @@ namespace TaskForce.Rts
             {
                 requiredXp = xp, attributePoints = 1, skillPoints = 1
             }),
-            ultimateLevels = (int[])DefaultUltimateLevels.Clone()
+            ultimateLevels = (int[])DefaultUltimateLevels.Clone(), attributeGrowth = MatchAttributeGrowth.Default
         };
 
         internal bool Valid
@@ -35,7 +75,7 @@ namespace TaskForce.Rts
             get
             {
                 if (initialAp < 0 || initialSp < 0 || steps?.Length != MaximumLevel - 1 ||
-                    ultimateLevels?.Length != GrowthInvestment.Limit) return false;
+                    ultimateLevels?.Length != GrowthInvestment.Limit || !attributeGrowth.CanRestore) return false;
                 foreach (var step in steps)
                     if (step.requiredXp <= 0 || step.attributePoints < 0 || step.skillPoints < 0) return false;
                 int previous = 1;
@@ -49,7 +89,8 @@ namespace TaskForce.Rts
         }
 
         internal bool CanRestore => Valid || (initialAp == 0 && initialSp == 0 &&
-            (steps == null || steps.Length == 0) && (ultimateLevels == null || ultimateLevels.Length == 0));
+            (steps == null || steps.Length == 0) && (ultimateLevels == null || ultimateLevels.Length == 0) &&
+            !attributeGrowth.Valid && attributeGrowth.CanRestore);
 
         internal static MatchGrowthPolicy Read(Map01Layout map) =>
             map != null && map.matchGrowth.Valid ? map.matchGrowth.Copy() : Default;
@@ -59,7 +100,8 @@ namespace TaskForce.Rts
         internal MatchGrowthPolicy Copy() => new()
         {
             initialAp = initialAp, initialSp = initialSp,
-            steps = (ProgressionSettings.LevelStep[])steps.Clone(), ultimateLevels = (int[])ultimateLevels.Clone()
+            steps = (ProgressionSettings.LevelStep[])steps.Clone(), ultimateLevels = (int[])ultimateLevels.Clone(),
+            attributeGrowth = attributeGrowth.Restore()
         };
 
         internal int RequiredLevel(GrowthSkill skill, int currentRank) => RequiredLevel(ultimateLevels, skill, currentRank);

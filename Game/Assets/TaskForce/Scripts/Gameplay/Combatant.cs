@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         private int externalHealth, externalEnergy;
 
         private int VitalMaximum(int baseline, GrowthAttribute attribute, int external, int minimum) =>
-            (int)System.Math.Clamp((long)baseline + AttributeRank(attribute) * GrowthInvestment.VitalPerRank + external,
+            (int)System.Math.Clamp((long)baseline + (progression?.CapacityBonus(attribute) ?? 0) + external,
                 minimum, int.MaxValue);
 
         private int AttributeRank(GrowthAttribute attribute) => progression?.AttributeRank(attribute) ?? 0;
@@ -38,7 +38,7 @@ namespace TaskForce.Rts
                     : 0);
 
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
-            MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
+            MatchCoreRules.RecoveryPerSecond + (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
                     RolePassives.EnergyRecovery + ActiveLeaderAura.EnergyRecovery +
@@ -116,6 +116,7 @@ namespace TaskForce.Rts
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
         internal float WalkSpeed => CalculateWalkSpeed(0);
+        internal float WalkSpeedAfterMobilityInvestment(float increase) => CalculateWalkSpeed(0, increase);
 
         internal float WalkSpeedIntoWind(float normalSpeed, Vector3 travel)
         {
@@ -124,9 +125,9 @@ namespace TaskForce.Rts
             return penalty == 0 ? normalSpeed : CalculateWalkSpeed(penalty);
         }
 
-        private float CalculateWalkSpeed(float penalty) => UnitInventory.ApplyLoad(
+        private float CalculateWalkSpeed(float penalty, float increase = 0) => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
-                AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
+                (progression?.MovementBonus ?? 0) + increase +
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move + isolatedLeaderMovement +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
@@ -174,10 +175,10 @@ namespace TaskForce.Rts
             switch (attribute)
             {
                 case GrowthAttribute.Health:
-                    health = System.Math.Min(Maximum, health + GrowthInvestment.VitalPerRank);
+                    health = System.Math.Min(Maximum, health + progression.AttributeGrowth.CapacityPerRank(attribute));
                     break;
                 case GrowthAttribute.Energy:
-                    Energy = System.Math.Min(MaximumEnergy, Energy + GrowthInvestment.VitalPerRank);
+                    Energy = System.Math.Min(MaximumEnergy, Energy + progression.AttributeGrowth.CapacityPerRank(attribute));
                     break;
                 case GrowthAttribute.Mobility:
                     navigation.SetWalkSpeed(WalkSpeed);

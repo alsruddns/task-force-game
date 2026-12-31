@@ -335,7 +335,18 @@ namespace TaskForce.Rts
                     int rank = state.Progression.AttributeRank(attribute);
                     GUI.enabled = canGrow && state.SupportsAttribute(attribute) &&
                         state.Progression.CheckAttribute(attribute, rank) == InvestmentResult.Applied;
-                    if (GUILayout.Button($"AP · {attribute}  {rank}/{GrowthInvestment.Limit}"))
+                    string label = $"AP · {attribute}  {rank}/{GrowthInvestment.Limit}";
+                    if (state.SupportsAttribute(attribute) && rank < GrowthInvestment.Limit)
+                    {
+                        var growth = state.Progression.AttributeGrowth;
+                        string bonus = attribute == GrowthAttribute.Mobility
+                            ? UiText.Format("GrowthMobilityValue", korean,
+                                growth.movementStatPerRank * Map01Layout.MetersPerSecondPerStat)
+                            : UiText.Format("GrowthVital", korean,
+                                growth.CapacityPerRank(attribute), growth.RecoveryPerRank(attribute));
+                        label += " · " + Local($"랭크당 {bonus}", $"{bonus} per rank");
+                    }
+                    if (GUILayout.Button(label))
                         message = InvestTrainingAttribute(attribute, rank).ToString();
                 }
                 if (Training) DrawTrainingSkills(state);

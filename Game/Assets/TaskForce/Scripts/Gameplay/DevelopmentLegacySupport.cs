@@ -22,12 +22,12 @@ namespace TaskForce.Rts
         private double LegacySelfAidRemaining => CheckpointNumber.Remaining(legacySelfAidReadyAt, clock);
         private double RifleMovementCooldown => CheckpointNumber.Remaining(rifleMovementReadyAt, clock);
         private double LegacyHealthRecovery => (Design?.Resources?.healthRecovery ?? MatchCoreRules.RecoveryPerSecond) +
-            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
+            Progression.RecoveryBonus(GrowthAttribute.Health);
         internal SkillDefinition BinocularSkill => Member.RoleId == ClassSkills.Scout
             ? ClassSkills.ReconBinoculars : ClassSkills.TrainingBinoculars;
 
         private double LegacyEnergyRecovery => (Design?.Resources?.energyRecovery ?? MatchCoreRules.RecoveryPerSecond) +
-            Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank +
+            Progression.RecoveryBonus(GrowthAttribute.Energy) +
             Inventory.EnergyPackBonuses.Recovery + (ActiveQa21TrainingBonus?.energyRecovery ?? 0) +
             ClassSkills.RecoveryBonus(Member.RoleId, Progression.SkillRank(GrowthSkill.Training));
 
