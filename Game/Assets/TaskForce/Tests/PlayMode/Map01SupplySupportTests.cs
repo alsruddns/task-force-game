@@ -13,6 +13,136 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator RadioSupplyKeepsItsReservedManifestAfterSettingsChange()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "tf-radio-manifest-" + Guid.NewGuid().ToString("N"));
+            float previousScale = Time.timeScale;
+            var changed = new System.Collections.Generic.Dictionary<FarmPolicy, int>();
+            UnitCommand command = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                UnityEngine.Object.Destroy(command.GetComponent<FormationPanel>());
+                yield return null;
+                var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+                Assert.That(panel.Roster.Add(ClassSkills.Radio), Is.EqualTo(FormationIssue.None));
+                var radio = panel.Roster.Selected;
+                radio.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(radio.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var point = command.DevelopmentTrainingUnits.Single().transform.position;
+                Assert.That(command.BeginDevelopmentSupply(GrowthSkill.Training), Is.True);
+                Assert.That(command.ConfirmDevelopmentSupply(point), Is.True);
+                panel.Roster.Advance(1);
+                byte[] bytes = DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint());
+                var qaCheckpoint = DevelopmentTrainingStore.Decode(bytes);
+                var qaPending = qaCheckpoint.Members.Single().Radio.Pending;
+                Assert.That(qaPending.SupplyBundles.Select(row => (row.id, row.quantity)),
+                    Is.EqualTo(new[] { ("treatment", 2), ("infection-cure", 2) }));
+
+                ChangeQuantity(command.MinimapLayout.farming);
+                var invalid = DevelopmentTrainingStore.Decode(bytes);
+                invalid.Members.Single().Radio.Pending.SupplyBundles[0].quantity = 0;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(invalid), Is.False);
+                var legacy = DevelopmentTrainingStore.Decode(bytes);
+                legacy.Members.Single().Radio.Pending.SupplyBundles = null;
+                Assert.That(panel.RestoreTrainingCheckpoint(legacy), Is.True);
+                Assert.That(command.CaptureDevelopmentCheckpoint().Members.Single().Radio.Pending.SupplyBundles[0].quantity,
+                    Is.EqualTo(2));
+                Assert.That(panel.RestoreTrainingCheckpoint(qaCheckpoint), Is.True);
+                double qaEnergy = command.DevelopmentSkillMember.Energy;
+                panel.Roster.Advance(qaPending.Remaining - .01);
+                command.AdvanceDevelopmentRadio();
+                Assert.That(command.DevelopmentSupplies, Is.Empty);
+                Assert.That(command.DevelopmentSkillMember.Energy, Is.EqualTo(qaEnergy));
+                panel.Roster.Advance(.02);
+                command.AdvanceDevelopmentRadio();
+                command.AdvanceDevelopmentRadio();
+                Assert.That(command.DevelopmentSupplies.Select(crate => (crate.MarkerItem.Definition.Id, crate.ItemCount)),
+                    Is.EqualTo(qaPending.SupplyBundles.Select(row => (row.id, row.quantity))));
+                Assert.That(command.DevelopmentSupplies.All(crate => Vector3.Distance(crate.Position, qaPending.Point) < .1), Is.True);
+                Assert.That(command.DevelopmentSkillMember.Energy, Is.EqualTo(qaEnergy - 50).Within(.01));
+                Assert.That(command.DevelopmentSkillMember.ReadSkill(GrowthSkill.Training).Cooldown, Is.EqualTo(120).Within(.02));
+                command.CloseDevelopmentRoster();
+                foreach (var entry in changed) entry.Key.radioTreatmentQuantity = entry.Value;
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeploySupplySupportFixture(command, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                unit.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
+                Assert.That(Map01Probe.AimSupplyFixture(command, Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
+                var actor = unit.GetComponent<Combatant>();
+                double normalEnergy = actor.Energy;
+                Time.timeScale = 0;
+                Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Manual, "Pending radio manifest"),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(encounter.CaptureCheckpoint(out var normalCheckpoint), Is.EqualTo(CheckpointStatus.Ok));
+                var normalPending = normalCheckpoint.squad.members.Single().DeferredOrders.Single();
+                Assert.That(normalPending.supplyBundles.Select(row => row.quantity), Is.EqualTo(new[] { 8, 2, 2 }));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ChangeQuantity(command.MinimapLayout.farming);
+                command.UseIsolatedSaves(folder);
+                var formation = command.GetComponent<FormationPanel>();
+                formation.UseTraitProfile(profile);
+                yield return null;
+                GameObject.Find("Match Save Browser").GetComponent<Button>().onClick.Invoke();
+                GameObject.Find("Continue Slot 0").GetComponent<Button>().onClick.Invoke();
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                double now = Time.timeAsDouble;
+                Assert.That(unit.SkillOrders.TrySupplyPreview(now, out var landing, out double remaining), Is.True);
+                Assert.That(landing, Is.EqualTo(normalPending.point));
+                Assert.That(remaining, Is.EqualTo(normalPending.remaining).Within(.02));
+                unit.SkillOrders.Advance(now + remaining - .01);
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.RadioSupport), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(normalEnergy).Within(.01));
+                unit.SkillOrders.Advance(now + remaining + .01);
+                unit.SkillOrders.Advance(now + remaining + .02);
+                var crates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport).ToArray();
+                Assert.That(crates.Select(crate => (crate.MarkerItem.Definition.Id, crate.ItemCount)),
+                    Is.EqualTo(normalPending.supplyBundles.Select(row => (row.id, row.quantity))));
+                Assert.That(crates.All(crate => Vector3.Distance(crate.Position, landing) < .1), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(normalEnergy - 50).Within(.01));
+                Assert.That(unit.SkillOrders.Read(ClassSkills.RadioSupply, now + remaining + .02).Seconds, Is.EqualTo(120).Within(.02));
+                Assert.That(encounter.TryPlanRadioSupply(new SkillTarget(Map01Probe.CampfirePad), out var fresh), Is.True);
+                Assert.That(fresh.SupplyBundles.Single(row => row.id == "treatment").quantity, Is.EqualTo(3));
+            }
+            finally
+            {
+                foreach (var entry in changed) entry.Key.radioTreatmentQuantity = entry.Value;
+                command?.EndDevelopmentTraining();
+                Time.timeScale = previousScale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            void ChangeQuantity(FarmPolicy policy)
+            {
+                changed.TryAdd(policy, policy.radioTreatmentQuantity);
+                policy.radioTreatmentQuantity = 3;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RadioDeliveryCanCancelAndSurvivesPlayerSaveWithoutDuplicateSupplies()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupplySupport-" + Guid.NewGuid().ToString("N"));

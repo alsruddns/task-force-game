@@ -84,6 +84,11 @@ namespace TaskForce.Rts
         };
         [Min(0)] public int levelThreeLimit = 2, generatorLimit = 2;
 
+        internal const int DefaultRadioReserveQuantity = 8, DefaultRadioRecoveryQuantity = 2;
+        [Range(1, 100)] public int radioReserveQuantity = DefaultRadioReserveQuantity;
+        [Range(1, 100)] public int radioTreatmentQuantity = DefaultRadioRecoveryQuantity;
+        [Range(1, 100)] public int radioInfectionCureQuantity = DefaultRadioRecoveryQuantity;
+
         internal static readonly Entry[] ApprovedBasicSupplies =
         {
             new("ammo.common", 25, 2), new("ammo.box", 20), new("treatment", 20, 2),

@@ -66,7 +66,7 @@ namespace TaskForce.Rts
             else if (skill?.Id == ClassSkills.RadioSupplyId)
             {
                 if (!skill.TryRank(source.Progression, out _)) return SkillResult.Locked;
-                if (!ActiveEncounter.TryAimSupply(target, out var landing)) return SkillResult.InvalidTarget;
+                if (!ActiveEncounter.TryPlanRadioSupply(target, out var landing)) return SkillResult.InvalidTarget;
                 target = landing;
             }
             return source.SkillOrders.Submit(skill, target, append, Time.timeAsDouble,

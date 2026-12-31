@@ -26,7 +26,7 @@ namespace TaskForce.Rts.Tests
             double startingEnergy = actor.Energy;
             Assert.That(actor.BeginRadioPreparation(GrowthSkill.W, point), Is.True);
             roster.Advance(2);
-            Assert.That(actor.AdvanceRadioPreparation(_ => false, _ => false), Is.False);
+            Assert.That(actor.AdvanceRadioPreparation(_ => false, (_, _) => false), Is.False);
             Assert.That(actor.Energy, Is.EqualTo(startingEnergy));
             Assert.That(actor.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.Zero);
 
@@ -40,9 +40,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(resumed.RadioPreparationRemaining, Is.EqualTo(actor.RadioPreparationRemaining));
                 resumed.Advance(2);
                 int deliveries = 0;
-                Assert.That(resumed.AdvanceRadioPreparation(placed => { deliveries++; return placed == point; }, _ => false), Is.True);
+                Assert.That(resumed.AdvanceRadioPreparation(placed => { deliveries++; return placed == point; }, (_, _) => false), Is.True);
                 Assert.That(resumed.Energy, Is.EqualTo(startingEnergy - 15));
-                Assert.That(resumed.AdvanceRadioPreparation(_ => true, _ => true), Is.False);
+                Assert.That(resumed.AdvanceRadioPreparation(_ => true, (_, _) => true), Is.False);
                 Assert.That(deliveries, Is.EqualTo(1));
                 Assert.That(resumed.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.EqualTo(60));
 

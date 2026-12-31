@@ -392,10 +392,18 @@ namespace TaskForce.Rts
                 supplyQuantities = LogisticsSupplyBundle.CaptureQuantities(skill.Investment);
             }
 
+            var supplyBundles = skill?.Id == ClassSkills.RadioSupplyId
+                ? actor.RestoreRadioSupplies(saved.supplyBundles) : saved.supplyBundles?.ToArray();
+            if (skill?.Id == ClassSkills.RadioSupplyId && supplyBundles == null)
+            {
+                Fail(SkillResult.InvalidTarget);
+                return false;
+            }
+
             var request = new Request
             {
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster,
-                    supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: saved.supplyBundles?.ToArray(),
+                    supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: supplyBundles,
                     supplyQuantities: supplyQuantities),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,

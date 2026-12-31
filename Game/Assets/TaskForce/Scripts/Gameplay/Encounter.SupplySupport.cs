@@ -44,6 +44,40 @@ namespace TaskForce.Rts
         }
     }
 
+    internal static class RadioSupplyManifest
+    {
+        private static readonly string[] ItemIds = { "ammo.common", "treatment", "infection-cure" };
+
+        internal static LogisticsSupplyBundle[] Capture(FarmPolicy policy, bool training,
+            string treatmentId = "treatment", string cureId = "infection-cure")
+        {
+            var bundles = new[]
+            {
+                new LogisticsSupplyBundle { id = ItemIds[0], quantity = policy?.radioReserveQuantity ?? FarmPolicy.DefaultRadioReserveQuantity },
+                new LogisticsSupplyBundle { id = treatmentId, quantity = policy?.radioTreatmentQuantity ?? FarmPolicy.DefaultRadioRecoveryQuantity },
+                new LogisticsSupplyBundle { id = cureId, quantity = policy?.radioInfectionCureQuantity ?? FarmPolicy.DefaultRadioRecoveryQuantity }
+            };
+            if (training) bundles = bundles[1..];
+            return Valid(bundles, training) ? bundles : null;
+        }
+
+        internal static bool Valid(LogisticsSupplyBundle[] bundles, bool training)
+        {
+            if (bundles?.Length != (training ? 2 : 3)) return false;
+            for (int i = 0; i < bundles.Length; i++)
+                if (string.IsNullOrEmpty(bundles[i].id) || bundles[i].quantity is < 1 or > 100) return false;
+            return training ? bundles[0].id == ItemIds[1] && bundles[1].id == ItemIds[2] :
+                bundles[0].id == ItemIds[0] && bundles[1].id != bundles[0].id &&
+                bundles[2].id != bundles[0].id && bundles[2].id != bundles[1].id;
+        }
+
+        internal static bool AllowsLegacy(LogisticsSupplyBundle[] bundles, bool training) =>
+            bundles == null || bundles.Length == 0 || Valid(bundles, training);
+
+        internal static LogisticsSupplyBundle[] Restore(LogisticsSupplyBundle[] bundles, bool training) =>
+            bundles is { Length: > 0 } ? (LogisticsSupplyBundle[])bundles.Clone() : Capture(null, training);
+    }
+
     public sealed partial class Encounter
     {
         private const int SupplyGustMetersPerLevel = 15;
@@ -100,15 +134,37 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target)
-        {
-            if (!IsolatedRoleRoster || !LogisticsSupplyBundle.Valid(slot, target.SupplyBundles, target.SupplyQuantities) ||
-                farmPositions == null || !farmPositions.FindFloor(target.Point, out int floor) ||
-                !farmPositions.TryResolve(target.Point, floor, out var point)) return false;
+        internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target) =>
+            IsolatedRoleRoster && LogisticsSupplyBundle.Valid(slot, target.SupplyBundles, target.SupplyQuantities) &&
+            DeliverConsumableSupply(target.Point, target.SupplyBundles);
 
+        internal LogisticsSupplyBundle[] CaptureRadioSupplies(bool legacy) =>
+            farmSupplies?.treatment is { IsValid: true } treatment && farmSupplies.infectionCure is { IsValid: true } cure
+                ? RadioSupplyManifest.Capture(legacy ? null : supportMap?.farming, training: false, treatment.id, cure.id) : null;
+
+        internal bool MatchesRadioSupplies(LogisticsSupplyBundle[] bundles) =>
+            RadioSupplyManifest.Valid(bundles, training: false) && farmSupplies?.treatment is { IsValid: true } treatment &&
+            farmSupplies.infectionCure is { IsValid: true } cure && bundles[1].id == treatment.id && bundles[2].id == cure.id;
+
+        internal bool TryPlanRadioSupply(SkillTarget target, out SkillTarget order)
+        {
+            order = default;
+            if (!TryAimSupply(target, out var landing) ||
+                CaptureRadioSupplies(legacy: false) is not { } bundles) return false;
+            order = new SkillTarget(landing.Point, supplyBundles: bundles);
+            return true;
+        }
+
+        internal bool DeliverRadioSupplies(SkillTarget target) =>
+            MatchesRadioSupplies(target.SupplyBundles) && DeliverConsumableSupply(target.Point, target.SupplyBundles);
+
+        private bool DeliverConsumableSupply(Vector3 landing, LogisticsSupplyBundle[] bundles)
+        {
+            if (farmPositions == null || !farmPositions.FindFloor(landing, out int floor) ||
+                !farmPositions.TryResolve(landing, floor, out var point)) return false;
             var resolve = CheckpointItemLookup();
-            var crates = new System.Collections.Generic.List<SupplyCrate>(target.SupplyBundles.Length);
-            foreach (var bundle in target.SupplyBundles)
+            var crates = new System.Collections.Generic.List<SupplyCrate>(bundles.Length);
+            foreach (var bundle in bundles)
             {
                 var definition = resolve(bundle.id);
                 if (definition == null) return false;
@@ -118,19 +174,5 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool DeliverRadioSupplies(Vector3 landing)
-        {
-            if (farmPositions == null || !farmPositions.FindFloor(landing, out int floor) ||
-                !farmPositions.TryResolve(landing, floor, out var point)) return false;
-
-            var treatment = ItemDefinition.ForSupply(farmSupplies?.treatment);
-            var cure = ItemDefinition.ForSupply(farmSupplies?.infectionCure);
-            if (treatment?.Kind != ItemKind.Treatment || cure?.Kind != ItemKind.InfectionCure) return false;
-
-            AddInventoryCrate(point, ItemDefinition.Magazine, 8, SupplySource.RadioSupport);
-            AddInventoryCrate(point, treatment, 2, SupplySource.RadioSupport);
-            AddInventoryCrate(point, cure, 2, SupplySource.RadioSupport);
-            return true;
-        }
     }
 }

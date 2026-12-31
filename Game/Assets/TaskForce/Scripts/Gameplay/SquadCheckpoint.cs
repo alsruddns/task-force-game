@@ -210,8 +210,10 @@ namespace TaskForce.Rts
                 ? kind == "skill" && stage is 0 or 2 && CheckpointNumber.Vector(supplyRequestedPoint) &&
                     remaining <= ClassSkills.LogisticsSupplyDelay && LogisticsSupplyBundle.Valid(
                         skill == ClassSkills.LogisticsBasicSupplyId ? GrowthSkill.W : GrowthSkill.E, supplyBundles, supplyQuantities)
-                : (supplyBundles == null || supplyBundles.Length == 0) &&
-                  (supplyQuantities == null || supplyQuantities.Length == 0)) &&
+                : (supplyQuantities == null || supplyQuantities.Length == 0) &&
+                  (skill == ClassSkills.RadioSupplyId
+                      ? kind == "skill" && stage is 0 or 2 && RadioSupplyManifest.AllowsLegacy(supplyBundles, training: false)
+                      : supplyBundles == null || supplyBundles.Length == 0)) &&
             stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&
             CheckpointNumber.Vector(approachAnchor) && CheckpointNumber.Time(approachAge) &&

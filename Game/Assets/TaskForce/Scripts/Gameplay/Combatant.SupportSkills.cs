@@ -256,7 +256,14 @@ namespace TaskForce.Rts
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) &&
             encounter.StartSupplyScan(squadMember, rank);
 
-        internal bool DeliverRadioSupplies(Vector3 point) => encounter.DeliverRadioSupplies(point);
+        internal bool DeliverRadioSupplies(SkillTarget target) => encounter.DeliverRadioSupplies(target);
+
+        internal LogisticsSupplyBundle[] RestoreRadioSupplies(LogisticsSupplyBundle[] bundles)
+        {
+            var restored = bundles is { Length: > 0 } ? (LogisticsSupplyBundle[])bundles.Clone() :
+                encounter.CaptureRadioSupplies(legacy: true);
+            return encounter.MatchesRadioSupplies(restored) ? restored : null;
+        }
 
         internal bool CanPlaceTrainingFlare(Vector3 point) => encounter.CanPlaceTrainingFlare(point);
 

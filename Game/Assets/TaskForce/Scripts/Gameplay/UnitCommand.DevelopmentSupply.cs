@@ -85,7 +85,7 @@ namespace TaskForce.Rts
             if (slot == GrowthSkill.Training)
             {
                 var landing = ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, point, environment, yaw);
-                if (!landing.HasValue || !member.BeginRadioPreparation(slot, landing.Value)) return false;
+                if (!landing.HasValue || !member.BeginRadioPreparation(slot, landing.Value, environment.Map?.farming)) return false;
                 unit.Navigation.Stop();
                 unit.Navigation.CancelSprint();
                 supplyAim = null;

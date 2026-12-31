@@ -562,7 +562,7 @@ namespace TaskForce.Rts
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(50, 120, preparation: 5) },
             null, labelKey: "SkillRadioSupply",
-            tryCommit: (actor, target, _) => actor.DeliverRadioSupplies(target.Point));
+            tryCommit: (actor, target, _) => actor.DeliverRadioSupplies(target));
 
         internal static readonly SkillDefinition TrainingFlare = new("training-flare", GrowthSkill.Training, 2,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 40, range: 300, duration: 20, areaRadius: 300) },

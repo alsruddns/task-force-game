@@ -17,12 +17,13 @@ namespace TaskForce.Rts
         internal int Rank;
         internal Vector3 Point;
         internal double Remaining;
+        [System.Runtime.Serialization.OptionalField] internal LogisticsSupplyBundle[] SupplyBundles;
     }
 
     internal sealed partial class DevelopmentRosterMember
     {
         private double radioNetworkReadyAt, radioSupplyReadyAt;
-        private (GrowthSkill Slot, int Rank, Vector3 Point, double EndsAt)? radioPending, radioNetwork;
+        private (GrowthSkill Slot, int Rank, Vector3 Point, double EndsAt, LogisticsSupplyBundle[] SupplyBundles)? radioPending, radioNetwork;
         private Func<float> radioReductionAtMember;
         internal float RadioCooldownReduction => radioReductionAtMember?.Invoke() ?? 0;
         internal double SupportCooldownFactor => GrowthInvestment.SkillCooldownFactor(
@@ -53,11 +54,13 @@ namespace TaskForce.Rts
             return new(action, state, cooldown);
         }
 
-        internal bool BeginRadioPreparation(GrowthSkill slot, Vector3 point)
+        internal bool BeginRadioPreparation(GrowthSkill slot, Vector3 point, FarmPolicy supplyPolicy = null)
         {
             if (RadioSkill(slot) is not { } skill || ReadSkill(slot).Block != SkillResult.None ||
                 !skill.TryRank(Progression, out var rank)) return false;
-            radioPending = (slot, Progression.SkillRank(slot), point, clock + rank.Preparation);
+            var bundles = slot == GrowthSkill.Training ? RadioSupplyManifest.Capture(supplyPolicy, training: true) : null;
+            if (slot == GrowthSkill.Training && bundles == null) return false;
+            radioPending = (slot, Progression.SkillRank(slot), point, clock + rank.Preparation, bundles);
             return true;
         }
 
@@ -68,13 +71,14 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool AdvanceRadioPreparation(Func<Vector3, bool> place, Func<Vector3, bool> deliver)
+        internal bool AdvanceRadioPreparation(Func<Vector3, bool> place, Func<Vector3, LogisticsSupplyBundle[], bool> deliver)
         {
             if (radioPending is not { } pending || RadioPreparationRemaining > 0) return false;
             radioPending = null;
             if (!RadioSkill(pending.Slot).TryGetRank(pending.Rank, out var rank)) return false;
             var quote = QuoteDevelopmentSupport(rank.Energy);
-            if (Energy < quote.Cost || !(pending.Slot == GrowthSkill.W ? place(pending.Point) : deliver(pending.Point))) return false;
+            if (Energy < quote.Cost || !(pending.Slot == GrowthSkill.W ? place(pending.Point) :
+                deliver(pending.Point, pending.SupplyBundles))) return false;
 
             RestoreDevelopmentEnergy(-quote.Cost);
             quote.Commit();
@@ -82,7 +86,7 @@ namespace TaskForce.Rts
             if (pending.Slot == GrowthSkill.W)
             {
                 radioNetworkReadyAt = readyAt;
-                radioNetwork = (GrowthSkill.W, pending.Rank, pending.Point, clock + rank.Duration);
+                radioNetwork = (GrowthSkill.W, pending.Rank, pending.Point, clock + rank.Duration, null);
             }
             else radioSupplyReadyAt = readyAt;
             return true;
@@ -115,10 +119,12 @@ namespace TaskForce.Rts
             Network = ActiveRadioNetwork.HasValue ? CaptureRadioPoint(radioNetwork) : null
         };
 
-        private DevelopmentRadioPoint CaptureRadioPoint((GrowthSkill Slot, int Rank, Vector3 Point, double EndsAt)? order) =>
+        private DevelopmentRadioPoint CaptureRadioPoint(
+            (GrowthSkill Slot, int Rank, Vector3 Point, double EndsAt, LogisticsSupplyBundle[] SupplyBundles)? order) =>
             order is { } value ? new DevelopmentRadioPoint
             {
-                Slot = value.Slot, Rank = value.Rank, Point = value.Point, Remaining = CheckpointNumber.Remaining(value.EndsAt, clock)
+                Slot = value.Slot, Rank = value.Rank, Point = value.Point, Remaining = CheckpointNumber.Remaining(value.EndsAt, clock),
+                SupplyBundles = (LogisticsSupplyBundle[])value.SupplyBundles?.Clone()
             } : null;
 
         private bool RestoreRadio(DevelopmentRadioCheckpoint saved, Func<Vector3, bool> validPoint)
@@ -145,21 +151,19 @@ namespace TaskForce.Rts
                 return (!network || point.Slot == GrowthSkill.W) && validPoint(point.Point) &&
                     RadioSkill(point.Slot) is { } skill && point.Rank <= Progression.SkillRank(point.Slot) &&
                     skill.TryGetRank(point.Rank, out var rank) && CheckpointNumber.Time(point.Remaining) &&
+                    (point.Slot == GrowthSkill.Training ? RadioSupplyManifest.AllowsLegacy(point.SupplyBundles, training: true) :
+                        point.SupplyBundles == null || point.SupplyBundles.Length == 0) &&
                     (network ? point.Remaining > 0 && point.Remaining <= rank.Duration : point.Remaining <= rank.Preparation);
             }
 
-            (GrowthSkill, int, Vector3, double)? RestorePoint(DevelopmentRadioPoint point) => point == null
-                ? null : (point.Slot, point.Rank, point.Point, clock + point.Remaining);
+            (GrowthSkill, int, Vector3, double, LogisticsSupplyBundle[])? RestorePoint(DevelopmentRadioPoint point) => point == null
+                ? null : (point.Slot, point.Rank, point.Point, clock + point.Remaining,
+                    point.Slot == GrowthSkill.Training ? RadioSupplyManifest.Restore(point.SupplyBundles, training: true) : null);
         }
     }
 
     public sealed partial class UnitCommand
     {
-        private static readonly (string Id, int Quantity)[] TrainingRadioSupplies =
-        {
-            ("treatment", 2), ("infection-cure", 2)
-        };
-
         internal float DevelopmentRadioReductionAt(Vector3 point)
         {
             float reduction = 0;
@@ -195,7 +199,9 @@ namespace TaskForce.Rts
                 }
                 member.AdvanceRadioPreparation(
                     point => CanPlaceDevelopmentInstallation(unit, point, trainingRoster.Clock),
-                    point => ResolveDevelopmentSupplyLanding(unit, point).HasValue && AddDevelopmentSupply(point, TrainingRadioSupplies));
+                    (point, bundles) => RadioSupplyManifest.Valid(bundles, training: true) &&
+                        ResolveDevelopmentSupplyLanding(unit, point).HasValue &&
+                        AddDevelopmentSupply(point, Array.ConvertAll(bundles, bundle => (bundle.id, bundle.quantity))));
             }
         }
     }
