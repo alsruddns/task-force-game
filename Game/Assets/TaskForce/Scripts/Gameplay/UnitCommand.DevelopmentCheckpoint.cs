@@ -27,7 +27,8 @@ namespace TaskForce.Rts
             var parts = developmentEnvironmentParts ?? new DevelopmentEnvironmentPartSession(gameObject.scene);
             if (!parts.Matches(saved?.EnvironmentParts, saved?.IncludesPassageStates == true)) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
-                ResolveDevelopmentItem, DevelopmentPointInMap, mapPreview, settings.supplies.pickupDistance);
+                ResolveDevelopmentItem, DevelopmentPointInMap, mapPreview, settings.supplies.pickupDistance,
+                developmentPanel?.ExpandedRoster ?? ExpandedDevelopmentQaRequested);
             var template = selection.Units.FirstOrDefault();
             if (restored == null || template == null || saved.Members.Any(row =>
                 !template.Navigation.TrySpawnPosition(row.Position, .35f, out _))) return null;

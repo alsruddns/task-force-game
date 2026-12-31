@@ -84,7 +84,7 @@ namespace TaskForce.Rts
         internal static int RoleCount => Roles.Count;
         internal static bool HasRole(string id) => Roles.ContainsKey(id);
         internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
-        internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Roles;
+        internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Qa16Roles;
         internal static DevelopmentRole FindPreReleaseRole(string id) => DevelopmentRoleCatalog.Find(id);
         internal static decimal Reward(int grade) => DefeatXp[grade - 1];
         internal static decimal Multiplier(int growing) => Share[Math.Clamp(growing - 1, 0, Share.Length - 1)];

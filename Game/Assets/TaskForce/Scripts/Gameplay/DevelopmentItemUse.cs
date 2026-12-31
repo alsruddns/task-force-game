@@ -130,14 +130,14 @@ namespace TaskForce.Rts
             if (Health <= 0) return false;
             if (definition.Kind == ItemKind.Treatment)
                 return developmentInjuries.CanTreat(InjuryTreatment.FirstAidItem) ||
-                    ((CanExerciseRecovery || HasLegacySupportResources) && definition.TreatmentHealing > 0 && Health < MaximumHealth);
+                    ((CanExerciseRecovery || UsesBasicResources) && definition.TreatmentHealing > 0 && Health < MaximumHealth);
             if (definition.Kind == ItemKind.InfectionCure)
                 return developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
             return definition.Effect switch
             {
-                ItemEffect.Energy => (CanExerciseRecovery || HasLegacySupportResources) && Energy < MaximumEnergy,
+                ItemEffect.Energy => (CanExerciseRecovery || UsesBasicResources) && Energy < MaximumEnergy,
                 ItemEffect.Stamina => navigation?.CanRestoreStamina == true,
-                ItemEffect.HealthUp => CanExerciseRecovery || HasLegacySupportResources,
+                ItemEffect.HealthUp => CanExerciseRecovery || UsesBasicResources,
                 ItemEffect.Mobility => Member.RoleId != ClassSkills.Rifleman || DevelopmentMedicMovement.Remaining <= 0,
                 _ => false
             };
@@ -159,7 +159,7 @@ namespace TaskForce.Rts
                 case ItemEffect.Energy: RestoreDevelopmentEnergy(definition.Magnitude); break;
                 case ItemEffect.Stamina: navigation.RestoreStamina(definition.Magnitude); break;
                 case ItemEffect.HealthUp:
-                    if (HasLegacySupportResources) legacyHealth = Health;
+                    if (UsesBasicResources) legacyHealth = Health;
                     healthUntil = clock + definition.Duration;
                     SetHealthEnhancement((int)definition.Magnitude);
                     break;
@@ -171,7 +171,7 @@ namespace TaskForce.Rts
 
         private void RestoreDevelopmentHealth(double amount)
         {
-            if (HasLegacySupportResources) legacyHealth = System.Math.Clamp(Health + amount, 0, MaximumHealth);
+            if (UsesBasicResources) legacyHealth = System.Math.Clamp(Health + amount, 0, MaximumHealth);
             vitals?.RestoreHealth(amount);
             support?.RestoreHealth(amount);
             demolition?.RestoreHealth(amount);
@@ -180,7 +180,7 @@ namespace TaskForce.Rts
 
         private void RestoreDevelopmentEnergy(double amount)
         {
-            if (HasLegacySupportResources) legacyEnergy = System.Math.Clamp(Energy + amount, 0, MaximumEnergy);
+            if (UsesBasicResources) legacyEnergy = System.Math.Clamp(Energy + amount, 0, MaximumEnergy);
             vitals?.RestoreEnergy(amount);
             support?.RestoreEnergy(amount);
             demolition?.RestoreEnergy(amount);
@@ -194,7 +194,7 @@ namespace TaskForce.Rts
             support?.SetHealthEnhancement(value);
             demolition?.SetHealthEnhancement(value);
             logistics?.SetHealthEnhancement(value);
-            if (HasLegacySupportResources && legacyHealth.HasValue)
+            if (UsesBasicResources && legacyHealth.HasValue)
                 legacyHealth = System.Math.Min(legacyHealth.Value, MaximumHealth);
         }
     }

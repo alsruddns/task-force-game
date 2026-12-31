@@ -10,6 +10,7 @@ namespace TaskForce.Rts
 
         private readonly float baseStamina;
         internal SquadFormation Formation { get; }
+        internal bool ExpandedRoster { get; }
         internal IReadOnlyList<FormationSettings.Role> Roles { get; }
         internal DevelopmentRosterMember Selected { get; private set; }
         internal bool Started { get; private set; }
@@ -29,23 +30,29 @@ namespace TaskForce.Rts
         internal DevelopmentEnvironment Environment { get; set; }
         internal DevelopmentExpedition Expedition { get; set; }
 
-        internal DevelopmentRoster(FormationSettings normal, float baseStamina)
+        internal DevelopmentRoster(FormationSettings normal, float baseStamina, bool expandedRoster = false)
         {
             this.baseStamina = baseStamina;
+            ExpandedRoster = expandedRoster;
+            var developmentRoles = expandedRoster ? DevelopmentRoleCatalog.Roles : MatchCoreRules.PreReleaseRoles;
             var catalog = new FormationSettings
             {
                 maxSquadSize = normal.maxSquadSize,
                 maxNameLength = normal.maxNameLength,
-                roles = normal.roles.Concat(MatchCoreRules.PreReleaseRoles.Select(role => new FormationSettings.Role
+                roles = normal.roles.Concat(developmentRoles.Select(role => new FormationSettings.Role
                 {
                     id = role.Id, label = role.Korean, defaultName = role.Korean, limit = normal.maxSquadSize
                 })).ToArray()
             };
-            Formation = new SquadFormation(catalog, developmentTraits: true) { TeamName = "QA16" };
+            Formation = new SquadFormation(catalog, developmentTraits: true) { TeamName = expandedRoster ? "QA21 Source" : "QA16" };
             Roles = Array.AsReadOnly(catalog.roles);
         }
 
-        internal DevelopmentRole Design(string id) => MatchCoreRules.FindPreReleaseRole(id);
+        internal DevelopmentRole Design(string id)
+        {
+            var role = MatchCoreRules.FindPreReleaseRole(id);
+            return role?.Qa21SourceOnly == true && !ExpandedRoster ? null : role;
+        }
 
         internal FormationIssue Add(string role, int? presetId = null)
         {
@@ -156,9 +163,9 @@ namespace TaskForce.Rts
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
             (baseline.Health + Vital(GrowthAttribute.Health) + TraitHealthCapacity +
-                (HasLegacySupportResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
+                (UsesBasicResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
-            (baseline.Energy + Vital(GrowthAttribute.Energy) + TraitEnergyCapacity + (HasLegacySupportResources
+            (baseline.Energy + Vital(GrowthAttribute.Energy) + TraitEnergyCapacity + (UsesBasicResources
                 ? Inventory.EnergyPackBonuses.Capacity +
                     ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
@@ -177,7 +184,7 @@ namespace TaskForce.Rts
                         GrowthInvestment.MovementStatPerRank + VeteranMove)) + bonus);
             }
         }
-        internal float StaminaCapacity => baseStamina + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
+        internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
         internal float Stamina => navigation != null ? navigation.CheckpointStamina : StaminaCapacity;
@@ -214,7 +221,8 @@ namespace TaskForce.Rts
         private AutoGrowth CreateGrowth(GrowthPlan plan, bool[] spentAp = null, bool[] spentSp = null) =>
             new(plan, Progression, (skill, choice) => skill ? InvestSkill((GrowthSkill)choice) : InvestAttribute((GrowthAttribute)choice),
                 spentAp, spentSp, (skill, choice) => skill
-                    ? Progression.CheckSkill((GrowthSkill)choice, Progression.SkillRank((GrowthSkill)choice))
+                    ? Design?.Qa21SourceOnly == true ? InvestmentResult.Inactive :
+                        Progression.CheckSkill((GrowthSkill)choice, Progression.SkillRank((GrowthSkill)choice))
                     : SupportsAttribute((GrowthAttribute)choice)
                         ? Progression.CheckAttribute((GrowthAttribute)choice, Progression.AttributeRank((GrowthAttribute)choice))
                         : InvestmentResult.Inactive);
@@ -249,6 +257,7 @@ namespace TaskForce.Rts
 
         private InvestmentResult InvestSkill(GrowthSkill slot)
         {
+            if (Design?.Qa21SourceOnly == true) return InvestmentResult.Inactive;
             int rank = Progression.SkillRank(slot);
             return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
         }

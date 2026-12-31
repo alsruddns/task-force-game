@@ -138,7 +138,7 @@ namespace TaskForce.Rts
         {
             if (movementPracticeFrame?.Owner != Inventory) movementPracticeFrame = null;
             if (!CanStartShieldCapacityExercise) ClearShieldCapacityExercise();
-            if (HasLegacySupportResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
+            if (UsesBasicResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = DevelopmentEnergyGearFor(Inventory);
             vitals?.ApplyEnergyGear(gear);

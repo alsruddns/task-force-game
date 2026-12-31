@@ -37,7 +37,8 @@ namespace TaskForce.Rts
         }
         internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
             selection.Selected.Count > 0 ? selection.Selected[0].SightFloor : 1,
-            DevelopmentSkillMember?.NightSightBonus ?? 0, DevelopmentSkillMember?.DevelopmentLeaderAura.Sight ?? 0) ?? 0;
+            DevelopmentSkillMember?.NightSightBonus ?? 0, DevelopmentSkillMember?.DevelopmentLeaderAura.Sight ?? 0,
+            DevelopmentSkillMember?.Design?.Resources?.daySight) ?? 0;
 
         internal void SetDevelopmentTrainingPaused(bool paused)
         {
@@ -96,7 +97,7 @@ namespace TaskForce.Rts
                 developmentPanel.ReadDevelopmentMapClick(position, select, move, camera, queued);
         }
 
-        internal DevelopmentRosterPanel OpenDevelopmentRoster()
+        internal DevelopmentRosterPanel OpenDevelopmentRoster(bool expandedRoster = false)
         {
             if (developmentPanel != null) return developmentPanel;
             InitializeSceneLighting();
@@ -105,7 +106,8 @@ namespace TaskForce.Rts
             previousTrainingTimeScale = Time.timeScale;
             Time.timeScale = 0;
             developmentPanel = gameObject.AddComponent<DevelopmentRosterPanel>();
-            developmentPanel.Open(settings.formation, settings.MovementSettings.sprintCapacity, this);
+            developmentPanel.Open(settings.formation, settings.MovementSettings.sprintCapacity, this,
+                expandedRoster || ExpandedDevelopmentQaRequested);
             return developmentPanel;
         }
 
@@ -113,6 +115,7 @@ namespace TaskForce.Rts
         {
             if (!DevelopmentMode || roster == null || !roster.Started || !HasDevelopmentMap ||
                 ActiveEncounter != null || SandboxMember != null || trainingRoster != null ||
+                roster.ExpandedRoster != (developmentPanel?.ExpandedRoster ?? ExpandedDevelopmentQaRequested) ||
                 roster.Formation.ValidateRoster() != FormationIssue.None) return false;
 
             roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);

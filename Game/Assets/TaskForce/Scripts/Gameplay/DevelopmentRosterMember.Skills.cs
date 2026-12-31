@@ -28,16 +28,16 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null || logistics != null;
+        internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null || logistics != null || Design?.Qa21SourceOnly == true;
         internal double Shield => vitals?.Shield ?? 0;
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
         internal bool ImmuneToGameInfection => HasDevelopmentTrait(CommonTrait.Vaccine) || vitals?.ImmuneToGameInfection == true;
         internal bool Concealed => support?.Concealed ?? false;
         internal double? EnergyRecovery => (vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ??
-            logistics?.EnergyRecovery ?? (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null)) +
+            logistics?.EnergyRecovery ?? (UsesBasicResources ? (double?)LegacyEnergyRecovery : null)) +
             DevelopmentLeaderAura.EnergyRecovery;
-        internal double? HealthRecovery => CanExerciseRecovery || HasLegacySupportResources
-            ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? (HasLegacySupportResources ? LegacyHealthRecovery : MatchCoreRules.RecoveryPerSecond)) +
+        internal double? HealthRecovery => CanExerciseRecovery || UsesBasicResources
+            ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? (UsesBasicResources ? LegacyHealthRecovery : MatchCoreRules.RecoveryPerSecond)) +
                 (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0) + DevelopmentMedicRecovery.Rate + DevelopmentLeaderAura.HealthRecovery
             : null;
         internal int FocusRange => support?.RangeBonus ?? 0;
@@ -93,9 +93,9 @@ namespace TaskForce.Rts
 
         internal bool ExerciseRecovery()
         {
-            if ((!CanExerciseRecovery && !HasLegacySupportResources) || Health <= 1) return false;
+            if ((!CanExerciseRecovery && !UsesBasicResources) || Health <= 1) return false;
             double loss = Math.Min(100, Health - 1);
-            if (HasLegacySupportResources) RestoreDevelopmentHealth(-loss);
+            if (UsesBasicResources) RestoreDevelopmentHealth(-loss);
             vitals?.ApplyResolvedHealthLoss(loss, clock);
             support?.ApplyResolvedHealthLoss(loss, clock);
             demolition?.ApplyResolvedHealthLoss(loss, clock);
@@ -122,7 +122,7 @@ namespace TaskForce.Rts
             double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
             if (directLoss <= 0) return;
             directLoss = PreserveLastStandHealth(directLoss);
-            if (HasLegacySupportResources) RestoreDevelopmentHealth(-directLoss);
+            if (UsesBasicResources) RestoreDevelopmentHealth(-directLoss);
             vitals?.ApplyDirectHealthLoss(directLoss);
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
@@ -221,6 +221,7 @@ namespace TaskForce.Rts
 
         private DevelopmentAction ActionFor(GrowthSkill slot, bool selfAid)
         {
+            if (Design?.Qa21SourceOnly == true) return DevelopmentAction.Unavailable;
             string role = Member.RoleId;
             if (Design == null) return (role, slot) switch
             {

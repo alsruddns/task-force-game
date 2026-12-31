@@ -5,7 +5,9 @@ namespace TaskForce.Rts
 {
     internal sealed partial class DevelopmentRosterPanel : MonoBehaviour
     {
-        internal const string LaunchArgument = "-tfQa16";
+        internal const string LaunchArgument = "-tfQa16", ExpandedLaunchArgument = "-tfQa21Source";
+        internal bool ExpandedRoster { get; private set; }
+        private string ModeLabel => ExpandedRoster ? "QA21 Source" : "QA16";
         private DevelopmentRoster roster;
         private UnitCommand command;
         private FormationSettings formation;
@@ -22,10 +24,13 @@ namespace TaskForce.Rts
         internal DevelopmentRoster Roster => roster;
 
         internal static bool Requested(string[] arguments) =>
-            Array.IndexOf(arguments, LaunchArgument) >= 0;
+            Array.IndexOf(arguments, LaunchArgument) >= 0 || ExpandedRequested(arguments);
 
-        internal void Open(FormationSettings settings, float stamina, UnitCommand owner = null)
+        internal static bool ExpandedRequested(string[] arguments) => Array.IndexOf(arguments, ExpandedLaunchArgument) >= 0;
+
+        internal void Open(FormationSettings settings, float stamina, UnitCommand owner = null, bool expandedRoster = false)
         {
+            ExpandedRoster = expandedRoster;
             command = owner;
             formation = settings;
             baseStamina = stamina;
@@ -37,7 +42,7 @@ namespace TaskForce.Rts
             investmentOwner = null;
             CancelTrainingDrop();
             ResetTrainingExperienceInput();
-            roster = new DevelopmentRoster(formation, baseStamina);
+            roster = new DevelopmentRoster(formation, baseStamina, ExpandedRoster);
             message = null;
             rolesScroll = detailScroll = Vector2.zero;
         }
@@ -138,7 +143,7 @@ namespace TaskForce.Rts
                 DrawTrainingEnvironment();
                 DrawDevelopmentObjectives();
                 DrawEnvironmentPartControls();
-                GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));
+                GUILayout.Label(ModeLabel + " " + Local("일반 이동 훈련", "movement training"));
                 GUILayout.Label(Local("좌클릭 선택 · 우클릭 이동 · 기존 카메라 조작 · 저장 비활성",
                     "Left click select · right click move · standard camera controls · saves disabled"));
                 if (GUILayout.Button(Local("편성으로 돌아가기", "Return to roster"))) ReturnToFormation();
@@ -147,7 +152,7 @@ namespace TaskForce.Rts
                 GUI.skin = original;
                 return;
             }
-            GUILayout.Label(Local("QA16 개발 편성", "QA16 development roster"));
+            GUILayout.Label(ModeLabel + " " + Local("개발 편성", "development roster"));
             GUILayout.Label(Local("이 세션은 메모리에서만 실행됩니다. 계정·경기 저장과 전투는 비활성입니다.",
                 "This session is memory-only. Account progress, match saves and combat are disabled."));
             GUILayout.BeginHorizontal();
@@ -311,6 +316,7 @@ namespace TaskForce.Rts
                     GUILayout.Label(UiText.PreReleaseStartingItem(design, korean));
                     GUILayout.Label(UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, korean));
                     GUILayout.Label(UiText.PreReleaseLeaderAura(design, korean));
+                    if (design.Resources is { } rules) GUILayout.Label(UiText.Qa21RoleDefaults(rules, korean));
                 }
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");
                 bool canGrow = roster.Started && (!Training ||

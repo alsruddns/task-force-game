@@ -402,7 +402,7 @@ namespace TaskForce.Rts
             foreach (var role in settings.roles.Where(role => MatchCoreRules.HasRole(role.id)))
                 yield return EncyclopediaRole(role);
             if (command.QaRolePreview) yield break;
-            foreach (var role in MatchCoreRules.PreReleaseRoles)
+            foreach (var role in DevelopmentRoleCatalog.Roles)
             {
                 var stats = role.ApprovedBaseStats;
                 var details = PreReleaseRoleSummary(role);
@@ -412,6 +412,8 @@ namespace TaskForce.Rts
                 details += "\n" + UiText.PreReleaseStartingItem(role, UiText.IsKorean);
                 details += "\n" + UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, UiText.IsKorean);
                 details += "\n" + UiText.PreReleaseLeaderAura(role, UiText.IsKorean);
+                if (role.Resources is { } rules)
+                    details += "\n" + UiText.Qa21RoleDefaults(rules, UiText.IsKorean) + "\n" + UiText.Get("Qa21PendingSkills");
                 yield return new EncyclopediaEntry(PreReleaseRoleName(role), details, role.Id);
             }
         }

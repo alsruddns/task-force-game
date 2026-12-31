@@ -57,7 +57,8 @@ namespace TaskForce.Rts
                     trainingRoster.StateFor(unit.DeploymentMember) is not { Health: > 0 } member) continue;
                 Vector3 origin = unit.transform.position;
                 int observerFloor = floors?.FloorAt(origin) ?? unit.SightFloor;
-                float range = TrainingEnvironment.ExplorationRange(observerFloor, member.NightSightBonus, member.DevelopmentLeaderAura.Sight);
+                float range = TrainingEnvironment.ExplorationRange(observerFloor, member.NightSightBonus,
+                    member.DevelopmentLeaderAura.Sight, member.Design?.Resources?.daySight);
                 if (floor <= observerFloor && (point - origin).sqrMagnitude <= range * range &&
                     !DevelopmentExplorationBlocked(origin, point)) return true;
             }

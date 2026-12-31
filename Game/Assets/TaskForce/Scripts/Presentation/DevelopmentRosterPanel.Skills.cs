@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -39,7 +40,8 @@ namespace TaskForce.Rts
             else if (investment)
             {
                 command.ClearDevelopmentPointAim();
-                if (member.Progression.SkillPoints > 0) investmentOwner = member;
+                if (member.Design?.Qa21SourceOnly == true) message = UiText.Get("Qa21PendingSkills");
+                else if (member.Progression.SkillPoints > 0) investmentOwner = member;
                 else message = Local("사용 가능한 SP가 없습니다.", "No skill points available.");
             }
             else if (InvestmentOpen)
@@ -156,10 +158,14 @@ namespace TaskForce.Rts
             {
                 var info = member.Design?.Skill(slot);
                 string key = slot == GrowthSkill.Training ? "B" : slot.ToString();
+                bool pending = member.Design?.Qa21SourceOnly == true;
                 string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
+                if (pending) label += " · " + Local("미연결", "Unavailable");
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
-                string detail = DescribeTrainingRank(member, slot);
+                string detail = pending && slot == GrowthSkill.Training && korean
+                    ? string.Join(" / ", member.Design.Training.Select(training => training.Korean))
+                    : DescribeTrainingRank(member, slot);
                 var status = member.ReadSkill(slot);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
@@ -283,7 +289,7 @@ namespace TaskForce.Rts
                     if (status.Cooldown > 0) state += $" · {status.Cooldown:0.0}s";
                     text += $" · {state}";
                 }
-                GUI.enabled = eligible && (InvestmentOpen
+                GUI.enabled = eligible && !pending && (InvestmentOpen
                     ? member.Progression.CheckSkill(slot, member.Progression.SkillRank(slot)) == InvestmentResult.Applied
                     : status.Block == SkillResult.None);
                 // A support action displayed in place of an original slot keeps its own metadata.

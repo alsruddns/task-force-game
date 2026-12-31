@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
+        [System.Runtime.Serialization.OptionalField] internal bool ExpandedRoster;
         [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
         [System.Runtime.Serialization.OptionalField]
         internal string[] DiscoveredRegions;
@@ -91,7 +92,7 @@ namespace TaskForce.Rts
         {
             return new DevelopmentTrainingCheckpoint
             {
-                TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
+                TeamName = Formation.TeamName, Leader = Formation.Leader.Id, ExpandedRoster = ExpandedRoster,
                 Environment = Environment.Capture(), Paused = paused, Expedition = Expedition?.Capture(),
                 EnvironmentParts = environmentParts, IncludesPassageStates = true,
                 DiscoveredRegions = DiscoveredRegions.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
@@ -113,9 +114,11 @@ namespace TaskForce.Rts
             crates.Where(crate => !crate.IsEmpty).Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray();
 
         internal static DevelopmentRoster RestoreTraining(DevelopmentTrainingCheckpoint saved, FormationSettings formation,
-            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map, float pickupDistance)
+            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map, float pickupDistance,
+            bool expandedRoster = false)
         {
-            if (saved?.Kind != DevelopmentTrainingCheckpoint.Format || saved.Members == null || saved.Members.Length == 0 ||
+            if (saved?.Kind != DevelopmentTrainingCheckpoint.Format || saved.ExpandedRoster != expandedRoster ||
+                saved.Members == null || saved.Members.Length == 0 ||
                 saved.Members.Length > formation.maxSquadSize || saved.Selected == null ||
                 saved.Selected.Distinct().Count() != saved.Selected.Length || saved.Supplies == null || saved.Reveals == null)
                 return null;
@@ -123,7 +126,7 @@ namespace TaskForce.Rts
             var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
             if (exercise == null || environment == null) return null;
-            var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise, Environment = environment };
+            var roster = new DevelopmentRoster(formation, stamina, expandedRoster) { BurnExercise = exercise, Environment = environment };
             roster.InitializeExplorationObjectives(map);
             if (!roster.ExplorationObjectives.TryRestore(saved.CompletedExplorationObjectives, environment.Elapsed)) return null;
             var ids = new HashSet<Guid>();
@@ -291,7 +294,7 @@ namespace TaskForce.Rts
             Id = Member.Id, Role = Member.RoleId, Name = Member.Name,
             Vitals = vitals?.Capture(), Support = support?.Capture(), Demolition = demolition?.Capture(),
             Logistics = logistics?.Capture(clock),
-            Progress = Design == null ? Progression.CaptureProgress() : null,
+            Progress = Design == null || Design.Qa21SourceOnly ? Progression.CaptureProgress() : null,
             GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
             Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
             AutomaticPickup = AutomaticPickup, AutomaticPickupTravel = movement.HasDestination && movement.AutomaticPickupTravel,
@@ -344,7 +347,7 @@ namespace TaskForce.Rts
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||
                 (row.Logistics != null) != (state.logistics != null) || (row.Demolition != null) != (state.demolition != null) ||
-                (row.Progress != null) != (design == null) || (row.Vitals != null && row.Vitals.role != row.Role) ||
+                (row.Progress != null) != (design == null || design.Qa21SourceOnly) || (row.Vitals != null && row.Vitals.role != row.Role) ||
                 (row.Support != null && row.Support.role != row.Role)) return null;
 
             var logisticsProgress = row.Logistics != null ? UnitProgression.FromCheckpoint(row.Logistics.Progress) : null;

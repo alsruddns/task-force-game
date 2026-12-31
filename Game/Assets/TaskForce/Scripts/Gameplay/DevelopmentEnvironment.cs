@@ -41,9 +41,9 @@ namespace TaskForce.Rts
             return Weather.Advance(seconds);
         }
 
-        internal float ExplorationRange(int floor, float nightSightBonus = 0, float leaderSightBonus = 0) =>
+        internal float ExplorationRange(int floor, float nightSightBonus = 0, float leaderSightBonus = 0, float? daySight = null) =>
             Mathf.Max(0, TrainingVision.ExplorationRangeAtFloor(floor, World) + Weather.Sight + leaderSightBonus +
-                (World.IsNight ? nightSightBonus : 0));
+                (World.IsNight ? nightSightBonus : (daySight ?? TrainingVision.groundFloorRange) - TrainingVision.groundFloorRange));
 
         internal float WalkSpeed(float baseSpeed, Vector3 heading, float resistance = 0)
         {

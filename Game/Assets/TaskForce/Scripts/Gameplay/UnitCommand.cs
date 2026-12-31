@@ -41,8 +41,10 @@ namespace TaskForce.Rts
 #endif
 #if UNITY_EDITOR || TF_INTERNAL_QA
         private static bool DevelopmentQaRequested => DevelopmentRosterPanel.Requested(Environment.GetCommandLineArgs());
+        private static bool ExpandedDevelopmentQaRequested => DevelopmentRosterPanel.ExpandedRequested(Environment.GetCommandLineArgs());
 #else
         private static bool DevelopmentQaRequested => false;
+        private static bool ExpandedDevelopmentQaRequested => false;
 #endif
         internal bool QaRolePreview => HasMapSettlement && QaRolePreviewRequested && !TraitProfile.RegularProfileAllowed;
         internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;

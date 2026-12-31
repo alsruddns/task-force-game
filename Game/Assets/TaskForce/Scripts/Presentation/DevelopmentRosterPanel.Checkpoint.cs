@@ -76,21 +76,21 @@ namespace TaskForce.Rts
             if (UnityEngine.GUILayout.Button(Local("세션 체크포인트 복원", "Restore session checkpoint"))) LoadSessionCheckpoint();
             UnityEngine.GUI.enabled = true;
 
-            UnityEngine.GUILayout.Label(Local("QA16 파일 ID", "QA16 snapshot ID"));
+            UnityEngine.GUILayout.Label(Local("훈련 파일 ID", "QA16 snapshot ID"));
             UnityEngine.GUI.SetNextControlName(FileIdField);
             checkpointFileId = UnityEngine.GUILayout.TextField(checkpointFileId, 32);
             TrainingCheckpointFieldFocused = UnityEngine.GUI.GetNameOfFocusedControl() == FileIdField;
             UnityEngine.GUI.enabled = Training;
-            if (UnityEngine.GUILayout.Button(Local("새 QA16 파일 저장", "Save new QA16 file")))
+            if (UnityEngine.GUILayout.Button(Local("새 훈련 파일 저장", "Save new training file")))
             {
-                string id = ExportTrainingCheckpoint(DevelopmentTrainingStore.OpenDevelopmentStore());
+                string id = ExportTrainingCheckpoint(DevelopmentTrainingStore.OpenDevelopmentStore(ExpandedRoster));
                 if (id != null) checkpointFileId = id;
-                message = id != null ? Local("새 QA16 파일을 저장했습니다.", "New QA16 file saved.") :
-                    Local("QA16 파일을 저장하지 못했습니다.", "Could not save QA16 file.");
+                message = id != null ? Local("새 훈련 파일을 저장했습니다.", "New training file saved.") :
+                    Local("훈련 파일을 저장하지 못했습니다.", "Could not save training file.");
             }
             UnityEngine.GUI.enabled = checkpointFileId.Length == 32;
-            if (UnityEngine.GUILayout.Button(Local("선택한 QA16 파일 재개", "Resume selected QA16 file")))
-                ResumeSelectedTrainingCheckpoint(DevelopmentTrainingStore.OpenDevelopmentStore());
+            if (UnityEngine.GUILayout.Button(Local("선택한 훈련 파일 재개", "Resume selected training file")))
+                ResumeSelectedTrainingCheckpoint(DevelopmentTrainingStore.OpenDevelopmentStore(ExpandedRoster));
             UnityEngine.GUI.enabled = true;
             if (!Training) DrawTrainingCheckpointFiles();
         }
@@ -98,23 +98,23 @@ namespace TaskForce.Rts
         private void DrawTrainingCheckpointFiles()
         {
             if (UnityEngine.GUILayout.Button(showCheckpointFiles
-                ? Local("QA16 파일 목록 닫기", "Close QA16 file list")
-                : Local("QA16 파일 목록 열기", "Open QA16 file list")))
+                ? Local("훈련 파일 목록 닫기", "Close training file list")
+                : Local("훈련 파일 목록 열기", "Open training file list")))
             {
                 showCheckpointFiles = !showCheckpointFiles;
-                if (showCheckpointFiles) RefreshTrainingCheckpointFiles(DevelopmentTrainingStore.OpenDevelopmentStore());
+                if (showCheckpointFiles) RefreshTrainingCheckpointFiles(DevelopmentTrainingStore.OpenDevelopmentStore(ExpandedRoster));
             }
             if (!showCheckpointFiles) return;
             if (UnityEngine.GUILayout.Button(Local("파일 목록 새로고침", "Refresh file list")))
-                RefreshTrainingCheckpointFiles(DevelopmentTrainingStore.OpenDevelopmentStore());
+                RefreshTrainingCheckpointFiles(DevelopmentTrainingStore.OpenDevelopmentStore(ExpandedRoster));
             if (checkpointFiles == null)
             {
-                UnityEngine.GUILayout.Label(Local("QA16 파일 목록을 읽을 수 없습니다.", "Could not read the QA16 file list."));
+                UnityEngine.GUILayout.Label(Local("훈련 파일 목록을 읽을 수 없습니다.", "Could not read the training file list."));
                 return;
             }
             if (checkpointFiles.Length == 0)
             {
-                UnityEngine.GUILayout.Label(Local("표시할 QA16 파일이 없습니다.", "No QA16 files to display."));
+                UnityEngine.GUILayout.Label(Local("표시할 훈련 파일이 없습니다.", "No training files to display."));
                 return;
             }
 

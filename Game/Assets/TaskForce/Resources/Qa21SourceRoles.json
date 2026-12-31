@@ -1,0 +1,81 @@
+{
+  "shared": {
+    "healthRecovery": 0.5,
+    "energyRecovery": 0.5,
+    "stamina": 100,
+    "defense": 5,
+    "criticalDefense": 0,
+    "daySight": 200
+  },
+  "roles": [
+    {
+      "id": "mortar-specialist",
+      "ko": "박격포병",
+      "en": "Mortar Specialist",
+      "health": 300,
+      "energy": 250,
+      "move": 2.9,
+      "unlockXp": 350,
+      "itemKo": "기본 박격포",
+      "skills": ["간접화력 전문훈련","집중화력","화력 재정비","광역화력 지원"],
+      "training": ["자가 응급치료","장비 숙련","특급전사","화력지원 숙련"],
+      "itemEn": "Basic mortar"
+    },
+    {
+      "id": "grenadier",
+      "ko": "유탄수",
+      "en": "Grenadier",
+      "health": 300,
+      "energy": 250,
+      "move": 3,
+      "unlockXp": 250,
+      "itemKo": "기본 유탄발사기",
+      "skills": ["유탄 전문훈련","연막탄","전술 가속","제압지대"],
+      "training": ["자가 응급치료","유탄 숙련","특급전사","연막 지원 숙련"],
+      "itemEn": "Basic grenade launcher",
+      "itemId": "primary.grenade-launcher-basic"
+    },
+    {
+      "id": "electronic-warfare-specialist",
+      "ko": "전자전병",
+      "en": "Electronic Warfare Specialist",
+      "skills": ["전자전 전문훈련","신호 탐지","EMP","인지 교란"],
+      "training": ["자가 응급치료","에너지 관리","탐지 장비 숙련","교란 범위 증폭"],
+      "health": 250,
+      "energy": 300,
+      "move": 3,
+      "unlockXp": 350,
+      "itemKo": "기본 경량소총",
+      "itemEn": "Basic light rifle",
+      "itemId": "primary.rifle-light"
+    },
+    {
+      "id": "uav-operator",
+      "ko": "무인항공기 운용병",
+      "en": "UAV Operator",
+      "skills": ["드론 전문훈련","무인항공기 지원 요청","물자 탐색","무인항공기 전문화"],
+      "training": ["자가 응급치료","정찰 정보 분석","전술 데이터 연계","항공 지원 숙련"],
+      "health": 270,
+      "energy": 280,
+      "move": 3,
+      "unlockXp": 450,
+      "itemKo": "기본 경량소총",
+      "itemEn": "Basic light rifle",
+      "itemId": "primary.rifle-light"
+    },
+    {
+      "id": "tank-crew",
+      "ko": "전차병",
+      "en": "Tank Crew",
+      "skills": ["전차 전문훈련","전차 소환","긴급 정비","전차 전문화"],
+      "training": ["자가 응급치료","자가 정비","정비 숙련","기갑 지원 숙련"],
+      "health": 330,
+      "energy": 200,
+      "move": 2.9,
+      "unlockXp": 500,
+      "itemKo": "기본 경량소총",
+      "itemEn": "Basic light rifle",
+      "itemId": "primary.rifle-light"
+    }
+  ]
+}

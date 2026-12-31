@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 namespace TaskForce.Rts
 {
@@ -16,7 +17,7 @@ namespace TaskForce.Rts
         internal const int ItemDesignRevision = 17;
         internal const string LogisticsRoleId = "logistics-specialist";
 
-        internal static IReadOnlyList<DevelopmentRole> Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
+        internal static IReadOnlyList<DevelopmentRole> Qa16Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
         {
             new(LogisticsRoleId, "보급병", "Logistics Specialist",
                 approved: (300, 250, 3f), suggested: default, approvedUnlockXp: 150,
@@ -64,6 +65,53 @@ namespace TaskForce.Rts
                 training: new DevelopmentTraining[] { new("신경 안정화"), new("변이 안정화"), new("재생 촉진"), new("변이 숙련") })
         });
 
+        internal static IReadOnlyList<DevelopmentRole> Roles { get; } =
+            Array.AsReadOnly(Qa16Roles.Concat(ReadExpansion()).ToArray());
+
+        [Serializable]
+        private sealed class Expansion
+        {
+            public DevelopmentRoleResources shared;
+            public RoleRow[] roles;
+        }
+
+        [Serializable]
+        private sealed class RoleRow
+        {
+            public string id, ko, en, itemKo, itemEn, itemId;
+            public string[] skills, training;
+            public int health, energy, unlockXp;
+            public float move;
+        }
+
+        private static IEnumerable<DevelopmentRole> ReadExpansion()
+        {
+            var source = Resources.Load<TextAsset>("Qa21SourceRoles");
+            var expansion = source != null ? JsonUtility.FromJson<Expansion>(source.text) : null;
+            if (expansion?.roles == null || expansion.shared?.Valid != true)
+                throw new InvalidOperationException("QA21 source role defaults are missing or invalid.");
+
+            foreach (var row in expansion.roles)
+            {
+                if (row == null || !MonsterCatalog.ValidId(row.id) || string.IsNullOrWhiteSpace(row.ko) ||
+                    string.IsNullOrWhiteSpace(row.en) || row.health <= 0 || row.energy <= 0 || row.unlockXp < 0 ||
+                    !float.IsFinite(row.move) || row.move <= 0 || string.IsNullOrWhiteSpace(row.itemKo) ||
+                    string.IsNullOrWhiteSpace(row.itemEn) || !ValidLabels(row.skills) || !ValidLabels(row.training) ||
+                    (!string.IsNullOrEmpty(row.itemId) &&
+                        !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
+                    throw new InvalidOperationException("Invalid QA21 source role.");
+
+                yield return new DevelopmentRole(row.id, row.ko, row.en, approved: (row.health, row.energy, row.move),
+                    suggested: default, approvedUnlockXp: row.unlockXp, leaderAura: default,
+                    startingItem: (row.itemKo, row.itemEn, string.IsNullOrEmpty(row.itemId) ? null : row.itemId),
+                    skills: row.skills, training: row.training.Select(name => new DevelopmentTraining(name)).ToArray(),
+                    resources: expansion.shared);
+            }
+        }
+
+        private static bool ValidLabels(string[] labels) => labels?.Length == 4 &&
+            labels.All(label => !string.IsNullOrWhiteSpace(label));
+
         private static readonly IReadOnlyDictionary<string, DevelopmentRole> ById =
             Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
 
@@ -71,8 +119,21 @@ namespace TaskForce.Rts
             id != null && ById.TryGetValue(id, out var role) ? role : null;
     }
 
+    [Serializable]
+    internal sealed class DevelopmentRoleResources
+    {
+        public float healthRecovery, energyRecovery, stamina, defense, criticalDefense, daySight;
+
+        internal bool Valid => float.IsFinite(healthRecovery) && healthRecovery >= 0 &&
+            float.IsFinite(energyRecovery) && energyRecovery >= 0 && float.IsFinite(stamina) && stamina > 0 &&
+            float.IsFinite(defense) && defense >= 0 && criticalDefense is >= 0 and <= 100 &&
+            float.IsFinite(daySight) && daySight > 0;
+    }
+
     internal sealed class DevelopmentRole
     {
+        internal DevelopmentRoleResources Resources { get; }
+        internal bool Qa21SourceOnly => Resources != null;
         internal string Id { get; }
         internal string Korean { get; }
         internal string English { get; }
@@ -92,8 +153,10 @@ namespace TaskForce.Rts
             (int? Health, int? Energy, float? Move) approved,
             (int? Health, int? Energy, float? Move) suggested, int approvedUnlockXp,
             (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
-            (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training)
+            (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
+            DevelopmentRoleResources resources = null)
         {
+            Resources = resources;
             Id = id;
             Korean = korean;
             English = english;

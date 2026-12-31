@@ -37,11 +37,12 @@ namespace TaskForce.Rts
 
         internal DevelopmentTrainingStore(string directory) => this.directory = directory;
 
-        internal static DevelopmentTrainingStore OpenDevelopmentStore()
+        internal static DevelopmentTrainingStore OpenDevelopmentStore(bool expandedRoster = false)
         {
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             return string.IsNullOrEmpty(root) ? null :
-                new DevelopmentTrainingStore(Path.Combine(root, "TaskForce-QA16", "TrainingSnapshots"));
+                new DevelopmentTrainingStore(Path.Combine(root, expandedRoster ? "TaskForce-QA21-Source" : "TaskForce-QA16",
+                    "TrainingSnapshots"));
         }
 
         private static DataContractSerializer Serializer() => new(typeof(DevelopmentTrainingCheckpoint),

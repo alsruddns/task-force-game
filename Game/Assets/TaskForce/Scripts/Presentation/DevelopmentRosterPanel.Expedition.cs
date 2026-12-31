@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         internal bool PrepareNextExpedition()
         {
             if (command.TrainingExpedition?.Record == null) return false;
-            var next = new DevelopmentRoster(formation, baseStamina);
+            var next = new DevelopmentRoster(formation, baseStamina, ExpandedRoster);
             next.Formation.TeamName = roster.Formation.TeamName;
             foreach (var member in roster.Formation.Members)
             {

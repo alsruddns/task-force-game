@@ -27,8 +27,13 @@ namespace TaskForce.Rts
         internal static string PreReleaseStartingArmor(ItemDefinition armor, bool korean) =>
             Format("PreReleaseStartingArmor", korean, Format(armor.LabelKey, korean), armor.Armor.Defense, armor.Armor.Shield);
 
+        internal static string Qa21RoleDefaults(DevelopmentRoleResources rules, bool korean) =>
+            Format("Qa21RoleDefaults", korean, rules.healthRecovery, rules.energyRecovery, rules.stamina,
+                rules.defense, rules.criticalDefense, rules.daySight);
+
         internal static string PreReleaseLeaderAura(DevelopmentRole role, bool korean)
         {
+            if (role.Qa21SourceOnly) return Format("Qa21PendingLeaderAura", korean);
             var (effect, amount) = role.ApprovedLeaderAura;
             bool appliedInTraining = effect is DevelopmentLeaderEffect.HealthRecovery or
                 DevelopmentLeaderEffect.EnergyRecovery or DevelopmentLeaderEffect.Movement;
@@ -531,8 +536,12 @@ namespace TaskForce.Rts
             ["ExtractionComplete"] = ("Extraction complete", "탈출 완료"),
             ["MissingRescue"] = ("Setup error: no valid rescue point", "설정 오류: 유효한 구조선 위치 없음"),
             ["Ready"] = ("Ready", "준비"),
-            ["PreReleaseStartingArmor"] = ("QA16 starting armor: {0} / Defense +{1} / Shield {2}/{2}",
-                "QA16 시작 방어구 {0} / 일반방어 +{1} / 쉴드 {2}/{2}"),
+            ["Qa21PendingLeaderAura"] = ("Leader aura pending", "대장 오라 미확정"),
+            ["Qa21RoleDefaults"] = ("HP/MP recovery {0}/{1} per sec · Stamina {2} · Defense {3} · Critical defense {4}% · Day sight {5}m",
+                "초당 HP/MP 회복 {0}/{1} · 스태미나 {2} · 기본 방어 {3} · 치명 방어 {4}% · 주간 시야 {5}m"),
+            ["Qa21PendingSkills"] = ("QWER/B unavailable in this training mode", "QWER/B 훈련 미연결"),
+            ["PreReleaseStartingArmor"] = ("Training starting armor: {0} / Defense +{1} / Shield {2}/{2}",
+                "훈련 시작 방어구 {0} / 일반방어 +{1} / 쉴드 {2}/{2}"),
             ["PreReleaseStartingItemWithId"] = ("Starting item: {0} ({1}) · issuance unavailable",
                 "시작 장비 {0} ({1}) · 지급 미연결"),
             ["PreReleaseStartingItemWithoutId"] = ("Starting item: {0} · no catalog ID · issuance unavailable",

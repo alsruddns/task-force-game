@@ -121,7 +121,7 @@ namespace TaskForce.Rts
                 if (!command.QaRolePreview)
                 {
                     text.AppendLine();
-                    foreach (var role in MatchCoreRules.PreReleaseRoles)
+                    foreach (var role in DevelopmentRoleCatalog.Roles)
                         text.AppendLine(UiText.Get("AccountUnlockRow", PreReleaseRoleName(role), PreReleaseRoleSummary(role)));
                 }
             }
