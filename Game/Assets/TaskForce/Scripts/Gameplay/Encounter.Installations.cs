@@ -608,6 +608,13 @@ namespace TaskForce.Rts
             return 0;
         }
 
+        private static bool ExplorationLightCovers(Vector3 point, List<InstalledStructure> lights)
+        {
+            foreach (var light in lights)
+                if (light.Illuminates(point)) return true;
+            return false;
+        }
+
         private bool InstallationLightCovers(Vector3 point)
         {
             foreach (var value in installations)

@@ -84,7 +84,14 @@ namespace TaskForce.Rts
 
         internal void ToggleLight()
         {
-            if (CanToggleLight) LightOn = !LightOn;
+            if (CanToggleLight) SetLightState(!LightOn);
+        }
+
+        private void SetLightState(bool on)
+        {
+            if (LightOn == on) return;
+            LightOn = on;
+            encounter?.InvalidateExplorationShade();
         }
 
         internal void Advance(float seconds)
@@ -95,7 +102,7 @@ namespace TaskForce.Rts
             else if (Kind == InstallationKind.Light && LightOn)
             {
                 Energy = Math.Max(0, Energy - seconds);
-                if (Energy == 0) LightOn = false;
+                if (Energy == 0) SetLightState(false);
             }
             else Energy = Math.Min(MaximumEnergy,
                 Energy + (IsEngineerFacility(Kind) ? ClassSkills.EngineerFacilityIdleRecovery : 1.5) * seconds);
@@ -183,7 +190,7 @@ namespace TaskForce.Rts
             if (!Active) return;
             ReleaseSeat();
             Active = false;
-            LightOn = false;
+            SetLightState(false);
             Charging.Clear();
             remove(this);
             gameObject.SetActive(false);

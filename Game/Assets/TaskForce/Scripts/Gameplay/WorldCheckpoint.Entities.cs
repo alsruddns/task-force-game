@@ -159,7 +159,7 @@ namespace TaskForce.Rts
             BaseMaximumHealth = saved.LegacyCampfireHealth ? EquipmentContent.CampfireHealth : saved.baseMaximum;
             health = saved.LegacyCampfireHealth ? BaseMaximumHealth : saved.health;
             Energy = saved.energy;
-            LightOn = saved.lightOn;
+            SetLightState(saved.lightOn);
             RecoveryPlanned = saved.recoveryPlanned;
         }
 

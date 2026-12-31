@@ -95,6 +95,96 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator InstalledLightUpdatesUpperFloorExplorationAtPowerTransitions()
+        {
+            var pad = Map01Probe.CampfirePad;
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            command.ProbeProfile = new TraitProfile();
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, true, WeatherKind.Clear), Is.True);
+            var unit = command.SquadMembers[0];
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            Assert.That(unit.Inventory.TryStore(kit), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(command.PlaceInventoryFlare(unit, 0, kit, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 5, .01f);
+            var lamp = encounter.Installations.Single(site => site.Kind == InstallationKind.Light);
+
+            var view = GameObject.Find("Floor View Button").GetComponent<Button>();
+            view.onClick.Invoke(); // Manual 1F.
+            view.onClick.Invoke(); // Manual 2F.
+            Assert.That(command.FloorRules.DisplayedFloor, Is.EqualTo(2));
+            encounter.ReadExplorationShade();
+            var detail = encounter.LayeredExplorationShade;
+            var bounds = encounter.LayeredExplorationShadeBounds;
+            var upperPoint = Vector3.zero;
+            int cell = -1;
+            for (int i = 0; i < detail.width * detail.height; i++)
+            {
+                var ground = Encounter.GroundExplorationSamplePoint(bounds, detail.width, i % detail.width, i / detail.width);
+                var surface = command.FloorRules.DisplayedExplorationPoint(ground);
+                if (command.FloorRules.FloorAt(surface) != 2 || (surface - pad).sqrMagnitude > 900 ||
+                    !InstalledStructure.InLight(pad, Vector3.forward, surface) || encounter.CanExploreMapPoint(surface)) continue;
+                upperPoint = surface;
+                cell = i;
+                break;
+            }
+            Assert.That(cell, Is.GreaterThanOrEqualTo(0), "An upper-floor sample ahead of the lamp starts out dark.");
+
+            byte ShadeAtCell()
+            {
+                encounter.ReadExplorationShade();
+                var texture = encounter.LayeredExplorationShade;
+                return texture.GetPixels32()[cell].a;
+            }
+
+            Assert.That(ShadeAtCell(), Is.GreaterThan(0));
+            command.GetComponent<RtsInputController>().SelectInstallation(lamp);
+            yield return null;
+            GameObject.Find("Operate installation").GetComponent<Button>().onClick.Invoke();
+            Assert.That(encounter.CanExploreMapPoint(upperPoint), Is.True);
+            Assert.That(ShadeAtCell(), Is.Zero);
+            Assert.That(GameObject.Find("Minimap floor exploration shade").GetComponent<RawImage>().texture, Is.SameAs(detail));
+            Assert.That(command.GetComponent<RtsInputController>().CameraController.ViewCamera
+                .GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+
+            lamp.Advance((float)Math.Ceiling(lamp.Energy));
+            Assert.That(lamp.LightOn, Is.False);
+            Assert.That(lamp.Energy, Is.Zero);
+            Assert.That(encounter.CanExploreMapPoint(upperPoint), Is.False);
+            Assert.That(ShadeAtCell(), Is.GreaterThan(0), "A depleted lamp is dark before the periodic refresh.");
+            var saved = JsonUtility.FromJson<InstallationCheckpoint>(
+                JsonUtility.ToJson(lamp.CaptureInstallation(Time.timeAsDouble, floor: 1)));
+            Assert.That(saved.Valid, Is.True);
+            lamp.Advance(2);
+            lamp.ToggleLight();
+            Assert.That(ShadeAtCell(), Is.Zero);
+            lamp.RestoreInstallation(saved);
+            Assert.That(lamp.LightOn, Is.False);
+            Assert.That(lamp.Energy, Is.Zero);
+            Assert.That(command.FloorRules.DisplayedFloor, Is.EqualTo(2));
+            Assert.That(ShadeAtCell(), Is.GreaterThan(0));
+
+            Assert.That(encounter.WorldTime.TryRestore(WorldTimeState.At(WorldClock.AtHour(12), permanentNight: true)), Is.True);
+            Assert.That(encounter.WorldTime.IsNight, Is.True);
+            lamp.Advance(2);
+            Assert.That(lamp.Energy, Is.EqualTo(3));
+            Assert.That(ShadeAtCell(), Is.GreaterThan(0), "Idle recharge does not turn the lamp back on.");
+            command.GetComponent<RtsInputController>().SelectInstallation(lamp);
+            GameObject.Find("Operate installation").GetComponent<Button>().onClick.Invoke();
+            Assert.That(ShadeAtCell(), Is.Zero);
+            lamp.Remove();
+            Assert.That(encounter.CanExploreMapPoint(upperPoint), Is.False);
+            Assert.That(ShadeAtCell(), Is.GreaterThan(0), "Removal drops coverage before the periodic refresh.");
+        }
+
         private static void VerifyWorldShadePixels(Camera camera, Map01ExplorationCamera binding)
         {
             const int width = 960, height = 540;

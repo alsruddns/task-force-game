@@ -242,7 +242,7 @@ namespace TaskForce.Rts
         internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
         // Supplies and neutral map objectives opt into continuous exploration visibility.
-        internal bool CanExploreMapPoint(Vector3 point) => InstallationLightCovers(point) ||
+        internal bool CanExploreMapPoint(Vector3 point) => ExplorationLightCovers(point, installations) ||
             squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
 
         private readonly List<SquadVision.ObserverSight> explorationObservers = new();
@@ -278,9 +278,7 @@ namespace TaskForce.Rts
             {
                 foreach (var area in explorationReveals)
                     if (area.Covers(point, now)) return true;
-                foreach (var light in explorationLights)
-                    if (light.Illuminates(point) && SameSupportFloor(light.transform.position, point)) return true;
-                return false;
+                return ExplorationLightCovers(point, explorationLights);
             }
         }
 

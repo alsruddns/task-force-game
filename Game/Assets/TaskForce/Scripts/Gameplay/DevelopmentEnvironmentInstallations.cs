@@ -8,8 +8,7 @@ namespace TaskForce.Rts
     public sealed partial class UnitCommand
     {
         internal bool DevelopmentInstallationLightCovers(Vector3 point) =>
-            DevelopmentInstallations.Any(site => site.Illuminates(point) &&
-                SameDevelopmentInventoryFloor(site.transform.position, point));
+            DevelopmentInstallations.Any(site => site.Illuminates(point));
 
         internal bool ToggleDevelopmentInstallationLight(InstalledStructure site)
         {
