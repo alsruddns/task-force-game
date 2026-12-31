@@ -105,12 +105,17 @@ namespace TaskForce.Rts
 
         internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= PickupDistance * PickupDistance;
 
-        internal bool CanFitLoosePickup(UnitInventory inventory) => items != null
-            ? inventory.CanReceiveLoose(items, ignoreActiveUse: true)
-            : equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true);
+        internal int PickupCapacity(UnitInventory inventory)
+        {
+            int count = ItemCount;
+            if (count == 0 || inventory == null) return 0;
+            return items != null ? inventory.LoosePickupCount(items, ignoreActiveUse: true) :
+                equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true) ? count : 0;
+        }
 
         internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin,
-            System.Action<ItemInstance> onCollected = null, System.Action<ItemInstance> placeReplacement = null)
+            System.Action<ItemInstance> onCollected = null, System.Action<ItemInstance> placeReplacement = null,
+            bool allowPartial = false)
         {
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
@@ -126,7 +131,7 @@ namespace TaskForce.Rts
                 onCollected?.Invoke(picked);
                 return SupplyActionResult.Collected;
             }
-            return TakeLoose(inventory, onCollected);
+            return TakeLoose(inventory, onCollected, allowPartial);
         }
 
         internal bool MatchesAutomaticPickup(uint allowed)
@@ -149,19 +154,35 @@ namespace TaskForce.Rts
             return SupplyActionResult.Collected;
         }
 
-        internal SupplyActionResult TakeLoose(UnitInventory inventory, System.Action<ItemInstance> onCollected = null)
+        internal SupplyActionResult TakeLoose(UnitInventory inventory, System.Action<ItemInstance> onCollected = null,
+            bool allowPartial = false)
         {
             if (IsEmpty || equipment != null) return SupplyActionResult.EmptyCrate;
             var bundle = items;
-            bool stored = bundle == null ? inventory.TryStore(treatment) : inventory.TryReceiveLoose(bundle);
-            if (!stored) return SupplyActionResult.InventoryFull;
-            items = null;
-            IsEmpty = true;
+            var single = treatment;
+            int count = bundle == null ? (inventory.CanStoreItem(single) ? 1 : 0) : inventory.LoosePickupCount(bundle);
+            if (count == 0 || (!allowPartial && count != ItemCount)) return SupplyActionResult.InventoryFull;
+
+            // Publish the remaining ground state before inventory change notifications can observe ownership.
+            var collected = bundle == null || count == bundle.Length ? bundle : bundle[..count];
+            items = bundle == null || count == bundle.Length ? null : bundle[count..];
+            treatment = null;
+            IsEmpty = items == null;
             Revision++;
+            bool stored = collected == null ? inventory.TryStore(single) : inventory.TryReceiveLoose(collected);
+            if (!stored)
+            {
+                items = bundle;
+                treatment = single;
+                IsEmpty = false;
+                Revision--;
+                return SupplyActionResult.InventoryFull;
+            }
+
             if (onCollected != null)
             {
-                if (bundle == null) onCollected(treatment);
-                else foreach (var item in bundle) onCollected(item);
+                if (collected == null) onCollected(single);
+                else foreach (var item in collected) onCollected(item);
             }
             return SupplyActionResult.Collected;
         }

@@ -112,7 +112,7 @@ namespace TaskForce.Rts
             int revision = crate.Revision;
             var rejected = ActiveEncounter.CheckTargetedSupply(source, crate, revision);
             // Shift requests are checked for capacity when they reach the front of the queue.
-            if (rejected == null && !append && !crate.CanFitLoosePickup(source.Inventory))
+            if (rejected == null && !append && crate.PickupCapacity(source.Inventory) == 0)
                 rejected = SupplyActionResult.InventoryFull;
             if (rejected is { } reason)
             {

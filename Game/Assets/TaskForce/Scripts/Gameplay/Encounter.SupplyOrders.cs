@@ -115,8 +115,7 @@ namespace TaskForce.Rts
                 nearest = crate;
                 closest = distance;
             }
-            // The same atomic loose-bundle transfer used by manual pickup owns capacity,
-            // stack limits, and IDs. A full bag leaves the pile and current route intact.
+            // Manual and automatic pickup share stack and ownership checks. A full bag leaves the pile intact.
             if (nearest != null && CollectSquadSupply(receiver, nearest, alongRoute: true) == SupplyActionResult.InventoryFull)
                 receiver.Navigation.CancelAutomaticPickupTravel();
         }
@@ -152,9 +151,11 @@ namespace TaskForce.Rts
 
         private SupplyActionResult CollectSquadSupply(SquadUnit receiver, SupplyCrate crate, bool alongRoute = false)
         {
-            return alongRoute ? crate.TakeLoose(receiver.Inventory, RecordAcquisition) :
+            var result = alongRoute ? crate.TakeLoose(receiver.Inventory, RecordAcquisition, allowPartial: true) :
                 crate.Take(receiver.Inventory, receiver.GetComponent<Combatant>().Alive,
-                    receiver.transform.position, RecordAcquisition);
+                    receiver.transform.position, RecordAcquisition, allowPartial: true);
+            if (crate.IsEmpty) supplyCrates.Remove(crate);
+            return result;
 
             void RecordAcquisition(ItemInstance item) => Statistics?.CountAcquisition(receiver, item);
         }

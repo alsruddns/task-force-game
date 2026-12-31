@@ -529,7 +529,7 @@ namespace TaskForce.Rts
             var result = current.TakeSupply();
             // Recheck capacity before committing to an approach. The actual transfer still checks it on arrival.
             if (!current.ClearsGroundSupply && result == SupplyActionResult.NoCrateInRange && !walking &&
-                !current.Supply.CanFitLoosePickup(unit.Inventory))
+                current.Supply.PickupCapacity(unit.Inventory) == 0)
                 result = SupplyActionResult.InventoryFull;
 
             if (result == SupplyActionResult.NoCrateInRange)

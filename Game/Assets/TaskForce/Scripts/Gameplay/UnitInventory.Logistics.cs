@@ -204,13 +204,19 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool CanReceiveLoose(ItemInstance[] items, bool ignoreActiveUse = false)
+        internal bool CanReceiveLoose(ItemInstance[] items, bool ignoreActiveUse = false) =>
+            items is { Length: > 0 } && LoosePickupCount(items, ignoreActiveUse) == items.Length;
+
+        internal int LoosePickupCount(ItemInstance[] items, bool ignoreActiveUse = false)
         {
-            if (items == null || items.Length == 0 || items[0] == null) return false;
+            if (items == null || items.Length == 0 || items[0] == null) return 0;
             var definition = items[0].Definition;
-            return !items.Any(item => item == null || item.Owner != null || item.Container != null ||
-                !item.Definition.SameDefinition(definition)) && items.Distinct().Count() == items.Length &&
-                CanReceive(definition, items.Length, ignoreActiveUse: ignoreActiveUse);
+            var ids = new HashSet<Guid>();
+            foreach (var item in items)
+                if (item == null || item.Owner != null || item.Container != null ||
+                    !item.Definition.SameDefinition(definition) || !ids.Add(item.InstanceId)) return 0;
+
+            return (int)Math.Min(items.Length, ReceivingCapacity(definition, allowEquipment: false, ignoreActiveUse));
         }
 
         internal bool TransferCargoTo(UnitInventory target, int slot, int quantity)
@@ -224,18 +230,21 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false, bool ignoreActiveUse = false)
+        private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false, bool ignoreActiveUse = false) =>
+            quantity > 0 && ReceivingCapacity(definition, allowEquipment, ignoreActiveUse) >= quantity;
+
+        private long ReceivingCapacity(ItemDefinition definition, bool allowEquipment, bool ignoreActiveUse)
         {
-            if ((!isCargo && !definition.Compatible(role)) || (!ignoreActiveUse && IsUsing)) return false;
+            if ((!isCargo && !definition.Compatible(role)) || (!ignoreActiveUse && IsUsing)) return 0;
             if (!isCargo)
             {
                 switch (definition.Kind)
                 {
-                    case ItemKind.Magazine: return HasEquipmentSlots;
-                    case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null;
-                    case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null;
+                    case ItemKind.Magazine: return HasEquipmentSlots ? long.MaxValue : 0;
+                    case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null ? 1 : 0;
+                    case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null ? 1 : 0;
                     case ItemKind.MagazineBox:
-                        if (!HasEquipmentSlots && !isStorage) return false;
+                        if (!HasEquipmentSlots && !isStorage) return 0;
                         break;
                 }
             }
@@ -247,11 +256,11 @@ namespace TaskForce.Rts
                 if (existing == null) space += limit;
                 else if (existing.Id == definition.Id)
                 {
-                    if (!existing.SameDefinition(definition)) return false;
+                    if (!existing.SameDefinition(definition)) return 0;
                     space += Math.Max(0, limit - Quantity(slot));
                 }
             }
-            return space >= quantity;
+            return space;
         }
 
         private void Receive(ItemInstance[] items)

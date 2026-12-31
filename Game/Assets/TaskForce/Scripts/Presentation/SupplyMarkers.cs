@@ -92,7 +92,9 @@ namespace TaskForce.Rts
             if (effect == null) return null;
 
             string counts = UiText.Get("SupplyPreviewCounts", crate.ItemCount, inventory.Count(item.Id), inventory.GeneralStackLimit(item));
-            string capacity = UiText.Get(crate.CanFitLoosePickup(inventory) ? "SupplyPreviewFits" : "InventoryFull");
+            int fits = crate.PickupCapacity(inventory);
+            string capacity = fits == 0 ? UiText.Get("InventoryFull") : fits < crate.ItemCount
+                ? UiText.Get("SupplyPreviewPartial", fits) : UiText.Get("SupplyPreviewFits");
             return UiText.Get(item.LabelKey) + "\n" + counts + "\n" + effect + "\n" + capacity;
         }
 

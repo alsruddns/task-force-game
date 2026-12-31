@@ -13,6 +13,106 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator MixedRosterKeepsPartialWorldBundleAndSharedInventoryIdsAcrossResume()
+        {
+            const string scene = "Map01";
+            var roles = new[] { "rifleman", "medic", DevelopmentRoleCatalog.LogisticsRoleId,
+                MatchCoreRules.InfiltrationSpecialistId, MatchCoreRules.BioEnhancedOperativeId,
+                "mortar-specialist", "electronic-warfare-specialist", "tank-crew" };
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var units = command.SquadMembers;
+            var selection = command.GetComponent<UnitSelection>();
+            var donor = units[2];
+            var receiver = units[1];
+            var holder = units[3];
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(donor, pad, Vector3.back), Is.True);
+            var energy = InventoryCatalog.FindPickup("energy");
+            var batch = Enumerable.Range(0, 3).Select(_ => new ItemInstance(energy)).ToArray();
+            foreach (var item in batch) Assert.That(donor.Inventory.TryStore(item), Is.True);
+            for (int i = 0; i < 2; i++) Assert.That(receiver.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            foreach (string id in new[] { "stamina", "flare", "barricade", "health-up" })
+                Assert.That(receiver.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup(id))), Is.True);
+
+            selection.SelectSingle(donor, false);
+            Assert.That(command.DropInventory(donor, 0, 3), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var crate = encounter.SupplyCrates.Single(row => row.Source == SupplySource.Dropped);
+            Assert.That(receiver.Navigation.Agent.Warp(crate.Position), Is.True);
+            Assert.That(holder.Navigation.Agent.Warp(donor.transform.position + Vector3.right * 2), Is.True);
+            selection.SelectSingle(receiver, false);
+            Assert.That(crate.PickupCapacity(receiver.Inventory), Is.EqualTo(1));
+            int revision = crate.Revision;
+            command.PickupSupply(crate, append: false);
+            Assert.That(receiver.Inventory.ItemsAt(0), Does.Contain(batch[0]));
+            Assert.That(crate.ItemCount, Is.EqualTo(2));
+            Assert.That(crate.Revision, Is.EqualTo(revision + 1));
+            Assert.That(encounter.CheckTargetedSupply(receiver, crate, revision), Is.EqualTo(SupplyActionResult.EmptyCrate));
+            Assert.That(batch[1].Owner, Is.Null);
+            Assert.That(batch[2].Owner, Is.Null);
+            Assert.That(command.TransferInventory(receiver, holder, 0, 3), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(batch[0].Owner, Is.SameAs(holder.Inventory));
+
+            selection.SelectSingle(donor, false);
+            var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            var part = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId));
+            var box = new ItemInstance(ItemDefinition.MagazineBox);
+            Assert.That(donor.Inventory.TryStore(lockerItem), Is.True);
+            Assert.That(donor.Inventory.TryStore(part), Is.True);
+            Assert.That(donor.Inventory.TryStore(box), Is.True);
+            while (box.BoxCount < UnitInventory.BoxCapacity)
+                box.PutMagazine(new ItemInstance(ItemDefinition.Magazine));
+            var boxIds = box.BoxContents.Select(item => item.InstanceId).ToArray();
+            Assert.That(command.PlaceInventoryFlare(donor, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+            var locker = encounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+            Assert.That(encounter.TransferInstallationStorage(donor.GetComponent<Combatant>(), locker, deposit: true, slot: 1), Is.True);
+            Assert.That(locker.Storage.At(0), Is.SameAs(part));
+            Guid crateId = crate.EntityId;
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            var pile = saved.entities.supplies.Single(row => row.id == crateId.ToString("N"));
+            Assert.That(pile.items.Select(item => item.id),
+                Is.EqualTo(batch.Skip(1).Select(item => item.InstanceId.ToString("N"))));
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            yield return null;
+            encounter = command.ActiveEncounter;
+            units = command.SquadMembers;
+            donor = units[2];
+            receiver = units[1];
+            holder = units[3];
+            crate = encounter.SupplyCrates.Single(row => row.EntityId == crateId);
+            locker = encounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+            Assert.That(crate.ItemCount, Is.EqualTo(2));
+            Assert.That(crate.Revision, Is.EqualTo(pile.revision));
+            Assert.That(holder.Inventory.ItemsAt(0).Last().InstanceId, Is.EqualTo(batch[0].InstanceId));
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
+            Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(part.InstanceId));
+            Assert.That(donor.Inventory.At(2).InstanceId, Is.EqualTo(box.InstanceId));
+            Assert.That(donor.Inventory.At(2).BoxContents.Select(item => item.InstanceId), Is.EqualTo(boxIds));
+
+            command.GetComponent<UnitSelection>().SelectSingle(receiver, false);
+            command.PickupSupply(crate, append: false);
+            Assert.That(receiver.Inventory.ItemsAt(0).Select(item => item.InstanceId),
+                Is.EqualTo(batch.Skip(1).Select(item => item.InstanceId)));
+            Assert.That(crate.IsEmpty, Is.True);
+            Assert.That(encounter.SupplyCrates.Any(row => row.EntityId == crateId), Is.False);
+            Assert.That(encounter.CaptureCheckpoint(out var final, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(final.entities.supplies.Any(row => row.id == crateId.ToString("N")), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedRosterRebuildsLeaderSupportAndResumesOneRecoveryReservation()
         {
             const string scene = "Map01";
