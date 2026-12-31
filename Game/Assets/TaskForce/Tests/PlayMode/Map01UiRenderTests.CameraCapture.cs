@@ -47,7 +47,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
                 Assert.That(GameObject.Find("Camera and Training Tools"), Is.Null);
                 var counts = GameObject.Find("Current monster counts").GetComponent<Text>();
-                Assert.That(counts.text, Does.Match(@"^\d+ / \d+ / \d+ / \d+$"));
+                var living = command.ActiveEncounter.Actors.Where(actor => actor != null && actor.Alive && actor.Monster != null)
+                    .ToLookup(actor => actor.Monster.Grade);
+                Assert.That(counts.text, Is.EqualTo(string.Join(" / ", Enumerable.Range(1, 4).Select(grade => living[grade].Count()))));
                 var panels = new[] { "Map01 Minimap", "Squad HUD", "Combat Inventory Dock", "Skills Panel",
                     "World Clock Panel", "World Weather Panel" };
                 foreach (var size in new[] { new Vector2Int(1280, 720), new(1920, 1080), new(2560, 1440) })
@@ -65,6 +67,10 @@ namespace TaskForce.Rts.Tests
                                     Assert.That(rect.Overlaps(boxes[previous]), Is.False, $"{panels[i]} / {panels[previous]}");
                             }
                             for (int i = 1; i < 4; i++) Assert.That(boxes[i].xMin, Is.GreaterThan(boxes[i - 1].xMax));
+                            var countBox = ScreenBounds(counts.rectTransform, view);
+                            var objective = ScreenBounds(GameObject.Find("Control Panel").GetComponent<RectTransform>(), view);
+                            Assert.That(countBox.yMax, Is.LessThan(objective.yMin));
+                            Assert.That(countBox.yMin, Is.GreaterThan(boxes[0].yMax));
                             Assert.That(Object.FindFirstObjectByType<PrototypeHud>().PointerOverMinimap(boxes[0].center), Is.True);
                         });
                 }

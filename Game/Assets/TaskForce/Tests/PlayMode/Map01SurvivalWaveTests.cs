@@ -55,7 +55,7 @@ namespace TaskForce.Rts.Tests
             {
                 yield return new WaitForSecondsRealtime(.3f);
                 var counts = Enumerable.Range(1, 4).Select(grade => encounter.Actors.Count(actor =>
-                    actor != null && actor.Alive && actor.MonsterGrade == grade));
+                    actor != null && actor.Alive && actor.Monster?.Grade == grade));
                 Assert.That(GameObject.Find("Current monster counts").GetComponent<Text>().text,
                     Is.EqualTo(string.Join(" / ", counts)));
             }

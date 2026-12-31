@@ -43,7 +43,7 @@ namespace TaskForce.Rts
                 new Vector2(-CommandWidth - DockGap * 2, 12), new Vector2(318, 166));
             inventoryPanel.anchorMin = inventoryPanel.anchorMax = inventoryPanel.pivot = new Vector2(1, 0);
             inventoryPanel.anchoredPosition = new Vector2(-CommandWidth - DockGap * 2, 184);
-            inventoryPanel.sizeDelta = new Vector2(354, 398);
+            inventoryPanel.sizeDelta = new Vector2(354, 424);
             input.CloseDetailedInventoryByDefault();
             var inventoryDetails = CreateHudButton(matchInventoryDock, "Combat Inventory Details", 4, out dockInventoryLabel, 207, 102);
             inventoryDetails.onClick.AddListener(input.ToggleInventory);
@@ -74,9 +74,9 @@ namespace TaskForce.Rts
             skillMode.resizeTextMaxSize = 12;
             PositionTop(skillStatus.rectTransform, 10, 104, 314, 50);
             ReparentTop(magazineStatus, matchInventoryDock, 12, 7, 187, 22);
-            dockMagazineDetail = CreateLabel("Magazine details", inventoryPanel, 12, 370, 330);
+            dockMagazineDetail = CreateLabel("Magazine details", inventoryPanel, 12, 396, 330);
             dockMagazineDetail.fontSize = 12;
-            PositionTop(dockMagazineDetail.rectTransform, 12, 370, 330, 24);
+            PositionTop(dockMagazineDetail.rectTransform, 12, 396, 330, 24);
             CreateDockCommandTabs();
             ReparentTop(combatStats, detailsPanel, 8, 49, 480, 18);
             ReparentTop(traitStatus, detailsPanel, 8, 67, 480, 18);

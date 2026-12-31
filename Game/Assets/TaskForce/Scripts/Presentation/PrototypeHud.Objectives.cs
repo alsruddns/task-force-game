@@ -127,7 +127,11 @@ namespace TaskForce.Rts
                 }
                 objectiveButtons[index].interactable = !site.Completed;
             }
-            sideObjectivePanel.gameObject.SetActive(any);
+            if (sideObjectivePanel.gameObject.activeSelf != any)
+            {
+                sideObjectivePanel.gameObject.SetActive(any);
+                if (currentCreatureCounts != null) RefreshRadioLayout();
+            }
         }
     }
 }

@@ -21,6 +21,8 @@ namespace TaskForce.Rts
             if (command.HasMapSettlement)
             {
                 currentCreatureCounts = CreateLabel("Current monster counts", objectivePanel, 12, 0, 310);
+                var row = currentCreatureCounts.rectTransform;
+                row.anchorMin = row.anchorMax = Vector2.zero;
                 currentCreatureCounts.raycastTarget = false;
                 currentCreatureCounts.gameObject.SetActive(false);
                 return;
@@ -64,8 +66,8 @@ namespace TaskForce.Rts
             int first = 0, second = 0, third = 0, fourth = 0;
             foreach (var actor in encounter.Actors)
             {
-                if (actor == null || !actor.Alive) continue;
-                switch (actor.MonsterGrade)
+                if (actor == null || !actor.Alive || actor.Monster == null) continue;
+                switch (actor.Monster.Grade)
                 {
                     case 1: first++; break;
                     case 2: second++; break;
