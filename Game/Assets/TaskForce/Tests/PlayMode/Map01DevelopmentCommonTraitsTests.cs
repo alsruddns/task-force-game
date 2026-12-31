@@ -13,6 +13,61 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator InitialSuppliesStartOnGroundAndResumeWithoutAnotherDrop()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var recipient = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(recipient, 0, CommonTrait.InitialSupplies), Is.True);
+                Assert.That(panel.Roster.Add("bio-enhanced-operative"), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(expedition: true), Is.True);
+                command.SelectDevelopmentMember(recipient.Member);
+                var unit = command.DevelopmentTrainingUnits.Single(candidate => candidate.DeploymentMember == recipient.Member);
+                var drops = command.DevelopmentSupplies.Where(crate => crate.Source == SupplySource.InitialSuppliesQa).ToArray();
+                Assert.That(drops.Select(crate => crate.MarkerItem.Definition.Id),
+                    Is.EquivalentTo(new[] { "ammo.box", "treatment", "infection-cure", "flare", "energy", "barricade" }));
+                Assert.That(drops.All(crate => crate.Position == unit.transform.position && crate.ItemCount == 1 &&
+                    crate.MarkerItem.Owner == null && recipient.Inventory.Count(crate.MarkerItem.Definition.Id) == 0), Is.True);
+
+                var box = drops.Single(crate => crate.MarkerItem.Definition.Kind == ItemKind.MagazineBox).MarkerItem;
+                var boxId = box.InstanceId;
+                var contents = box.BoxContents.Select(item => item.InstanceId).ToArray();
+                Assert.That(contents.Length, Is.EqualTo(15));
+                Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(box.Owner, Is.SameAs(recipient.Inventory));
+                var groundIds = command.DevelopmentSupplies.Select(crate => crate.EntityId).ToArray();
+                Assert.That(groundIds.Length, Is.EqualTo(5));
+
+                var snapshot = command.CaptureDevelopmentCheckpoint();
+                var payload = DevelopmentTrainingStore.Encode(snapshot);
+                Assert.That(payload, Is.Not.Null);
+                var restored = command.RestoreDevelopmentCheckpoint(DevelopmentTrainingStore.Decode(payload));
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(command.DevelopmentSupplies.Select(crate => crate.EntityId), Is.EquivalentTo(groundIds));
+                var inventory = restored.Selected.Inventory;
+                var savedBox = Enumerable.Range(0, inventory.Capacity).Select(inventory.At)
+                    .Single(item => item?.InstanceId == boxId);
+                Assert.That(savedBox.Owner, Is.SameAs(inventory));
+                Assert.That(savedBox.BoxContents.Select(item => item.InstanceId), Is.EqualTo(contents));
+                Assert.That(command.CaptureDevelopmentCheckpoint().Supplies.Length, Is.EqualTo(5));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = 1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SharedTraitRulesKeepValidPairsAndRejectInvalidCheckpointLoadouts()
         {
             var profile = new TraitProfile(400);

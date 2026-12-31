@@ -180,6 +180,8 @@ namespace TaskForce.Rts
                 !RestoreCrates(saved.FixedSupplies, roster.FixedSupplies, SupplySource.Fixed) ||
                 (saved.LockerPoint.HasValue && !validPoint(saved.LockerPoint.Value))) return null;
             roster.FixedSuppliesPopulated = true;
+            // A loaded expedition has already departed, including earlier checkpoints without this reward.
+            roster.initialSuppliesIssued = true;
             roster.LockerPoint = saved.LockerPoint;
             roster.Locker = UnitInventory.RestoreStorage(saved.Locker, id =>
             {
@@ -195,13 +197,15 @@ namespace TaskForce.Rts
                     ? new Dictionary<string, int>(StringComparer.Ordinal) : null;
                 foreach (var crate in snapshots)
                 {
-                    if (crate?.Valid != true || crate.source != source ||
+                    if (crate?.Valid != true ||
+                        (crate.source != source && !(source == SupplySource.RadioSupport && crate.source == SupplySource.InitialSuppliesQa)) ||
                         (source == SupplySource.Fixed && crate.storage != SupplyStorage.Loose) ||
                         !validPoint(crate.position) || !UniqueId(crate.id, ids)) return false;
                     var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
                     if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
                         (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
-                    if (source == SupplySource.RadioSupport)
+                    if (crate.source == SupplySource.InitialSuppliesQa && !ValidInitialSupply(crate, items)) return false;
+                    if (crate.source == SupplySource.RadioSupport)
                     {
                         var definition = items[0].Definition;
                         bool gearDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);

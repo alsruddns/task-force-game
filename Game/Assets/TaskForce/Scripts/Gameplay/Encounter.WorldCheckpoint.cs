@@ -108,7 +108,8 @@ namespace TaskForce.Rts
             var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var supply in saved.supplies)
             {
-                if (!CheckpointPoint(supply.position, supply.floor)) return false;
+                if (supply.source == SupplySource.InitialSuppliesQa || !CheckpointPoint(supply.position, supply.floor))
+                    return false;
                 if (supply.source == SupplySource.ScheduledFarmQa)
                 {
                     if (result.ScheduledLoot == null || !ValidScheduledGroundBundle(supply)) return false;

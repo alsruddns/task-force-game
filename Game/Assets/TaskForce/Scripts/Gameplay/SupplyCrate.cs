@@ -52,6 +52,13 @@ namespace TaskForce.Rts
             return new SupplyCrate(point, bundle, pickupDistance, source);
         }
 
+        internal void FillInitialSupplyBoxes(int count)
+        {
+            foreach (var box in items)
+                while (box.BoxCount < count)
+                    box.PutMagazine(new ItemInstance(ItemDefinition.Magazine));
+        }
+
         internal bool ContainsInfectionCure => treatment?.Definition.Kind == ItemKind.InfectionCure;
         internal ItemDefinition Equipment => equipment?.Definition ?? (items?.Length > 0 ? items[0].Definition : null);
 
