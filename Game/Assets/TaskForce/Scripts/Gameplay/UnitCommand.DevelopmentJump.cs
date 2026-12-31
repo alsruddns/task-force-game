@@ -49,8 +49,7 @@ namespace TaskForce.Rts
                  (fall.BaseHpPenalty > 0 && !member.CanExerciseRecovery))) return false;
             if (!navigation.Agent.Warp(landing)) return false;
 
-            CancelSelectedDevelopmentItems();
-            CancelDevelopmentBoarding(stop: false);
+            OnDevelopmentMovementAccepted(unit);
             navigation.Stop();
             unit.SetSightFloor(floor);
             navigation.StartGeneralJumpCooldown(member.Clock);

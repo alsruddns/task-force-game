@@ -29,6 +29,51 @@ namespace TaskForce.Rts.Tests
         public IEnumerator TaggedSecondFloorAllowsSameFloorJumpWithoutAnAuthoredLink() => VerifyJump(2, sameFloor: true, resume: false);
 
         [UnityTest]
+        public IEnumerator DevelopmentJumpReplacesOnlyTheLandingMembersQueuedMovement()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            var jumper = panel.Roster.Selected;
+            Assert.That(panel.Roster.Add("bio-enhanced-operative"), Is.EqualTo(FormationIssue.None));
+            var companion = panel.Roster.Selected;
+            Assert.That(panel.TryStartTraining(), Is.True);
+            var unit = command.DevelopmentTrainingUnits[0];
+            command.SelectDevelopmentSquad();
+            Assert.That(command.DevelopmentSkillMember, Is.SameAs(jumper));
+
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+            Vector3 direction = (layout.timingEnd - layout.timingStart).normalized;
+            Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart, out var start), Is.True);
+            Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart + direction * 5,
+                out var landing), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+            jumper.QueuedMoves.Enqueue(start);
+            companion.QueuedMoves.Enqueue(landing);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            Assert.That(companion.Inventory.TryStore(item), Is.True);
+            companion.ApplyWeatherExposure(0, companion.Energy);
+            Assert.That(companion.BeginDevelopmentItem(0), Is.EqualTo(SupplyActionResult.Treating));
+
+            Assert.That(command.BeginDevelopmentJump(), Is.True);
+            Assert.That(command.ConfirmDevelopmentJump(landing + direction * 10), Is.False);
+            Assert.That(jumper.QueuedMoves.Count, Is.EqualTo(1));
+            Assert.That(companion.Inventory.IsUsing, Is.True);
+
+            Assert.That(command.BeginDevelopmentJump(), Is.True);
+            Assert.That(command.ConfirmDevelopmentJump(landing), Is.True);
+            Assert.That(jumper.QueuedMoves, Is.Empty);
+            Assert.That(companion.QueuedMoves, Is.EqualTo(new[] { landing }));
+            Assert.That(companion.Inventory.IsUsing, Is.True);
+            Assert.That(companion.Inventory.At(0), Is.SameAs(item));
+        }
+
+        [UnityTest]
         public IEnumerator DevelopmentJumpUsesAuthoredFloorsAndRestoresTrainingFallStatus()
         {
             float scale = Time.timeScale;
