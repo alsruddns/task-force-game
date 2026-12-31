@@ -82,7 +82,7 @@ namespace TaskForce.Rts
             InjuryTreatment.MedicAid => injury >= Injury.Bleeding,
             InjuryTreatment.FirstAidItem => injury is >= Injury.Bleeding and < Injury.Critical,
             InjuryTreatment.SelfAid or InjuryTreatment.GroupAid => injury is Injury.Bleeding or Injury.Minor,
-            InjuryTreatment.FieldMedicSelfAid => injury is Injury.Bleeding or Injury.Minor or Injury.LegFracture,
+            InjuryTreatment.FieldMedicSelfAid => injury is Injury.Bleeding or Injury.Minor or Injury.ArmFracture or Injury.LegFracture,
             _ => false
         };
     }

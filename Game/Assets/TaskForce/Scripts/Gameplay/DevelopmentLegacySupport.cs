@@ -66,15 +66,15 @@ namespace TaskForce.Rts
             return SkillResult.Applied;
         }
 
-        private bool FieldMedicSelfAid => HasLegacySelfAid && HasDevelopmentTrait(CommonTrait.FieldMedic);
-        private InjuryTreatment SelfAidTreatment => FieldMedicSelfAid ? InjuryTreatment.FieldMedicSelfAid : InjuryTreatment.SelfAid;
+        private InjuryTreatment SelfAidTreatment => ApprovedCommonTraits.SelfAid(HasDevelopmentTrait(CommonTrait.FieldMedic)).Treatment;
+        internal int? SelfAidHealingOverride => ApprovedCommonTraits.SelfAid(HasDevelopmentTrait(CommonTrait.FieldMedic)).Healing;
         private bool NeedsLegacySelfAid => Health < MaximumHealth || developmentInjuries.CanTreat(SelfAidTreatment);
 
         private bool UseLegacySelfAid()
         {
             if (!HasLegacySelfAid || !SkillCatalog.SelfAid.TryRank(Progression, out var rank) || !NeedsLegacySelfAid) return false;
-            double healing = FieldMedicSelfAid ? ApprovedCommonTraits.Value(CommonTrait.FieldMedic, 1) :
-                Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)));
+            double healing = SelfAidHealingOverride ??
+                (int)Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)));
             RestoreDevelopmentHealth(healing);
             developmentInjuries.Treat(SelfAidTreatment);
             SpendDevelopmentSupport(rank.Energy);

@@ -13,6 +13,62 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator FieldMedicUpgradesExistingTrainingSelfAidAndKeepsOtherStatuses()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add("pyro-specialist"), Is.EqualTo(FormationIssue.None));
+                var qualified = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(qualified, 0, CommonTrait.FieldMedic), Is.True);
+                Assert.That(panel.Roster.Add("bio-enhanced-operative"), Is.EqualTo(FormationIssue.None));
+                var withoutSkill = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(withoutSkill, 0, CommonTrait.FieldMedic), Is.True);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                foreach (var member in new[] { qualified, withoutSkill })
+                {
+                    member.Progression.AwardExperience(3000);
+                    Assert.That(member.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                Assert.That(withoutSkill.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.Unsupported));
+                command.SelectDevelopmentMember(qualified.Member);
+                qualified.ApplyDevelopmentFall(80, 100, () => 0);
+                Assert.That(qualified.DevelopmentFallInjuryRemaining, Is.GreaterThan(0));
+                Assert.That(qualified.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+                Assert.That(qualified.TryApplyDevelopmentInjury(Injury.AdvancedInfection), Is.True);
+                double hp = qualified.Health;
+                double mp = qualified.Energy;
+
+                Assert.That(command.ReadDevelopmentSkillInput(false, false, GrowthSkill.Training), Is.True);
+                Assert.That(qualified.Health, Is.EqualTo(hp + 50));
+                Assert.That(qualified.Energy, Is.EqualTo(mp - 20));
+                Assert.That(qualified.ReadSkill(GrowthSkill.Training).Cooldown, Is.EqualTo(30));
+                Assert.That(qualified.DevelopmentFallInjuryRemaining, Is.Zero);
+                Assert.That(qualified.DevelopmentInjuryRemaining(Injury.Bleeding), Is.Zero);
+                Assert.That(qualified.DevelopmentInjuryRemaining(Injury.AdvancedInfection), Is.GreaterThan(0));
+
+                var treatment = ApprovedCommonTraits.SelfAid(true).Treatment;
+                Assert.That(InjuryRules.Treats(treatment, Injury.ArmFracture), Is.True);
+                Assert.That(InjuryRules.Treats(treatment, Injury.Minor), Is.True);
+                Assert.That(InjuryRules.Treats(treatment, Injury.AdvancedBleeding), Is.False);
+                Assert.That(InjuryRules.Treats(treatment, Injury.Critical), Is.False);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = 1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator InitialSuppliesStartOnGroundAndResumeWithoutAnotherDrop()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

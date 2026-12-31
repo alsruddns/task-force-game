@@ -280,12 +280,24 @@ namespace TaskForce.Rts
         internal bool NeedsSkillTreatment(InjuryTreatment treatment) => EligibleForSupport &&
             (CanTreat(treatment) || (treatment != InjuryTreatment.InfectionCure && CurrentHealth < Maximum));
 
+        internal InjuryTreatment SelfAidTreatment =>
+            ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true).Treatment;
+
+        internal bool ApplySelfAid(int healing)
+        {
+            var aid = ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true);
+            return ApplySkillTreatment(this, aid.Treatment, aid.Healing ?? healing, applyTrainingMultiplier: !aid.Healing.HasValue);
+        }
+
         // The effect supports valid allies; the skill command owns the approved targeting/range restriction.
-        internal bool ApplySkillTreatment(Combatant recipient, InjuryTreatment treatment, int healing)
+        internal bool ApplySkillTreatment(Combatant recipient, InjuryTreatment treatment, int healing,
+            bool applyTrainingMultiplier = true)
         {
             if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.NeedsSkillTreatment(treatment))
                 return false;
-            int amount = (int)Math.Round(healing * ClassSkills.HealingMultiplier(ClassRole, ClassRank(GrowthSkill.Training)));
+            int amount = applyTrainingMultiplier
+                ? (int)Math.Round(healing * ClassSkills.HealingMultiplier(ClassRole, ClassRank(GrowthSkill.Training)))
+                : healing;
             bool changed = recipient.TryHeal(amount, this);
             return recipient.TreatInjuries(treatment, this) || changed;
         }

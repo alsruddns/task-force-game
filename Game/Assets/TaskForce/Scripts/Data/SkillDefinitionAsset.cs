@@ -45,8 +45,8 @@ namespace TaskForce.Rts
             {
                 Effect.SelfAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Self, data,
-                    (actor, _, rank) => actor.ApplySkillTreatment(actor, InjuryTreatment.SelfAid, rank.Healing),
-                    (actor, _, _) => actor.NeedsSkillTreatment(InjuryTreatment.SelfAid), labelKey: labelKey, icon: icon),
+                    (actor, _, rank) => actor.ApplySelfAid(rank.Healing),
+                    (actor, _, _) => actor.NeedsSkillTreatment(actor.SelfAidTreatment), labelKey: labelKey, icon: icon),
                 Effect.Marksmanship => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Self, data, null, passive: true, labelKey: labelKey, icon: icon, marksmanship: true),
                 Effect.GroupFirstAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,

@@ -218,11 +218,11 @@ namespace TaskForce.Rts
             clock < binocularUntil && ClassSkills.TrainingBinoculars.TryRank(Progression, out var data)
                 ? (binocularPoint, data.AreaRadius) : null;
 
-        internal bool TrySelfAid(double now, bool clearsStatus = false)
+        internal bool TrySelfAid(double now, bool clearsStatus = false, int? healing = null)
         {
             if (!AdvanceTo(now) || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryGetRank(1, out var data) || !Spend(selfAid, data.Energy, data.Cooldown, ordinarySupport: true)) return false;
-            Health = Math.Min(MaximumHealth, Health + data.Healing);
+            Health = Math.Min(MaximumHealth, Health + (healing ?? data.Healing));
             return true;
         }
 

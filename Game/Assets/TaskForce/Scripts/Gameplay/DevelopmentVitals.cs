@@ -184,11 +184,11 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool TryUseSelfAid(double now, bool clearsStatus = false)
+        internal bool TryUseSelfAid(double now, bool clearsStatus = false, int? healing = null)
         {
             if (!AdvanceTo(now) || !pyro || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryGetRank(1, out var aid) || !Spend(selfAid, aid.Energy, aid.Cooldown)) return false;
-            Health = Math.Min(MaximumHealth, Health + aid.Healing);
+            Health = Math.Min(MaximumHealth, Health + (healing ?? aid.Healing));
             return true;
         }
 

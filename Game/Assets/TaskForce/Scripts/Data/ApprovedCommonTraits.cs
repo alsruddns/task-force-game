@@ -32,6 +32,10 @@ namespace TaskForce.Rts
         internal static Entry Find(CommonTrait trait) => Catalog.Value.TryGetValue(trait, out var entry) ? entry : null;
         internal static float Value(CommonTrait trait, int index) => Catalog.Value[trait].Value(index);
 
+        internal static (InjuryTreatment Treatment, int? Healing) SelfAid(bool fieldMedic) => fieldMedic
+            ? (InjuryTreatment.FieldMedicSelfAid, (int)Value(CommonTrait.FieldMedic, 1))
+            : (InjuryTreatment.SelfAid, null);
+
         private static Dictionary<CommonTrait, Entry> Load()
         {
             var source = Resources.Load<TextAsset>("CommonTraitBalance");

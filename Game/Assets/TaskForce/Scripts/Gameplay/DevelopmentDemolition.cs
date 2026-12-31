@@ -121,7 +121,7 @@ namespace TaskForce.Rts
 
         internal Func<int, SupportEnergyQuote> QuoteSupportEnergy { get; set; }
 
-        internal bool TrySelfAid(double now, bool clearsStatus = false)
+        internal bool TrySelfAid(double now, bool clearsStatus = false, int? healing = null)
         {
             if (!AdvanceTo(now) || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var data)) return false;
@@ -132,7 +132,7 @@ namespace TaskForce.Rts
             Energy -= quote.Cost;
             selfAid.Spend(clock, cooldown);
             quote.Commit();
-            Health = Math.Min(MaximumHealth, Health + data.Healing);
+            Health = Math.Min(MaximumHealth, Health + (healing ?? data.Healing));
             return true;
         }
 

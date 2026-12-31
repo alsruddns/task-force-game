@@ -206,10 +206,12 @@ namespace TaskForce.Rts
         private bool UseDevelopmentSelfAid()
         {
             if (HasLegacySelfAid) return UseLegacySelfAid();
-            bool clearsStatus = developmentInjuries.CanTreat(InjuryTreatment.SelfAid);
-            bool used = vitals?.TryUseSelfAid(clock, clearsStatus) ?? support?.TrySelfAid(clock, clearsStatus) ??
-                demolition?.TrySelfAid(clock, clearsStatus) ?? logistics?.TrySelfAid(clock, clearsStatus) ?? false;
-            if (used && clearsStatus) developmentInjuries.Treat(InjuryTreatment.SelfAid);
+            var treatment = SelfAidTreatment;
+            int? healing = SelfAidHealingOverride;
+            bool clearsStatus = developmentInjuries.CanTreat(treatment);
+            bool used = vitals?.TryUseSelfAid(clock, clearsStatus, healing) ?? support?.TrySelfAid(clock, clearsStatus, healing) ??
+                demolition?.TrySelfAid(clock, clearsStatus, healing) ?? logistics?.TrySelfAid(clock, clearsStatus, healing) ?? false;
+            if (used && clearsStatus) developmentInjuries.Treat(treatment);
             return used;
         }
 

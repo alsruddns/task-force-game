@@ -172,13 +172,13 @@ namespace TaskForce.Rts
                     if (member.MobilityEnhancementRemaining > 0)
                         detail += "\n" + Local("기동 촉진제와의 중첩은 보류입니다.", "Overlap with the mobility item is pending.");
                 }
-                if (status.Action == DevelopmentAction.SelfAid && member.HasLegacySelfAid)
+                if (status.Action == DevelopmentAction.SelfAid && (member.HasLegacySelfAid || member.SelfAidHealingOverride.HasValue))
                 {
                     string title = UiText.Get(SkillCatalog.SelfAid.LabelKey);
                     text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                     if (SkillCatalog.SelfAid.TryRank(member.Progression, out var aidRank))
-                        detail = UiText.Get("SelfAidTooltip", title, System.Math.Round(aidRank.Healing *
-                            ClassSkills.HealingMultiplier(member.Member.RoleId, member.Progression.SkillRank(slot))),
+                        detail = UiText.Get("SelfAidTooltip", title, member.SelfAidHealingOverride ??
+                            (int)System.Math.Round(aidRank.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId, member.Progression.SkillRank(slot))),
                             aidRank.Energy, aidRank.Cooldown);
                 }
                 if (status.Action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap)

@@ -93,7 +93,7 @@ namespace TaskForce.Rts
 
         internal Func<double> SupportCooldownFactor { get; set; }
 
-        internal bool TrySelfAid(double now, bool clearsStatus = false)
+        internal bool TrySelfAid(double now, bool clearsStatus = false, int? healing = null)
         {
             if (!CheckpointNumber.Time(now) || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var aid)) return false;
@@ -105,7 +105,7 @@ namespace TaskForce.Rts
             Energy -= quote.Cost;
             selfAid.Spend(now, cooldown);
             quote.Commit();
-            Health = Math.Min(MaximumHealth, Health + aid.Healing);
+            Health = Math.Min(MaximumHealth, Health + (healing ?? aid.Healing));
             return true;
         }
         internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
