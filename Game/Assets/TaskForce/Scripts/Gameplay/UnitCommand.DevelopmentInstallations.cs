@@ -70,15 +70,12 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private static bool UsesTrainingLandSupport(InstallationKind? kind) =>
-            kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
-
         private bool CanPlaceDevelopmentInstallation(SquadUnit unit, Vector3 point, double now, InstallationKind? kind = null, float yaw = 0)
         {
             var floors = DevelopmentSupplyFloors;
             var origin = unit.transform.position;
-            if (!UsesTrainingLandSupport(kind)) return Encounter.CanPlaceInstallationAt(floors, origin, point, now, kind, yaw);
-            return floors != null && (point - origin).sqrMagnitude <= Encounter.PlacementReach * Encounter.PlacementReach &&
+            if (!Encounter.IsLandSupportKit(kind)) return Encounter.CanPlaceInstallationAt(floors, origin, point, now, kind, yaw);
+            return floors != null && Encounter.WithinInstallationPlacementReach(origin, point) &&
                 floors.TryResolveAreaFloor(origin, out int originFloor) && floors.TryResolveAreaFloor(point, out int floor) &&
                 originFloor == floor && floors.CheckTrainingLandSupportPlacement(point, now) == MapPlacementResult.Placed;
         }
@@ -181,6 +178,9 @@ namespace TaskForce.Rts
                         trainingRoster.InstallationOrders.Remove(owner);
                     continue;
                 }
+                if (eligible && order.Action == Encounter.InstallationAction.Place &&
+                    Encounter.IsLandSupportKit(order.Item?.Definition.Installation))
+                    eligible = Encounter.CanContinueSupportKitPlacement(unit.Inventory, unit.transform.position, order);
                 if (eligible && now < order.EndsAt) continue;
                 trainingRoster.InstallationOrders.Remove(owner);
                 if (!eligible) continue;
@@ -207,7 +207,7 @@ namespace TaskForce.Rts
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
                 floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint,
                     barricade: barricade, yaw: yaw, restoring: barricade && restored != null,
-                    trainingLandSupport: UsesTrainingLandSupport(kind)) != MapPlacementResult.Placed)
+                    trainingLandSupport: Encounter.IsLandSupportKit(kind)) != MapPlacementResult.Placed)
                 return false;
             var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             root.transform.SetParent(transform, false);

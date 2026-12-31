@@ -68,12 +68,22 @@ namespace TaskForce.Rts
             return 0;
         }
 
+        internal static bool IsLandSupportKit(InstallationKind? kind) =>
+            kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
+
+        internal static bool WithinInstallationPlacementReach(Vector3 origin, Vector3 point) =>
+            (point - origin).sqrMagnitude <= PlacementReach * PlacementReach;
+
+        internal static bool CanContinueSupportKitPlacement(UnitInventory inventory, Vector3 origin, InstallationOrder order) =>
+            inventory != null && !inventory.IsUsing && inventory.At(order.Slot) == order.Item &&
+            WithinInstallationPlacementReach(origin, order.Point);
+
         internal bool CanPlaceInstallation(Combatant actor, Vector3 point, InstallationKind? kind = null, float yaw = 0) =>
             actor.CanUseSkill && CanPlaceInstallationAt(supportFloors, actor.transform.position, point, Time.timeAsDouble, kind, yaw);
 
         internal static bool CanPlaceInstallationAt(MapFloorRules floors, Vector3 origin, Vector3 point, double now,
             InstallationKind? kind = null, float yaw = 0) =>
-            floors != null && (point - origin).sqrMagnitude <= PlacementReach * PlacementReach &&
+            floors != null && WithinInstallationPlacementReach(origin, point) &&
             floors.FloorAt(origin) == floors.FloorAt(point) &&
             (kind == InstallationKind.Barricade ? floors.CheckBarricadePlacement(point, yaw, now) :
                 floors.CheckPlacement(point, now)) == MapPlacementResult.Placed;
@@ -438,6 +448,8 @@ namespace TaskForce.Rts
                 if (!installationOrders.TryGetValue(actor, out var order)) continue;
                 bool canContinue = order.Action switch
                 {
+                    InstallationAction.Place when IsLandSupportKit(order.Item?.Definition.Installation) =>
+                        CanContinueSupportKitPlacement(actor.InstallationOwner?.Inventory, actor.transform.position, order),
                     InstallationAction.Recover => CanInteractWithInstallation(actor, order.Target),
                     InstallationAction.Repair => order.AutomaticRepair
                         ? CanContinueAutomaticRepair(actor, order.Target)

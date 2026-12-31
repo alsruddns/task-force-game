@@ -65,6 +65,24 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void LeavingPlacementReachInterruptsPendingRestSiteWithoutConsumingKit()
+        {
+            var item = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+            Assert.That(engineer.Inventory.TryStore(item), Is.True);
+            Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad), Is.EqualTo(SupplyActionResult.Installing));
+
+            double startedAt = Time.timeAsDouble;
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3), Is.True);
+            encounter.AdvanceInstallations(startedAt + .5, .01f);
+            Assert.That(encounter.SupportInstallationProgress(actor, startedAt + .5), Is.Null);
+
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * .8f), Is.True);
+            encounter.AdvanceInstallations(startedAt + 3, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(engineer.Inventory.At(0), Is.SameAs(item));
+        }
+
+        [Test]
         public void BarricadeAcceptsTheLayeredMapRampAndIndoorFloor()
         {
             var floors = encounter.PlacementFloors;
