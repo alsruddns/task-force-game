@@ -61,6 +61,9 @@ namespace TaskForce.Rts
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,
+            (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.Q) => LogisticsLoadTraining,
+            (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
+            (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
             _ => null
         };
 
@@ -410,6 +413,33 @@ namespace TaskForce.Rts
                 new(90, 120, areaRadius: 50, areaHealthLoss: 4000, areaEventCount: 4)
             }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true,
             damageClassification: new(GameDamageType.Explosive, GameDamageSource.Skill));
+
+        internal const string LogisticsBasicSupplyId = "logistics-basic-supply", LogisticsSpecialSupplyId = "logistics-special-supply";
+        internal const double LogisticsSupplyDelay = 5, LogisticsTrainedCooldownFactor = .85;
+        internal const float LogisticsSupplyRange = 300;
+
+        internal static readonly SkillDefinition LogisticsBasicSupply = LogisticsSupply(LogisticsBasicSupplyId,
+            GrowthSkill.W, "SkillLogisticsBasicSupply", 60);
+        internal static readonly SkillDefinition LogisticsSpecialSupply = LogisticsSupply(LogisticsSpecialSupplyId,
+            GrowthSkill.E, "SkillLogisticsSpecialSupply", 70);
+        internal static readonly SkillDefinition LogisticsLoadTraining = new("logistics-load-training", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self,
+            new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
+            null, passive: true, labelKey: "SkillLogisticsLoadTraining");
+
+        private static SkillDefinition LogisticsSupply(string id, GrowthSkill slot, string label, int energy)
+        {
+            var ranks = new SkillRankData[GrowthInvestment.Limit];
+            for (int i = 0; i < ranks.Length; i++)
+                ranks[i] = new SkillRankData(energy, 180 - i * 20, range: LogisticsSupplyRange,
+                    preparation: LogisticsSupplyDelay, delay: LogisticsSupplyDelay);
+            return new SkillDefinition(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.MapPoint, ranks, null,
+                (actor, target, _) => actor.CanCommitLogisticsSupply(target), labelKey: label,
+                tryCommit: (actor, target, _) => actor.DeliverLogisticsSupplies(slot, target));
+        }
+
+        internal static bool IsLogisticsSupply(string id) => id is LogisticsBasicSupplyId or LogisticsSpecialSupplyId;
+        internal static bool IsSupplyDelivery(string id) => id == RadioSupplyId || IsLogisticsSupply(id);
 
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,

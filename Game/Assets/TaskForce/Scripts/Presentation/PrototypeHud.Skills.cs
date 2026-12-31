@@ -305,9 +305,9 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
                         rank.Energy, cooldown);
-                else if (definition.Id is "rifle-stimulant" or ClassSkills.MedicStimulantId or ClassSkills.RadioSupplyId)
+                else if (definition.Id is "rifle-stimulant" or ClassSkills.MedicStimulantId || ClassSkills.IsSupplyDelivery(definition.Id))
                 {
-                    expandedDetails = definition.Id == ClassSkills.RadioSupplyId;
+                    expandedDetails = ClassSkills.IsSupplyDelivery(definition.Id);
                     details = FormatRoutineSupportTooltip(actor, definition, rank, now);
                 }
                 else if (definition == ClassSkills.Firepower)
@@ -337,9 +337,12 @@ namespace TaskForce.Rts
             var orders = actor.InstallationOwner.SkillOrders;
             int energy = actor.SkillEnergyCost(rank.Energy, now);
             double cooldown = orders.CooldownFor(definition, rank, now);
-            if (definition.Id == ClassSkills.RadioSupplyId)
+            if (ClassSkills.IsSupplyDelivery(definition.Id))
             {
-                string detail = UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
+                string detail = ClassSkills.IsLogisticsSupply(definition.Id)
+                    ? UiText.Get("SkillLogisticsSupplyTooltip", label, LogisticsSupplyBundle.Count(definition.Investment),
+                        rank.Range, rank.Preparation, energy, cooldown)
+                    : UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
                 if (orders.TrySupplyPreview(now, out _, out double remaining))
                     detail += "\n" + UiText.Get("SkillRadioSupplyCountdown", remaining);
                 return detail;

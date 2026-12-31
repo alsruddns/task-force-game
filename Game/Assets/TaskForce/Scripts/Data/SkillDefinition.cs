@@ -80,6 +80,8 @@ namespace TaskForce.Rts
         internal readonly Vector3 Point;
         internal readonly Combatant Ally, Monster;
         internal readonly float Yaw;
+        internal readonly Vector3 SupplyRequestedPoint;
+        internal readonly LogisticsSupplyBundle[] SupplyBundles;
         internal readonly InstalledStructure Structure;
         internal readonly EngineerCompanionRole CompanionRole;
         internal readonly SniperSpecialMode SpecialMode;
@@ -88,13 +90,16 @@ namespace TaskForce.Rts
 
         internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null,
             Combatant monster = null, EngineerCompanionRole companionRole = EngineerCompanionRole.None,
-            SniperSpecialMode specialMode = SniperSpecialMode.Off)
+            SniperSpecialMode specialMode = SniperSpecialMode.Off, Vector3 supplyRequestedPoint = default,
+            LogisticsSupplyBundle[] supplyBundles = null)
         {
             Point = point;
             CompanionRole = companionRole;
             SpecialMode = specialMode;
             Ally = ally;
             Yaw = yaw;
+            SupplyRequestedPoint = supplyRequestedPoint;
+            SupplyBundles = supplyBundles;
             Structure = structure;
             Monster = monster;
             lifeGeneration = monster != null ? monster.LifeGeneration : ally != null ? ally.LifeGeneration : 0;

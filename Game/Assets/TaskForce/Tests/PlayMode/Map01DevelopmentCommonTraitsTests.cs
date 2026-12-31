@@ -13,6 +13,107 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedLogisticsDeliversReservedConsumablesAfterContinue()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { DevelopmentRoleCatalog.LogisticsRoleId }, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var actor = unit.GetComponent<Combatant>();
+                var point = Map01Probe.CampfirePad;
+                Assert.That(unit.Navigation.TrySpawnPosition(point, 2, out var origin), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+                unit.Progression.AwardExperience(100000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 2; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                var basic = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(basic, Is.SameAs(ClassSkills.LogisticsBasicSupply));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Gust, 4), Is.True);
+                Assert.That(Map01Probe.TryFindSupplyFixtureYaw(encounter, point, out float yaw), Is.True);
+                double energy = actor.Energy;
+                Assert.That(command.UseSkill(unit, basic, new SkillTarget(point + Vector3.right * 500, yaw: yaw), false),
+                    Is.EqualTo(SkillResult.InvalidTarget));
+                var request = new SkillTarget(point, yaw: yaw);
+                Assert.That(command.UseSkill(unit, basic, request, false), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(unit.SkillOrders.Cancel(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(command.UseSkill(unit, basic, request, false), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(unit.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out var landing, out var remaining), Is.True);
+                Assert.That(Vector3.Distance(point, landing), Is.EqualTo(60).Within(.8));
+                Assert.That(remaining, Is.EqualTo(5).Within(.02));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                var bundles = decoded.squad.members[0].DeferredOrders.Single().supplyBundles;
+                Assert.That(bundles, Has.Length.EqualTo(3));
+                int reserveLimit = unit.Inventory.ReserveLimit;
+                Assert.That(reserveLimit, Is.EqualTo(UnitInventory.StandardReserveLimit + 10));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(unit.Inventory.ReserveLimit, Is.EqualTo(reserveLimit));
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.Weather.Active.Kind, Is.EqualTo(WeatherKind.Clear));
+                Assert.That(unit.SkillOrders.TrySupplyPreview(now, out var restored, out remaining), Is.True);
+                Assert.That(restored, Is.EqualTo(landing));
+                unit.SkillOrders.Advance(now + remaining - .01);
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.RadioSupport), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(energy).Within(.01));
+                unit.SkillOrders.Advance(now + remaining + .01);
+                unit.SkillOrders.Advance(now + remaining + .02);
+                var delivered = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport).ToArray();
+                Assert.That(delivered, Has.Length.EqualTo(3));
+                Assert.That(delivered.Select(crate => (crate.MarkerItem.Definition.Id, crate.ItemCount)),
+                    Is.EqualTo(bundles.Select(bundle => (bundle.id, bundle.quantity))));
+                Assert.That(delivered.All(crate => Vector3.Distance(crate.Position, landing) < .1), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(energy - 60).Within(.01));
+                Assert.That(unit.SkillOrders.Read(basic, now + remaining + .02).Seconds, Is.EqualTo(153).Within(.02));
+
+                var special = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(special, Is.SameAs(ClassSkills.LogisticsSpecialSupply));
+                double specialEnergy = actor.Energy;
+                Time.timeScale = 1;
+                Assert.That(command.UseSkill(unit, special, request, false), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(unit.SkillOrders.TrySupplyPreview(now, out _, out remaining), Is.True);
+                unit.SkillOrders.Advance(now + remaining + .01);
+                var specialCrates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport)
+                    .Skip(delivered.Length).ToArray();
+                Assert.That(specialCrates, Has.Length.EqualTo(2));
+                Assert.That(specialCrates.All(crate => FarmPolicy.ApprovedSpecialSupplies.Any(
+                    entry => entry.id == crate.MarkerItem.Definition.Id && entry.quantity == crate.ItemCount)), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(specialEnergy - 70).Within(.01));
+                Assert.That(unit.SkillOrders.Read(special, now + remaining + .02).Seconds, Is.EqualTo(136).Within(.02));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MutationShieldTogglesAndRestoresWithOrdinaryEnvironmentHealthLoss()
         {
             float previousScale = Time.timeScale;

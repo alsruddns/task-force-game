@@ -2,6 +2,39 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [System.Serializable]
+    internal struct LogisticsSupplyBundle
+    {
+        public string id;
+        public int quantity;
+
+        private static FarmPolicy.Entry[] Pool(GrowthSkill slot) =>
+            slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
+
+        internal static int Count(GrowthSkill slot) => slot == GrowthSkill.W ? 3 : 2;
+
+        internal static LogisticsSupplyBundle[] Roll(GrowthSkill slot, System.Random random)
+        {
+            var contents = new LogisticsSupplyBundle[Count(slot)];
+            for (int i = 0; i < contents.Length; i++)
+            {
+                var entry = FarmSession.Pick(Pool(slot), random);
+                contents[i] = new LogisticsSupplyBundle { id = entry.id, quantity = entry.quantity };
+            }
+            return contents;
+        }
+
+        internal static bool Valid(GrowthSkill slot, LogisticsSupplyBundle[] contents)
+        {
+            if (contents?.Length != Count(slot)) return false;
+            var pool = Pool(slot);
+            foreach (var bundle in contents)
+                if (!System.Array.Exists(pool, item => item.id == bundle.id && item.quantity == bundle.quantity))
+                    return false;
+            return true;
+        }
+    }
+
     public sealed partial class Encounter
     {
         private const int SupplyGustMetersPerLevel = 15;
@@ -38,6 +71,41 @@ namespace TaskForce.Rts
             var destination = target.Point + SupplyGustOffset(orderSeed, Weather.Active, target.Point, target.Yaw);
             if (!farmPositions.TryResolve(destination, floor, out var point)) return false;
             landing = new SkillTarget(point);
+            return true;
+        }
+
+        internal bool TryPlanLogisticsSupply(SquadUnit source, SkillDefinition skill, SkillTarget requested,
+            SkillRankData rank, out SkillTarget order)
+        {
+            order = default;
+            if (!IsolatedRoleRoster || source.DeploymentMember?.RoleId != DevelopmentRoleCatalog.LogisticsRoleId ||
+                (source.transform.position - requested.Point).sqrMagnitude > rank.Range * rank.Range ||
+                !TryAimSupply(requested, out var landing)) return false;
+
+            var point = requested.Point;
+            int seed = unchecked(matchSeed ^ System.BitConverter.SingleToInt32Bits((float)Evacuation.Elapsed) ^
+                System.BitConverter.SingleToInt32Bits(point.x) * 397 ^
+                System.BitConverter.SingleToInt32Bits(point.z) ^ source.DeploymentMember.Id ^ (int)skill.Investment);
+            var bundles = LogisticsSupplyBundle.Roll(skill.Investment, new System.Random(seed));
+            order = new SkillTarget(landing.Point, supplyRequestedPoint: point, supplyBundles: bundles);
+            return true;
+        }
+
+        internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target)
+        {
+            if (!IsolatedRoleRoster || !LogisticsSupplyBundle.Valid(slot, target.SupplyBundles) ||
+                farmPositions == null || !farmPositions.FindFloor(target.Point, out int floor) ||
+                !farmPositions.TryResolve(target.Point, floor, out var point)) return false;
+
+            var resolve = CheckpointItemLookup();
+            var crates = new System.Collections.Generic.List<SupplyCrate>(target.SupplyBundles.Length);
+            foreach (var bundle in target.SupplyBundles)
+            {
+                var definition = resolve(bundle.id);
+                if (definition == null) return false;
+                crates.Add(SupplyCrate.CreateBundle(point, definition, bundle.quantity, equipmentPickupDistance, SupplySource.RadioSupport));
+            }
+            supplyCrates.AddRange(crates);
             return true;
         }
 

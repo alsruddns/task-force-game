@@ -11,9 +11,10 @@ namespace TaskForce.Rts
             !string.IsNullOrEmpty(id) && id == design?.ApprovedStartingItem.CatalogId &&
             ApprovedEquipmentCatalog.TryGet(id, out var entry) ? ItemDefinition.ForTrainingStarter(entry) : null;
 
-        internal static UnitInventory CreateIsolatedRoleInventory(DevelopmentRole design, CombatArmor armor)
+        internal static UnitInventory CreateIsolatedRoleInventory(DevelopmentRole design, CombatArmor armor, UnitProgression progress)
         {
-            var inventory = CreateDevelopmentPack(design.Id);
+            var inventory = design.Id == DevelopmentRoleCatalog.LogisticsRoleId
+                ? CreateDevelopmentLogistics(progress) : CreateDevelopmentPack(design.Id);
             inventory.TryEquip(new ItemInstance(InventoryCatalog.StartingArmor(armor)), out _);
             if (StartingItemRecordDefinition(design, design.ApprovedStartingItem.CatalogId) is { } starter)
                 inventory.RecordDevelopmentStartingItem(new ItemInstance(starter));

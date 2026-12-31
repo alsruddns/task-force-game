@@ -57,7 +57,13 @@ namespace TaskForce.Rts
                 return SkillResult.Blocked;
             if (skill?.Implemented == true && !skill.Passive && source.GetComponent<Combatant>().ActiveSkillSuppressed)
                 return SkillResult.Silenced;
-            if (skill?.Id == ClassSkills.RadioSupplyId)
+            if (ClassSkills.IsLogisticsSupply(skill?.Id))
+            {
+                if (!skill.TryRank(source.Progression, out var rank)) return SkillResult.Locked;
+                if (!ActiveEncounter.TryPlanLogisticsSupply(source, skill, target, rank, out var order)) return SkillResult.InvalidTarget;
+                target = order;
+            }
+            else if (skill?.Id == ClassSkills.RadioSupplyId)
             {
                 if (!skill.TryRank(source.Progression, out _)) return SkillResult.Locked;
                 if (!ActiveEncounter.TryAimSupply(target, out var landing)) return SkillResult.InvalidTarget;

@@ -190,6 +190,8 @@ namespace TaskForce.Rts
         public double approachAge;
         public float approachDistance;
         public float yaw;
+        public Vector3 supplyRequestedPoint;
+        public LogisticsSupplyBundle[] supplyBundles;
         public int stage, targetGeneration;
         public double remaining, effectAge, nextTick, effectEnd;
         internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" or "objective" or "clear-supply" &&
@@ -203,6 +205,11 @@ namespace TaskForce.Rts
             (string.IsNullOrEmpty(supportActionId) ||
                 (kind == "skill" && UnitSkillOrders.HasSupportPresentation(skill) &&
                  Guid.TryParseExact(supportActionId, "N", out var actionId) && actionId != Guid.Empty)) &&
+            (ClassSkills.IsLogisticsSupply(skill)
+                ? kind == "skill" && stage is 0 or 2 && CheckpointNumber.Vector(supplyRequestedPoint) &&
+                    remaining <= ClassSkills.LogisticsSupplyDelay && LogisticsSupplyBundle.Valid(
+                        skill == ClassSkills.LogisticsBasicSupplyId ? GrowthSkill.W : GrowthSkill.E, supplyBundles)
+                : supplyBundles == null || supplyBundles.Length == 0) &&
             stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&
             CheckpointNumber.Vector(approachAnchor) && CheckpointNumber.Time(approachAge) &&

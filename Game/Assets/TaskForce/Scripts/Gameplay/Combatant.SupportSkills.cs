@@ -209,6 +209,14 @@ namespace TaskForce.Rts
             return squadMember?.SkillOrders?.TrySupplyPreview(now, out point, out remaining) == true;
         }
 
+        internal bool CanCommitLogisticsSupply(SkillTarget target) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.LogisticsRoleId) &&
+            (transform.position - target.SupplyRequestedPoint).sqrMagnitude <=
+                ClassSkills.LogisticsSupplyRange * ClassSkills.LogisticsSupplyRange;
+
+        internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target) =>
+            CanCommitLogisticsSupply(target) && encounter.DeliverLogisticsSupplies(slot, target);
+
         internal bool DeliverRadioSupplies(Vector3 point) => encounter.DeliverRadioSupplies(point);
 
         internal bool CanPlaceTrainingFlare(Vector3 point) => encounter.CanPlaceTrainingFlare(point);

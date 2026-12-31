@@ -51,7 +51,7 @@ namespace TaskForce.Rts
         {
             point = default;
             remaining = 0;
-            if (!preparing || current?.Skill?.Id != ClassSkills.RadioSupplyId) return false;
+            if (!preparing || !ClassSkills.IsSupplyDelivery(current?.Skill?.Id)) return false;
             point = current.Target.Point;
             remaining = Math.Max(0, prepareUntil - now);
             return true;
@@ -167,7 +167,8 @@ namespace TaskForce.Rts
             targetObjective = request.ObjectiveId,
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
                 ? request.Target.Structure.transform.position : request.Target.Point,
-            yaw = request.Target.Yaw
+            yaw = request.Target.Yaw, supplyRequestedPoint = request.Target.SupplyRequestedPoint,
+            supplyBundles = request.Target.SupplyBundles
         };
         internal Vector3? VisualPoint(double now) =>
             current?.Skill?.Delivery == SkillDelivery.VisualTravel && timing?.Complete == false ? timing.VisualPosition(now) : null;
@@ -374,7 +375,8 @@ namespace TaskForce.Rts
             }
             var request = new Request
             {
-                Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster),
+                Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster,
+                    supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: saved.supplyBundles),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
                 ClearsGroundSupply = saved.kind == "clear-supply",
@@ -690,7 +692,10 @@ namespace TaskForce.Rts
         internal double CooldownFor(SkillDefinition skill, SkillRankData rank, double now)
         {
             if (skill == ClassSkills.EngineerCompanion) return rank.Cooldown;
-            double traitFactor = UsesOrdinarySupportCooldown(skill.Id) ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
+            double traitFactor = UsesOrdinarySupportCooldown(skill.Id) || ClassSkills.IsLogisticsSupply(skill.Id)
+                ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
+            if (ClassSkills.IsLogisticsSupply(skill.Id) && unit.Progression.SkillRank(GrowthSkill.Training) >= 4)
+                traitFactor *= ClassSkills.LogisticsTrainedCooldownFactor;
             return rank.Cooldown > 0
                 ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now) * traitFactor)
                 : 0;

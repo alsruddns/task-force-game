@@ -209,7 +209,7 @@ namespace TaskForce.Rts
                 CancelGesture();
                 return SkillInputResult = valid ? SkillResult.Unsupported : SkillResult.InvalidTarget;
             }
-            if (aimedSkill.Id == ClassSkills.RadioSupplyId)
+            if (ClassSkills.IsSupplyDelivery(aimedSkill.Id))
             {
                 var right = cameraController.ViewCamera.transform.right;
                 float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;

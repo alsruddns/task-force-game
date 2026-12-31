@@ -7,8 +7,8 @@ namespace TaskForce.Rts
     // Explicit development entry point, without a playable role, starting loadout or match UI binding.
     internal sealed partial class DevelopmentLogistics
     {
-        private const double TransferInterval = 1, SupplyDelay = 5;
-        private const float SupplyRange = 300;
+        private const double TransferInterval = 1, SupplyDelay = ClassSkills.LogisticsSupplyDelay;
+        private const float SupplyRange = ClassSkills.LogisticsSupplyRange;
         private readonly double[] readyAt = new double[GrowthInvestment.SkillCount];
         private double nextTransfer;
         private PendingSupply pending;
@@ -73,10 +73,15 @@ namespace TaskForce.Rts
 
         internal SkillRankData? SupplyPreview(GrowthSkill slot)
         {
-            if (!IsSupplySkill(slot) || Progression.SkillRank(slot) is not (> 0 and <= 4)) return null;
-            double cooldown = (slot == GrowthSkill.R ? 300 : 180) - (Progression.SkillRank(slot) - 1) * 20;
-            if (Progression.SkillRank(GrowthSkill.Training) >= 4) cooldown *= .85;
-            return new SkillRankData(SupplyCost(slot), cooldown, range: SupplyRange, delay: SupplyDelay);
+            int rank = Progression.SkillRank(slot);
+            if (!IsSupplySkill(slot) || rank is not (> 0 and <= 4)) return null;
+            double factor = Progression.SkillRank(GrowthSkill.Training) >= 4 ? ClassSkills.LogisticsTrainedCooldownFactor : 1;
+            if (slot == GrowthSkill.R)
+                return new SkillRankData(SupplyCost(slot), (300 - (rank - 1) * 20) * factor, range: SupplyRange, delay: SupplyDelay);
+            var skill = slot == GrowthSkill.W ? ClassSkills.LogisticsBasicSupply : ClassSkills.LogisticsSpecialSupply;
+            return skill.TryGetRank(rank, out var data)
+                ? new SkillRankData(data.Energy, data.Cooldown * factor, range: data.Range, delay: data.Delay)
+                : null;
         }
 
         internal void RecoverResources(double seconds, double energyRecoveryBonus = 0)
@@ -205,14 +210,7 @@ namespace TaskForce.Rts
 
         private static (string Id, int Quantity)[] RollSupplies(GrowthSkill slot, System.Random random)
         {
-            var pool = slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
-            var contents = new (string Id, int Quantity)[slot == GrowthSkill.W ? 3 : 2];
-            for (int i = 0; i < contents.Length; i++)
-            {
-                var entry = FarmSession.Pick(pool, random);
-                contents[i] = (entry.id, entry.quantity);
-            }
-            return contents;
+            return System.Array.ConvertAll(LogisticsSupplyBundle.Roll(slot, random), item => (item.id, item.quantity));
         }
 
         internal void CancelSupply() => pending = null;

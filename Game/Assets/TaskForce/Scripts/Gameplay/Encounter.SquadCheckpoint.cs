@@ -84,7 +84,8 @@ namespace TaskForce.Rts
                  request.remaining > rank.Preparation + .000001)))
                 return false;
             var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
-                traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now, supplyManagementStackBonus: traitRun.SupplyStackBonus);
+                traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now, developmentLogistics: isolatedFixture && row.role == DevelopmentRoleCatalog.LogisticsRoleId ? progress : null,
+                supplyManagementStackBonus: traitRun.SupplyStackBonus);
             if (inventory == null) return false;
             if (row.StartingItemRecord != null)
             {

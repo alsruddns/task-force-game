@@ -106,7 +106,7 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant, PlasmaProtection, PyroMovement, BioRegeneration, BioProtection, InfiltrationFloorMove,
+                RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant, PlasmaProtection, PyroMovement, BioRegeneration, BioProtection, InfiltrationFloorMove, LogisticsBasicSupply, LogisticsSpecialSupply, LogisticsLoadTraining,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey, RadioAreaSequencePreview,
                 MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerAirInstallation, EngineerGroundInstallation, EngineerCompanion, JavelinExplosiveTraining, JavelinAirAreaStatus, JavelinAreaRocket, JavelinHeavyAreaStatus,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply

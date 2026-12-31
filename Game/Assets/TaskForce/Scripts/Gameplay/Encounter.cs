@@ -519,7 +519,7 @@ namespace TaskForce.Rts
                     var design = IsolatedRoleRoster ? MatchCoreRules.FindPreReleaseRole(deployment?.RoleId) : null;
                     unit.Inventory = design == null
                         ? new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes, bandolier)
-                        : UnitInventory.CreateIsolatedRoleInventory(design, config.coreStartingArmor);
+                        : UnitInventory.CreateIsolatedRoleInventory(design, config.coreStartingArmor, unit.Progression);
                     if (deployment?.TraitAt(0) == CommonTrait.SupplyManagement || deployment?.TraitAt(1) == CommonTrait.SupplyManagement)
                         unit.Inventory.SupplyManagementStackBonus = (int)ApprovedCommonTraits.Value(CommonTrait.SupplyManagement, 0);
                 }
