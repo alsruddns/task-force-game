@@ -5,9 +5,11 @@ namespace TaskForce.Rts
         internal readonly int Capacity;
         internal readonly double Recovery;
 
-        internal DevelopmentEnergyGear(UnitInventory inventory)
+        internal DevelopmentEnergyGear(UnitInventory inventory, int traitCapacity = 0, double traitRecovery = 0)
         {
-            (Capacity, Recovery) = inventory.EnergyPackBonuses;
+            var gear = inventory.EnergyPackBonuses;
+            Capacity = gear.Capacity + traitCapacity;
+            Recovery = gear.Recovery + traitRecovery;
         }
     }
 
@@ -85,8 +87,9 @@ namespace TaskForce.Rts
         }
         internal double MedicalRemaining => medicalWindow.Remaining(clock);
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
-        internal float EquippedArmorShield => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0;
-        internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision);
+        internal float EquippedArmorShield => (Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
+            DevelopmentTraitValue(CommonTrait.SteelHeart, 0);
+        internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision) + DevelopmentTraitValue(CommonTrait.NightOwl, 0);
         private ItemInstance movementPracticeFrame;
         internal ItemInstance MovementPracticeFrame => movementPracticeFrame?.Owner == Inventory ? movementPracticeFrame : null;
         private float MovementPracticeBonus => MovementPracticeFrame?.Definition.Part?.Move ?? 0;
@@ -124,13 +127,16 @@ namespace TaskForce.Rts
             RefreshDevelopmentEquipment();
         }
 
+        private DevelopmentEnergyGear DevelopmentEnergyGearFor(UnitInventory pack) =>
+            new(pack, TraitEnergyCapacity, DevelopmentTraitValue(CommonTrait.EnergyCirculation, 0));
+
         private void RefreshDevelopmentEquipment()
         {
             if (movementPracticeFrame?.Owner != Inventory) movementPracticeFrame = null;
             if (!CanStartShieldCapacityExercise) ClearShieldCapacityExercise();
             if (HasLegacySupportResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
-            var gear = new DevelopmentEnergyGear(Inventory);
+            var gear = DevelopmentEnergyGearFor(Inventory);
             vitals?.ApplyEnergyGear(gear);
             support?.ApplyEnergyGear(gear);
             demolition?.ApplyEnergyGear(gear);

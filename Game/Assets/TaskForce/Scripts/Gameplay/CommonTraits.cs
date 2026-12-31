@@ -7,7 +7,10 @@ namespace TaskForce.Rts
     {
         None, LastStand, Escape, QuickHands, EnergyCycle, SurvivalInstinct, ResourceRecovery,
         CombatInstinct, HealingCharges, Bandolier, RiotStun, JavelinEfficiency, EfficientRadar,
-        FocusRecharge, EngineerRebuild, RadioSupportEnergy
+        FocusRecharge, EngineerRebuild, RadioSupportEnergy,
+        Vaccine, CartridgeCapacity, Physical, EnergyStorage, EnergyCirculation, LongMarch, NightOwl, WeatherAdaptation,
+        SteelHeart, CombatSense, GiantSlayer, CoolJudgment, FieldMedic, SupplyManagement, ExplosiveAffinity,
+        Adrenaline, Marksman, LuckyDraw, AirborneTraining, InitialSupplies
     }
 
     internal enum TraitClearDifficulty { Unspecified, Hell }
@@ -75,26 +78,49 @@ namespace TaskForce.Rts
                 new CommonTraitDefinition(CommonTrait.RadioSupportEnergy, "radio-support-energy", requiredRole: ClassSkills.Radio, runtimeAvailable: false)
             });
 
-        internal static CommonTraitDefinition Find(CommonTrait trait)
+        private static readonly Lazy<System.Collections.Generic.Dictionary<CommonTrait, CommonTraitDefinition>> DevelopmentCatalog =
+            new(() =>
+            {
+                var result = new System.Collections.Generic.Dictionary<CommonTrait, CommonTraitDefinition>();
+                foreach (var entry in ApprovedCommonTraits.Entries)
+                {
+                    var legacy = FindLegacy(entry.Trait);
+                    if (legacy != null && legacy.Id != entry.id)
+                        throw new InvalidOperationException("An approved trait changed its stable ID: " + entry.id);
+                    foreach (var definition in Definitions)
+                        if (definition.Id == entry.id && definition.Trait != entry.Trait)
+                            throw new InvalidOperationException("Duplicate trait ID: " + entry.id);
+                    result.Add(entry.Trait, legacy ?? new CommonTraitDefinition(entry.Trait, entry.id, runtimeAvailable: false));
+                }
+                return result;
+            });
+
+        private static CommonTraitDefinition FindLegacy(CommonTrait trait)
         {
             foreach (var definition in Definitions)
                 if (definition.Trait == trait) return definition;
             return null;
         }
 
-        internal static bool ValidLoadout(string role, CommonTrait first, CommonTrait second)
+        internal static CommonTraitDefinition Find(CommonTrait trait) => FindLegacy(trait) ??
+            (trait != CommonTrait.None && DevelopmentCatalog.Value.TryGetValue(trait, out var definition) ? definition : null);
+
+        internal static bool ValidLoadout(string role, CommonTrait first, CommonTrait second, bool development = false)
         {
             if (first != CommonTrait.None && first == second) return false;
             var firstDefinition = Find(first);
             var secondDefinition = Find(second);
-            return (first == CommonTrait.None || (firstDefinition?.RuntimeAvailable == true && firstDefinition.Fits(role))) &&
-                (second == CommonTrait.None || (secondDefinition?.RuntimeAvailable == true && secondDefinition.Fits(role))) &&
+            return Available(first, firstDefinition) && Available(second, secondDefinition) &&
                 (firstDefinition?.RequiredRole == null || secondDefinition?.RequiredRole == null);
+
+            bool Available(CommonTrait trait, CommonTraitDefinition definition) => trait == CommonTrait.None ||
+                (definition?.Fits(role) == true && (definition.RuntimeAvailable ||
+                    (development && ApprovedCommonTraits.Find(trait)?.active == true)));
         }
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
-        internal static bool TryParse(string text, out CommonTrait trait)
+        internal static bool TryParse(string text, out CommonTrait trait, bool development = false)
         {
             trait = CommonTrait.None;
             if (string.IsNullOrEmpty(text)) return true;
@@ -104,6 +130,13 @@ namespace TaskForce.Rts
                 trait = definition.Trait;
                 return true;
             }
+            if (development)
+                foreach (var definition in DevelopmentCatalog.Value.Values)
+                {
+                    if (definition.Id != text) continue;
+                    trait = definition.Trait;
+                    return true;
+                }
             return false;
         }
     }
@@ -302,11 +335,12 @@ namespace TaskForce.Rts
             instinctRemaining = CheckpointNumber.Remaining(combatInstinctExpires, now)
         };
 
-        internal static TraitRun FromCheckpoint(TraitCheckpoint saved, string role, double now)
+        internal static TraitRun FromCheckpoint(TraitCheckpoint saved, string role, double now, bool development = false)
         {
             if (saved?.equipped?.Length != CommonTraits.Slots || saved.cooldowns?.Length != CommonTraits.Slots ||
-                !CommonTraits.TryParse(saved.equipped[0], out var first) || !CommonTraits.TryParse(saved.equipped[1], out var second) ||
-                !CommonTraits.ValidLoadout(role, first, second) || saved.instinctStacks is < 0 or > 50 ||
+                !CommonTraits.TryParse(saved.equipped[0], out var first, development) ||
+                !CommonTraits.TryParse(saved.equipped[1], out var second, development) ||
+                !CommonTraits.ValidLoadout(role, first, second, development) || saved.instinctStacks is < 0 or > 50 ||
                 !CheckpointNumber.Time(saved.instinctRemaining)) return null;
             var run = new TraitRun(first, second);
             if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||

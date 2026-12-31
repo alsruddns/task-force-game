@@ -31,7 +31,7 @@ namespace TaskForce.Rts
         internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null || logistics != null;
         internal double Shield => vitals?.Shield ?? 0;
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
-        internal bool ImmuneToGameInfection => vitals?.ImmuneToGameInfection ?? false;
+        internal bool ImmuneToGameInfection => HasDevelopmentTrait(CommonTrait.Vaccine) || vitals?.ImmuneToGameInfection == true;
         internal bool Concealed => support?.Concealed ?? false;
         internal double? EnergyRecovery => (vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ??
             logistics?.EnergyRecovery ?? (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null)) +
@@ -121,6 +121,7 @@ namespace TaskForce.Rts
             double before = Health;
             double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
             if (directLoss <= 0) return;
+            directLoss = PreserveLastStandHealth(directLoss);
             if (HasLegacySupportResources) RestoreDevelopmentHealth(-directLoss);
             vitals?.ApplyDirectHealthLoss(directLoss);
             support?.ApplyResolvedHealthLoss(directLoss, clock);
@@ -168,7 +169,7 @@ namespace TaskForce.Rts
             double available = action == DevelopmentAction.SelfAid && logistics != null ? logistics.SpendableEnergy : Energy;
             var block = remaining > 0 ? SkillResult.Cooldown : available < cost ? SkillResult.Energy :
                 (action is DevelopmentAction.SelfAid or DevelopmentAction.BioRecovery) && Health >= MaximumHealth &&
-                    !(action == DevelopmentAction.SelfAid && developmentInjuries.CanTreat(InjuryTreatment.SelfAid))
+                    !(action == DevelopmentAction.SelfAid && developmentInjuries.CanTreat(SelfAidTreatment))
                     ? SkillResult.NoBenefit : SkillResult.None;
             if (!active && Energy <= 0 &&
                 action is DevelopmentAction.BioProtection or DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment)

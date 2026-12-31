@@ -334,6 +334,9 @@ namespace TaskForce.Rts
                 medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining),
                 classifiedHealthLoss = row.HealthLossByType?.ToList()
             };
+            if (!state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
+            healthBonus += state.TraitHealthCapacity;
+
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||
                 (row.Logistics != null) != (state.logistics != null) || (row.Demolition != null) != (state.demolition != null) ||
@@ -342,7 +345,8 @@ namespace TaskForce.Rts
 
             var logisticsProgress = row.Logistics != null ? UnitProgression.FromCheckpoint(row.Logistics.Progress) : null;
             if (row.Logistics != null && logisticsProgress == null) return null;
-            var inventory = UnitInventory.FromCheckpoint(row.Inventory, row.Role, false, false, resolve, ids, 0, logisticsProgress);
+            var inventory = UnitInventory.FromCheckpoint(row.Inventory, row.Role, false, false, resolve, ids, 0, logisticsProgress,
+                state.TraitStackBonus);
             if (inventory == null || row.Inventory.detachingPart >= 0 || !row.RecoveryOptions.Valid ||
                 (row.Inventory.automaticRecoveryPending & ~row.RecoveryOptions.enabled) != RecoveryItem.None)
                 return null;
@@ -351,7 +355,7 @@ namespace TaskForce.Rts
             if (inventory.IsUsing && (inventory.PendingUseSlot >= inventory.Capacity ||
                 !UnitInventory.IsDevelopmentConsumable(inventory.At(inventory.PendingUseSlot)?.Definition) ||
                 row.Inventory.useRemaining > inventory.At(inventory.PendingUseSlot).Definition.UseTime)) return null;
-            var gear = new DevelopmentEnergyGear(inventory);
+            var gear = state.DevelopmentEnergyGearFor(inventory);
             if (row.Vitals != null && (state.vitals = DevelopmentVitals.Restore(row.Vitals, 0, healthBonus, gear)) == null) return null;
             if (row.Support != null && (state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus, gear)) == null) return null;
             if (row.Demolition != null && (state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus, gear)) == null) return null;
@@ -368,7 +372,7 @@ namespace TaskForce.Rts
                 !state.RestoreRevival(row) || !state.RestoreShieldCapacityExercise(row.ShieldCapacityExercise) ||
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
-                !state.RestoreScoutSupport(row) || !state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
+                !state.RestoreScoutSupport(row)) return null;
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)
                 foreach (var point in row.QueuedMoves) state.QueuedMoves.Enqueue(point);

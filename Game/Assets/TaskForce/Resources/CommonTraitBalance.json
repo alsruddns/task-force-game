@@ -1,0 +1,320 @@
+{
+  "entries": [
+    {
+      "trait": "LastStand",
+      "id": "last-stand",
+      "ko": "구사일생",
+      "en": "Last stand",
+      "values": [
+        1,
+        5,
+        0.5,
+        30,
+        1
+      ],
+      "koInfo": "치명적 피해 시 HP {0} · HP 회복 +{1}/초 · 이동 +{2} · {3}초 · 경기당 {4}회",
+      "enInfo": "Survive lethal loss at {0} HP · +{1} HP/s · +{2} move · {3}s · {4} per match",
+      "active": true
+    },
+    {
+      "trait": "Escape",
+      "id": "escape",
+      "ko": "위기탈출",
+      "en": "Escape",
+      "values": [
+        20,
+        100,
+        120
+      ],
+      "koInfo": "HP {0}% 이하에서 스태미나 {1}% 회복 · 중상 제외 · CD {2}초",
+      "enInfo": "At ≤{0}% HP restore {1}% stamina · excludes critical injury · {2}s CD",
+      "active": true
+    },
+    {
+      "trait": "QuickHands",
+      "id": "quick-hands",
+      "ko": "웨폰 마스터",
+      "en": "Weapon master",
+      "values": [
+        30
+      ],
+      "koInfo": "즉시 재장전 CD {0}초 · 가상 고장 상태 면역",
+      "enInfo": "Instant reload · {0}s CD · game malfunction immunity",
+      "active": true
+    },
+    {
+      "trait": "EnergyCycle",
+      "id": "energy-cycle",
+      "ko": "에너지 절약",
+      "en": "Energy saving",
+      "values": [
+        50,
+        60
+      ],
+      "koInfo": "다음 스킬 MP 비용 {0}% · CD {1}초",
+      "enInfo": "Next skill costs {0}% MP · {1}s CD",
+      "active": true
+    },
+    {
+      "trait": "Vaccine",
+      "id": "vaccine",
+      "ko": "백신",
+      "en": "Vaccine",
+      "values": [],
+      "koInfo": "가상 감염 상태 면역",
+      "enInfo": "Immune to game infection",
+      "active": true
+    },
+    {
+      "trait": "CartridgeCapacity",
+      "id": "cartridge-capacity",
+      "ko": "탄피왕",
+      "en": "Cartridge capacity",
+      "values": [
+        20,
+        10,
+        50,
+        10,
+        5,
+        5
+      ],
+      "koInfo": "가상 용량 보너스 · 자동 +{0} · 반자동 +{1} · 기관총 +{2} · 저격 +{3} · 유탄 +{4} · 박격포 +{5}",
+      "enInfo": "Game capacity · automatic +{0} · semi-auto +{1} · machine gun +{2} · sniper +{3} · launcher +{4} · mortar +{5}",
+      "active": true
+    },
+    {
+      "trait": "Physical",
+      "id": "physical",
+      "ko": "피지컬",
+      "en": "Physical",
+      "values": [
+        50,
+        0.075
+      ],
+      "koInfo": "최대 HP +{0} · 이동 +{1}",
+      "enInfo": "Max HP +{0} · move +{1}",
+      "active": true
+    },
+    {
+      "trait": "EnergyStorage",
+      "id": "energy-storage",
+      "ko": "에너지 저장",
+      "en": "Energy storage",
+      "values": [],
+      "koInfo": "미사용",
+      "enInfo": "Inactive",
+      "active": false
+    },
+    {
+      "trait": "EnergyCirculation",
+      "id": "energy-circulation",
+      "ko": "에너지 순환",
+      "en": "Energy circulation",
+      "values": [
+        0.5,
+        100
+      ],
+      "koInfo": "MP 자연회복 +{0}/초 · 최대 MP +{1}",
+      "enInfo": "MP recovery +{0}/s · max MP +{1}",
+      "active": true
+    },
+    {
+      "trait": "LongMarch",
+      "id": "long-march",
+      "ko": "천리행군",
+      "en": "Long march",
+      "values": [
+        30,
+        0.5
+      ],
+      "koInfo": "최대 스태미나 +{0} · 회복 +{1}/초",
+      "enInfo": "Max stamina +{0} · recovery +{1}/s",
+      "active": true
+    },
+    {
+      "trait": "NightOwl",
+      "id": "night-owl",
+      "ko": "올빼미",
+      "en": "Night owl",
+      "values": [
+        100,
+        5
+      ],
+      "koInfo": "야간 시야 +{0}m · 치명타율 +{1}%p",
+      "enInfo": "Night vision +{0}m · critical chance +{1} pp",
+      "active": true
+    },
+    {
+      "trait": "WeatherAdaptation",
+      "id": "weather-adaptation",
+      "ko": "환경 적응",
+      "en": "Weather adaptation",
+      "values": [
+        100
+      ],
+      "koInfo": "기상·풍속 이동 페널티 {0}% 감소",
+      "enInfo": "Weather and wind movement penalties reduced by {0}%",
+      "active": true
+    },
+    {
+      "trait": "SteelHeart",
+      "id": "steel-heart",
+      "ko": "강철 심장",
+      "en": "Steel heart",
+      "values": [
+        30,
+        30,
+        0.5
+      ],
+      "koInfo": "최대 쉴드 +{0} · 최대 HP +{1} · HP 회복 +{2}/초",
+      "enInfo": "Max shield +{0} · max HP +{1} · HP recovery +{2}/s",
+      "active": true
+    },
+    {
+      "trait": "CombatSense",
+      "id": "combat-sense",
+      "ko": "전투 감각",
+      "en": "Combat sense",
+      "values": [
+        25
+      ],
+      "koInfo": "게임 기본 피해 스탯 +{0}%",
+      "enInfo": "Game base damage stat +{0}%",
+      "active": true
+    },
+    {
+      "trait": "GiantSlayer",
+      "id": "giant-slayer",
+      "ko": "거인 학살자",
+      "en": "Giant slayer",
+      "values": [
+        10,
+        3,
+        4
+      ],
+      "koInfo": "LV{1}·LV{2} 가상 괴수 피해 스탯 +{0}%",
+      "enInfo": "Game damage stat +{0}% for LV{1} and LV{2} creatures",
+      "active": true
+    },
+    {
+      "trait": "CoolJudgment",
+      "id": "cool-judgment",
+      "ko": "냉철한 판단",
+      "en": "Cool judgment",
+      "values": [
+        10
+      ],
+      "koInfo": "액티브 스킬 CD −{0}%",
+      "enInfo": "Active skill CD reduced by {0}%",
+      "active": true
+    },
+    {
+      "trait": "FieldMedic",
+      "id": "field-medic",
+      "ko": "야전 메딕",
+      "en": "Field medic",
+      "values": [
+        25,
+        50,
+        20,
+        30
+      ],
+      "koInfo": "본인 자가 응급치료 HP {0}→{1} · 하급 출혈·경상·골절 해제 · MP {2} · CD {3}초",
+      "enInfo": "Self aid HP {0}→{1} · clears minor bleeding, minor injury and fracture · {2} MP · {3}s CD",
+      "active": true
+    },
+    {
+      "trait": "SupplyManagement",
+      "id": "supply-management",
+      "ko": "물자 관리",
+      "en": "Supply management",
+      "values": [
+        1
+      ],
+      "koInfo": "일반 회복·특수 소모품 스택 +{0}",
+      "enInfo": "Recovery and special consumable stacks +{0}",
+      "active": true
+    },
+    {
+      "trait": "ExplosiveAffinity",
+      "id": "explosive-affinity",
+      "ko": "폭파광",
+      "en": "Explosive affinity",
+      "values": [
+        20
+      ],
+      "koInfo": "Explosive 게임 피해 스탯 +{0}%",
+      "enInfo": "Explosive game damage stat +{0}%",
+      "active": true
+    },
+    {
+      "trait": "Adrenaline",
+      "id": "adrenaline",
+      "ko": "아드레날린",
+      "en": "Adrenaline",
+      "values": [
+        1,
+        1,
+        15,
+        60
+      ],
+      "koInfo": "처치당 공격력·공격속도 +{0}%/+{1}% · 최대 {2} · {3}초 · 갱신·합산 미정",
+      "enInfo": "Per defeat +{0}% power and +{1}% rate · max {2} stacks · {3}s · refresh and combining pending",
+      "active": true
+    },
+    {
+      "trait": "Marksman",
+      "id": "marksman",
+      "ko": "명사수",
+      "en": "Marksman",
+      "values": [
+        10,
+        50
+      ],
+      "koInfo": "치명타율 +{0}%p · 치명타 피해 +{1}%p",
+      "enInfo": "Critical chance +{0} pp · critical damage +{1} pp",
+      "active": true
+    },
+    {
+      "trait": "LuckyDraw",
+      "id": "lucky-draw",
+      "ko": "럭키 드로우",
+      "en": "Lucky draw",
+      "values": [
+        2,
+        1
+      ],
+      "koInfo": "출격 시 병과별 LV{0} 장비 {1}개 무작위 · 후보·교체 방식 미정",
+      "enInfo": "Deploy with {1} random role LV{0} item · candidates and replacement pending",
+      "active": true
+    },
+    {
+      "trait": "AirborneTraining",
+      "id": "airborne-training",
+      "ko": "공수훈련",
+      "en": "Airborne training",
+      "values": [],
+      "koInfo": "가상 낙하 피해·부상 면역",
+      "enInfo": "Immune to game fall damage and injury",
+      "active": true
+    },
+    {
+      "trait": "InitialSupplies",
+      "id": "initial-supplies",
+      "ko": "초도 보급",
+      "en": "Initial supplies",
+      "values": [
+        1,
+        15,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "koInfo": "첫 출격 탄창박스 {0}개(내용물 {1}개), 치료제 {2}, 감염치료제 {3}, 조명탄 {4}, 에너지회복제 {5}, 바리케이드 {6}",
+      "enInfo": "First deployment: box ×{0} ({1} contents), treatment ×{2}, infection cure ×{3}, flare ×{4}, energy recovery ×{5}, barricade ×{6}",
+      "active": true
+    }
+  ]
+}

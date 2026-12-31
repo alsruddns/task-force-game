@@ -25,6 +25,8 @@ namespace TaskForce.Rts
         internal double GeneralJumpRemaining(double now) =>
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private DevelopmentEnvironment trainingEnvironment;
+        internal float DevelopmentStaminaRecovery { get; set; }
+        internal float DevelopmentWeatherResistance { get; set; }
         internal bool TrainingSkillsSuppressed => trainingEnvironment?.SuppressesNewSkillsAt(transform.position) == true;
         private Combatant combatant;
         private bool developmentActionLocked;
@@ -34,7 +36,11 @@ namespace TaskForce.Rts
         internal void SetTrainingEnvironment(DevelopmentEnvironment environment)
         {
             trainingEnvironment = environment;
-            if (environment == null) developmentActionLocked = false;
+            if (environment == null)
+            {
+                developmentActionLocked = false;
+                DevelopmentStaminaRecovery = DevelopmentWeatherResistance = 0;
+            }
             if (IsReady) RefreshAgentSpeed();
         }
         internal void BindCombatant(Combatant actor) => combatant = actor;
@@ -73,7 +79,7 @@ namespace TaskForce.Rts
             Vector3 heading = onPath && HasDestination
                 ? (starting ? plannedHeading : agent.steeringTarget - transform.position) : Vector3.zero;
             if (trainingEnvironment != null)
-                speed = trainingEnvironment.WalkSpeed(speed, heading);
+                speed = trainingEnvironment.WalkSpeed(speed, heading, DevelopmentWeatherResistance);
             else if (onPath && HasDestination && combatant != null)
                 speed = combatant.WalkSpeedIntoWind(speed, heading);
             agent.speed = SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed;
@@ -250,7 +256,7 @@ namespace TaskForce.Rts
         internal void RecoverStamina(float seconds)
         {
             if (!CanRestoreStamina || seconds <= 0) return;
-            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0)) * seconds);
+            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + DevelopmentStaminaRecovery) * seconds);
         }
 
         public void Stop()

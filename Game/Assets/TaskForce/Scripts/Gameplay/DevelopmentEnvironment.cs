@@ -45,10 +45,13 @@ namespace TaskForce.Rts
             Mathf.Max(0, TrainingVision.ExplorationRangeAtFloor(floor, World) + Weather.Sight + leaderSightBonus +
                 (World.IsNight ? nightSightBonus : 0));
 
-        internal float WalkSpeed(float baseSpeed, Vector3 heading)
+        internal float WalkSpeed(float baseSpeed, Vector3 heading, float resistance = 0)
         {
             float scale = Map01Layout.MetersPerSecondPerStat;
-            return Mathf.Max(0, baseSpeed + (Weather.Movement - Wind.MovementPenalty(heading)) * scale);
+            float penaltyFactor = 1 - Mathf.Clamp01(resistance);
+            float weather = Weather.Movement;
+            if (weather < 0) weather *= penaltyFactor;
+            return Mathf.Max(0, baseSpeed + (weather - Wind.MovementPenalty(heading) * penaltyFactor) * scale);
         }
 
         internal DevelopmentEnvironmentCheckpoint Capture() => new()

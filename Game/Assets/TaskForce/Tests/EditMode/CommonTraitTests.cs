@@ -5,6 +5,64 @@ namespace TaskForce.Rts.Tests
     public sealed class CommonTraitTests
     {
         [Test]
+        public void ApprovedTraitsUseQaFormationResourcesAndCheckpointWithoutAccountUnlocks()
+        {
+            Assert.That(System.Linq.Enumerable.Count(ApprovedCommonTraits.Entries, item => item.active), Is.EqualTo(23));
+            Assert.That(ApprovedCommonTraits.Find(CommonTrait.EnergyStorage).active, Is.False);
+            Assert.That(CommonTraits.Id(CommonTrait.QuickHands), Is.EqualTo("quick-hands"));
+            var account = new TraitProfile(1000);
+            Assert.That(account.TryPurchase(CommonTrait.Physical), Is.False);
+            Assert.That(account.Experience, Is.EqualTo(1000));
+            Assert.That(CommonTraits.ValidLoadout("rifleman", CommonTrait.Physical, CommonTrait.Vaccine), Is.False);
+
+            var settings = new FormationSettings { maxSquadSize = 2, maxNameLength = 24,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 2 } } };
+            var roster = new DevelopmentRoster(settings, 100);
+            Assert.That(roster.Add("rifleman"), Is.EqualTo(FormationIssue.None));
+            var member = roster.Selected;
+            int baseHealth = member.MaximumHealth;
+            float baseMove = member.Move;
+            Assert.That(roster.SetDevelopmentTrait(member, 0, CommonTrait.Physical), Is.True);
+            Assert.That(roster.SetDevelopmentTrait(member, 1, CommonTrait.Physical), Is.False);
+            Assert.That(roster.SetDevelopmentTrait(member, 1, CommonTrait.EnergyStorage), Is.False);
+            Assert.That(roster.SetDevelopmentTrait(member, 1, CommonTrait.Vaccine), Is.True);
+            Assert.That(roster.Start(), Is.EqualTo(FormationIssue.None));
+            Assert.That(member.MaximumHealth, Is.EqualTo(baseHealth + 50));
+            Assert.That(member.Move, Is.EqualTo(baseMove + .075f).Within(.0001));
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.Infection), Is.False);
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+            Assert.That(roster.SetDevelopmentTrait(member, 1, CommonTrait.LongMarch), Is.False);
+
+            var host = new UnityEngine.GameObject("Isolated trait checkpoint");
+            try
+            {
+                host.SetActive(false);
+                var row = member.CaptureMember(host.AddComponent<UnitNavigation>());
+                var bytes = DevelopmentTrainingStore.Encode(new DevelopmentTrainingCheckpoint { Members = new[] { row } });
+                var decoded = DevelopmentTrainingStore.Decode(bytes).Members[0];
+                var restored = DevelopmentRosterMember.RestoreMember(decoded, member.Member, member.Design, 100,
+                    InventoryCatalog.FindPickup, new System.Collections.Generic.HashSet<System.Guid>(), _ => true, 1);
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(restored.MaximumHealth, Is.EqualTo(member.MaximumHealth));
+                Assert.That(restored.ImmuneToGameInfection, Is.True);
+                Assert.That(decoded.DevelopmentTraits.equipped, Is.EqualTo(new[] { "physical", "vaccine" }));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+
+            var secondRoster = new DevelopmentRoster(settings, 100);
+            Assert.That(secondRoster.Add("rifleman"), Is.EqualTo(FormationIssue.None));
+            var second = secondRoster.Selected;
+            int baselineEnergy = second.MaximumEnergy;
+            Assert.That(secondRoster.SetDevelopmentTrait(second, 0, CommonTrait.EnergyCirculation), Is.True);
+            Assert.That(secondRoster.SetDevelopmentTrait(second, 1, CommonTrait.LongMarch), Is.True);
+            Assert.That(second.MaximumEnergy, Is.EqualTo(baselineEnergy + 100));
+            Assert.That(second.StaminaCapacity, Is.EqualTo(130));
+        }
+
+        [Test]
         public void EscapeRequiresAnotherCrossingAfterItsCooldown()
         {
             var run = new TraitRun(CommonTrait.Escape, CommonTrait.None);

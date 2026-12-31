@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                     id = role.Id, label = role.Korean, defaultName = role.Korean, limit = normal.maxSquadSize
                 })).ToArray()
             };
-            Formation = new SquadFormation(catalog) { TeamName = "QA16" };
+            Formation = new SquadFormation(catalog, developmentTraits: true) { TeamName = "QA16" };
             Roles = Array.AsReadOnly(catalog.roles);
         }
 
@@ -155,10 +155,10 @@ namespace TaskForce.Rts
             demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ?? logistics?.SupplyPreview(slot) ??
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
-            (baseline.Health + Vital(GrowthAttribute.Health) +
+            (baseline.Health + Vital(GrowthAttribute.Health) + TraitHealthCapacity +
                 (HasLegacySupportResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
-            (baseline.Energy + Vital(GrowthAttribute.Energy) + (HasLegacySupportResources
+            (baseline.Energy + Vital(GrowthAttribute.Energy) + TraitEnergyCapacity + (HasLegacySupportResources
                 ? Inventory.EnergyPackBonuses.Capacity +
                     ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
@@ -171,13 +171,13 @@ namespace TaskForce.Rts
         {
             get
             {
-                float bonus = DevelopmentMedicMovement.Bonus + DevelopmentLeaderAura.Movement;
+                float bonus = DevelopmentMedicMovement.Bonus + DevelopmentLeaderAura.Movement + DevelopmentTraitValue(CommonTrait.Physical, 1) + LastStandMove;
                 return vitals?.MoveWithBonus(bonus) ?? ((demolition?.Move ?? support?.Move ??
                     (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) *
                         GrowthInvestment.MovementStatPerRank + VeteranMove)) + bonus);
             }
         }
-        internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
+        internal float StaminaCapacity => baseStamina + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
         internal float Stamina => navigation != null ? navigation.CheckpointStamina : StaminaCapacity;
@@ -271,9 +271,10 @@ namespace TaskForce.Rts
         {
             double medicalRecovery = medicalWindow.RecoveryDuring(clock, clock + seconds, MedicalKit.Duration, MedicalKit.Magnitude);
             var aura = DevelopmentLeaderAura;
-            double supportRecovery = MedicRecoveryThrough(seconds) + aura.HealthRecovery * seconds;
+            double supportRecovery = MedicRecoveryThrough(seconds) + LastStandRecovery(seconds) +
+                (aura.HealthRecovery + DevelopmentTraitValue(CommonTrait.SteelHeart, 2)) * seconds;
             clock += seconds;
-            AdvanceLegacySupport(seconds, aura.EnergyRecovery);
+            AdvanceLegacySupport(seconds, aura.EnergyRecovery + DevelopmentTraitValue(CommonTrait.EnergyCirculation, 0));
             logistics?.RecoverResources(seconds, aura.EnergyRecovery);
             vitals?.AdvanceTo(clock, aura.EnergyRecovery);
             support?.AdvanceTo(clock, aura.EnergyRecovery);
@@ -297,6 +298,8 @@ namespace TaskForce.Rts
         {
             if (navigation == null) return;
             navigation.SetDevelopmentActionLocked(DevelopmentActionLocked);
+            navigation.DevelopmentStaminaRecovery = DevelopmentTraitValue(CommonTrait.LongMarch, 1);
+            navigation.DevelopmentWeatherResistance = DevelopmentTraitValue(CommonTrait.WeatherAdaptation, 0) / 100;
             float speed = Move * Map01Layout.MetersPerSecondPerStat;
             if (speed != lastWalkSpeed)
             {

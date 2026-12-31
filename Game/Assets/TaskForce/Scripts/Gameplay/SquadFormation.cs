@@ -37,12 +37,13 @@ namespace TaskForce.Rts
             internal GrowthPlan Growth { get; set; } = new();
             internal AutomaticRecoveryItems RecoveryOptions { get; set; }
             private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
+            private readonly bool developmentTraits;
             internal CommonTrait TraitAt(int slot) => traits[slot];
 
-            internal bool ValidTraits => CommonTraits.ValidLoadout(RoleId, traits[0], traits[1]);
+            internal bool ValidTraits => CommonTraits.ValidLoadout(RoleId, traits[0], traits[1], developmentTraits);
 
             internal bool CanSetTraitSelection(int slot, CommonTrait trait) => (uint)slot < traits.Length &&
-                CommonTraits.ValidLoadout(RoleId, slot == 0 ? trait : traits[0], slot == 1 ? trait : traits[1]);
+                CommonTraits.ValidLoadout(RoleId, slot == 0 ? trait : traits[0], slot == 1 ? trait : traits[1], developmentTraits);
 
             internal bool CanSetTrait(int slot, CommonTrait trait, TraitProfile profile) =>
                 (trait == CommonTrait.None || profile?.IsUnlocked(trait) == true) && CanSetTraitSelection(slot, trait);
@@ -59,16 +60,18 @@ namespace TaskForce.Rts
 
             internal bool TryRestoreTraits(TraitRun run)
             {
-                if (run == null || !CommonTraits.ValidLoadout(RoleId, run.At(0), run.At(1))) return false;
+                if (run == null || !CommonTraits.ValidLoadout(RoleId, run.At(0), run.At(1), developmentTraits)) return false;
                 traits[0] = run.At(0);
                 traits[1] = run.At(1);
                 return true;
             }
 
-            internal Member(int id, FormationSettings.Role role) : this(id, role.id, role.label, role.baseRank) { }
+            internal Member(int id, FormationSettings.Role role, bool developmentTraits = false)
+                : this(id, role.id, role.label, role.baseRank, developmentTraits) { }
 
-            internal Member(int id, string roleId, string label, Rank rank)
+            internal Member(int id, string roleId, string label, Rank rank, bool developmentTraits = false)
             {
+                this.developmentTraits = developmentTraits;
                 Id = id;
                 RoleId = roleId;
                 RoleLabel = label;
@@ -78,6 +81,7 @@ namespace TaskForce.Rts
         }
 
         private readonly FormationSettings settings;
+        private readonly bool developmentTraits;
         private readonly List<Member> members = new();
         private int nextId;
 
@@ -85,8 +89,11 @@ namespace TaskForce.Rts
         public string TeamName { get; set; } = "";
         public Member Leader { get; private set; }
 
-        public SquadFormation(FormationSettings settings)
+        public SquadFormation(FormationSettings settings) : this(settings, false) { }
+
+        internal SquadFormation(FormationSettings settings, bool developmentTraits)
         {
+            this.developmentTraits = developmentTraits;
             if (settings.maxSquadSize <= 0 || settings.maxNameLength <= 0 || settings.roles.Length == 0 ||
                 settings.roles.Any(role => string.IsNullOrWhiteSpace(role.id) || role.limit <= 0) ||
                 settings.roles.Select(role => role.id).Distinct().Count() != settings.roles.Length)
@@ -107,7 +114,7 @@ namespace TaskForce.Rts
             if (id <= 0 || id == int.MaxValue || (presetId.HasValue && members.Any(member => member.Id == id)))
                 return FormationIssue.InvalidMemberId;
             nextId = Math.Max(nextId, id);
-            var member = new Member(id, role);
+            var member = new Member(id, role, developmentTraits);
             string name = string.IsNullOrEmpty(role.defaultName) ? role.label : role.defaultName;
             member.SetDefaultName(members.Any(other => other.Name == name) ? $"{name} {member.Id}" : name);
             members.Add(member);

@@ -27,7 +27,8 @@ namespace TaskForce.Rts
         internal float RadioCooldownReduction => radioReductionAtMember?.Invoke() ?? 0;
         internal double SupportCooldownFactor => GrowthInvestment.SkillCooldownFactor(
             Progression.AttributeRank(GrowthAttribute.Mastery), Inventory.Passive(ItemEffect.Communications),
-            RadioCooldownReduction, DevelopmentLeaderAura.CooldownReduction);
+            RadioCooldownReduction, DevelopmentLeaderAura.CooldownReduction) *
+            (1 - DevelopmentTraitValue(CommonTrait.CoolJudgment, 0) / 100d);
         internal GrowthSkill? PendingRadioSlot => radioPending?.Slot;
         internal double RadioPreparationRemaining => radioPending is { } pending
             ? CheckpointNumber.Remaining(pending.EndsAt, clock) : 0;

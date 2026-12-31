@@ -66,14 +66,17 @@ namespace TaskForce.Rts
             return SkillResult.Applied;
         }
 
-        private bool NeedsLegacySelfAid => Health < MaximumHealth || developmentInjuries.CanTreat(InjuryTreatment.SelfAid);
+        private bool FieldMedicSelfAid => HasLegacySelfAid && HasDevelopmentTrait(CommonTrait.FieldMedic);
+        private InjuryTreatment SelfAidTreatment => FieldMedicSelfAid ? InjuryTreatment.FieldMedicSelfAid : InjuryTreatment.SelfAid;
+        private bool NeedsLegacySelfAid => Health < MaximumHealth || developmentInjuries.CanTreat(SelfAidTreatment);
 
         private bool UseLegacySelfAid()
         {
             if (!HasLegacySelfAid || !SkillCatalog.SelfAid.TryRank(Progression, out var rank) || !NeedsLegacySelfAid) return false;
-            RestoreDevelopmentHealth(Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId,
-                Progression.SkillRank(GrowthSkill.Training))));
-            developmentInjuries.Treat(InjuryTreatment.SelfAid);
+            double healing = FieldMedicSelfAid ? ApprovedCommonTraits.Value(CommonTrait.FieldMedic, 1) :
+                Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)));
+            RestoreDevelopmentHealth(healing);
+            developmentInjuries.Treat(SelfAidTreatment);
             RestoreDevelopmentEnergy(-rank.Energy);
             legacySelfAidReadyAt = clock + LegacySupportCooldownDuration(rank);
             return true;

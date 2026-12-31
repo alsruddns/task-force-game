@@ -14,7 +14,21 @@ namespace TaskForce.Rts
         private TraitRun developmentTraits;
 
         internal static bool IsDevelopmentTrait(CommonTrait trait) =>
-            trait is CommonTrait.Escape or CommonTrait.SurvivalInstinct;
+            trait == CommonTrait.SurvivalInstinct || ApprovedCommonTraits.Find(trait)?.active == true;
+
+        internal bool HasDevelopmentTrait(CommonTrait trait) => developmentTraits?.Equipped(trait) == true;
+        internal static bool HasDevelopmentTraitEffect(CommonTrait trait) => trait is
+            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.SurvivalInstinct or CommonTrait.Vaccine or
+            CommonTrait.Physical or CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.NightOwl or
+            CommonTrait.WeatherAdaptation or CommonTrait.SteelHeart or CommonTrait.CoolJudgment or CommonTrait.FieldMedic or
+            CommonTrait.SupplyManagement or CommonTrait.AirborneTraining;
+        internal float DevelopmentTraitValue(CommonTrait trait, int index) =>
+            HasDevelopmentTrait(trait) ? ApprovedCommonTraits.Value(trait, index) : 0;
+
+        private int TraitHealthCapacity => (int)(DevelopmentTraitValue(CommonTrait.Physical, 0) +
+            DevelopmentTraitValue(CommonTrait.SteelHeart, 1));
+        private int TraitEnergyCapacity => (int)DevelopmentTraitValue(CommonTrait.EnergyCirculation, 1);
+        private int TraitStackBonus => (int)DevelopmentTraitValue(CommonTrait.SupplyManagement, 0);
 
         internal CommonTrait DevelopmentTraitAt(int slot) => Member.TraitAt(slot);
         internal bool CanSetDevelopmentTrait(int slot, CommonTrait trait) =>
@@ -29,30 +43,55 @@ namespace TaskForce.Rts
             var first = DevelopmentTraitAt(0);
             var second = DevelopmentTraitAt(1);
             developmentTraits = first == CommonTrait.None && second == CommonTrait.None ? null : new TraitRun(first, second);
+            Inventory.DevelopmentStackBonus = TraitStackBonus;
+            SetHealthEnhancement(healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0);
+            RefreshDevelopmentEquipment();
             return true;
         }
 
-        private TraitCheckpoint CaptureDevelopmentTraits() => developmentTraits?.CaptureTraits(clock);
+        private SupportEffectWindow developmentLastStand;
+        private float LastStandMove => developmentLastStand.IsActive(clock) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 2) : 0;
+        private double LastStandRecovery(double seconds) => developmentLastStand.IsActive(clock)
+            ? developmentLastStand.RecoveryDuring(clock, clock + seconds, ApprovedCommonTraits.Value(CommonTrait.LastStand, 3),
+                ApprovedCommonTraits.Value(CommonTrait.LastStand, 1)) : 0;
+
+        private double PreserveLastStandHealth(double healthLoss)
+        {
+            if (healthLoss < Health || developmentTraits?.TrySaveLife() != true) return healthLoss;
+            developmentLastStand = SupportEffectWindow.Start(clock, ApprovedCommonTraits.Value(CommonTrait.LastStand, 3));
+            return System.Math.Max(0, Health - ApprovedCommonTraits.Value(CommonTrait.LastStand, 0));
+        }
+
+        private TraitCheckpoint CaptureDevelopmentTraits()
+        {
+            var saved = developmentTraits?.CaptureTraits(clock);
+            if (saved != null) saved.developmentLastStandRemaining = developmentLastStand.Remaining(clock);
+            return saved;
+        }
 
         private bool RestoreDevelopmentTraits(TraitCheckpoint saved)
         {
             if (saved == null) return true;
-            if (saved.lastStand || saved.instinctStacks != 0 || saved.instinctRemaining != 0) return false;
-            var restored = TraitRun.FromCheckpoint(saved, Member.RoleId, clock);
+            if (saved.instinctStacks != 0 || saved.instinctRemaining != 0 ||
+                !CheckpointNumber.Time(saved.developmentLastStandRemaining) ||
+                saved.developmentLastStandRemaining > ApprovedCommonTraits.Value(CommonTrait.LastStand, 3) ||
+                (!saved.lastStand && saved.developmentLastStandRemaining != 0)) return false;
+            var restored = TraitRun.FromCheckpoint(saved, Member.RoleId, clock, development: true);
             if (restored == null ||
                 (restored.At(0) != CommonTrait.None && !IsDevelopmentTrait(restored.At(0))) ||
                 (restored.At(1) != CommonTrait.None && !IsDevelopmentTrait(restored.At(1))) ||
                 !Member.TryRestoreTraits(restored)) return false;
             developmentTraits = restored;
+            developmentLastStand = SupportEffectWindow.Restore(clock, saved.developmentLastStandRemaining);
             return true;
         }
 
         private void ObserveDevelopmentTraitHealth()
         {
             if (developmentTraits == null || navigation == null || Health <= 0 || PracticeInactive) return;
-            if (developmentTraits.ObserveLowHealth(Health <= MaximumHealth * .20,
-                !DevelopmentActionLocked && navigation.CanRestoreStamina, clock))
-                navigation.RestoreStamina(navigation.StaminaCapacity);
+            if (developmentTraits.ObserveLowHealth(Health <= MaximumHealth * ApprovedCommonTraits.Value(CommonTrait.Escape, 0) / 100d,
+                !developmentInjuries.Has(Injury.Critical) && !DevelopmentActionLocked && navigation.CanRestoreStamina, clock))
+                navigation.RestoreStamina(navigation.StaminaCapacity * ApprovedCommonTraits.Value(CommonTrait.Escape, 1) / 100);
         }
     }
 }

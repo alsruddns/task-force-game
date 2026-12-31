@@ -189,6 +189,7 @@ namespace TaskForce.Rts
 
         private void SetHealthEnhancement(int value)
         {
+            value += TraitHealthCapacity;
             vitals?.SetHealthEnhancement(value);
             support?.SetHealthEnhancement(value);
             demolition?.SetHealthEnhancement(value);

@@ -170,7 +170,10 @@ namespace TaskForce.Rts
         {
             if (!HasEquipmentSlots || IsUsing) return false;
             var sortable = new List<ItemInstance>();
-            var planned = new UnitInventory(generalCount, slots.Length, role, supplyTraining: supplyTraining);
+            var planned = new UnitInventory(generalCount, slots.Length, role, supplyTraining: supplyTraining)
+            {
+                DevelopmentStackBonus = DevelopmentStackBonus
+            };
             for (int slot = 0; slot < generalCount; slot++)
             {
                 var items = slots[slot];
@@ -279,7 +282,10 @@ namespace TaskForce.Rts
 
         internal int GeneralStackLimit(ItemDefinition definition) =>
             HasEquipmentSlots || isStorage || sandboxPack || isCargo
-                ? definition.StackLimit + SupplyTrainingRules.StackBonus(definition, SupplyTrainingRank)
+                ? definition.StackLimit + SupplyTrainingRules.StackBonus(definition, SupplyTrainingRank) +
+                    (DevelopmentStackBonus > 0 && !definition.Reusable &&
+                        (IsDevelopmentConsumable(definition) || UnitCommand.DevelopmentSupportKit(definition) ||
+                            UnitCommand.DevelopmentLightItem(definition)) ? DevelopmentStackBonus : 0)
                 : 1;
 
         private void StoreMagazine(ItemInstance item)

@@ -154,6 +154,7 @@ namespace TaskForce.Rts
         public bool lastStand, wasLow;
         public int instinctStacks;
         public double instinctRemaining;
+        [System.Runtime.Serialization.OptionalField] public double developmentLastStandRemaining;
     }
 
     [Serializable]
