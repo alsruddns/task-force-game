@@ -58,10 +58,10 @@ namespace TaskForce.Rts
         internal void Add(RevealArea area) => active.Add(area);
         internal void Remove(System.Guid id) => active.RemoveAll(area => area.Id == id);
 
-        internal bool Covers(Vector3 point, double now)
+        internal bool Covers(Vector3 point, double now, RevealSource? source = null)
         {
             foreach (var area in active)
-                if (area.Covers(point, now) && IsActive(area, now))
+                if ((!source.HasValue || area.Source == source.Value) && area.Covers(point, now) && IsActive(area, now))
                     return true;
             return false;
         }

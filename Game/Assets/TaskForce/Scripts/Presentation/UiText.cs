@@ -375,6 +375,8 @@ namespace TaskForce.Rts
             ["EncyclopediaConcealmentRevealRadius"] = ("Concealment reveal radius {0:0.#} m", "은신 공개 반경 {0:0.#}m"),
             ["EncyclopediaMonsterClassification"] = ("Habitat {0} · Size {1}", "이동 유형 {0} · 크기 {1}"),
             ["EncyclopediaMonsterIllumination"] = ("Consumable illumination suppressed within {0:0.#} m.", "{0:0.#}m 이내 소모품 조명 일시 무력화."),
+            ["EncyclopediaAbyssWormEffect"] = ("Design values · {0}–{1} · {2} m · every {3} s · no MP cost",
+                "기획 수치 · {0}~{1} · 반경 {2}m · 간격 {3}초 · MP 비용 없음"),
             ["EncyclopediaMonsterStorm"] = ("Environmental aura {0:0.#} m · {1} HP/s outdoors · Overlap pending.",
                 "환경 오라 {0:0.#}m · 실외 HP 초당 {1} · 중첩 판정 보류."),
             ["EncyclopediaMonsterSummonPending"] = ("Summon plan: {1} LV2 every {0:0.#} s · Composition pending.",

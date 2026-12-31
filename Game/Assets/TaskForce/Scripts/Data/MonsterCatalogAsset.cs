@@ -114,7 +114,9 @@ namespace TaskForce.Rts
             ConcealmentRevealRadius = design?.ConcealmentRevealRadius ?? 0;
             SummonCount = design?.SummonCount ?? 0;
             SummonInterval = design?.SummonInterval ?? 0;
-            AttackInterval = design?.AttackInterval ?? grade.attackInterval;
+            // The worm's approved interval is display data until its emergence event exists.
+            AttackInterval = Id == Map01MonsterDesignCatalog.AbyssWormId
+                ? grade.attackInterval : design?.AttackInterval ?? grade.attackInterval;
             legacyCheckpointHealth = entry.legacyCheckpointHealth;
             InjuryChance = grade.injuryPercent / 100d;
             Experience = grade.xpHundredths / 100m;

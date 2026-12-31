@@ -13,13 +13,27 @@ namespace TaskForce.Rts
 
         internal bool CreatureConcealed { get; private set; }
         internal bool HasCreatureConcealment => Monster?.IdleConcealmentDelay > 0;
+        internal bool IsAbyssWorm => Monster?.Id == Map01MonsterDesignCatalog.AbyssWormId;
+        internal bool AbyssWormSurfaced { get; private set; }
+        internal bool IsBuriedAbyssWorm => IsAbyssWorm && !AbyssWormSurfaced;
+        internal bool HasCreaturePresentationOverride => HasCreatureConcealment || IsAbyssWorm;
+        internal Vector3 CreatureMarkerPosition => IsBuriedAbyssWorm ? creatureNavigation.Snapshot.anchor : transform.position;
+
+        // The emergence event owns both transitions. This flag leaves the movement path unchanged.
+        internal bool SetAbyssWormSurfaced(bool surfaced)
+        {
+            if (!IsAbyssWorm || !Alive) return false;
+            AbyssWormSurfaced = surfaced;
+            SetCreaturePresentationVisible(surfaced && encounter.IsCreaturePresented(this));
+            return true;
+        }
 
         private void InitializeCreatureVisibility(double now)
         {
             lastCreatureActivityAt = now;
             lastCreatureVisibilityPosition = transform.position;
             lastCreatureActionClock = nextHit;
-            if (!HasCreatureConcealment) return;
+            if (!HasCreaturePresentationOverride) return;
 
             if (creatureVisibilityRenderers == null)
             {
@@ -32,7 +46,8 @@ namespace TaskForce.Rts
         private void ResetCreatureVisibility()
         {
             CreatureConcealed = false;
-            if (HasCreatureConcealment) SetCreaturePresentationVisible(true);
+            AbyssWormSurfaced = false;
+            if (HasCreaturePresentationOverride) SetCreaturePresentationVisible(true);
         }
 
         private void RecordCreatureActivity(double now)

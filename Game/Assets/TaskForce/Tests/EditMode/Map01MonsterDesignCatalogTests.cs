@@ -7,6 +7,48 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void AbyssWormCheckpointAndFlareMarkerUseApprovedDisplayState()
+        {
+            const string id = Map01MonsterDesignCatalog.AbyssWormId;
+            var design = Map01MonsterDesignCatalog.Find(id);
+            Assert.That((design.MovementStat, design.AttackMin, design.AttackMax, design.AttackInterval),
+                Is.EqualTo(((float?)3.2f, (int?)200, (int?)250, (float?)3f)));
+            Assert.That(Map01MonsterDesignCatalog.AbyssWormEffectRadius, Is.EqualTo(5));
+            Assert.That(MonsterManaProfile.For(id).Cost, Is.Zero);
+            Assert.That(MonsterCatalog.Live.Find(id).Attack, Is.Null);
+
+            var saved = new MonsterCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), definition = id, usesCatalog = true,
+                source = MonsterSpawnSource.Wave, habitat = MonsterHabitat.Underground,
+                heightOffset = SandboxCreatureCheckpoint.HeightOffset(MonsterHabitat.Underground),
+                floor = 1, grade = 4, generation = 1, wave = 1, spawnPoint = "fixture",
+                order = Order.Stop, health = 30000, maximum = 30000
+            };
+            Assert.That(saved.Valid, Is.True);
+            Assert.That(UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>("{}").abyssWormSurfaced, Is.False);
+            saved.abyssWormSurfaced = true;
+            var restored = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(saved));
+            Assert.That(restored.Valid && restored.abyssWormSurfaced, Is.True);
+            restored.definition = Map01MonsterDesignCatalog.StormWyvernId;
+            Assert.That(restored.Valid, Is.False);
+
+            bool suppressed = false;
+            var flares = new FlareVision(_ => suppressed);
+            var point = UnityEngine.Vector3.zero;
+            var inventory = RevealSource.InventoryIllumination;
+            flares.Add(new FlareVision.RevealArea(point, 5, 10, planar: true));
+            Assert.That(flares.Covers(point, 0, inventory), Is.False);
+            flares.Add(new FlareVision.RevealArea(point, 5, 10, planar: true, source: inventory));
+            Assert.That(flares.Covers(UnityEngine.Vector3.right * 5, 0, inventory), Is.True);
+            Assert.That(flares.Covers(UnityEngine.Vector3.right * 6, 0, inventory), Is.False);
+            suppressed = true;
+            Assert.That(flares.Covers(point, 0, inventory), Is.False);
+            suppressed = false;
+            Assert.That(flares.Covers(point, 10, inventory), Is.False);
+        }
+
+        [Test]
         public void AlphaFrenzyPaysOnceAndKeepsBuffAndCooldownAcrossCheckpoint()
         {
             string id = Map01MonsterDesignCatalog.AlphaPredatorId;
@@ -230,7 +272,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("colossus", 4, 60000, 250, 300, 3f, 80, 30, 2f)]
         [TestCase("leviathan", 4, 45000, 230, 280, 3f, 45, 25, 2f)]
         [TestCase("mentalis", 4, 15000, 200, 240, 3f, 35, 20, 2f)]
-        [TestCase("abyss-worm", 4, 30000, null, null, 3f, 50, 30, null)]
+        [TestCase("abyss-worm", 4, 30000, 200, 250, 3.2f, 50, 30, 3f)]
         public void DefinitionMatchesGdd96(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movement, int? defense, int? criticalDefense, float? interval)
         {
@@ -276,7 +318,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(worm.Stationary, Is.False);
             Assert.That(worm.BodyLengthMeters, Is.EqualTo(25f));
             Assert.That(worm.SizeTypeId, Is.EqualTo(CombatTypeId.Colossal));
-            Assert.That(worm.AttackInterval, Is.Null);
+            Assert.That(worm.AttackInterval, Is.EqualTo(3f));
             Assert.That(Map01MonsterDesignCatalog.Find("infected-standard").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
             Assert.That(Map01MonsterDesignCatalog.Find("brute").DefenseTypeId, Is.EqualTo(CombatTypeId.HardenedHide));
         }

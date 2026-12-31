@@ -227,8 +227,13 @@ namespace TaskForce.Rts
             return reconRadar.Covers(point, now) || CanSquadSee(point);
         }
 
-        internal bool IsCreaturePresented(Combatant enemy) =>
-            enemy != null && !enemy.CreatureConcealed && squadVision != null && IsSpotted(enemy);
+        internal bool IsCreaturePresented(Combatant enemy)
+        {
+            if (enemy == null || enemy.CreatureConcealed || squadVision == null) return false;
+            return enemy.IsBuriedAbyssWorm
+                ? enemy.Alive && FlareVision.Covers(enemy.CreatureMarkerPosition, Time.timeAsDouble, RevealSource.InventoryIllumination)
+                : IsSpotted(enemy);
+        }
 
         internal FlareVision FlareVision => squadVision.Flares;
         internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
@@ -258,8 +263,8 @@ namespace TaskForce.Rts
             foreach (var actor in Actors)
             {
                 bool presented = IsCreaturePresented(actor);
-                if (actor != null && actor.Alive && actor.HasCreatureConcealment)
-                    actor.SetCreaturePresentationVisible(presented);
+                if (actor != null && actor.Alive && actor.HasCreaturePresentationOverride)
+                    actor.SetCreaturePresentationVisible(presented && !actor.IsBuriedAbyssWorm);
                 if (!presented) continue;
 
                 spottedEnemies.Add(actor);
@@ -289,7 +294,7 @@ namespace TaskForce.Rts
                 if (!actor.Alive || (actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
                 if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
                     SupplyMarkers.DrawIncoming(view, landing, remaining);
-                Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);
+                Vector3 p = view.WorldToScreenPoint(actor.CreatureMarkerPosition + Vector3.up * 2.25f);
                 if (p.z <= 0) continue;
                 Color marker = contrast ? (actor.Enemy ? new Color(1f, .76f, .25f) : new Color(.35f, .73f, 1f))
                     : actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;

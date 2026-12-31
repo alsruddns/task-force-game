@@ -386,6 +386,12 @@ namespace TaskForce.Rts
             if (monster.Id == Map01MonsterDesignCatalog.StormWyvernId)
                 detail += "\n" + UiText.Get("EncyclopediaMonsterStorm", Map01MonsterDesignCatalog.StormWyvernAuraRadius,
                     Map01MonsterDesignCatalog.StormWyvernHealthPerSecond);
+            if (monster.Id == Map01MonsterDesignCatalog.AbyssWormId)
+            {
+                var design = Map01MonsterDesignCatalog.Find(monster.Id);
+                detail += "\n" + UiText.Get("EncyclopediaAbyssWormEffect", design.AttackMin, design.AttackMax,
+                    Map01MonsterDesignCatalog.AbyssWormEffectRadius, design.AttackInterval);
+            }
             if (monster.SummonCount > 0)
                 detail += "\n" + UiText.Get("EncyclopediaMonsterSummonPending", monster.SummonInterval, monster.SummonCount);
             return detail;

@@ -191,6 +191,9 @@ namespace TaskForce.Rts
         public double creatureLeapRemaining, reaperLeapRemaining;
         public double hunterMobilityRemaining, hunterMobilityCooldown, titanSlowCooldown;
         public double alphaFrenzyRemaining, alphaFrenzyCooldown;
+        public bool abyssWormSurfaced;
+        internal bool ValidAbyssWormState => !abyssWormSurfaced || UsesDirectWaveMovement && usesCatalog &&
+            habitat == MonsterHabitat.Underground && definition == Map01MonsterDesignCatalog.AbyssWormId;
         internal bool ValidAlphaFrenzy => alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 ||
             (usesCatalog && definition == Map01MonsterDesignCatalog.AlphaPredatorId &&
                 AlphaPredatorFrenzy.ValidSnapshot(alphaFrenzyRemaining, alphaFrenzyCooldown));
@@ -204,8 +207,8 @@ namespace TaskForce.Rts
             habitat is MonsterHabitat.Air or MonsterHabitat.Underground;
         internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect || UsesDirectWaveMovement;
 
-        internal bool Valid => UsesDirectWaveMovement ? ValidDirectWave :
-            UsesDirectMovement ? ValidDirect : habitat == MonsterHabitat.Ground && heightOffset == 0 && ValidMatchCreature;
+        internal bool Valid => ValidAbyssWormState && (UsesDirectWaveMovement ? ValidDirectWave :
+            UsesDirectMovement ? ValidDirect : habitat == MonsterHabitat.Ground && heightOffset == 0 && ValidMatchCreature);
 
         private bool ValidDirectWave => usesCatalog && (order is Order.Stop or Order.Hunt) && !stopped && miniBossHealth == 0 &&
             (string.IsNullOrEmpty(targetUnit) ? targetGeneration == 0 : order == Order.Hunt && targetGeneration > 0) &&

@@ -68,7 +68,9 @@ namespace TaskForce.Rts
     {
         internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
         internal const string TitanId = "titan", CreeperId = "creeper", AlphaPredatorId = "alpha-predator";
-        internal const string StormWyvernId = "storm-wyvern";
+        internal const string StormWyvernId = "storm-wyvern", AbyssWormId = "abyss-worm";
+        internal const float AbyssWormEffectRadius = 5;
+        internal const double AbyssWormUndergroundExplosiveFactor = .5;
         internal const float StormWyvernAuraRadius = 100;
         internal const int StormWyvernHealthPerSecond = 30;
         internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
@@ -120,7 +122,7 @@ namespace TaskForce.Rts
             new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30, size: Colossal),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
-            new("abyss-worm", 4, 30000, null, null, 3f, 50, 30, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
+            new(AbyssWormId, 4, 30000, 200, 250, 3.2f, 50, 30, 3f, Underground, Colossal, bodyLengthMeters: 25f)
         });
 
         internal const string SilenceId = "silence";

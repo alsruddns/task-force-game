@@ -411,7 +411,7 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
                 Defense, CriticalDefense, Shield + TemporaryShield, health);
-            ApplyDamage(result, source: source?.squadMember, origin: MatchDamageOrigin.Actor);
+            result = ApplyDamage(result, source: source?.squadMember, origin: MatchDamageOrigin.Actor);
             if (carriesInfection && result.HealthLoss > 0 && Alive && !Enemy)
             {
                 if (UsesInjuries)
@@ -451,7 +451,7 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects) return default;
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health,
                 fixedAreaReduction: FixedAreaReduction);
-            ApplyDamage(result, source: installation?.Owner, origin: installation != null
+            result = ApplyDamage(result, source: installation?.Owner, origin: installation != null
                 ? MatchDamageOrigin.Installation : MatchDamageOrigin.Environment);
             ObserveTraitHealth(Time.timeAsDouble);
             return result;
@@ -564,10 +564,20 @@ namespace TaskForce.Rts
             ObserveTraitHealth(Time.timeAsDouble);
         }
 
-        private void ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
+        private DamageResult ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
             MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default)
         {
-            if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
+            if (IsBuriedAbyssWorm)
+            {
+                if (classification.Type != GameDamageType.Explosive) return default;
+                if (result.HealthLoss > 0)
+                {
+                    double hpLoss = (result.Amount - result.ShieldLoss) * Map01MonsterDesignCatalog.AbyssWormUndergroundExplosiveFactor;
+                    result = new DamageResult(result.Hit, result.Critical, result.ShieldLoss + hpLoss,
+                        result.ShieldLoss, System.Math.Min(health, hpLoss));
+                }
+            }
+            if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return result;
             double beforeHp = health, beforeShield = Shield + TemporaryShield;
             SpendProtection(result.ShieldLoss);
             double now = Time.timeAsDouble;
@@ -592,7 +602,7 @@ namespace TaskForce.Rts
                 System.Math.Max(0, beforeHp - health), System.Math.Max(0, beforeShield - Shield - TemporaryShield),
                 Health <= 0, encounter.StatisticsTime, classification);
             HealthChanged?.Invoke();
-            if (Health > 0) return;
+            if (Health > 0) return result;
             squadMember?.SkillOrders?.Cancel();
             Halt();
             Target = null;
@@ -603,6 +613,7 @@ namespace TaskForce.Rts
                 encounter.Recycle(this);
             }
             else encounter.ResolveMapEvacuation();
+            return result;
         }
 
         internal bool TryClaimDefeat(int defeatedGeneration) =>

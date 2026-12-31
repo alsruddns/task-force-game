@@ -67,6 +67,7 @@ namespace TaskForce.Rts
                 agent.isStopped = saved.stopped;
             }
             RestoreCreatureVisibility(saved.creatureIdleSeconds, now);
+            if (IsAbyssWorm) SetAbyssWormSurfaced(saved.abyssWormSurfaced);
             return true;
         }
 
@@ -104,6 +105,7 @@ namespace TaskForce.Rts
                 hunterMobilityCooldown = CheckpointNumber.Remaining(hunterMobilityReadyAt, now),
                 titanSlowCooldown = CheckpointNumber.Remaining(titanSlowReadyAt, now),
                 alphaFrenzyRemaining = alphaFrenzy.Remaining(now), alphaFrenzyCooldown = alphaFrenzy.CooldownRemaining(now),
+                abyssWormSurfaced = AbyssWormSurfaced,
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,

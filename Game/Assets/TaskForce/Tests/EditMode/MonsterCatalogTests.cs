@@ -112,7 +112,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [TestCase("storm-wyvern", 1, 20000, 3.1f, 35, .25f)]
-        [TestCase("abyss-worm", 2, 30000, 3f, 50, .30f)]
+        [TestCase("abyss-worm", 2, 30000, 3.2f, 50, .30f)]
         public void LevelFourNonGroundMetadataIsRegisteredWithoutGroundEligibility(string id,
             int habitat, int health, float movement, int defense, float? criticalDefense)
         {
