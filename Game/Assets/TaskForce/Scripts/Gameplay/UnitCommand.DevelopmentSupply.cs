@@ -51,6 +51,7 @@ namespace TaskForce.Rts
                 status.Action is not (DevelopmentAction.SupplyRequest or DevelopmentAction.RadioSupply)) return false;
             ClearDevelopmentPointAim();
             DevelopmentGearRollUnavailable = false;
+            member.Inventory.CancelAutomaticRecovery();
             supplyAim = (member, slot, null, null);
             return true;
         }

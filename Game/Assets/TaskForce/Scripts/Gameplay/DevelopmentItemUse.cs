@@ -16,6 +16,26 @@ namespace TaskForce.Rts
                 ? BeginUse(slot, item.Definition.UseTime, now) : SupplyActionResult.ItemUnavailable;
         }
 
+        internal bool DevelopmentManualItemPending => IsUsing && automaticRecoveryPending == RecoveryItem.None;
+
+        internal bool BeginDevelopmentAutomaticRecovery(double now, RecoveryItem eligible, System.Func<ItemDefinition, bool> canUse)
+        {
+            if (IsUsing) return false;
+            eligible &= ~suppressedRecovery;
+            foreach (var item in AutomaticRecoveryItems.Options)
+            {
+                if ((eligible & item) == 0) continue;
+                for (int slot = 0; slot < generalCount; slot++)
+                {
+                    if (AutomaticRecoveryItems.Classify(At(slot)?.Definition) != item ||
+                        BeginDevelopmentUse(slot, now, canUse) != SupplyActionResult.Treating) continue;
+                    automaticRecoveryPending = item;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         internal SupplyActionResult FinishDevelopmentUse(double now, System.Func<ItemDefinition, bool> apply)
         {
             if (!TryFinishUse(now, out int slot)) return SupplyActionResult.Treating;
@@ -35,11 +55,61 @@ namespace TaskForce.Rts
         internal double HealthEnhancementRemaining => CheckpointNumber.Remaining(healthUntil, clock);
         internal double MobilityEnhancementRemaining => CheckpointNumber.Remaining(mobilityUntil, clock);
         internal SupplyActionResult? ItemUseResult { get; private set; }
+        internal AutomaticRecoveryItems RecoveryOptions { get; private set; }
+        private double nextRecoveryScan;
+
+        internal void ChangeDevelopmentRecoveryOption(RecoveryItem item, bool threshold)
+        {
+            var settings = RecoveryOptions;
+            settings.ChangeOption(item, threshold);
+            RecoveryOptions = settings;
+            Inventory.CancelAutomaticRecovery(item);
+            Inventory.ResetRecoverySuppression(item);
+        }
+
+        internal void CopyDevelopmentRecoveryOptions(AutomaticRecoveryItems settings)
+        {
+            foreach (var item in AutomaticRecoveryItems.Options)
+            {
+                if (RecoveryOptions.Threshold(item) == settings.Threshold(item) &&
+                    ((RecoveryOptions.enabled ^ settings.enabled) & item) == 0) continue;
+                Inventory.CancelAutomaticRecovery(item);
+                Inventory.ResetRecoverySuppression(item);
+            }
+            RecoveryOptions = settings;
+        }
+
+        internal void AdvanceDevelopmentAutomaticRecovery(bool available)
+        {
+            if (RecoveryOptions.enabled == RecoveryItem.None || clock < nextRecoveryScan) return;
+            nextRecoveryScan = clock + .2;
+            var eligible = RecoveryItem.None;
+            foreach (var item in AutomaticRecoveryItems.Options)
+            {
+                if ((RecoveryOptions.enabled & item) == 0) continue;
+                var (current, maximum) = item switch
+                {
+                    RecoveryItem.Hp => (Health, (double)MaximumHealth),
+                    RecoveryItem.Mp => (Energy, (double)MaximumEnergy),
+                    _ => ((double)Stamina, (double)StaminaCapacity)
+                };
+                if (AutomaticRecoveryItems.Reached(current, maximum, RecoveryOptions.Threshold(item))) eligible |= item;
+                else Inventory.ResetRecoverySuppression(item);
+            }
+            if (available && eligible != RecoveryItem.None &&
+                Inventory.BeginDevelopmentAutomaticRecovery(clock, eligible, CanApplyDevelopmentItem))
+                ItemUseResult = SupplyActionResult.Treating;
+        }
 
         internal SupplyActionResult BeginDevelopmentItem(int slot)
         {
             if (DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
             var item = (uint)slot < Inventory.Capacity ? Inventory.At(slot) : null;
+            if (Inventory.AutomaticRecoveryPending != RecoveryItem.None &&
+                (UnitInventory.IsDevelopmentConsumable(item?.Definition) && CanApplyDevelopmentItem(item.Definition) ||
+                 item?.Definition.Effect == ItemEffect.Medical && CanExerciseRecovery && Health > 0 &&
+                 MedicalRemaining <= 0 && clock >= item.ReuseReadyAt))
+                Inventory.CancelAutomaticRecovery();
             var result = item?.Definition.Effect == ItemEffect.Medical
                 ? UseMedicalGear(item) : Inventory.BeginDevelopmentUse(slot, clock, CanApplyDevelopmentItem);
             if (result == SupplyActionResult.Treating) navigation?.Stop();
@@ -59,12 +129,12 @@ namespace TaskForce.Rts
             if (Health <= 0) return false;
             if (definition.Kind == ItemKind.Treatment)
                 return developmentInjuries.CanTreat(InjuryTreatment.FirstAidItem) ||
-                    (CanExerciseRecovery && definition.TreatmentHealing > 0 && Health < MaximumHealth);
+                    ((CanExerciseRecovery || HasLegacySupportResources) && definition.TreatmentHealing > 0 && Health < MaximumHealth);
             if (definition.Kind == ItemKind.InfectionCure)
                 return developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
             return definition.Effect switch
             {
-                ItemEffect.Energy => CanExerciseRecovery && Energy < MaximumEnergy,
+                ItemEffect.Energy => (CanExerciseRecovery || HasLegacySupportResources) && Energy < MaximumEnergy,
                 ItemEffect.Stamina => navigation?.CanRestoreStamina == true,
                 ItemEffect.HealthUp => CanExerciseRecovery || HasLegacySupportResources,
                 ItemEffect.Mobility => Member.RoleId != ClassSkills.Rifleman || DevelopmentMedicMovement.Remaining <= 0,

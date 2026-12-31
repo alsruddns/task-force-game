@@ -83,12 +83,42 @@ namespace TaskForce.Rts
             if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } member)
                 return SupplyActionResult.SelectOneLivingMember;
             if (member.DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
-            if (member.Inventory.IsUsing || member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
+            if (member.Inventory.DevelopmentManualItemPending || member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
                 trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)) return SupplyActionResult.Treating;
             var result = member.BeginDevelopmentItem(slot);
             if (result is SupplyActionResult.Treating or SupplyActionResult.ItemApplied)
                 ClearDevelopmentPointAim();
             return result;
+        }
+
+        internal bool CanCopyDevelopmentRecovery(DevelopmentRosterMember source, DevelopmentRosterMember target) =>
+            !DevelopmentTrainingPaused && source != null && source == DevelopmentSkillMember &&
+            target != null && source != target && source.Member.RoleId == target.Member.RoleId &&
+            CanHandleDevelopmentInventory(selection.Selected[0]) &&
+            CanHandleDevelopmentInventory(trainingUnits.Find(unit => unit.DeploymentMember == target.Member));
+
+        internal bool CopyDevelopmentRecovery(DevelopmentRosterMember source, DevelopmentRosterMember target)
+        {
+            if (!CanCopyDevelopmentRecovery(source, target)) return false;
+            target.CopyDevelopmentRecoveryOptions(source.RecoveryOptions);
+            return true;
+        }
+
+        internal void AdvanceDevelopmentRecoveryItems()
+        {
+            if (!DevelopmentTrainingActive || DevelopmentTrainingPaused) return;
+            foreach (var unit in trainingUnits)
+            {
+                if (!CanHandleDevelopmentInventory(unit)) continue;
+                var member = trainingRoster.StateFor(unit.DeploymentMember);
+                var navigation = unit.Navigation;
+                bool reached = !navigation.HasDestination || navigation.PathFinished(out bool arrived) && arrived;
+                bool busy = member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
+                    member.Logistics?.SupplyPending == true || trainingRoster.InstallationOrders.ContainsKey(member.Member.Id) ||
+                    trainingRoster.InstallationCharging.ContainsKey(member.Member.Id) ||
+                    member == DevelopmentSkillMember && !DevelopmentMapOrdersAvailable;
+                member.AdvanceDevelopmentAutomaticRecovery(reached && !busy);
+            }
         }
 
         internal bool CancelDevelopmentItem() => DevelopmentSkillMember?.CancelDevelopmentItem() == true;

@@ -147,7 +147,7 @@ namespace TaskForce.Rts
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
             if (Health <= 0 || DevelopmentActionLocked || ((action == DevelopmentAction.RifleMovement ||
-                (action == DevelopmentAction.SelfAid && HasLegacySelfAid)) && Inventory.IsUsing)) return new(action, SkillResult.Blocked);
+                (action == DevelopmentAction.SelfAid && HasLegacySelfAid)) && Inventory.DevelopmentManualItemPending)) return new(action, SkillResult.Blocked);
             if ((action == DevelopmentAction.BioRecovery && DevelopmentMedicRecovery.Rate > 0) ||
                 (action == DevelopmentAction.PyroMovement && DevelopmentMedicMovement.Remaining > 0) ||
                 (action == DevelopmentAction.RifleMovement && RifleMovementOverlapPending))
@@ -193,7 +193,11 @@ namespace TaskForce.Rts
                 DevelopmentAction.SupplyTransfer => logistics.SetAutoTransfer(!logistics.AutoTransferEnabled, clock),
                 _ => false
             };
-            if (used) ApplyNavigationStats();
+            if (used)
+            {
+                Inventory.CancelAutomaticRecovery();
+                ApplyNavigationStats();
+            }
             return used ? SkillResult.Applied : SkillResult.Blocked;
         }
 

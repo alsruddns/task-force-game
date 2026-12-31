@@ -10,6 +10,79 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator Qa16AutomaticRecoveryResumesAndYieldsToAValidManualItem()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                command.SelectDevelopmentMember(command.DevelopmentTrainingUnits[0].DeploymentMember);
+                var member = command.DevelopmentSkillMember;
+                var recipient = panel.Roster.StateFor(command.DevelopmentTrainingUnits[1].DeploymentMember);
+                var energy = InventoryCatalog.FindPickup("energy");
+                var mobility = InventoryCatalog.FindPickup("mobility-up");
+                Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+                Assert.That(member.Inventory.TryStore(new ItemInstance(mobility)), Is.True);
+                member.ApplyWeatherExposure(0, 150);
+                recipient.ApplyWeatherExposure(0, 150);
+                command.AdvanceDevelopmentRecoveryItems();
+                Assert.That(member.Inventory.IsUsing, Is.False, "Automatic use defaults to off.");
+
+                member.ChangeDevelopmentRecoveryOption(RecoveryItem.Mp, threshold: true);
+                member.ChangeDevelopmentRecoveryOption(RecoveryItem.Mp, threshold: true);
+                member.ChangeDevelopmentRecoveryOption(RecoveryItem.Mp, threshold: false);
+                Assert.That(command.CopyDevelopmentRecovery(member, recipient), Is.True);
+                Assert.That(recipient.RecoveryOptions.mp, Is.EqualTo(RecoveryThreshold.Half));
+                command.AdvanceDevelopmentRecoveryItems();
+                Assert.That(member.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+                Assert.That(recipient.Inventory.IsUsing, Is.False, "Settings are copied without stock or an active use.");
+
+                command.SetDevelopmentTrainingPaused(true);
+                command.AdvanceDevelopmentRecoveryItems();
+                Assert.That(member.Inventory.Count(energy.Id), Is.EqualTo(1));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.DevelopmentTrainingPaused, Is.True);
+                command.SetDevelopmentTrainingPaused(false);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.RecoveryOptions.mp, Is.EqualTo(RecoveryThreshold.Half));
+                Assert.That(member.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+
+                int manualSlot = Enumerable.Range(0, member.Inventory.Capacity)
+                    .Single(slot => member.Inventory.At(slot)?.Definition.Id == mobility.Id);
+                Assert.That(command.UseDevelopmentItem(manualSlot), Is.EqualTo(SupplyActionResult.Treating));
+                Assert.That(member.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.None));
+                panel.Roster.Advance(mobility.UseTime + .1);
+                command.AdvanceDevelopmentRecoveryItems();
+                Assert.That(member.Inventory.Count(mobility.Id), Is.Zero);
+                Assert.That(member.Inventory.Count(energy.Id), Is.EqualTo(1));
+                Assert.That(member.Inventory.IsUsing, Is.False, "The interrupted automatic use waits in the same low-resource episode.");
+
+                member.ChangeDevelopmentRecoveryOption(RecoveryItem.Mp, threshold: true);
+                panel.Roster.Advance(.25);
+                command.AdvanceDevelopmentRecoveryItems();
+                Assert.That(member.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+                panel.Roster.Advance(energy.UseTime + .1);
+                Assert.That(member.Inventory.Count(energy.Id), Is.Zero);
+                Assert.That(member.Energy, Is.EqualTo(member.MaximumEnergy).Within(.001));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MovementPracticeFrameRetainsOneIdentityThroughLockersRemovalAndResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

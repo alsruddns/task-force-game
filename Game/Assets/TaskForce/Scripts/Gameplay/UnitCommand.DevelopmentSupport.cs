@@ -45,6 +45,7 @@ namespace TaskForce.Rts
             if (status.Action == DevelopmentAction.ScoutMarker &&
                 DevelopmentScoutMarkers(member.Member.Id).Active >= Encounter.ReconRadarLimit) return false;
             ClearDevelopmentPointAim();
+            member.Inventory.CancelAutomaticRecovery();
             supportAim = (member, status.Action, slot);
             return true;
         }

@@ -75,6 +75,7 @@ namespace TaskForce.Rts
                     command.AdvanceDevelopmentRevival();
                     command.AdvanceDevelopmentRadio();
                     command.AdvanceDevelopmentSupply();
+                    command.AdvanceDevelopmentRecoveryItems();
                     command.UpdateDevelopmentDiscovery();
                 }
             }
@@ -372,11 +373,44 @@ namespace TaskForce.Rts
                 command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: true);
         }
 
+        private bool showRecoveryItems;
+
+        private void DrawDevelopmentRecoveryItems(DevelopmentRosterMember member, bool eligible)
+        {
+            showRecoveryItems = GUILayout.Toggle(showRecoveryItems, UiText.Get("RecoveryItemOptions"));
+            if (!showRecoveryItems) return;
+            foreach (var item in AutomaticRecoveryItems.Options)
+            {
+                var settings = member.RecoveryOptions;
+                var threshold = settings.Threshold(item);
+                GUILayout.BeginHorizontal();
+                GUI.enabled = eligible && threshold != RecoveryThreshold.Unset;
+                if (GUILayout.Button(UiText.Get("DisplayToggle", UiText.Get("RecoveryItem" + item),
+                    UiText.Get((settings.enabled & item) != 0 ? "DisplayOn" : "DisplayOff"))))
+                    member.ChangeDevelopmentRecoveryOption(item, threshold: false);
+                GUI.enabled = eligible;
+                if (GUILayout.Button(threshold == RecoveryThreshold.Unset ? UiText.Get("RecoveryItemThresholdUnset") :
+                    UiText.Get("RecoveryItemThreshold", (int)threshold)))
+                    member.ChangeDevelopmentRecoveryOption(item, threshold: true);
+                GUILayout.EndHorizontal();
+            }
+            if (eligible)
+                foreach (var squadMember in roster.Formation.Members)
+                {
+                    var target = roster.StateFor(squadMember);
+                    if (command.CanCopyDevelopmentRecovery(member, target) &&
+                        GUILayout.Button($"{UiText.Get("RecoveryCopyOpen")} · {squadMember.Name}"))
+                        command.CopyDevelopmentRecovery(member, target);
+                }
+            GUI.enabled = true;
+        }
+
         private void DrawTrainingInventory(DevelopmentRosterMember member)
         {
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused &&
                 !InvestmentOpen && !member.DevelopmentActionLocked;
             var inventory = member.Inventory;
+            DrawDevelopmentRecoveryItems(member, eligible);
             var fieldStorage = DrawDevelopmentInstallations(eligible);
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
             if (eligible && command.CanTakeDevelopmentMovementFrame &&
@@ -418,11 +452,12 @@ namespace TaskForce.Rts
                 bool medical = item.Definition.Effect == ItemEffect.Medical;
                 if (medical && member.MedicalKitCooldown(slot) is double cooldown && cooldown > 0)
                     GUILayout.Label($"CD {cooldown:0.0}s");
-                GUI.enabled = eligible && !inventory.IsUsing && (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
+                GUI.enabled = eligible && !inventory.DevelopmentManualItemPending &&
+                    (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
                 if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
                 if (UnitCommand.DevelopmentSupportKit(item.Definition) || UnitCommand.DevelopmentLightItem(item.Definition))
                 {
-                    GUI.enabled = eligible && !inventory.IsUsing && !command.DevelopmentInstallationProgress.HasValue;
+                    GUI.enabled = eligible && !inventory.DevelopmentManualItemPending && !command.DevelopmentInstallationProgress.HasValue;
                     if (GUILayout.Button(Local("설치", "Place"))) command.AimDevelopmentInstallation(slot);
                 }
                 if (UnitCommand.DevelopmentStorageItem(item.Definition))

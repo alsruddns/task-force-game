@@ -34,12 +34,13 @@ namespace TaskForce.Rts
         internal bool AimDevelopmentInstallation(int slot)
         {
             var member = DevelopmentSkillMember;
-            if (DevelopmentTrainingPaused || member is not { Health: > 0, DevelopmentActionLocked: false } || member.Inventory.IsUsing ||
+            if (DevelopmentTrainingPaused || member is not { Health: > 0, DevelopmentActionLocked: false } || member.Inventory.DevelopmentManualItemPending ||
                 (uint)slot >= member.Inventory.Capacity ||
                 trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)) return false;
             var item = member.Inventory.At(slot);
             if (!DevelopmentSupportKit(item?.Definition) && !DevelopmentLightItem(item?.Definition)) return false;
             ClearDevelopmentPointAim();
+            member.Inventory.CancelAutomaticRecovery();
             installationAim = (member.Member.Id, slot, item);
             return true;
         }

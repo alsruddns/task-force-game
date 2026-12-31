@@ -51,6 +51,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] internal GrowthPlan GrowthPreset;
         [System.Runtime.Serialization.OptionalField] internal bool[] GrowthSpentAp, GrowthSpentSp;
         internal InventoryCheckpoint Inventory;
+        [System.Runtime.Serialization.OptionalField] internal AutomaticRecoveryItems RecoveryOptions;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
         [System.Runtime.Serialization.OptionalField] internal double? ShieldCapacityExercise;
@@ -269,7 +270,7 @@ namespace TaskForce.Rts
             Logistics = logistics?.Capture(clock),
             Progress = Design == null ? Progression.CaptureProgress() : null,
             GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
-            Inventory = Inventory.CaptureInventory(clock),
+            Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
@@ -320,9 +321,10 @@ namespace TaskForce.Rts
             var logisticsProgress = row.Logistics != null ? UnitProgression.FromCheckpoint(row.Logistics.Progress) : null;
             if (row.Logistics != null && logisticsProgress == null) return null;
             var inventory = UnitInventory.FromCheckpoint(row.Inventory, row.Role, false, false, resolve, ids, 0, logisticsProgress);
-            if (inventory == null || row.Inventory.detachingPart >= 0 ||
-                row.Inventory.automaticRecoveryPending != RecoveryItem.None || row.Inventory.suppressedRecovery != RecoveryItem.None)
+            if (inventory == null || row.Inventory.detachingPart >= 0 || !row.RecoveryOptions.Valid ||
+                (row.Inventory.automaticRecoveryPending & ~row.RecoveryOptions.enabled) != RecoveryItem.None)
                 return null;
+            state.RecoveryOptions = row.RecoveryOptions;
             if (inventory.IsUsing && (inventory.PendingUseSlot >= inventory.Capacity ||
                 !UnitInventory.IsDevelopmentConsumable(inventory.At(inventory.PendingUseSlot)?.Definition) ||
                 row.Inventory.useRemaining > inventory.At(inventory.PendingUseSlot).Definition.UseTime)) return null;
