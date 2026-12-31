@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace TaskForce.Rts
 {
@@ -231,13 +232,28 @@ namespace TaskForce.Rts
             {
                 if (!unit.isActiveAndEnabled || unit.HasExtracted ||
                     trainingRoster.StateFor(unit.DeploymentMember) is not { Health: > 0, PracticeInactive: false } member ||
-                    member.QueuedMoves.Count == 0 || member.Inventory.IsUsing ||
-                    !unit.Navigation.PathFinished(out _)) continue;
-                var point = member.QueuedMoves.Dequeue();
-                if (TryQueuedMove(unit.Navigation, point, 0, ordinaryTravel: true, movementFloors: DevelopmentSupplyFloors))
-                    OnDevelopmentMovementAccepted(unit, keepQueuedMoves: true);
-                else developmentPanel?.ReportDevelopmentQueuedMoveFailure(member.Member.Name);
+                    member.QueuedMoves.Count == 0 || member.Inventory.IsUsing) continue;
+                var navigation = unit.Navigation;
+                if (!navigation.IsReady || navigation.ActionBlocked || !navigation.PathFinished(out _)) continue;
+
+                var status = TryStartDevelopmentWaypoint(navigation, member.QueuedMoves.Dequeue());
+                if (status == MoveCommandStatus.Success) OnDevelopmentMovementAccepted(unit, keepQueuedMoves: true);
+                else developmentPanel?.ReportDevelopmentQueuedMoveFailure(member.Member.Name, status);
             }
+        }
+
+        private MoveCommandStatus TryStartDevelopmentWaypoint(UnitNavigation navigation, Vector3 requested)
+        {
+            if (!DevelopmentPointInMap(requested)) return MoveCommandStatus.InvalidDestination;
+            if (!navigation.TrySpawnPosition(requested, settings.MovementSettings.sampleRadius, out var destination) ||
+                DevelopmentSupplyFloors?.AllowsMoveSnap(requested, destination) == false)
+                return MoveCommandStatus.NoWalkableFloor;
+            if (!DevelopmentPointInMap(destination)) return MoveCommandStatus.InvalidDestination;
+
+            var path = new NavMeshPath();
+            return navigation.TryPlan(destination, path) &&
+                navigation.TryApply(destination, path, fromQueue: true, ordinaryTravel: true)
+                ? MoveCommandStatus.Success : MoveCommandStatus.NoCompletePath;
         }
 
         private bool CancelSelectedDevelopmentQueuedMoves()

@@ -72,8 +72,16 @@ namespace TaskForce.Rts
             message = null;
         }
 
-        internal void ReportDevelopmentQueuedMoveFailure(string member) =>
-            message = $"{member} · {UiText.Get("NoRoute")}";
+        internal void ReportDevelopmentQueuedMoveFailure(string member, MoveCommandStatus status)
+        {
+            string reason = status switch
+            {
+                MoveCommandStatus.NoWalkableFloor => "NoWalkableFloor",
+                MoveCommandStatus.InvalidDestination => "InvalidDestination",
+                _ => "NoRoute"
+            };
+            message = UiText.Get("QueuedWaypointSkipped", member, UiText.Get(reason));
+        }
 
         private void Update()
         {

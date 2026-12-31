@@ -1327,6 +1327,7 @@ namespace TaskForce.Rts
             ["Stance"] = ("{0}   |   Range {1:0.##}   |   C Toggle", "{0}   |   사거리 {1:0.##}   |   C 전환"),
             ["MoveOrdered"] = ("Move ordered  {0}", "이동 명령  {0}명"),
             ["QueuedMoveCancelled"] = ("Queued movement cancelled", "이동 예약 취소"),
+            ["QueuedWaypointSkipped"] = ("{0}: waypoint skipped. {1}", "{0} · 예약 경유지 건너뜀 · {1}"),
             ["SelectUnit"] = ("Select a unit first", "대원을 먼저 선택하세요"),
             ["NoWalkableFloor"] = ("No walkable floor at that point", "해당 지점에 이동 가능한 층 바닥이 없습니다"),
             ["InvalidDestination"] = ("Cannot move to that spot", "이동할 수 없는 위치"),

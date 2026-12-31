@@ -13,6 +13,105 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExplorationObjectiveTests
     {
         [UnityTest]
+        public IEnumerator RestoredQaWaypointsSkipOnlyTheBlockedStepAndExplainWhy()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            UnityEngine.AI.NavMeshDataInstance isolatedSurface = default;
+            UnityEngine.AI.NavMeshData surfaceData = null;
+            GameObject surfaceObject = null;
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.SupplyScanRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var first = command.DevelopmentTrainingUnits[0];
+                var teammate = command.DevelopmentTrainingUnits[1];
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, pad, Vector3.back), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(teammate, pad + Vector3.back * 3, Vector3.back), Is.True);
+
+                var islandCenter = pad + Vector3.up * 25;
+                surfaceObject = new GameObject("Disconnected waypoint floor") { layer = LayerMask.NameToLayer("Ground") };
+                surfaceObject.transform.position = islandCenter - Vector3.up * .5f;
+                var size = new Vector3(12, 1, 12);
+                surfaceObject.AddComponent<BoxCollider>().size = size;
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", surfaceObject.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                var source = new UnityEngine.AI.NavMeshBuildSource
+                {
+                    shape = UnityEngine.AI.NavMeshBuildSourceShape.Box,
+                    size = size,
+                    transform = surfaceObject.transform.localToWorldMatrix
+                };
+                var buildSettings = UnityEngine.AI.NavMesh.GetSettingsByID(first.Navigation.Agent.agentTypeID);
+                surfaceData = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(buildSettings,
+                    new System.Collections.Generic.List<UnityEngine.AI.NavMeshBuildSource> { source },
+                    new Bounds(Vector3.zero, new Vector3(20, 8, 20)), islandCenter, Quaternion.identity);
+                Assert.That(surfaceData, Is.Not.Null);
+                isolatedSurface = UnityEngine.AI.NavMesh.AddNavMeshData(surfaceData);
+                Assert.That(first.Navigation.TrySpawnPosition(islandCenter, .35f, out var upper), Is.True);
+                Assert.That(command.FloorRules.FloorAt(upper), Is.EqualTo(2));
+
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(first, false);
+                Assert.That(command.QueueSelectedMove(upper).MovedCount, Is.EqualTo(1));
+                Assert.That(command.QueueSelectedMove(upper).MovedCount, Is.EqualTo(1));
+                Assert.That(command.QueueSelectedMove(pad + Vector3.back * 9).MovedCount, Is.EqualTo(1));
+                var planned = panel.Roster.StateFor(first.DeploymentMember).QueuedMoves.ToArray();
+                double mp = panel.Roster.StateFor(first.DeploymentMember).Energy;
+                selection.SelectSingle(teammate, false);
+                Assert.That(command.MoveSelected(pad + Vector3.back * 12).MovedCount, Is.EqualTo(1));
+                var teammateGoal = teammate.Navigation.Destination;
+                selection.SelectSingle(first, true);
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                first = command.DevelopmentTrainingUnits[0];
+                teammate = command.DevelopmentTrainingUnits[1];
+                var member = panel.Roster.StateFor(first.DeploymentMember);
+                Assert.That(member.QueuedMoves, Is.EqualTo(planned));
+                Assert.That(command.DevelopmentSelectedUnits, Is.EqualTo(new[] { teammate, first }));
+                Assert.That(teammate.Navigation.Destination, Is.EqualTo(teammateGoal));
+                command.SetDevelopmentTrainingPaused(false);
+
+                command.AdvanceDevelopmentQueuedMoves();
+                Assert.That(member.QueuedMoves, Is.EqualTo(planned.Skip(1)));
+                Assert.That(first.Navigation.HasDestination, Is.False);
+                Assert.That(panel.TrainingCheckpointMessage,
+                    Is.EqualTo(UiText.Get("QueuedWaypointSkipped", member.Member.Name, UiText.Get("NoRoute"))));
+
+                isolatedSurface.Remove();
+                command.AdvanceDevelopmentQueuedMoves();
+                Assert.That(member.QueuedMoves, Is.EqualTo(planned.Skip(2)));
+                Assert.That(first.Navigation.HasDestination, Is.False);
+                Assert.That(panel.TrainingCheckpointMessage,
+                    Is.EqualTo(UiText.Get("QueuedWaypointSkipped", member.Member.Name, UiText.Get("NoWalkableFloor"))));
+
+                command.AdvanceDevelopmentQueuedMoves();
+                Assert.That(member.QueuedMoves, Is.Empty);
+                Assert.That(first.Navigation.HasDestination, Is.True);
+                Assert.That(Vector3.Distance(first.Navigation.Destination, planned[2]), Is.LessThan(.05f));
+                Assert.That(member.Energy, Is.EqualTo(mp));
+                Assert.That(teammate.Navigation.HasDestination, Is.True);
+                Assert.That(teammate.Navigation.Destination, Is.EqualTo(teammateGoal));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                if (isolatedSurface.valid) isolatedSurface.Remove();
+                if (surfaceData != null) Object.Destroy(surfaceData);
+                if (surfaceObject != null) Object.Destroy(surfaceObject);
+                Object.Destroy(panel);
+                Time.timeScale = 1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRosterRestoresGroupOrderActiveMemberAndIndependentQueuedMoves()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
