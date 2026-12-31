@@ -363,6 +363,10 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private bool CanContinueRecovery(Combatant actor, InstalledStructure value) =>
+            CanInteractWithInstallation(actor, value) &&
+            (!InstalledStructure.SupportsRecoveryPlanning(value.Kind) || value.Recoverable);
+
         private bool CanRepairInstallation(Combatant actor, InstalledStructure value) =>
             CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
             actor.Energy > 0 && value.Health < value.MaximumHealth;
@@ -450,7 +454,7 @@ namespace TaskForce.Rts
                 {
                     InstallationAction.Place when IsLandSupportKit(order.Item?.Definition.Installation) =>
                         CanContinueSupportKitPlacement(actor.InstallationOwner?.Inventory, actor.transform.position, order),
-                    InstallationAction.Recover => CanInteractWithInstallation(actor, order.Target),
+                    InstallationAction.Recover => CanContinueRecovery(actor, order.Target),
                     InstallationAction.Repair => order.AutomaticRepair
                         ? CanContinueAutomaticRepair(actor, order.Target)
                         : CanRepairInstallation(actor, order.Target),

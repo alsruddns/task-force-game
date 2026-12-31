@@ -76,6 +76,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RefillingLockerInterruptsMapRecoveryAcrossContinue()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman, DevelopmentRoleCatalog.LogisticsRoleId }, 0, profile), Is.True);
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[0];
+                var ally = command.SquadMembers[1];
+                var actor = owner.GetComponent<Combatant>();
+                var helper = ally.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(ally, pad, Vector3.forward), Is.True);
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                var energy = new ItemInstance(EquipmentContent.Find("energy"));
+                Assert.That(owner.Inventory.TryStore(lockerItem), Is.True);
+                Assert.That(ally.Inventory.TryStore(energy), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                Assert.That(command.PlaceInventoryFlare(owner, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+                double now = Time.timeAsDouble;
+                encounter.AdvanceInstallations(now + 3.1, .01f);
+                var locker = encounter.Installations.Single();
+                var lockerId = locker.EntityId;
+                Assert.That(encounter.BeginRecovery(actor, locker, now), Is.True);
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var emptyLocker, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(emptyLocker.installationOrders.Single().reference, Is.EqualTo(lockerId.ToString("N")));
+                Assert.That(encounter.TransferInstallationStorage(helper, locker, true, 0), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var fullLocker, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(fullLocker.installationOrders, Is.Empty, "Saving before the next tick must omit the invalid recovery.");
+
+                encounter.AdvanceInstallations(now + .1, .01f);
+                Assert.That(encounter.SupportInstallationProgress(actor, now + .1), Is.Null);
+                Assert.That(locker.Storage.At(0), Is.SameAs(energy));
+
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(fullLocker));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[0];
+                ally = command.SquadMembers[1];
+                actor = owner.GetComponent<Combatant>();
+                helper = ally.GetComponent<Combatant>();
+                locker = encounter.Installations.Single();
+                Assert.That(locker.EntityId, Is.EqualTo(lockerId));
+                Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
+                Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
+                Assert.That(locker.Storage.At(0).Owner, Is.SameAs(locker.Storage));
+                Assert.That(encounter.SupportInstallationProgress(actor, Time.timeAsDouble), Is.Null);
+
+                Assert.That(encounter.TransferInstallationStorage(helper, locker, false, 0), Is.True);
+                Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
+                now = Time.timeAsDouble;
+                Assert.That(encounter.BeginRecovery(actor, locker, now), Is.True);
+                encounter.AdvanceInstallations(now + Encounter.InstallationRecoverySeconds + .01, .01f);
+                Assert.That(encounter.Installations, Is.Empty);
+                Assert.That(owner.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(new[] { lockerItem.InstanceId }));
+                Assert.That(owner.Inventory.At(0).Owner, Is.SameAs(owner.Inventory));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedSupplyAndResourceTraitsRestoreTheirOwnersAndCaps()
         {
             var profile = new TraitProfile();

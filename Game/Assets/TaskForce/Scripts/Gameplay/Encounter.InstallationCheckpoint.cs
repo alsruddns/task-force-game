@@ -57,7 +57,7 @@ namespace TaskForce.Rts
                     !CanContinueSupportKitPlacement(actor.InstallationOwner.Inventory, actor.transform.position, order)) continue;
                 bool recover = order.Action == InstallationAction.Recover;
                 bool repair = order.Action == InstallationAction.Repair;
-                if (recover && !CanInteractWithInstallation(actor, order.Target)) continue;
+                if (recover && !CanContinueRecovery(actor, order.Target)) continue;
                 if (repair && !CanRepairInstallation(actor, order.Target)) continue;
                 if (order.AutomaticRepair && !CanContinueAutomaticRepair(actor, order.Target, checkManualFrame: false)) continue;
                 rows.Add(new InstallationOrderCheckpoint
