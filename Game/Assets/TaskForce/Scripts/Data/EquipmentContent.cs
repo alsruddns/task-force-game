@@ -56,19 +56,10 @@ namespace TaskForce.Rts
     {
         internal const string LightFrameId = "frame.light";
         internal const int LightToolCharges = 3;
-        internal const float CampfireRadius = 100;
         internal const double CampfireLifetime = 180;
-        internal const double CampfireRecovery = 1.5;
         internal const int CampfireHealth = 150;
         internal const int MedicalKitDuration = 60;
 
-        internal static (float Radius, float Rate) InstallationRecovery(InstallationKind kind) => kind switch
-        {
-            InstallationKind.RestSite => (10, 3),
-            InstallationKind.FieldInfirmary => (20, 2),
-            InstallationKind.Campfire => (CampfireRadius, (float)CampfireRecovery),
-            _ => (0, 0)
-        };
         internal const string NightVisionId = "gear.night-vision";
         internal const double NightVisionCritical = .10;
         internal const float NightVisionSight = 100;

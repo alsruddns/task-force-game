@@ -264,7 +264,7 @@ namespace TaskForce.Rts
 
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point)
         {
-            var (radius, rate) = EquipmentContent.InstallationRecovery(kind);
+            var (radius, rate) = FacilityRecoverySettings.Read(Environment?.Map, kind);
             foreach (var site in Installations)
                 if (site.Kind == kind && site.Active && (site.transform.position - point).sqrMagnitude <= radius * radius)
                     return rate;

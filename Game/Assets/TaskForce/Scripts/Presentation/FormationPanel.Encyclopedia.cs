@@ -263,12 +263,14 @@ namespace TaskForce.Rts
                 {
                     detail += "\n\n" + UiText.Get("EncyclopediaInstallation", item.Magnitude, item.Duration);
                     if (item.Installation == InstallationKind.Campfire)
-                        detail += "\n" + UiText.Get("CampfireGuide", EquipmentContent.CampfireRadius,
-                            EquipmentContent.CampfireLifetime, EquipmentContent.CampfireRecovery);
+                    {
+                        var (radius, rate) = FacilityRecoverySettings.Read(command.MinimapLayout, InstallationKind.Campfire);
+                        detail += "\n" + UiText.Get("CampfireGuide", radius, EquipmentContent.CampfireLifetime, rate);
+                    }
                     if (item.Installation is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
                     {
                         var kind = item.Installation.Value;
-                        var (radius, rate) = EquipmentContent.InstallationRecovery(kind);
+                        var (radius, rate) = FacilityRecoverySettings.Read(command.MinimapLayout, kind);
                         detail += "\n" + UiText.Get(kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide",
                             radius, rate);
                     }

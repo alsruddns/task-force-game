@@ -3,6 +3,47 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
+    public sealed class FacilityRecoverySettings
+    {
+        [Serializable]
+        public struct Rule
+        {
+            [Min(.01f)] public float radius;
+            [Min(.01f)] public float recoveryPerSecond;
+
+            public Rule(float radius, float recoveryPerSecond)
+            {
+                this.radius = radius;
+                this.recoveryPerSecond = recoveryPerSecond;
+            }
+
+            internal bool Valid => float.IsFinite(radius) && radius > 0 &&
+                float.IsFinite(recoveryPerSecond) && recoveryPerSecond > 0;
+        }
+
+        public Rule restSite = new(10, 3);
+        public Rule fieldInfirmary = new(20, 2);
+        public Rule campfire = new(100, 1.5f);
+
+        private static readonly FacilityRecoverySettings Defaults = new();
+
+        private Rule For(InstallationKind kind) => kind switch
+        {
+            InstallationKind.RestSite => restSite,
+            InstallationKind.FieldInfirmary => fieldInfirmary,
+            InstallationKind.Campfire => campfire,
+            _ => default
+        };
+
+        internal static (float Radius, float Rate) Read(Map01Layout map, InstallationKind kind)
+        {
+            var rule = map?.facilityRecovery?.For(kind) ?? default;
+            if (!rule.Valid) rule = Defaults.For(kind);
+            return (rule.radius, rule.recoveryPerSecond);
+        }
+    }
+
     public sealed class Map01Layout : ScriptableObject
     {
         public WeatherSettings weather = new();
@@ -119,6 +160,7 @@ namespace TaskForce.Rts
         public ObjectivePoint[] objectivePoints = Array.Empty<ObjectivePoint>();
         public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
         public FarmPolicy farming = new();
+        public FacilityRecoverySettings facilityRecovery = new();
         [Min(1)] public float farmingRegionRadius = 180;
 
         internal bool TryGetRegion(string id, out Region region)

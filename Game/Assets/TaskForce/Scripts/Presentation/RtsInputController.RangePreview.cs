@@ -72,7 +72,7 @@ namespace TaskForce.Rts
 
         internal WorldRangePreview? ReadSupportInstallationRangePreview(Vector3? cursor = null)
         {
-            float radius = WorldRangePreview.SupportInstallationRadius(aimedItem?.Definition.Installation);
+            float radius = WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, aimedItem?.Definition.Installation);
             if (radius <= 0 || itemSource == null || rangePreviewSource != itemSource ||
                 !command.AcceptsWorldInput || Time.timeScale <= 0 ||
                 cameraHud?.SkillInvestmentOpen == true || cameraHud?.LiveGrowthPlanOpen == true ||

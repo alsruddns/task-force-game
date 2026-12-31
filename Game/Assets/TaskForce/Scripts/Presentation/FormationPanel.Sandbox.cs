@@ -194,7 +194,7 @@ namespace TaskForce.Rts
             for (int i = 0; i < sandboxInstallationChoices.Count; i++)
                 sandboxInstallationChoices[i].interactable = available && installation == null &&
                     UnitCommand.SandboxInstallationKinds[i] != command.SandboxInstallationChoice;
-            var (radius, rate) = EquipmentContent.InstallationRecovery(command.SandboxInstallationChoice);
+            var (radius, rate) = FacilityRecoverySettings.Read(command.MinimapLayout, command.SandboxInstallationChoice);
             string guide = command.SandboxInstallationChoice switch
             {
                 InstallationKind.RestSite => UiText.Get("RestSiteGuide", radius, rate),

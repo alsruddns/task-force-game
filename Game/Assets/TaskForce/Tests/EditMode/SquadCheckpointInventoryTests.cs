@@ -248,7 +248,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.Magnitude, Is.EqualTo(hp));
             Assert.That(definition.Duration, Is.EqualTo(seconds));
             Assert.That(definition.StackLimit, Is.EqualTo(stack));
-            Assert.That(EquipmentContent.InstallationRecovery(kind), Is.EqualTo(((float)radius, rate)));
+            Assert.That(FacilityRecoverySettings.Read(null, kind), Is.EqualTo(((float)radius, rate)));
             var inventory = new UnitInventory("rifleman", new CombatArmor());
             for (int count = 0; count <= stack; count++)
                 Assert.That(inventory.TryStore(new ItemInstance(definition)), Is.True);

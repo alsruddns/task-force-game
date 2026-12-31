@@ -15,6 +15,7 @@ namespace TaskForce.Rts
 
         internal void SetSilenceMarker(Vector3? center) =>
             silence = center is Vector3 point ? new SilenceAuraMarker { active = true, center = point } : default;
+        internal Map01Layout Map { get; }
         internal WorldClock World => time.World;
         internal WeatherCycle Weather => time.Weather;
         internal double Elapsed => Weather.Snapshot.elapsed;
@@ -24,6 +25,7 @@ namespace TaskForce.Rts
         internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight)
         {
             this.seed = seed;
+            Map = map;
             time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight);
         }
 

@@ -75,7 +75,8 @@ namespace TaskForce.Rts
             bool guide = Press("Pause Match") && Press("Open Encyclopedia") &&
                 profile.Encyclopedia.KnowsItem("campfire") && profile.Encyclopedia.KnowsItem("gear.night-vision") &&
                 !command.AcceptsWorldInput && Press("Encyclopedia Back") && Press("Resume Match");
-            bool healing = snow && encounter.CampfireRecoveryAt(unit.transform.position, Time.timeAsDouble) == EquipmentContent.CampfireRecovery;
+            float campfireRate = FacilityRecoverySettings.Read(command.MinimapLayout, InstallationKind.Campfire).Rate;
+            bool healing = snow && encounter.CampfireRecoveryAt(unit.transform.position, Time.timeAsDouble) == campfireRate;
             if (campfire != null) encounter.AdvanceInstallations(campfire.ExpiresAt, .01f);
             bool expired = campfire != null && !campfire.Active && encounter.CampfireRecoveryAt(unit.transform.position, Time.timeAsDouble) == 0;
             bool pass = count == command.SquadMembers.Count && healing && optic && hud && guide && expired;

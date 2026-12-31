@@ -528,7 +528,7 @@ namespace TaskForce.Rts
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now)
         {
             if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return 0;
-            var (radius, rate) = EquipmentContent.InstallationRecovery(kind);
+            var (radius, rate) = FacilityRecoverySettings.Read(supportMap, kind);
             if (rate == 0) return 0;
             foreach (var value in installations)
                 if (value.Kind == kind && value.Active && value.ExpiresAt > now &&

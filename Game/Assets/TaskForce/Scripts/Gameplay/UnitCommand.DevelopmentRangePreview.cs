@@ -11,11 +11,11 @@ namespace TaskForce.Rts
         internal readonly Vector3? EffectCenter;
         internal readonly string DistanceLabel;
 
-        internal static float SupportInstallationRadius(InstallationKind? kind) => kind switch
+        internal static float SupportInstallationRadius(Map01Layout map, InstallationKind? kind) => kind switch
         {
             InstallationKind.SupplyStorage => UnitInventory.TransferDistance,
             InstallationKind.RestSite or InstallationKind.FieldInfirmary =>
-                EquipmentContent.InstallationRecovery(kind.Value).Radius,
+                FacilityRecoverySettings.Read(map, kind.Value).Radius,
             _ => 0
         };
 
@@ -83,7 +83,7 @@ namespace TaskForce.Rts
                 if (!DevelopmentInventoryLightAiming)
                 {
                     var kind = item?.Definition.Installation;
-                    float radius = WorldRangePreview.SupportInstallationRadius(kind);
+                    float radius = WorldRangePreview.SupportInstallationRadius(mapPreview, kind);
                     Vector3? center = radius > 0 && cursor is Vector3 point &&
                         CanPlaceDevelopmentInstallation(selection.Selected[0], point, trainingRoster.Clock, kind)
                         ? point : null;
@@ -120,7 +120,7 @@ namespace TaskForce.Rts
                     return new WorldRangePreview(point, 0, point, site.RevealRadius);
                 if (site.Kind is InstallationKind.Generator or InstallationKind.SupplyStorage)
                     return new WorldRangePreview(point, UnitInventory.TransferDistance, null, 0, "RangePreviewInteraction");
-                var (radius, _) = EquipmentContent.InstallationRecovery(site.Kind);
+                var (radius, _) = FacilityRecoverySettings.Read(mapPreview, site.Kind);
                 if (radius > 0 && (site.Kind != InstallationKind.Campfire || TrainingEnvironment.Weather.ActiveKind == WeatherKind.Snow))
                     return new WorldRangePreview(point, 0, point, radius);
                 return null;

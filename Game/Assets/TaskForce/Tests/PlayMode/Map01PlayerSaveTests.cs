@@ -1398,6 +1398,71 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConfiguredRestSiteUsesMapRecoveryValuesInHudAndAfterContinue()
+        {
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var defaultMap = command.MinimapLayout;
+            Assert.That(FacilityRecoverySettings.Read(defaultMap, InstallationKind.RestSite), Is.EqualTo((10f, 3f)));
+            Assert.That(FacilityRecoverySettings.Read(defaultMap, InstallationKind.FieldInfirmary), Is.EqualTo((20f, 2f)));
+            Assert.That(FacilityRecoverySettings.Read(defaultMap, InstallationKind.Campfire), Is.EqualTo((100f, 1.5f)));
+            var map = Object.Instantiate(defaultMap);
+            map.facilityRecovery = new FacilityRecoverySettings
+            {
+                restSite = new FacilityRecoverySettings.Rule(6, 4.5f),
+                fieldInfirmary = new FacilityRecoverySettings.Rule(20, float.NaN)
+            };
+            var layoutField = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            try
+            {
+                Assert.That(FacilityRecoverySettings.Read(map, InstallationKind.FieldInfirmary), Is.EqualTo((20f, 2f)));
+                Assert.That(FacilityRecoverySettings.Read(map, InstallationKind.SupplyStorage), Is.EqualTo((0f, 0f)));
+                layoutField.SetValue(command, map);
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers.Single();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+                var item = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.PlaceInventoryFlare(unit, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+                var encounter = command.ActiveEncounter;
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                var restSite = encounter.Installations.Single();
+                Assert.That(encounter.InstallationRecoveryAt(InstallationKind.RestSite, restSite.transform.position + Vector3.right * 6, Time.timeAsDouble),
+                    Is.EqualTo(4.5f));
+                Assert.That(encounter.InstallationRecoveryAt(InstallationKind.RestSite, restSite.transform.position + Vector3.right * 7, Time.timeAsDouble),
+                    Is.Zero);
+                command.GetComponent<RtsInputController>().SelectInstallation(restSite);
+                yield return null;
+                Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("RestSiteGuide", 6, 4.5f)));
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                var siteId = restSite.EntityId;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layoutField.SetValue(command, map);
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Installations.Single().EntityId, Is.EqualTo(siteId));
+                Assert.That(encounter.InstallationRecoveryAt(InstallationKind.RestSite, pad, Time.timeAsDouble), Is.EqualTo(4.5f));
+            }
+            finally
+            {
+                Object.Destroy(map);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CoveredResearchMarkerUsesTheDisplayedSurfaceAfterContinue()
         {
             var profile = new TraitProfile();
@@ -2949,7 +3014,8 @@ namespace TaskForce.Rts.Tests
             double start = Time.timeAsDouble;
             yield return new WaitForSeconds(.3f);
             Assert.That(command.SandboxRecovery.Health - 1,
-                Is.EqualTo((Time.timeAsDouble - start) * EquipmentContent.CampfireRecovery).Within(.1));
+                Is.EqualTo((Time.timeAsDouble - start) *
+                    FacilityRecoverySettings.Read(command.MinimapLayout, InstallationKind.Campfire).Rate).Within(.1));
             Assert.That(command.SandboxRecovery.Stamina, Is.Zero);
             Assert.That(command.SandboxRecovery.Energy, Is.Zero);
             Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 115, out var outside), Is.True);
@@ -3085,7 +3151,7 @@ namespace TaskForce.Rts.Tests
             var definition = EquipmentContent.Find(id);
             Assert.That(definition.StackLimit, Is.EqualTo(1));
             Assert.That(definition.Duration, Is.EqualTo(duration));
-            Assert.That(EquipmentContent.InstallationRecovery(kind), Is.EqualTo((radius, rate)));
+            Assert.That(FacilityRecoverySettings.Read(command.MinimapLayout, kind), Is.EqualTo((radius, rate)));
             Click("Set Sandbox Recovery Sample");
             Click("Open Sandbox Presets");
             GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Recovery installation baseline";
@@ -13292,7 +13358,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
             Assert.That(actor.WalkSpeed, Is.LessThan(clearWalkSpeed));
             Assert.That(actor.RecoveryRate(GrowthAttribute.Health),
-                Is.EqualTo(baselineHealth + EquipmentContent.CampfireRecovery).Within(.001));
+                Is.EqualTo(baselineHealth + FacilityRecoverySettings.Read(command.MinimapLayout, InstallationKind.Campfire).Rate).Within(.001));
 
             const string save = "Campfires during blizzard";
             yield return SaveGeneratorAndReturn(profile, save);
@@ -13306,7 +13372,7 @@ namespace TaskForce.Rts.Tests
                 "The resumed NavMeshAgent must already use the restored weather speed.");
             Assert.That(actor.WalkSpeed, Is.LessThan(clearWalkSpeed));
             Assert.That(actor.RecoveryRate(GrowthAttribute.Health),
-                Is.EqualTo(baselineHealth + EquipmentContent.CampfireRecovery).Within(.001));
+                Is.EqualTo(baselineHealth + FacilityRecoverySettings.Read(command.MinimapLayout, InstallationKind.Campfire).Rate).Within(.001));
             Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baselineEnergy));
 
             first = encounter.Installations.Single(value => value.EntityId == fireIds[0]);
@@ -15284,7 +15350,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
                 Assert.That(encounter.BeginRecovery(actor, installation, Time.timeAsDouble), Is.False);
                 Assert.That(encounter.InstallationRecoveryAt(kind, member.transform.position, Time.timeAsDouble),
-                    Is.EqualTo(EquipmentContent.InstallationRecovery(kind).Rate));
+                    Is.EqualTo(FacilityRecoverySettings.Read(command.MinimapLayout, kind).Rate));
             }
             finally { Object.DestroyImmediate(wall); }
 

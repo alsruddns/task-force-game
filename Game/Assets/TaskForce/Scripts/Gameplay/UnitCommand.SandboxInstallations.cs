@@ -223,7 +223,7 @@ namespace TaskForce.Rts
                 return;
             }
             value.Advance(seconds);
-            var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
+            var (radius, rate) = FacilityRecoverySettings.Read(mapPreview, value.Kind);
             if (rate <= 0 || (value.Kind == InstallationKind.Campfire && SandboxWeather != WeatherKind.Snow) ||
                 (value.transform.position - SandboxMember.transform.position).sqrMagnitude > radius * radius) return;
             var maximum = SandboxRecoveryMaximum;
