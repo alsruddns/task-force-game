@@ -13,23 +13,32 @@ namespace TaskForce.Rts
 
         internal static int Count(GrowthSkill slot) => slot == GrowthSkill.W ? 3 : 2;
 
-        internal static LogisticsSupplyBundle[] Roll(GrowthSkill slot, System.Random random)
+        private static SupplyBundleQuantities Quantities(GrowthSkill slot) =>
+            new(System.Linq.Enumerable.Select(Pool(slot), entry => (entry.id, entry.quantity)));
+
+        internal static SupplyBundleQuantities.Entry[] CaptureQuantities(GrowthSkill slot) => Quantities(slot).Capture();
+
+        internal static LogisticsSupplyBundle[] Roll(GrowthSkill slot, System.Random random,
+            out SupplyBundleQuantities.Entry[] savedQuantities)
         {
+            var quantities = Quantities(slot);
+            savedQuantities = quantities.Capture();
             var contents = new LogisticsSupplyBundle[Count(slot)];
             for (int i = 0; i < contents.Length; i++)
             {
                 var entry = FarmSession.Pick(Pool(slot), random);
-                contents[i] = new LogisticsSupplyBundle { id = entry.id, quantity = entry.quantity };
+                contents[i] = new LogisticsSupplyBundle { id = entry.id, quantity = quantities.Get(entry.id) };
             }
             return contents;
         }
 
-        internal static bool Valid(GrowthSkill slot, LogisticsSupplyBundle[] contents)
+        internal static bool Valid(GrowthSkill slot, LogisticsSupplyBundle[] contents, SupplyBundleQuantities.Entry[] saved)
         {
-            if (contents?.Length != Count(slot)) return false;
-            var pool = Pool(slot);
+            if (slot is not (GrowthSkill.W or GrowthSkill.E) || contents?.Length != Count(slot)) return false;
+            var quantities = Quantities(slot).Restore(saved);
+            if (quantities == null) return false;
             foreach (var bundle in contents)
-                if (!System.Array.Exists(pool, item => item.id == bundle.id && item.quantity == bundle.quantity))
+                if (string.IsNullOrEmpty(bundle.id) || bundle.quantity <= 0 || quantities.Get(bundle.id) != bundle.quantity)
                     return false;
             return true;
         }
@@ -86,14 +95,14 @@ namespace TaskForce.Rts
             int seed = unchecked(matchSeed ^ System.BitConverter.SingleToInt32Bits((float)Evacuation.Elapsed) ^
                 System.BitConverter.SingleToInt32Bits(point.x) * 397 ^
                 System.BitConverter.SingleToInt32Bits(point.z) ^ source.DeploymentMember.Id ^ (int)skill.Investment);
-            var bundles = LogisticsSupplyBundle.Roll(skill.Investment, new System.Random(seed));
-            order = new SkillTarget(landing.Point, supplyRequestedPoint: point, supplyBundles: bundles);
+            var bundles = LogisticsSupplyBundle.Roll(skill.Investment, new System.Random(seed), out var quantities);
+            order = new SkillTarget(landing.Point, supplyRequestedPoint: point, supplyBundles: bundles, supplyQuantities: quantities);
             return true;
         }
 
         internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target)
         {
-            if (!IsolatedRoleRoster || !LogisticsSupplyBundle.Valid(slot, target.SupplyBundles) ||
+            if (!IsolatedRoleRoster || !LogisticsSupplyBundle.Valid(slot, target.SupplyBundles, target.SupplyQuantities) ||
                 farmPositions == null || !farmPositions.FindFloor(target.Point, out int floor) ||
                 !farmPositions.TryResolve(target.Point, floor, out var point)) return false;
 

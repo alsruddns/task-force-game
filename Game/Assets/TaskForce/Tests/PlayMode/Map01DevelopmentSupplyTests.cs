@@ -17,6 +17,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReservedSuppliesKeepTheirQuantitiesAcrossBalanceChanges()
+        {
+            float previousScale = Time.timeScale;
+            var flare = FarmPolicy.ApprovedSpecialSupplies.Single(entry => entry.id == "flare");
+            int approvedFlare = flare.quantity;
+            var basicChanges = new System.Collections.Generic.List<(FarmPolicy.Entry Entry, int Quantity)>();
+            UnitCommand command = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Object.Destroy(command.GetComponent<FormationPanel>());
+                yield return null;
+                var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Selected.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var point = command.DevelopmentTrainingUnits.Single().transform.position;
+                Assert.That(command.BeginDevelopmentSupply(GrowthSkill.E), Is.True);
+                Assert.That(command.ConfirmDevelopmentSupply(point, new FixedPick(30)), Is.True);
+                panel.Roster.Advance(2);
+
+                byte[] encoded = DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint());
+                var savedQa = DevelopmentTrainingStore.Decode(encoded);
+                var originalQa = savedQa.Members.Single().Logistics.Pending;
+                Assert.That(originalQa.Contents, Is.EqualTo(new[] { ("flare", approvedFlare), ("flare", approvedFlare) }));
+                flare.quantity = approvedFlare + 1;
+                var legacyQa = DevelopmentTrainingStore.Decode(encoded);
+                legacyQa.Members.Single().Logistics.Pending.Quantities = null;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(legacyQa), Is.False);
+                var invalidQa = DevelopmentTrainingStore.Decode(encoded);
+                invalidQa.Members.Single().Logistics.Pending.Contents[0] = ("flare", flare.quantity);
+                Assert.That(command.CanResumeDevelopmentCheckpoint(invalidQa), Is.False);
+                Assert.That(panel.RestoreTrainingCheckpoint(savedQa), Is.True);
+                var qaMember = command.DevelopmentSkillMember;
+                Assert.That(qaMember.Energy, Is.EqualTo(savedQa.Members.Single().Logistics.Energy));
+                Assert.That(qaMember.Logistics.SupplyRemaining(panel.Roster.Clock), Is.EqualTo(originalQa.Remaining));
+                panel.Roster.Advance(originalQa.Remaining - .01);
+                command.AdvanceDevelopmentSupply();
+                Assert.That(command.DevelopmentSupplies, Is.Empty);
+                panel.Roster.Advance(.02);
+                command.AdvanceDevelopmentSupply();
+                command.AdvanceDevelopmentSupply();
+                Assert.That(command.DevelopmentSupplies.Select(crate => (crate.MarkerItem.Definition.Id, crate.ItemCount)),
+                    Is.EqualTo(originalQa.Contents));
+                Assert.That(command.DevelopmentSupplies.All(crate => Vector3.Distance(crate.Position, originalQa.Landing) < .1), Is.True);
+                Assert.That(qaMember.Energy, Is.EqualTo(savedQa.Members.Single().Logistics.Energy - 70).Within(.01));
+                Assert.That(qaMember.Logistics.SupplyCooldown(GrowthSkill.E, panel.Roster.Clock), Is.EqualTo(180).Within(.01));
+                command.CloseDevelopmentRoster();
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { DevelopmentRoleCatalog.LogisticsRoleId }, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
+                point = unit.transform.position;
+                Assert.That(command.UseSkill(unit, ClassSkills.LogisticsBasicSupply, new SkillTarget(point), false),
+                    Is.EqualTo(SkillResult.Preparing));
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                string json = JsonUtility.ToJson(checkpoint);
+                var savedMatch = MapMatchCheckpoint.DecodePayload(json);
+                var originalMatch = savedMatch.squad.members.Single().DeferredOrders.Single();
+                foreach (var id in originalMatch.supplyBundles.Select(bundle => bundle.id).Distinct())
+                {
+                    var entry = FarmPolicy.ApprovedBasicSupplies.Single(row => row.id == id);
+                    basicChanges.Add((entry, entry.quantity));
+                    entry.quantity++;
+                }
+
+                var legacyMatch = MapMatchCheckpoint.DecodePayload(json);
+                legacyMatch.squad.members.Single().DeferredOrders.Single().supplyQuantities = null;
+                Assert.That(legacyMatch.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(savedMatch, profile), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                double now = Time.timeAsDouble;
+                Assert.That(unit.SkillOrders.TrySupplyPreview(now, out var landing, out double remaining), Is.True);
+                Assert.That(landing, Is.EqualTo(originalMatch.point));
+                Assert.That(remaining, Is.EqualTo(originalMatch.remaining).Within(.01));
+                unit.SkillOrders.Advance(now + remaining - .01);
+                Assert.That(command.ActiveEncounter.SupplyCrates.Any(crate => crate.Source == SupplySource.RadioSupport), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(savedMatch.squad.members.Single().energy).Within(.01));
+                unit.SkillOrders.Advance(now + remaining + .01);
+                unit.SkillOrders.Advance(now + remaining + .02);
+                var delivered = command.ActiveEncounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport).ToArray();
+                Assert.That(delivered.Select(crate => (crate.MarkerItem.Definition.Id, crate.ItemCount)),
+                    Is.EqualTo(originalMatch.supplyBundles.Select(bundle => (bundle.id, bundle.quantity))));
+                Assert.That(delivered.All(crate => Vector3.Distance(crate.Position, landing) < .1), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(savedMatch.squad.members.Single().energy - 60).Within(.01));
+                Assert.That(unit.SkillOrders.Read(ClassSkills.LogisticsBasicSupply, now + remaining + .02).Seconds, Is.EqualTo(180).Within(.02));
+                var changed = basicChanges[0];
+                int ticket = FarmPolicy.ApprovedBasicSupplies.TakeWhile(entry => entry != changed.Entry).Sum(entry => entry.weight);
+                var newOrder = LogisticsSupplyBundle.Roll(GrowthSkill.W, new FixedPick(ticket), out var newQuantities);
+                Assert.That(LogisticsSupplyBundle.Valid(GrowthSkill.W, newOrder, newQuantities), Is.True);
+                Assert.That(newOrder.All(bundle => bundle.id == changed.Entry.id &&
+                    bundle.quantity == changed.Quantity + 1), Is.True);
+            }
+            finally
+            {
+                flare.quantity = approvedFlare;
+                foreach (var (entry, quantity) in basicChanges) entry.quantity = quantity;
+                command?.EndDevelopmentTraining();
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyCheckpointRejectsAnInBoundsWaterLandingAndKeepsTheValidPoint()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

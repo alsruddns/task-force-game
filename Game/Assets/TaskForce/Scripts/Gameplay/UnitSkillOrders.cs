@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -168,7 +169,8 @@ namespace TaskForce.Rts
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
                 ? request.Target.Structure.transform.position : request.Target.Point,
             yaw = request.Target.Yaw, supplyRequestedPoint = request.Target.SupplyRequestedPoint,
-            supplyBundles = request.Target.SupplyBundles
+            supplyBundles = request.Target.SupplyBundles?.ToArray(),
+            supplyQuantities = request.Target.SupplyQuantities?.ToArray()
         };
         internal Vector3? VisualPoint(double now) =>
             current?.Skill?.Delivery == SkillDelivery.VisualTravel && timing?.Complete == false ? timing.VisualPosition(now) : null;
@@ -379,10 +381,22 @@ namespace TaskForce.Rts
                 Fail(SkillResult.Unsupported);
                 return false;
             }
+            var supplyQuantities = saved.supplyQuantities?.ToArray();
+            if (ClassSkills.IsLogisticsSupply(skill?.Id) && (supplyQuantities == null || supplyQuantities.Length == 0))
+            {
+                if (!LogisticsSupplyBundle.Valid(skill.Investment, saved.supplyBundles, null))
+                {
+                    Fail(SkillResult.InvalidTarget);
+                    return false;
+                }
+                supplyQuantities = LogisticsSupplyBundle.CaptureQuantities(skill.Investment);
+            }
+
             var request = new Request
             {
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster,
-                    supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: saved.supplyBundles),
+                    supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: saved.supplyBundles?.ToArray(),
+                    supplyQuantities: supplyQuantities),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
                 ClearsGroundSupply = saved.kind == "clear-supply",

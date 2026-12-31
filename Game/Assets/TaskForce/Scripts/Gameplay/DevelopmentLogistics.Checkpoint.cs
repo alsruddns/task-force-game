@@ -20,7 +20,7 @@ namespace TaskForce.Rts
                 {
                     Slot = order.Slot, Cost = order.Cost, Cooldown = order.Cooldown,
                     Remaining = CheckpointNumber.Remaining(order.Due, now), Landing = order.Landing,
-                    Contents = order.Contents.ToArray()
+                    Contents = order.Contents.ToArray(), Quantities = order.Quantities?.ToArray()
                 }
             };
         }
@@ -63,10 +63,11 @@ namespace TaskForce.Rts
                 state.readyAt[(int)order.Slot] > 0 || order.Cost != SupplyCost(order.Slot) ||
                 !CheckpointNumber.Time(order.Remaining) || order.Remaining > SupplyDelay ||
                 !double.IsFinite(order.Cooldown) || !validPoint(order.Landing)) return null;
+            var quantities = order.Quantities?.ToArray();
             if (order.Slot == GrowthSkill.R)
             {
                 if (order.Cooldown < 204 || order.Cooldown > 300 || order.Contents?.Length != 1 ||
-                    order.Contents[0].Quantity != 1) return null;
+                    order.Contents[0].Quantity != 1 || order.Quantities is { Length: > 0 }) return null;
 
                 string id = order.Contents[0].Id;
                 // Pending deliveries have not spent MP or entered cooldown. Omit removed items on continue.
@@ -75,17 +76,20 @@ namespace TaskForce.Rts
             }
             else
             {
-                var pool = order.Slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
+                var bundles = order.Contents?.Select(item => new LogisticsSupplyBundle
+                    { id = item.Id, quantity = item.Quantity }).ToArray();
                 if (order.Cooldown < 102 || order.Cooldown > 180 ||
-                    order.Contents?.Length != (order.Slot == GrowthSkill.W ? 3 : 2) ||
-                    order.Contents.Any(item => !pool.Any(entry => entry.id == item.Id && entry.quantity == item.Quantity))) return null;
+                    !LogisticsSupplyBundle.Valid(order.Slot, bundles, quantities)) return null;
+                if (quantities == null || quantities.Length == 0)
+                    quantities = LogisticsSupplyBundle.CaptureQuantities(order.Slot);
             }
             // Earlier checkpoints may contain an unspent order for a supplier at zero HP.
             if (state.Health <= 0) return state;
             state.pending = new PendingSupply
             {
                 Slot = order.Slot, Cost = order.Cost, Cooldown = order.Cooldown,
-                Due = order.Remaining, Landing = order.Landing, Contents = order.Contents.ToArray()
+                Due = order.Remaining, Landing = order.Landing, Contents = order.Contents.ToArray(),
+                Quantities = quantities
             };
             return state;
         }
@@ -109,5 +113,6 @@ namespace TaskForce.Rts
         internal double Cooldown, Remaining;
         internal Vector3 Landing;
         internal (string Id, int Quantity)[] Contents;
+        [System.Runtime.Serialization.OptionalField] internal SupplyBundleQuantities.Entry[] Quantities;
     }
 }

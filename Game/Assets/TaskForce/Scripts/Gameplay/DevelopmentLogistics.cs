@@ -175,6 +175,7 @@ namespace TaskForce.Rts
             internal double Cooldown, Due;
             internal Vector3 Landing;
             internal (string Id, int Quantity)[] Contents;
+            internal SupplyBundleQuantities.Entry[] Quantities;
         }
 
         internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
@@ -202,15 +203,12 @@ namespace TaskForce.Rts
                     return false;
                 }
             }
-            var contents = slot == GrowthSkill.R ? new[] { (Id: gearId, Quantity: 1) } : RollSupplies(slot, random);
+            SupplyBundleQuantities.Entry[] quantities = null;
+            var contents = slot == GrowthSkill.R ? new[] { (Id: gearId, Quantity: 1) } :
+                Array.ConvertAll(LogisticsSupplyBundle.Roll(slot, random, out quantities), item => (item.id, item.quantity));
             pending = new PendingSupply { Slot = slot, Cost = skill.Energy, Cooldown = skill.Cooldown, Due = now + skill.Delay,
-                Landing = landing.Value, Contents = contents };
+                Landing = landing.Value, Contents = contents, Quantities = quantities };
             return true;
-        }
-
-        private static (string Id, int Quantity)[] RollSupplies(GrowthSkill slot, System.Random random)
-        {
-            return System.Array.ConvertAll(LogisticsSupplyBundle.Roll(slot, random), item => (item.id, item.quantity));
         }
 
         internal void CancelSupply() => pending = null;
