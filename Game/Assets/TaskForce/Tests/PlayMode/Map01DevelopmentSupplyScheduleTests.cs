@@ -10,6 +10,89 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentSupplyScheduleTests
     {
         [UnityTest]
+        public IEnumerator ConfiguredTierGatesDriveSupplyAndFarmAndSurviveContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            map.farming = new FarmPolicy
+            {
+                levelTwoAt = 210, levelThreeAt = 420, levelTwoChance = 100, lateLevelTwoChance = 0, levelThreeChance = 100
+            };
+            var layoutField = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var originalPanel = command.GetComponent<FormationPanel>();
+            if (originalPanel != null) Object.Destroy(originalPanel);
+            yield return null;
+            layoutField.SetValue(command, map);
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var defaults = FarmTierPolicy.Default;
+                Assert.That(defaults.MaximumTierAt(899), Is.EqualTo(1));
+                Assert.That(defaults.MaximumTierAt(900), Is.EqualTo(2));
+                Assert.That(Enumerable.Range(0, 100).Count(ticket => defaults.TierAt(1800, ticket) == 3), Is.EqualTo(30));
+                Assert.That(new FarmPolicy { levelTwoAt = 420, levelThreeAt = 210 }.ValidFor(map.regions.Length), Is.False);
+                Assert.That(new FarmPolicy { lateLevelTwoChance = 71 }.ValidFor(map.regions.Length), Is.False);
+
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var supplier = panel.Roster.Selected;
+                supplier.Progression.AwardExperience(1000);
+                Assert.That(supplier.Invest(GrowthSkill.R), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                panel.Roster.Advance(209);
+                Assert.That(command.BeginDevelopmentSupply(GrowthSkill.R), Is.True);
+                Assert.That(command.SelectDevelopmentGearRequest("armor.reinforced"), Is.False);
+                panel.Roster.Advance(1);
+                Assert.That(command.SelectDevelopmentGearRequest("armor.reinforced"), Is.True);
+                Assert.That(command.CancelDevelopmentSupply(), Is.True);
+                Assert.That(panel.Roster.SupplySchedule.TierPolicy.MaximumTierAt(419), Is.EqualTo(2));
+                panel.Roster.Advance(210);
+                var checkpoint = command.CaptureDevelopmentCheckpoint();
+                Assert.That(checkpoint.SupplySchedule.Rolls.groups[(int)LootGroup.Equipment].Scheduled, Is.EqualTo(35));
+                Assert.That(panel.Roster.SupplySchedule.TierPolicy.MaximumTierAt(command.TrainingEnvironment.Elapsed), Is.EqualTo(3));
+                var pileIds = command.DevelopmentScheduledSupplies.Select(crate => crate.EntityId).ToArray();
+                Assert.That(pileIds, Is.Not.Empty);
+
+                // A balance adjustment affects the next match, while this session retains its saved gates.
+                map.farming = new FarmPolicy();
+                var resumed = command.RestoreDevelopmentCheckpoint(checkpoint);
+                Assert.That(resumed, Is.Not.Null);
+                Assert.That(resumed.SupplySchedule.TierPolicy.MaximumTierAt(420), Is.EqualTo(3));
+                Assert.That(resumed.SupplySchedule.TierPolicy.TierAt(420, 0), Is.EqualTo(3));
+                Assert.That(command.DevelopmentScheduledSupplies.Select(crate => crate.EntityId), Is.EqualTo(pileIds));
+                resumed.Advance(.01);
+                Assert.That(command.DevelopmentScheduledSupplies.Select(crate => crate.EntityId), Is.EqualTo(pileIds));
+
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.farming = new FarmPolicy { levelTwoAt = 210, levelThreeAt = 420 };
+                layoutField.SetValue(command, map);
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                var encounter = command.ActiveEncounter;
+                encounter.Evacuation.Advance(420);
+                encounter.AdvanceFarm(420);
+                Assert.That(encounter.Farming.SlotCount(LootGroup.Equipment, 420), Is.EqualTo(15));
+                Assert.That(command.EncyclopediaFarmTiers.Value.levelThreeAt, Is.EqualTo(420));
+                Assert.That(encounter.CaptureCheckpoint(out var world, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(world));
+                Assert.That(decoded.entities.farm.tierPolicy.levelThreeAt, Is.EqualTo(420));
+                Assert.That(encounter.Farming.RestorePreview(decoded.entities.farm).TierPolicy.levelThreeAt, Is.EqualTo(420));
+            }
+            finally
+            {
+                if (command != null) command.EndDevelopmentTraining();
+                if (panel != null) Object.Destroy(panel);
+                Object.Destroy(map);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ScheduledLooseBundlesKeepAuthoredQuantitiesAndRejectInventedStockOnResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

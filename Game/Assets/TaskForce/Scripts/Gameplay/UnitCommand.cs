@@ -249,7 +249,8 @@ namespace TaskForce.Rts
 
         internal (SupplySettings Supplies, CombatArmor Armor) EncyclopediaEquipment =>
             (settings.supplies, settings.combat.coreStartingArmor);
-        internal FarmPolicy EncyclopediaFarm => mapPreview?.farming;
+        internal FarmTierPolicy? EncyclopediaFarmTiers => ActiveEncounter?.ScheduledLoot?.TierPolicy ??
+            ActiveEncounter?.Farming?.TierPolicy ?? trainingRoster?.SupplySchedule?.TierPolicy ?? mapPreview?.farming?.TierPolicy;
         internal Encounter ActiveEncounter { get; private set; }
         internal WaveSettings WaveDemoSettings => settings.waveDemo;
 

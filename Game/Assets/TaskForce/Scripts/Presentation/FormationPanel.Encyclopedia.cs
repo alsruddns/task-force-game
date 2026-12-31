@@ -244,7 +244,7 @@ namespace TaskForce.Rts
                     ? UiText.Get("EncyclopediaSupportLoot", status, UiText.Get(source))
                     : item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
                     UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level, status, UiText.Get(source));
-                if (command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1 && !item.Installation.HasValue)
+                if (command.EncyclopediaFarmTiers is FarmTierPolicy farm && item.Level > 1 && !item.Installation.HasValue)
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",
                         UiText.MinutesSeconds(item.Level == 2 ? farm.levelTwoAt : farm.levelThreeAt));
                 if (item.Kind == ItemKind.Armor)

@@ -88,7 +88,7 @@ namespace TaskForce.Rts
                     // Preserve the legacy RNG draw count for subsequent categories.
                     double ticket = random.NextDouble() * 100;
                     int tierTicket = (int)ticket;
-                    int tier = ScheduledLootSession.TierAt(roll.Seconds, tierTicket);
+                    int tier = Farming.TierPolicy.TierAt(roll.Seconds, tierTicket);
                     definition = EquipmentContent.ProductionCarriedGear(tier, maximumLevel, ticket - tierTicket);
                     if (definition == null) return null;
                     break;

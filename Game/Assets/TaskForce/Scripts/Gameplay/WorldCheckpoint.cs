@@ -418,6 +418,7 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class FarmCheckpoint
     {
+        public FarmTierPolicy tierPolicy;
         public int cycles, next, levelThree, generators, guaranteed, spawned, consumables, missing, unplaced;
         public int basicSupplyVersion, installationVersion, installationPlaced, installationSkippedReserved;
         public int otherEquipmentVersion, otherEquipmentPlaced;

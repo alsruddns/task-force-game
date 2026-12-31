@@ -66,6 +66,7 @@ namespace TaskForce.Rts
         public int version, cycles, regions, minimumPerRegion, fixedGenerators, randomGenerators;
         public bool splitEquipment, occupiedSeatQa;
         public RandomCheckpoint choice;
+        [System.Runtime.Serialization.OptionalField] public FarmTierPolicy tierPolicy;
         public ItemSuccess[] tierThree, successful, deliveredTierThree;
         public LootGroupTally[] groups;
 
@@ -73,7 +74,7 @@ namespace TaskForce.Rts
         internal bool IsEmptySerializationPlaceholder =>
             version == 0 && cycles == 0 && regions == 0 && minimumPerRegion == 0 &&
             fixedGenerators == 0 && randomGenerators == 0 && !splitEquipment && !occupiedSeatQa &&
-            choice.seed == 0 && choice.draws == 0 &&
+            choice.seed == 0 && choice.draws == 0 && tierPolicy.Equals(default(FarmTierPolicy)) &&
             (tierThree == null || tierThree.Length == 0) && (successful == null || successful.Length == 0) &&
             (deliveredTierThree == null || deliveredTierThree.Length == 0) && (groups == null || groups.Length == 0);
     }
@@ -83,7 +84,7 @@ namespace TaskForce.Rts
     internal sealed class ScheduledLootSession
     {
         internal const int IntervalSeconds = 210;
-        internal const int TierTwoAt = 900, TierThreeAt = 1800;
+        internal FarmTierPolicy TierPolicy { get; }
         internal const int TierThreePerId = 2, GeneratorLimit = 2;
         private const int Version = 2, GroupCount = 6;
         private readonly int regions, minimumPerRegion, fixedGenerators;
@@ -118,12 +119,14 @@ namespace TaskForce.Rts
         }
 
         internal ScheduledLootSession(IEnumerable<LootCandidate> catalog, int regions, int minimumPerRegion,
-            int seed, int fixedGenerators = 0, bool splitEquipment = false)
+            int seed, int fixedGenerators = 0, bool splitEquipment = false, FarmTierPolicy? tierPolicy = null)
         {
             if (regions <= 0 || minimumPerRegion <= 0 || (long)regions * minimumPerRegion > SlotCount(LootGroup.Basic, 0))
                 throw new ArgumentOutOfRangeException(nameof(minimumPerRegion));
             if (fixedGenerators is < 0 or > GeneratorLimit) throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
 
+            TierPolicy = tierPolicy ?? FarmTierPolicy.Default;
+            if (!TierPolicy.Valid) throw new ArgumentException("Invalid loot tier policy.", nameof(tierPolicy));
             this.regions = regions;
             this.minimumPerRegion = minimumPerRegion;
             this.fixedGenerators = fixedGenerators;
@@ -150,26 +153,17 @@ namespace TaskForce.Rts
         internal static bool HasTiers(LootGroup group) =>
             group is LootGroup.Equipment or LootGroup.Parts or LootGroup.OtherEquipment;
 
-        internal static int SlotCount(LootGroup group, long seconds) => group switch
+        internal static int SlotCount(LootGroup group, long seconds, FarmTierPolicy? tierPolicy = null) => group switch
         {
             LootGroup.Basic => 70,
             LootGroup.Special => 20,
-            LootGroup.Equipment => seconds >= TierThreeAt ? 15 : 10,
-            LootGroup.Parts => seconds >= TierThreeAt ? 10 : 5,
+            LootGroup.Equipment => seconds >= (tierPolicy ?? FarmTierPolicy.Default).levelThreeAt ? 15 : 10,
+            LootGroup.Parts => seconds >= (tierPolicy ?? FarmTierPolicy.Default).levelThreeAt ? 10 : 5,
             LootGroup.OtherEquipment or LootGroup.Installation => 5,
             _ => throw new ArgumentOutOfRangeException(nameof(group))
         };
 
-        internal static int MaximumTierAt(double seconds) =>
-            seconds < TierTwoAt ? 1 : seconds < TierThreeAt ? 2 : 3;
-
-        internal static int TierAt(long seconds, int roll)
-        {
-            if ((uint)roll >= 100) throw new ArgumentOutOfRangeException(nameof(roll));
-            if (seconds < TierTwoAt) return 1;
-            if (seconds < TierThreeAt) return roll < 70 ? 1 : 2;
-            return roll < 20 ? 1 : roll < 70 ? 2 : 3;
-        }
+        internal static int TierAt(long seconds, int roll) => FarmTierPolicy.Default.TierAt(seconds, roll);
 
         internal bool Advance(double elapsed, Func<LootSlot, LootCandidate, FarmPlacement> place)
         {
@@ -187,12 +181,12 @@ namespace TaskForce.Rts
                     for (int category = 0; category < GroupCount; category++)
                     {
                         var group = (LootGroup)category;
-                        int count = SlotCount(group, seconds);
+                        int count = SlotCount(group, seconds, TierPolicy);
                         for (int slot = 0; slot < count; slot++)
                         {
                             int region = group == LootGroup.Basic && slot < regions * minimumPerRegion
                                 ? slot / minimumPerRegion : -1;
-                            int tier = HasTiers(group) ? TierAt(seconds, random.Next(100)) : 0;
+                            int tier = HasTiers(group) ? TierPolicy.TierAt(seconds, random.Next(100)) : 0;
                             bool? armorPool = splitEquipment && group == LootGroup.Equipment ? random.Next(100) < 40 : null;
                             Generate(new LootSlot(group, seconds, region, tier, armorPool), place);
                         }
@@ -269,7 +263,7 @@ namespace TaskForce.Rts
             {
                 version = Version, cycles = Cycles, regions = regions, minimumPerRegion = minimumPerRegion,
                 fixedGenerators = fixedGenerators, randomGenerators = randomGenerators, choice = random.Snapshot,
-                splitEquipment = splitEquipment,
+                splitEquipment = splitEquipment, tierPolicy = TierPolicy,
                 tierThree = tierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 successful = successful.OrderBy(entry => entry.Key, StringComparer.Ordinal)
@@ -283,14 +277,14 @@ namespace TaskForce.Rts
         internal static ScheduledLootSession Restore(ScheduledLootCheckpoint saved, IEnumerable<LootCandidate> catalog,
             Func<string, bool> deliverableTierThree = null)
         {
-            const int earlyBundles = (TierThreeAt + IntervalSeconds - 1) / IntervalSeconds;
-            if (saved == null || saved.version != Version || saved.cycles < 0 || saved.tierThree == null || saved.successful == null ||
+            if (saved == null || !saved.tierPolicy.TryRestore(out var tiers) || saved.version != Version || saved.cycles < 0 || saved.tierThree == null || saved.successful == null ||
                 saved.regions <= 0 || saved.minimumPerRegion <= 0 ||
                 (long)saved.regions * saved.minimumPerRegion > SlotCount(LootGroup.Basic, 0) ||
                 saved.groups?.Length != GroupCount || saved.fixedGenerators is < 0 or > GeneratorLimit ||
                 saved.randomGenerators < 0 || saved.randomGenerators > GeneratorLimit - saved.fixedGenerators ||
                 !saved.choice.Valid) return null;
 
+            int earlyBundles = (tiers.levelThreeAt - 1) / IntervalSeconds + 1;
             int early = Math.Min(saved.cycles, earlyBundles);
             int late = saved.cycles - early;
             long tieredSuccesses = 0;
@@ -298,7 +292,7 @@ namespace TaskForce.Rts
             {
                 var group = (LootGroup)i;
                 var tally = saved.groups[i];
-                long scheduled = (long)early * SlotCount(group, 0) + (long)late * SlotCount(group, TierThreeAt);
+                long scheduled = (long)early * SlotCount(group, 0) + (long)late * SlotCount(group, tiers.levelThreeAt, tiers);
                 if (!tally.Valid || tally.Scheduled != scheduled || (!HasTiers(group) && tally.fallback != 0)) return null;
                 if (HasTiers(group)) tieredSuccesses += tally.succeeded;
             }
@@ -306,7 +300,7 @@ namespace TaskForce.Rts
 
             var entries = catalog.ToArray();
             var result = new ScheduledLootSession(entries, saved.regions, saved.minimumPerRegion, saved.choice.seed,
-                saved.fixedGenerators, saved.splitEquipment);
+                saved.fixedGenerators, saved.splitEquipment, tiers);
             long recordedTierThree = 0;
             foreach (var row in saved.tierThree)
             {

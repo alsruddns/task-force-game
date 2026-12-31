@@ -270,7 +270,7 @@ namespace TaskForce.Rts
                 Label(saveCard, UiText.Get(headings[i]), columns[i], 117, i == 0 ? 155 : 77, 26, 14);
             for (int i = 0; i < ledger.scheduled.Length; i++)
             {
-                int plan = ScheduledLootSession.SlotCount((LootGroup)i, roundSeconds);
+                int plan = farm.SlotCount((LootGroup)i, roundSeconds);
                 approved += plan;
                 var row = ledger.scheduled[i];
                 totals.piles += row.piles;

@@ -5,6 +5,40 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     [Serializable]
+    internal struct FarmTierPolicy
+    {
+        internal const int DefaultLevelTwoAt = 900, DefaultLevelThreeAt = 1800;
+        internal const int DefaultLevelTwoChance = 30, DefaultLateLevelTwoChance = 50, DefaultLevelThreeChance = 30;
+        internal static FarmTierPolicy Default => new()
+        {
+            levelTwoAt = DefaultLevelTwoAt, levelThreeAt = DefaultLevelThreeAt, levelTwoChance = DefaultLevelTwoChance,
+            lateLevelTwoChance = DefaultLateLevelTwoChance, levelThreeChance = DefaultLevelThreeChance
+        };
+
+        public int levelTwoAt, levelThreeAt, levelTwoChance, lateLevelTwoChance, levelThreeChance;
+
+        internal bool Valid => levelTwoAt > 0 && levelThreeAt > levelTwoAt &&
+            (uint)levelTwoChance <= 100 && (uint)lateLevelTwoChance <= 100 && (uint)levelThreeChance <= 100 &&
+            lateLevelTwoChance + levelThreeChance <= 100;
+
+        internal bool TryRestore(out FarmTierPolicy restored)
+        {
+            restored = Equals(default(FarmTierPolicy)) ? Default : this;
+            return restored.Valid;
+        }
+
+        internal int MaximumTierAt(double seconds) => seconds < levelTwoAt ? 1 : seconds < levelThreeAt ? 2 : 3;
+
+        internal int TierAt(double seconds, int roll)
+        {
+            if ((uint)roll >= 100) throw new ArgumentOutOfRangeException(nameof(roll));
+            if (seconds < levelTwoAt) return 1;
+            if (seconds < levelThreeAt) return roll < 100 - levelTwoChance ? 1 : 2;
+            return roll < 100 - lateLevelTwoChance - levelThreeChance ? 1 : roll < 100 - levelThreeChance ? 2 : 3;
+        }
+    }
+
+    [Serializable]
     public sealed class FarmPolicy
     {
         [Serializable]
@@ -38,7 +72,16 @@ namespace TaskForce.Rts
         }
 
         [Min(1)] public int intervalSeconds = 210, startingRolls = 100, repeatRolls = 75, minimumPerRegion = 5, groupAttempts = 10;
-        [Min(1)] public int levelTwoAt = 900, levelThreeAt = 1800;
+        [Min(1)] public int levelTwoAt = FarmTierPolicy.DefaultLevelTwoAt, levelThreeAt = FarmTierPolicy.DefaultLevelThreeAt;
+        [Range(0, 100)] public int levelTwoChance = FarmTierPolicy.DefaultLevelTwoChance;
+        [Range(0, 100)] public int lateLevelTwoChance = FarmTierPolicy.DefaultLateLevelTwoChance;
+        [Range(0, 100)] public int levelThreeChance = FarmTierPolicy.DefaultLevelThreeChance;
+
+        internal FarmTierPolicy TierPolicy => new()
+        {
+            levelTwoAt = levelTwoAt, levelThreeAt = levelThreeAt, levelTwoChance = levelTwoChance,
+            lateLevelTwoChance = lateLevelTwoChance, levelThreeChance = levelThreeChance
+        };
         [Min(0)] public int levelThreeLimit = 2, generatorLimit = 2;
 
         internal static readonly Entry[] ApprovedBasicSupplies =
@@ -101,7 +144,7 @@ namespace TaskForce.Rts
         {
             if (regions < 1 || minimumPerRegion < 1 || intervalSeconds <= 0 ||
                 startingRolls < (long)regions * minimumPerRegion || repeatRolls < (long)regions * minimumPerRegion ||
-                levelTwoAt <= 0 || levelThreeAt <= levelTwoAt || levelThreeLimit < 0 || generatorLimit < 0 ||
+                !TierPolicy.Valid || levelThreeLimit < 0 || generatorLimit < 0 ||
                 groupAttempts < 1 || !ValidTable(consumables) || extraGroups == null || extraGroups.Length != 3) return false;
             var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var group in extraGroups)

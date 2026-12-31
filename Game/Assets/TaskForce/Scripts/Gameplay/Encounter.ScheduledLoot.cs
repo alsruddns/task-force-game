@@ -50,7 +50,7 @@ namespace TaskForce.Rts
                     scheduledDefinitions.Add(candidate.Id, definition);
             }
             ScheduledLoot = new ScheduledLootSession(scheduledCatalog, farmLayout.regions.Length,
-                policy.minimumPerRegion, matchSeed, fixedGenerators, splitEquipment: gearQa);
+                policy.minimumPerRegion, matchSeed, fixedGenerators, splitEquipment: gearQa, tierPolicy: policy.TierPolicy);
         }
 
         private FarmPlacement PlaceScheduledLoot(LootSlot slot, LootCandidate candidate)

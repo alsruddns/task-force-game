@@ -59,7 +59,7 @@ namespace TaskForce.Rts
         internal bool SelectDevelopmentGearRequest(string id)
         {
             if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing || DevelopmentSupplySchedule.CatalogSupplyRecord(id) != null ||
-                !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed) || GearRequestCapped(id)) return false;
+                !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed, trainingRoster.SupplySchedule.TierPolicy) || GearRequestCapped(id)) return false;
             supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id, null);
             return true;
         }
@@ -91,7 +91,8 @@ namespace TaskForce.Rts
             }
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
                 requested => ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw),
-                random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup, GearRequestCapped))
+                random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup, GearRequestCapped,
+                trainingRoster.SupplySchedule.TierPolicy))
             {
                 DevelopmentGearRollUnavailable = member.Logistics.GearRollUnavailable;
                 return false;
@@ -177,7 +178,7 @@ namespace TaskForce.Rts
                 if (definition.Kind is ItemKind.Armor or ItemKind.Part || DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition))
                 {
                     if (contents.Count != 1 || entry.Quantity != 1 ||
-                        !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed)) return false;
+                        !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed, trainingRoster.SupplySchedule.TierPolicy)) return false;
                     if (definition.Level == 3) tierThree = entry.Id;
                     if (definition.Kind == ItemKind.Armor)
                     {

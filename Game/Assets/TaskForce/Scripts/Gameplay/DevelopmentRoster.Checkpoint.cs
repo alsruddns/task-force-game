@@ -135,6 +135,9 @@ namespace TaskForce.Rts
             var roster = new DevelopmentRoster(formation, stamina, expandedRoster) { BurnExercise = exercise, Environment = environment };
             roster.InitializeExplorationObjectives(map);
             if (!roster.ExplorationObjectives.TryRestore(saved.CompletedExplorationObjectives, environment.Elapsed)) return null;
+            roster.SupplySchedule = DevelopmentSupplySchedule.Restore(saved.SupplySchedule, map, environment, resolve, validPoint, pickupDistance);
+            if (roster.SupplySchedule == null) return null;
+            var tiers = roster.SupplySchedule.TierPolicy;
             var ids = new HashSet<Guid>();
             foreach (string id in saved.DiscoveredRegions ?? Array.Empty<string>())
                 if (!map.TryGetRegion(id, out _) || !roster.DiscoveredRegions.Add(id)) return null;
@@ -151,7 +154,7 @@ namespace TaskForce.Rts
                 var member = roster.Formation.Members[^1];
                 if (string.IsNullOrWhiteSpace(row.Name) || !member.TryRename(row.Name)) return null;
                 var state = DevelopmentRosterMember.RestoreMember(row, member, roster.Design(row.Role), stamina,
-                    resolve, ids, validPoint, environment.Elapsed);
+                    resolve, ids, validPoint, environment.Elapsed, tiers);
                 if (state == null) return null;
                 roster.states.Add(row.Id, state);
             }
@@ -180,10 +183,7 @@ namespace TaskForce.Rts
             roster.Formation.SetLeader(leader.Member);
             roster.Selected = inspected;
 
-            roster.SupplySchedule = DevelopmentSupplySchedule.Restore(saved.SupplySchedule, map, environment,
-                resolve, validPoint, pickupDistance);
-            if (roster.SupplySchedule == null ||
-                !RestoreCrates(saved.ScheduledSupplies, roster.ScheduledSupplies, SupplySource.ScheduledFarmQa) ||
+            if (!RestoreCrates(saved.ScheduledSupplies, roster.ScheduledSupplies, SupplySource.ScheduledFarmQa) ||
                 !RestoreCrates(saved.DroppedGear, roster.DroppedGear, SupplySource.Dropped) ||
                 !RestoreCrates(saved.Supplies, roster.TrainingSupplies, SupplySource.RadioSupport) ||
                 !RestoreCrates(saved.FixedSupplies, roster.FixedSupplies, SupplySource.Fixed) ||
@@ -217,8 +217,8 @@ namespace TaskForce.Rts
                     if (crate.source == SupplySource.RadioSupport)
                     {
                         var definition = items[0].Definition;
-                        bool gearDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
-                        bool legacyGear = DevelopmentSupplySchedule.IsLegacyGearRequestItem(definition.Id, environment.Elapsed);
+                        bool gearDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed, tiers);
+                        bool legacyGear = DevelopmentSupplySchedule.IsLegacyGearRequestItem(definition.Id, environment.Elapsed, tiers);
                         var expected = gearDelivery && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
                         if (crate.storage != expected || ((gearDelivery || legacyGear) && items.Length != 1) ||
                             ((definition.Kind is ItemKind.Armor or ItemKind.Part || DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)) && !gearDelivery)) return false;
@@ -330,7 +330,7 @@ namespace TaskForce.Rts
 
         internal static DevelopmentRosterMember RestoreMember(DevelopmentMemberSnapshot row, SquadFormation.Member member,
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
-            Func<Vector3, bool> validPoint, double trainingElapsed)
+            Func<Vector3, bool> validPoint, double trainingElapsed, FarmTierPolicy? tiers = null)
         {
             if ((row.QueuedMoves != null && !row.QueuedMoves.All(validPoint)) ||
                 !row.AutomaticPickup.Valid || (row.AutomaticPickupTravel && !row.Moving) ||
@@ -377,7 +377,7 @@ namespace TaskForce.Rts
             if (row.Support != null && (state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus, gear)) == null) return null;
             if (row.Demolition != null && (state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus, gear)) == null) return null;
             if (row.Logistics != null && (state.logistics = DevelopmentLogistics.Restore(row.Logistics,
-                logisticsProgress, inventory, validPoint, healthBonus, gear, trainingElapsed)) == null) return null;
+                logisticsProgress, inventory, validPoint, healthBonus, gear, trainingElapsed, tiers)) == null) return null;
             state.Progression = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null || (design?.Qa21SourceOnly == true &&

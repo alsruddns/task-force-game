@@ -32,7 +32,7 @@ namespace TaskForce.Rts
         }
 
         internal static DevelopmentLogistics Restore(DevelopmentLogisticsCheckpoint saved,
-            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, double trainingElapsed = 0)
+            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, double trainingElapsed = 0, FarmTierPolicy? tiers = null)
         {
             if (saved == null || !CheckpointNumber.Time(saved.Energy) ||
                 !CheckpointNumber.Time(saved.TransferRemaining) || saved.TransferRemaining > TransferInterval ||
@@ -70,8 +70,8 @@ namespace TaskForce.Rts
 
                 string id = order.Contents[0].Id;
                 // Pending deliveries have not spent MP or entered cooldown. Omit removed items on continue.
-                if (DevelopmentSupplySchedule.IsLegacyGearRequestItem(id, trainingElapsed)) return state;
-                if (!DevelopmentSupplySchedule.AllowsGearRequest(id, trainingElapsed)) return null;
+                if (DevelopmentSupplySchedule.IsLegacyGearRequestItem(id, trainingElapsed, tiers)) return state;
+                if (!DevelopmentSupplySchedule.AllowsGearRequest(id, trainingElapsed, tiers)) return null;
             }
             else
             {

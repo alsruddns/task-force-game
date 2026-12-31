@@ -173,7 +173,7 @@ namespace TaskForce.Rts
 
         internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
             Func<Vector3, Vector3?> resolveLanding, System.Random random, string gearId = null, double trainingElapsed = 0,
-            DevelopmentGearGroup? gearGroup = null, Func<string, bool> capped = null)
+            DevelopmentGearGroup? gearGroup = null, Func<string, bool> capped = null, FarmTierPolicy? tiers = null)
         {
             GearRollUnavailable = false;
             if (!IsSupplySkill(slot) || Health <= 0 || pending != null || delivering ||
@@ -184,12 +184,12 @@ namespace TaskForce.Rts
             if (SupplyPreview(slot) is not SkillRankData skill || Energy < Quote(skill.Energy).Cost ||
                 (slot == GrowthSkill.R && (gearGroup is DevelopmentGearGroup group
                     ? !DevelopmentSupplySchedule.IsGearRequestGroup(group)
-                    : !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed) || capped?.Invoke(gearId) == true))) return false;
+                    : !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed, tiers) || capped?.Invoke(gearId) == true))) return false;
             Vector3? landing = resolveLanding(requested);
             if (!landing.HasValue || !CheckpointNumber.Vector(landing.Value)) return false;
             if (slot == GrowthSkill.R && gearGroup.HasValue)
             {
-                gearId = DevelopmentSupplySchedule.RollGearRequest(gearGroup.Value, trainingElapsed, random, capped);
+                gearId = DevelopmentSupplySchedule.RollGearRequest(gearGroup.Value, trainingElapsed, random, capped, tiers);
                 if (gearId == null)
                 {
                     GearRollUnavailable = true;
