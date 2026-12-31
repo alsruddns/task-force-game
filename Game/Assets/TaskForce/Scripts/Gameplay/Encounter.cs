@@ -320,6 +320,7 @@ namespace TaskForce.Rts
         private readonly List<SquadUnit> squad = new();
         private ExperienceSharing experienceSharing;
         private MatchGrowthPolicy matchGrowth;
+        internal StaminaPolicy MatchStamina { get; private set; }
         private Material skin;
         private Camera view;
         private Material installationMaterial;
@@ -442,7 +443,7 @@ namespace TaskForce.Rts
         internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;
         internal bool IsolatedRoleRoster { get; private set; }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, StaminaPolicy stamina, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
             WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false,
             bool scheduledSeatQa = false, bool isolatedRoleRoster = false)
@@ -454,6 +455,7 @@ namespace TaskForce.Rts
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            MatchStamina = restoring?.staminaPolicy.WithFallback(stamina) ?? stamina;
             Difficulty = restoring?.difficulty ?? difficulty;
             if (coreMatch)
             {

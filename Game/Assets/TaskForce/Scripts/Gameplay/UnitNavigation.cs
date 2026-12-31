@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private bool preciseApproach;
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
+        internal StaminaPolicy StaminaPolicy { get; private set; }
         private float walkSpeed;
         private readonly Vector3[] firstSegment = new Vector3[2];
         private double nextGeneralJump;
@@ -60,9 +61,15 @@ namespace TaskForce.Rts
         internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
         internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
 
+        internal void SetStaminaPolicy(StaminaPolicy policy)
+        {
+            StaminaPolicy = policy;
+            SetStaminaBonus(0);
+        }
+
         internal void SetStaminaBonus(float bonus)
         {
-            StaminaCapacity = config.sprintCapacity + bonus;
+            StaminaCapacity = StaminaPolicy.capacity + bonus;
             sprintRemaining = Mathf.Min(sprintRemaining, StaminaCapacity);
         }
 
@@ -110,7 +117,7 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             config = settings.MovementSettings;
             config.Validate();
-            StaminaCapacity = config.sprintCapacity;
+            SetStaminaPolicy(config.Stamina);
             sprintRemaining = StaminaCapacity;
             SetWalkSpeed(config.speed);
             agent.acceleration = InstantAcceleration;
@@ -246,7 +253,7 @@ namespace TaskForce.Rts
             if (IsSprinting)
             {
                 sprintRemaining = Mathf.Max(0f, sprintRemaining -
-                    config.sprintDrainPerSecond * (combatant != null ? combatant.SprintCost : 1) * Time.deltaTime);
+                    StaminaPolicy.drainPerSecond * (combatant != null ? combatant.SprintCost : 1) * Time.deltaTime);
                 if (sprintRemaining == 0f) CancelSprint();
             }
             else
@@ -258,7 +265,7 @@ namespace TaskForce.Rts
             if (!CanRestoreStamina || seconds <= 0) return;
             float traitRecovery = trainingEnvironment != null ? DevelopmentStaminaRecovery :
                 combatant?.RunTraits?.EquippedBalanceValue(CommonTrait.LongMarch, 1) ?? 0;
-            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + traitRecovery) * seconds);
+            RestoreStamina((StaminaPolicy.recoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + traitRecovery) * seconds);
         }
 
         public void Stop()

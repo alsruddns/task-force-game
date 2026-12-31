@@ -237,7 +237,7 @@ namespace TaskForce.Rts
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
             ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
-                settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
+                settings.infection, settings.MovementSettings.Stamina, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                 profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa,
                 scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa, isolatedRoleRoster: isolatedRoster);

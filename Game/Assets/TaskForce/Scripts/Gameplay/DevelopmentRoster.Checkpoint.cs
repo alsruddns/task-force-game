@@ -30,6 +30,7 @@ namespace TaskForce.Rts
         internal bool Paused;
         [System.Runtime.Serialization.OptionalField] internal MatchExperienceSharingPolicy ExperienceSharing;
         [System.Runtime.Serialization.OptionalField] internal MatchGrowthPolicy Growth;
+        [System.Runtime.Serialization.OptionalField] internal StaminaPolicy Stamina;
         [System.Runtime.Serialization.OptionalField] internal FacilityRetrievalPolicy FacilityRetrieval;
         [System.Runtime.Serialization.OptionalField] internal bool ExpandedRoster;
         [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
@@ -110,7 +111,7 @@ namespace TaskForce.Rts
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(units),
-                FacilityRetrieval = FacilityRetrieval, ExperienceSharing = ExperienceSharing.Capture(), Growth = matchGrowth.Copy(),
+                FacilityRetrieval = FacilityRetrieval, ExperienceSharing = ExperienceSharing.Capture(), Growth = matchGrowth.Copy(), Stamina = Stamina,
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
@@ -126,11 +127,11 @@ namespace TaskForce.Rts
             crates.Where(crate => !crate.IsEmpty).Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray();
 
         internal static DevelopmentRoster RestoreTraining(DevelopmentTrainingCheckpoint saved, FormationSettings formation,
-            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map, float pickupDistance,
+            StaminaPolicy stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map, float pickupDistance,
             bool expandedRoster = false)
         {
             if (saved?.Kind != DevelopmentTrainingCheckpoint.Format || saved.ExpandedRoster != expandedRoster ||
-                saved.Members == null || saved.Members.Length == 0 ||
+                !saved.Stamina.CanRestore || saved.Members == null || saved.Members.Length == 0 ||
                 saved.Members.Length > formation.maxSquadSize || saved.Selected == null ||
                 saved.Selected.Distinct().Count() != saved.Selected.Length || saved.Supplies == null || saved.Reveals == null)
                 return null;
@@ -139,7 +140,8 @@ namespace TaskForce.Rts
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
             if (exercise == null || environment == null || !saved.ExperienceSharing.CanRestore || !saved.Growth.CanRestore ||
                 !saved.FacilityRetrieval.TryRestore(out var retrieval)) return null;
-            var roster = new DevelopmentRoster(formation, stamina, expandedRoster, saved.Growth.Restore())
+            var policy = saved.Stamina.WithFallback(stamina);
+            var roster = new DevelopmentRoster(formation, policy.capacity, expandedRoster, saved.Growth.Restore(), policy)
             {
                 BurnExercise = exercise, Environment = environment, FacilityRetrieval = retrieval,
                 ExperienceSharing = new ExperienceSharing(saved.ExperienceSharing.Restore())
@@ -164,7 +166,7 @@ namespace TaskForce.Rts
                     roster.Formation.TryAdd(row.Role, row.Id) != FormationIssue.None) return null;
                 var member = roster.Formation.Members[^1];
                 if (string.IsNullOrWhiteSpace(row.Name) || !member.TryRename(row.Name)) return null;
-                var state = DevelopmentRosterMember.RestoreMember(row, member, roster.Design(row.Role), stamina,
+                var state = DevelopmentRosterMember.RestoreMember(row, member, roster.Design(row.Role), policy.capacity,
                     resolve, ids, validPoint, environment.Elapsed, tiers, roster.matchGrowth);
                 if (state == null) return null;
                 roster.states.Add(row.Id, state);

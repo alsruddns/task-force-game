@@ -280,7 +280,9 @@ namespace TaskForce.Rts
             {
                 squadMember.InitializeSkills(this);
                 progression.Changed += RefreshTrainingStats;
+                navigation.SetStaminaPolicy(owner.MatchStamina);
                 RefreshStaminaCapacity();
+                navigation.ResetStamina();
             }
             injuries = roleStats.HasValue ? new InjuryState() : null;
             if (navigation != null) navigation.BindCombatant(this);

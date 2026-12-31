@@ -10,6 +10,91 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentGrowthInputTests
     {
         [UnityTest]
+        public IEnumerator StationaryStaminaRecoveryUsesSavedRatesAndCapacityAcrossMapAndTraining()
+        {
+            float originalScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var field = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var fixture = Object.Instantiate((RtsPrototypeSettings)field.GetValue(command));
+            fixture.MovementSettings.sprintCapacity = 140;
+            fixture.MovementSettings.sprintDrainPerSecond = 17;
+            fixture.MovementSettings.sprintRecoveryPerSecond = 7;
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            field.SetValue(command, fixture);
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var nav = command.DevelopmentTrainingUnits[0].Navigation;
+                Assert.That(nav.StaminaCapacity, Is.EqualTo(140f));
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(140f));
+                nav.RestoreMovementState(new SquadMemberCheckpoint { stamina = 119, sprint = true }, 0);
+                Assert.That(nav.IsSprinting, Is.False);
+                nav.RecoverStamina(1);
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(126f));
+                Assert.That(nav.SprintPercent, Is.EqualTo(90));
+                var qaSaved = DevelopmentTrainingStore.Decode(
+                    DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint()));
+                Assert.That(qaSaved.Stamina.drainPerSecond, Is.EqualTo(17f));
+                fixture.MovementSettings.sprintCapacity = 100;
+                fixture.MovementSettings.sprintDrainPerSecond = 40;
+                fixture.MovementSettings.sprintRecoveryPerSecond = 25;
+                Assert.That(command.RestoreDevelopmentCheckpoint(qaSaved), Is.Not.Null);
+                nav = command.DevelopmentTrainingUnits[0].Navigation;
+                Assert.That(nav.StaminaCapacity, Is.EqualTo(140f));
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(126f));
+                Assert.That(nav.SprintRequested, Is.True);
+                nav.RecoverStamina(1);
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(133f));
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                field.SetValue(command, fixture);
+                fixture.MovementSettings.sprintCapacity = 140;
+                fixture.MovementSettings.sprintDrainPerSecond = 17;
+                fixture.MovementSettings.sprintRecoveryPerSecond = 7;
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                nav = command.SquadMembers[0].Navigation;
+                Assert.That(nav.StaminaCapacity, Is.EqualTo(140f));
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(140f));
+                nav.RestoreMovementState(new SquadMemberCheckpoint { stamina = 126 }, 0);
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var world, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(world));
+                Assert.That(decoded.staminaPolicy.drainPerSecond, Is.EqualTo(17f));
+                Assert.That(new StaminaPolicy { capacity = -1, drainPerSecond = 40, recoveryPerSecond = 25 }.CanRestore, Is.False);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                nav = command.SquadMembers[0].Navigation;
+                Assert.That(nav.StaminaCapacity, Is.EqualTo(140f));
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(126f));
+                nav.RecoverStamina(1);
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(133f));
+                nav.RecoverStamina(2);
+                Assert.That(nav.CheckpointStamina, Is.EqualTo(140f));
+            }
+            finally
+            {
+                if (command != null) command.EndDevelopmentTraining();
+                if (panel != null) Object.Destroy(panel);
+                Object.Destroy(fixture);
+                Time.timeScale = originalScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EditedAttributeBonusesDriveInvestmentAndRestoreInBothMatchPaths()
         {
             float previousScale = Time.timeScale;

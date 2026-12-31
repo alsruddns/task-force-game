@@ -3,6 +3,21 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
+    internal struct StaminaPolicy
+    {
+        internal const float DefaultCapacity = 100f, DefaultDrain = 40f, DefaultRecovery = 25f;
+
+        public float capacity, drainPerSecond, recoveryPerSecond;
+
+        internal bool Valid => Positive(capacity) && Positive(drainPerSecond) && Positive(recoveryPerSecond);
+        internal bool IsMissing => capacity == 0 && drainPerSecond == 0 && recoveryPerSecond == 0;
+        internal bool CanRestore => Valid || IsMissing;
+        internal StaminaPolicy WithFallback(StaminaPolicy fallback) => IsMissing ? fallback : this;
+
+        private static bool Positive(float value) => value > 0f && float.IsFinite(value);
+    }
+
     [CreateAssetMenu(menuName = "Task Force/RTS Prototype Settings")]
     public sealed class RtsPrototypeSettings : ScriptableObject
     {
@@ -50,9 +65,9 @@ namespace TaskForce.Rts
         {
             [Min(0.1f)] public float speed = 6f;
             [Min(1f)] public float sprintSpeedMultiplier = 1.5f;
-            [Min(1f)] public float sprintCapacity = 100f;
-            [Min(0.1f)] public float sprintDrainPerSecond = 40f;
-            [Min(0.1f)] public float sprintRecoveryPerSecond = 25f;
+            [Min(1f)] public float sprintCapacity = StaminaPolicy.DefaultCapacity;
+            [Min(0.1f)] public float sprintDrainPerSecond = StaminaPolicy.DefaultDrain;
+            [Min(0.1f)] public float sprintRecoveryPerSecond = StaminaPolicy.DefaultRecovery;
             [Min(0.1f)] public float angularSpeed = 540f;
             [Min(0.1f)] public float radius = 0.45f;
             [Min(0.1f)] public float height = 1.8f;
@@ -62,18 +77,21 @@ namespace TaskForce.Rts
             [Min(0.01f)] public float sampleRadius = 0.65f;
             [Min(1)] public int extraSearchRings = 3;
 
+            internal StaminaPolicy Stamina => new()
+            {
+                capacity = sprintCapacity, drainPerSecond = sprintDrainPerSecond, recoveryPerSecond = sprintRecoveryPerSecond
+            };
+
             public void Validate()
             {
                 if (speed <= 0f || angularSpeed <= 0f || radius <= 0f || height < radius * 2f ||
                     stoppingDistance < 0f || formationSpacing < minimumSeparation ||
                     minimumSeparation < radius * 2f + stoppingDistance * 2f || sampleRadius <= 0f ||
                     extraSearchRings < 1 || !(sprintSpeedMultiplier >= 1f && float.IsFinite(sprintSpeedMultiplier)) ||
-                    !IsPositiveFinite(sprintCapacity) || !IsPositiveFinite(sprintDrainPerSecond) ||
-                    !IsPositiveFinite(sprintRecoveryPerSecond))
+                    !Stamina.Valid)
                     throw new InvalidOperationException("Invalid RTS movement configuration.");
             }
 
-            private static bool IsPositiveFinite(float value) => value > 0f && float.IsFinite(value);
         }
 
         [SerializeField] private CameraConfiguration cameraSettings = new();

@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         private readonly float baseStamina;
         internal SquadFormation Formation { get; }
         internal bool ExpandedRoster { get; }
+        internal StaminaPolicy Stamina { get; }
         private readonly MatchGrowthPolicy matchGrowth;
         internal IReadOnlyList<FormationSettings.Role> Roles { get; }
         internal DevelopmentRosterMember Selected { get; private set; }
@@ -32,9 +33,13 @@ namespace TaskForce.Rts
         internal DevelopmentExpedition Expedition { get; set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina, bool expandedRoster = false,
-            MatchGrowthPolicy? growth = null)
+            MatchGrowthPolicy? growth = null, StaminaPolicy? stamina = null)
         {
-            this.baseStamina = baseStamina;
+            Stamina = stamina ?? new StaminaPolicy
+            {
+                capacity = baseStamina, drainPerSecond = StaminaPolicy.DefaultDrain, recoveryPerSecond = StaminaPolicy.DefaultRecovery
+            };
+            this.baseStamina = Stamina.capacity;
             ExpandedRoster = expandedRoster;
             matchGrowth = growth?.Copy() ?? MatchGrowthPolicy.Default;
             var developmentRoles = expandedRoster ? DevelopmentRoleCatalog.Roles : MatchCoreRules.PreReleaseRoles;

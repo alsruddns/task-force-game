@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         public WindState wind;
         public MatchExperienceSharingPolicy experienceSharing;
         public MatchGrowthPolicy growth;
+        public StaminaPolicy staminaPolicy;
         public SurvivalWaveState waves;
         public RoamingState roaming;
         public SilenceEventState silenceEvent;
@@ -79,7 +80,7 @@ namespace TaskForce.Rts
                 surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 ||
                 !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
-                !wind.ValidFor(matchSeed, elapsed) || !experienceSharing.CanRestore || !growth.CanRestore ||
+                !wind.ValidFor(matchSeed, elapsed) || !experienceSharing.CanRestore || !growth.CanRestore || !staminaPolicy.CanRestore ||
                 !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !world.ValidOffset || !silenceEvent.Valid ||
                 evacuation.settings?.Valid != true || (extracted > 0 && (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||

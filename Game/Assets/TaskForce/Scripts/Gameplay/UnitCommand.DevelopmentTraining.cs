@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         private DevelopmentRosterPanel developmentPanel;
         private DevelopmentRoster trainingRoster;
         private readonly List<SquadUnit> trainingUnits = new();
-        private readonly Dictionary<SquadUnit, (Vector3 Position, int Floor, float WalkSpeed, float StaminaBonus,
+        private readonly Dictionary<SquadUnit, (Vector3 Position, int Floor, float WalkSpeed, StaminaPolicy Stamina, float StaminaBonus,
             SquadMemberCheckpoint Movement)> trainingOriginals = new();
         private float previousTrainingTimeScale;
         private SquadGroupCheckpoint[] preTrainingGroups;
@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         internal bool DevelopmentTrainingActive => trainingRoster != null;
         internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
         internal DevelopmentEnvironment TrainingEnvironment => trainingRoster?.Environment;
+        internal StaminaPolicy DevelopmentStaminaPolicy => settings.MovementSettings.Stamina;
         internal ItemDefinition DevelopmentStartingArmor => InventoryCatalog.StartingArmor(settings.combat.coreStartingArmor);
 
         internal bool PlaceDevelopmentSilenceMarker()
@@ -105,7 +106,7 @@ namespace TaskForce.Rts
             previousTrainingTimeScale = Time.timeScale;
             Time.timeScale = 0;
             developmentPanel = gameObject.AddComponent<DevelopmentRosterPanel>();
-            developmentPanel.Open(settings.formation, settings.MovementSettings.sprintCapacity, this,
+            developmentPanel.Open(settings.formation, DevelopmentStaminaPolicy.capacity, this,
                 expandedRoster || ExpandedDevelopmentQaRequested);
             return developmentPanel;
         }
@@ -131,7 +132,7 @@ namespace TaskForce.Rts
             {
                 var movement = unit.Navigation;
                 trainingOriginals.Add(unit, (unit.transform.position, unit.SightFloor, movement.WalkSpeed,
-                    movement.StaminaCapacity - settings.MovementSettings.sprintCapacity, new SquadMemberCheckpoint
+                    movement.StaminaPolicy, movement.StaminaCapacity - movement.StaminaPolicy.capacity, new SquadMemberCheckpoint
                     {
                         stamina = movement.CheckpointStamina, sprint = movement.SprintRequested,
                         generalJumpRemaining = movement.GeneralJumpRemaining(Time.timeAsDouble)
@@ -187,6 +188,7 @@ namespace TaskForce.Rts
                 unit.Inventory = state.Inventory;
                 unit.Navigation.Stop();
                 unit.Navigation.SetTrainingEnvironment(roster.Environment);
+                unit.Navigation.SetStaminaPolicy(roster.Stamina);
                 state.BindNavigation(unit.Navigation);
                 state.TrainingSupportUnit = unit;
                 state.BindRadioCooldown(() => DevelopmentRadioReductionAt(unit.transform.position));
@@ -307,6 +309,7 @@ namespace TaskForce.Rts
                 if (movement.IsReady) movement.Agent.Warp(baseline.Position);
                 unit.SetSightFloor(baseline.Floor);
                 movement.SetWalkSpeed(baseline.WalkSpeed);
+                movement.SetStaminaPolicy(baseline.Stamina);
                 movement.SetStaminaBonus(baseline.StaminaBonus);
                 movement.RestoreMovementState(baseline.Movement, Time.timeAsDouble);
             }

@@ -42,7 +42,8 @@ namespace TaskForce.Rts
             investmentOwner = null;
             CancelTrainingDrop();
             ResetTrainingExperienceInput();
-            roster = new DevelopmentRoster(formation, baseStamina, ExpandedRoster, MatchGrowthPolicy.Read(command?.MinimapLayout));
+            roster = new DevelopmentRoster(formation, baseStamina, ExpandedRoster,
+                MatchGrowthPolicy.Read(command?.MinimapLayout), command?.DevelopmentStaminaPolicy);
             message = null;
             rolesScroll = detailScroll = Vector2.zero;
         }
