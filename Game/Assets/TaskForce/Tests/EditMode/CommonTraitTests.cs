@@ -168,9 +168,9 @@ namespace TaskForce.Rts.Tests
 
             var firstRun = new TraitRun(CommonTrait.LastStand, CommonTrait.EnergyCycle);
             var secondRun = new TraitRun(CommonTrait.LastStand, CommonTrait.EnergyCycle);
-            Assert.That(firstRun.TrySaveLife(), Is.True);
-            Assert.That(firstRun.TrySaveLife(), Is.False);
-            Assert.That(secondRun.TrySaveLife(), Is.True);
+            Assert.That(firstRun.TrySaveLife(100), Is.True);
+            Assert.That(firstRun.TrySaveLife(100), Is.False);
+            Assert.That(secondRun.TrySaveLife(100), Is.True);
             Assert.That(firstRun.TrySpend(CommonTrait.EnergyCycle, 100), Is.True);
             Assert.That(firstRun.Ready(CommonTrait.EnergyCycle, 159.99), Is.False);
             Assert.That(firstRun.Ready(CommonTrait.EnergyCycle, 160), Is.True);

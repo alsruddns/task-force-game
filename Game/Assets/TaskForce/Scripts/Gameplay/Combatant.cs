@@ -33,7 +33,9 @@ namespace TaskForce.Rts
 
         internal double RecoveryRate(GrowthAttribute attribute) =>
             RecoveryRateWithoutMedicalKit(attribute) +
-                (attribute == GrowthAttribute.Health ? MedicalKitRecoveryAt(Time.timeAsDouble) : 0);
+                (attribute == GrowthAttribute.Health
+                    ? MedicalKitRecoveryAt(Time.timeAsDouble) + (traits?.LastStandRecoveryRate(Time.timeAsDouble) ?? 0)
+                    : 0);
 
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
@@ -118,6 +120,7 @@ namespace TaskForce.Rts
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
+                (traits?.LastStandMove(Time.timeAsDouble) ?? 0) +
                 (encounter?.Weather?.Movement ?? 0) - penalty -
                 (titanSlowUntil > 0 ? Map01MonsterDesignCatalog.TitanSlowPenalty : 0),
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
@@ -600,13 +603,17 @@ namespace TaskForce.Rts
                 healthLossMoveUntil = now + Monster.HealthLossMoveDuration;
                 RefreshEnemyMovementSpeed(now);
             }
-            if (health <= 0 && allowLastStand && squadMember?.HasExtracted == false && traits?.TrySaveLife() == true)
-                health = 1;
+            if (health <= 0 && allowLastStand && squadMember?.HasExtracted == false && traits?.TrySaveLife(now) == true)
+            {
+                health = TraitRun.LastStandSurvivalHealth;
+                navigation.SetWalkSpeed(WalkSpeed);
+            }
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,
                 System.Math.Max(0, beforeHp - health), System.Math.Max(0, beforeShield - Shield - TemporaryShield),
                 Health <= 0, encounter.StatisticsTime, classification);
             HealthChanged?.Invoke();
             if (Health > 0) return result;
+            traits?.ClearLastStandBuff();
             squadMember?.SkillOrders?.Cancel();
             Halt();
             Target = null;
@@ -653,6 +660,7 @@ namespace TaskForce.Rts
         {
             if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(now, now - seconds);
             Recover(seconds, now);
+            if (traits?.ExpireLastStand(now) == true) navigation.SetWalkSpeed(WalkSpeed);
         }
 
         internal void Recover(float seconds, double? through = null)
@@ -668,7 +676,7 @@ namespace TaskForce.Rts
                 double beforeHealth = health, beforeEnergy = Energy;
                 if (!NaturalHealthRecoveryBlocked)
                     health = System.Math.Min(Maximum, health + seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health) +
-                        MedicalKitRecoveryDuring(now - seconds, now));
+                        MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
                 Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
                 encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth, Energy - beforeEnergy);
             }

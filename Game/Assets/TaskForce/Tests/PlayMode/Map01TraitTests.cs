@@ -14,6 +14,66 @@ namespace TaskForce.Rts.Tests
         private UnitCommand command;
 
         [UnityTest]
+        public IEnumerator LastStandRecoveryAndWalkBonusResumeOnTheSameMemberAndExpire()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var panel = Object.FindFirstObjectByType<FormationPanel>();
+            var profile = new TraitProfile(1000);
+            panel.UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Last stand status";
+            Press("Add Rifleman (3 max)");
+            Press("Formation Traits 1");
+            Press("Unlock last-stand");
+            Press("Equip last-stand");
+            Press("Close Traits");
+            Press("Leader 1");
+            Press("Start combat");
+            yield return null;
+
+            var original = Object.FindFirstObjectByType<UnitCommand>();
+            var member = original.ActiveEncounter.SquadCombatants[0];
+            float walk = member.InstallationOwner.Navigation.WalkSpeed;
+            double baseRecovery = member.RecoveryRate(GrowthAttribute.Health);
+            member.ReceiveDirectHealthDamage(member.CurrentHealth);
+            Assert.That(member.CurrentHealth, Is.EqualTo(1));
+            Assert.That(member.InstallationOwner.Navigation.WalkSpeed,
+                Is.EqualTo(walk + .5f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+            Assert.That(member.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseRecovery + 5).Within(.001));
+            Assert.That(original.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            string unitId = saved.squad.members[0].unitId;
+            double remaining = saved.squad.members[0].traits.developmentLastStandRemaining;
+            Assert.That(remaining, Is.EqualTo(30).Within(.001));
+
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.08f);
+            Assert.That(original.ActiveEncounter.CaptureCheckpoint(out var paused), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(paused.squad.members[0].traits.developmentLastStandRemaining, Is.EqualTo(remaining).Within(.001));
+            Time.timeScale = 1;
+            var savedMember = saved.squad.members[0];
+            savedMember.traits = JsonUtility.FromJson<TraitCheckpoint>(JsonUtility.ToJson(savedMember.traits));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var loaded = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(loaded.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            member = loaded.ActiveEncounter.SquadCombatants[0];
+            Assert.That(member.InstallationOwner.UnitId, Is.EqualTo(unitId));
+            Assert.That(member.InstallationOwner.Navigation.WalkSpeed,
+                Is.EqualTo(walk + .5f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+            double now = Time.timeAsDouble;
+            member.AdvanceRecoveryFrame(now + 2, 2);
+            Assert.That(member.CurrentHealth, Is.EqualTo(1 + 2 * (baseRecovery + 5)).Within(.001));
+
+            double before = member.CurrentHealth;
+            member.AdvanceRecoveryFrame(now + remaining + 1, 2);
+            Assert.That(member.CurrentHealth, Is.EqualTo(before + 2 * baseRecovery + 5).Within(.001));
+            Assert.That(member.InstallationOwner.Navigation.WalkSpeed, Is.EqualTo(walk).Within(.001));
+            Assert.That(member.RunTraits.LastStandUsed, Is.True);
+            Assert.That(member.RunTraits.TrySaveLife(now + remaining + 1), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator LastStandSurvivesOnceIncludingAfterRevivalAndInstinctBlocksOnlyAppliedStatus()
         {
             yield return Deploy(CommonTrait.LastStand, CommonTrait.SurvivalInstinct);

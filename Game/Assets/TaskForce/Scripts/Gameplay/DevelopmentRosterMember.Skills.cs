@@ -127,7 +127,11 @@ namespace TaskForce.Rts
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
             logistics?.ApplyResolvedHealthLoss(directLoss);
-            if (Health <= 0) ClearShieldCapacityExercise();
+            if (Health <= 0)
+            {
+                ClearShieldCapacityExercise();
+                developmentTraits?.ClearLastStandBuff();
+            }
             ObserveDevelopmentTraitHealth();
             ClassifiedHealthLoss.Add(ref classifiedHealthLoss, classification, before - Health);
         }

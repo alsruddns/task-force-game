@@ -29,6 +29,7 @@ namespace TaskForce.Rts
             medicalWindow = default;
             vitals?.ClearRevivalEffects();
             support?.ClearRevivalEffects();
+            developmentTraits?.ClearLastStandBuff();
             RestoreDevelopmentHealth(-Health);
             SetHealthEnhancement(0);
             RestoreDevelopmentEnergy(-Energy);

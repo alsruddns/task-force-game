@@ -102,40 +102,28 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private SupportEffectWindow developmentLastStand;
-        private float LastStandMove => developmentLastStand.IsActive(clock) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 2) : 0;
-        private double LastStandRecovery(double seconds) => developmentLastStand.IsActive(clock)
-            ? developmentLastStand.RecoveryDuring(clock, clock + seconds, ApprovedCommonTraits.Value(CommonTrait.LastStand, 3),
-                ApprovedCommonTraits.Value(CommonTrait.LastStand, 1)) : 0;
+        private float LastStandMove => developmentTraits?.LastStandMove(clock) ?? 0;
+        private double LastStandRecovery(double seconds) =>
+            developmentTraits?.LastStandRecoveryDuring(clock, clock + seconds) ?? 0;
 
         private double PreserveLastStandHealth(double healthLoss)
         {
-            if (healthLoss < Health || developmentTraits?.TrySaveLife() != true) return healthLoss;
-            developmentLastStand = SupportEffectWindow.Start(clock, ApprovedCommonTraits.Value(CommonTrait.LastStand, 3));
-            return System.Math.Max(0, Health - ApprovedCommonTraits.Value(CommonTrait.LastStand, 0));
+            if (healthLoss < Health || developmentTraits?.TrySaveLife(clock) != true) return healthLoss;
+            return System.Math.Max(0, Health - TraitRun.LastStandSurvivalHealth);
         }
 
-        private TraitCheckpoint CaptureDevelopmentTraits()
-        {
-            var saved = developmentTraits?.CaptureTraits(clock);
-            if (saved != null) saved.developmentLastStandRemaining = developmentLastStand.Remaining(clock);
-            return saved;
-        }
+        private TraitCheckpoint CaptureDevelopmentTraits() => developmentTraits?.CaptureTraits(clock);
 
         private bool RestoreDevelopmentTraits(TraitCheckpoint saved)
         {
             if (saved == null) return true;
-            if (saved.instinctStacks != 0 || saved.instinctRemaining != 0 ||
-                !CheckpointNumber.Time(saved.developmentLastStandRemaining) ||
-                saved.developmentLastStandRemaining > ApprovedCommonTraits.Value(CommonTrait.LastStand, 3) ||
-                (!saved.lastStand && saved.developmentLastStandRemaining != 0)) return false;
+            if (saved.instinctStacks != 0 || saved.instinctRemaining != 0) return false;
             var restored = TraitRun.FromCheckpoint(saved, Member.RoleId, clock, development: true);
             if (restored == null ||
                 (restored.At(0) != CommonTrait.None && !IsDevelopmentTrait(restored.At(0))) ||
                 (restored.At(1) != CommonTrait.None && !IsDevelopmentTrait(restored.At(1))) ||
                 !Member.TryRestoreTraits(restored)) return false;
             developmentTraits = restored;
-            developmentLastStand = SupportEffectWindow.Restore(clock, saved.developmentLastStandRemaining);
             return true;
         }
 

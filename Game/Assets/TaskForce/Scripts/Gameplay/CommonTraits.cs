@@ -334,6 +334,9 @@ namespace TaskForce.Rts
         private readonly CommonTrait first, second;
         private readonly System.Collections.Generic.Dictionary<CommonTrait, double> ready = new();
         private bool savedLife;
+        private SupportEffectWindow lastStandBuff;
+        private static double LastStandDuration => ApprovedCommonTraits.Value(CommonTrait.LastStand, 3);
+        internal static double LastStandSurvivalHealth => ApprovedCommonTraits.Value(CommonTrait.LastStand, 0);
         private int combatInstinctStacks;
         private double combatInstinctExpires;
         private bool wasLow;
@@ -349,7 +352,8 @@ namespace TaskForce.Rts
             equipped = new[] { CommonTraits.Id(first), CommonTraits.Id(second) },
             cooldowns = new[] { Seconds(first, now), Seconds(second, now) }, lastStand = savedLife, wasLow = wasLow,
             instinctStacks = now < combatInstinctExpires ? combatInstinctStacks : 0,
-            instinctRemaining = CheckpointNumber.Remaining(combatInstinctExpires, now)
+            instinctRemaining = CheckpointNumber.Remaining(combatInstinctExpires, now),
+            developmentLastStandRemaining = lastStandBuff.Remaining(now)
         };
 
         internal static TraitRun FromCheckpoint(TraitCheckpoint saved, string role, double now, bool development = false)
@@ -358,7 +362,10 @@ namespace TaskForce.Rts
                 !CommonTraits.TryParse(saved.equipped[0], out var first, development) ||
                 !CommonTraits.TryParse(saved.equipped[1], out var second, development) ||
                 !CommonTraits.ValidLoadout(role, first, second, development) || saved.instinctStacks is < 0 or > 50 ||
-                !CheckpointNumber.Time(saved.instinctRemaining)) return null;
+                !CheckpointNumber.Time(saved.instinctRemaining) ||
+                !CheckpointNumber.Time(saved.developmentLastStandRemaining) ||
+                (saved.developmentLastStandRemaining > 0 &&
+                    (!saved.lastStand || saved.developmentLastStandRemaining > LastStandDuration))) return null;
             var run = new TraitRun(first, second);
             if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||
                 (saved.instinctStacks != 0 && !run.Equipped(CommonTrait.CombatInstinct))) return null;
@@ -373,6 +380,7 @@ namespace TaskForce.Rts
                 if (cd > 0) run.ready[trait] = now + cd;
             }
             run.savedLife = saved.lastStand;
+            run.lastStandBuff = SupportEffectWindow.Restore(now, saved.developmentLastStandRemaining);
             run.wasLow = saved.wasLow;
             run.combatInstinctStacks = saved.instinctStacks;
             run.combatInstinctExpires = CheckpointNumber.Deadline(saved.instinctRemaining, now);
@@ -396,12 +404,33 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool TrySaveLife()
+        internal bool TrySaveLife(double now)
         {
             if (!Equipped(CommonTrait.LastStand) || savedLife) return false;
             savedLife = true;
+            lastStandBuff = SupportEffectWindow.Start(now, LastStandDuration);
             return true;
         }
+
+        internal float LastStandMove(double now) =>
+            lastStandBuff.IsActive(now) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 2) : 0;
+
+        internal double LastStandRecoveryRate(double now) =>
+            lastStandBuff.IsActive(now) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 1) : 0;
+
+        internal double LastStandRecoveryDuring(double start, double end) =>
+            lastStandBuff.ExpiresAt > 0 && lastStandBuff.ExpiresAt > start
+            ? lastStandBuff.RecoveryDuring(start, end, LastStandDuration, ApprovedCommonTraits.Value(CommonTrait.LastStand, 1))
+            : 0;
+
+        internal bool ExpireLastStand(double now)
+        {
+            if (lastStandBuff.ExpiresAt == 0 || lastStandBuff.IsActive(now)) return false;
+            ClearLastStandBuff();
+            return true;
+        }
+
+        internal void ClearLastStandBuff() => lastStandBuff = default;
 
         internal bool ObserveLowHealth(bool low, bool canRestore, double now)
         {

@@ -36,6 +36,7 @@ namespace TaskForce.Rts
             itemRadarEnabled = machineSecondaryHealthEnabled = false;
             IsProne = false;
             health = Maximum * (double)healthPercent / 100;
+            traits?.ClearLastStandBuff();
             traits?.ResetHealthThreshold();
             Energy = 0;
             double now = Time.timeAsDouble;

@@ -377,6 +377,7 @@ namespace TaskForce.Rts
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row)) return null;
+            if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)
                 foreach (var point in row.QueuedMoves) state.QueuedMoves.Enqueue(point);

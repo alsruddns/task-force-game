@@ -154,6 +154,7 @@ namespace TaskForce.Rts
         public bool lastStand, wasLow;
         public int instinctStacks;
         public double instinctRemaining;
+        // Retain the serialized name used before this duration was shared with the regular match.
         [System.Runtime.Serialization.OptionalField] public double developmentLastStandRemaining;
     }
 
