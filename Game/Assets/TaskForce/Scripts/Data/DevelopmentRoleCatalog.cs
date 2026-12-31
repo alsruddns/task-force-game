@@ -12,8 +12,8 @@ namespace TaskForce.Rts
     // Pre-release role definitions are discoverable through MatchCoreRules, separately from playable roles.
     internal static class DevelopmentRoleCatalog
     {
-        internal const int DesignRevision = 334;
-        internal const int ItemDesignRevision = 16;
+        internal const int DesignRevision = 336;
+        internal const int ItemDesignRevision = 17;
         internal const string LogisticsRoleId = "logistics-specialist";
 
         internal static IReadOnlyList<DevelopmentRole> Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
@@ -33,13 +33,13 @@ namespace TaskForce.Rts
             new("pyro-specialist", "화염방사병", "Pyro Specialist",
                 approved: (350, 180, 2.9f), suggested: default, approvedUnlockXp: 250,
                 leaderAura: (DevelopmentLeaderEffect.FirePercent, 10),
-                startingItem: ("기본 화염방사기", "Basic flamethrower", null),
+                startingItem: ("기본 화염방사기", "Basic flamethrower", "primary.flamethrower-basic"),
                 skills: new[] { "화염 전문훈련", "플라즈마 쉴드", "각성제 투약", "연료방출" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("중장비 적응"), new("특급전사"), new("열기 제어") }),
             new("advanced-weapons-specialist", "특수무기전문병", "Advanced Weapons Specialist",
                 approved: (280, 280, 3f), suggested: default, approvedUnlockXp: 350,
                 leaderAura: (DevelopmentLeaderEffect.EnergyRecovery, .5f),
-                startingItem: ("기본 에너지무기", "Basic energy weapon", null),
+                startingItem: ("기본 에너지무기", "Basic energy weapon", "primary.energy-weapon-basic"),
                 skills: new[] { "에너지 전문훈련", "에너지 체인", "과충전", "플라즈마 폭풍" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("에너지 방호"), new("과충전 제어"), new("공명 숙련") }),
             new("infiltration-specialist", "특수침투병", "Infiltration Specialist",

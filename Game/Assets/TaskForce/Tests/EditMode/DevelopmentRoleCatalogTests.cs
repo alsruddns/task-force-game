@@ -14,8 +14,8 @@ namespace TaskForce.Rts.Tests
             {
                 ("logistics-specialist", "기본 경량소총", "primary.rifle-light", true),
                 ("designated-marksman", "기본 반자동소총", "primary.semi-basic", false),
-                ("pyro-specialist", "기본 화염방사기", null, false),
-                ("advanced-weapons-specialist", "기본 에너지무기", null, false),
+                ("pyro-specialist", "기본 화염방사기", "primary.flamethrower-basic", false),
+                ("advanced-weapons-specialist", "기본 에너지무기", "primary.energy-weapon-basic", false),
                 ("infiltration-specialist", "기본 경량소총", "primary.rifle-light", true),
                 ("demolition-specialist", "기본 소총", "primary.rifle", true),
                 ("bio-enhanced-operative", "기본 유탄발사기", "primary.grenade-launcher-basic", false)
@@ -45,6 +45,34 @@ namespace TaskForce.Rts.Tests
                 Assert.That(InventoryCatalog.StartingPrimary(row.RoleId), Is.Null, row.RoleId);
                 Assert.That(qa.Add(row.RoleId), Is.EqualTo(FormationIssue.None), row.RoleId);
                 Assert.That(qa.Selected.Inventory.At(UnitInventory.PrimarySlot), Is.Null, row.RoleId);
+            }
+        }
+
+        [Test]
+        public void ItemDesign17FlameAndEnergyStartersAreLv1DefinitionsWithoutSupplyActivation()
+        {
+            var expected = new (string Role, string Id, string Korean, EquipmentCatalogCategory Category)[]
+            {
+                ("pyro-specialist", "primary.flamethrower-basic", "기본 화염방사기", EquipmentCatalogCategory.Flamethrower),
+                (MatchCoreRules.EnergySpecialistId, "primary.energy-weapon-basic", "기본 에너지무기", EquipmentCatalogCategory.EnergyWeapon)
+            };
+            foreach (var row in expected)
+            {
+                Assert.That(ApprovedEquipmentCatalog.TryGet(row.Id, out var entry), Is.True, row.Id);
+                Assert.That(entry.Korean, Is.EqualTo(row.Korean), row.Id);
+                Assert.That(entry.Category, Is.EqualTo(row.Category), row.Id);
+                Assert.That(entry.Tier, Is.EqualTo(1), row.Id);
+                Assert.That(entry.Status, Is.EqualTo(EquipmentCatalogStatus.Future), row.Id);
+                Assert.That(entry.IsPart, Is.False, row.Id);
+                Assert.That(entry.RoleIds, Is.Empty, row.Id);
+                Assert.That(entry.DesignValues, Is.Null, row.Id);
+                Assert.That(InventoryCatalog.FindPickup(row.Id), Is.Null, row.Id);
+                Assert.That(InventoryCatalog.FindQaPreview(row.Id), Is.Null, row.Id);
+
+                var role = MatchCoreRules.FindPreReleaseRole(row.Role);
+                Assert.That(role.ApprovedStartingItem.CatalogId, Is.EqualTo(row.Id), row.Role);
+                Assert.That(UiText.PreReleaseStartingItem(role, korean: true),
+                    Is.EqualTo($"시작 장비 {row.Korean} ({row.Id}) · 지급 미연결"), row.Role);
             }
         }
 

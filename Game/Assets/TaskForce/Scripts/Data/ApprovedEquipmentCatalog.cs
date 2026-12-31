@@ -8,7 +8,7 @@ namespace TaskForce.Rts
     {
         Automatic, Sniper, Shotgun, Machine, SemiAuto,
         Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame,
-        GrenadeLauncher
+        GrenadeLauncher, Flamethrower, EnergyWeapon
     }
 
     internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay }
@@ -120,6 +120,11 @@ namespace TaskForce.Rts
             // GDD v333 names the starter; ITEM_DESIGN v16 §3 identifies its LV1 basic form.
             new("primary.grenade-launcher-basic", "Basic grenade launcher", "기본 유탄발사기", 1,
                 EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future),
+            // GDD v336 and ITEM_DESIGN v17 approve these LV1 starters as disabled catalog entries.
+            new("primary.flamethrower-basic", "Basic flamethrower", "기본 화염방사기", 1,
+                EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future),
+            new("primary.energy-weapon-basic", "Basic energy weapon", "기본 에너지무기", 1,
+                EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.Future),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),

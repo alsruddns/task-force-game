@@ -29,7 +29,7 @@ namespace TaskForce.Rts.Tests
         public void ApprovedEquipmentCatalogSeparatesMetadataFromRuntimeAndQa()
         {
             var entries = ApprovedEquipmentCatalog.Entries;
-            Assert.That(entries.Select(entry => entry.Id).Distinct().Count(), Is.EqualTo(37));
+            Assert.That(entries.Select(entry => entry.Id).Distinct().Count(), Is.EqualTo(39));
             Assert.That(entries.Where(entry => entry.DesignValues.HasValue).Select(entry => entry.Id),
                 Is.EquivalentTo(entries.Where(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future)
                     .Select(entry => entry.Id)));
@@ -44,7 +44,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(display.Where(entry => entry.DesignValues.Value.ApprovedCriticalPoints == 10).Select(entry => entry.Id),
                 Is.EquivalentTo(new[] { "primary.aegis", "primary.swift" }));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(19));
-            Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(6));
+            Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(8));
             Assert.That(entries.Count(entry => entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(10));
             Assert.That(entries.Count(entry => entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(2));
             Assert.That(entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart).Select(entry => entry.Id),
