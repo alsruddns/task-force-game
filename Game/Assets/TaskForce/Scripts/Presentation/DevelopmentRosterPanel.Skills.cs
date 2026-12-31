@@ -117,6 +117,10 @@ namespace TaskForce.Rts
             var aura = member.DevelopmentLeaderAura;
             if (aura.HealthRecovery > 0) GUILayout.Label(Local($"분대장 효과 · HP +{aura.HealthRecovery:0.#}/초",
                 $"Leader aura · HP +{aura.HealthRecovery:0.#}/s"));
+            if (aura.EnergyRecovery > 0) GUILayout.Label(Local($"분대장 효과 · MP +{aura.EnergyRecovery:0.#}/초",
+                $"Leader aura · MP +{aura.EnergyRecovery:0.#}/s"));
+            if (aura.Movement > 0) GUILayout.Label(Local($"분대장 효과 · 이동 +{aura.Movement:0.#}",
+                $"Leader aura · Movement +{aura.Movement:0.#}"));
             if (aura.Sight > 0) GUILayout.Label(Local($"분대장 효과 · 시야 +{aura.Sight:0}m", $"Leader aura · Sight +{aura.Sight:0}m"));
             if (member.RadioCooldownReduction > 0)
                 GUILayout.Label(Local("통신 지원 범위 · 쿨타임 −10%", "Radio support area · cooldown −10%"));

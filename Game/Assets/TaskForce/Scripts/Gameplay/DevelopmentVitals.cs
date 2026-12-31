@@ -91,7 +91,7 @@ namespace TaskForce.Rts
             Energy = MaximumEnergy;
         }
 
-        internal bool AdvanceTo(double now)
+        internal bool AdvanceTo(double now, double energyRecoveryBonus = 0)
         {
             if (!double.IsFinite(now) || now < clock) return false;
             double seconds = now - clock;
@@ -100,10 +100,11 @@ namespace TaskForce.Rts
                 double timedRecovery = recoveryWindow.RecoveryDuring(clock, now, RegenerationDuration, recoveryRate);
                 Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + timedRecovery);
 
+                double energyRecovery = EnergyRecovery + energyRecoveryBonus;
                 double protectedSeconds = 0;
                 if (protectionActive)
                 {
-                    double netDrain = ProtectionDrain - EnergyRecovery;
+                    double netDrain = ProtectionDrain - energyRecovery;
                     if (netDrain > 0)
                     {
                         double untilEmpty = Energy / netDrain;
@@ -117,7 +118,7 @@ namespace TaskForce.Rts
                         Energy = Math.Min(MaximumEnergy, Energy - seconds * netDrain);
                     }
                 }
-                Energy = Math.Min(MaximumEnergy, Energy + EnergyRecovery * (seconds - protectedSeconds));
+                Energy = Math.Min(MaximumEnergy, Energy + energyRecovery * (seconds - protectedSeconds));
             }
             clock = now;
             if (pyroExercise.Maximum > 0) pyroExercise.Update(clock, PyroCharges, PyroRechargeSeconds);

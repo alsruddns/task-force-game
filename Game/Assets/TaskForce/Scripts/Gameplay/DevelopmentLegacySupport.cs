@@ -30,11 +30,11 @@ namespace TaskForce.Rts
             Inventory.EnergyPackBonuses.Recovery +
             ClassSkills.RecoveryBonus(Member.RoleId, Progression.SkillRank(GrowthSkill.Training));
 
-        private void AdvanceLegacySupport(double seconds)
+        private void AdvanceLegacySupport(double seconds, double energyRecoveryBonus)
         {
             if (!HasLegacySupportResources || Health <= 0) return;
             RestoreDevelopmentHealth(seconds * LegacyHealthRecovery);
-            RestoreDevelopmentEnergy(seconds * LegacyEnergyRecovery);
+            RestoreDevelopmentEnergy(seconds * (LegacyEnergyRecovery + energyRecoveryBonus));
         }
 
         private void SpendLegacySupport(SkillRankData rank)

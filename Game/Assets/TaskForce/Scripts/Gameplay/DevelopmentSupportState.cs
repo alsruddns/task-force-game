@@ -126,7 +126,7 @@ namespace TaskForce.Rts
             Energy = MaximumEnergy;
         }
 
-        internal bool AdvanceTo(double now)
+        internal bool AdvanceTo(double now, double energyRecoveryBonus = 0)
         {
             if (!CheckpointNumber.Time(now) || now < clock) return false;
             if (Health <= 0)
@@ -135,7 +135,7 @@ namespace TaskForce.Rts
                 return true;
             }
             double seconds = now - clock;
-            double recovery = EnergyRecovery;
+            double recovery = EnergyRecovery + energyRecoveryBonus;
             double drain = role == Role.Infiltration ? ClassSkills.ReconStealthEnergyPerSecond :
                 DevelopmentRosterMember.ResonanceEnergyPerSecond;
             if (toggled)

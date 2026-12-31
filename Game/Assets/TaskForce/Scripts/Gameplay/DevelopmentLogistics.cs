@@ -72,10 +72,10 @@ namespace TaskForce.Rts
             return new SkillRankData(SupplyCost(slot), cooldown, range: SupplyRange, delay: SupplyDelay);
         }
 
-        internal void RecoverResources(double seconds)
+        internal void RecoverResources(double seconds, double energyRecoveryBonus = 0)
         {
             if (Health <= 0) return;
-            Energy = Math.Min(MaximumEnergy, Energy + seconds * EnergyRecovery);
+            Energy = Math.Min(MaximumEnergy, Energy + seconds * (EnergyRecovery + energyRecoveryBonus));
             Health = Math.Min(MaximumHealth, Health + seconds * HealthRecovery);
         }
 

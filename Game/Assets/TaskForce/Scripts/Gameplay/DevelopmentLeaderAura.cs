@@ -32,8 +32,9 @@ namespace TaskForce.Rts
             if (!CanReceiveDevelopmentLeaderAura(recipient) || !CanReceiveDevelopmentLeaderAura(leader) ||
                 (leader == recipient && !LeaderAura.IncludeLeaderInPreview) ||
                 !LeaderAura.Covers(leader.transform.position, recipient.transform.position)) return default;
-            var aura = LeaderAura.ForRole(leader.DeploymentMember.RoleId);
-            return aura.HealthRecovery > 0 || aura.Sight > 0 || aura.CooldownReduction > 0 ? aura : default;
+            var aura = LeaderAura.ForDevelopmentRole(leader.DeploymentMember.RoleId);
+            return aura.HealthRecovery > 0 || aura.Sight > 0 || aura.CooldownReduction > 0 ||
+                aura.EnergyRecovery > 0 || aura.Movement > 0 ? aura : default;
         }
 
         private bool CanReceiveDevelopmentLeaderAura(SquadUnit unit) =>

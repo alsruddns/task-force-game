@@ -4,10 +4,15 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
+    internal enum DevelopmentLeaderEffect
+    {
+        MagazineCapacity, CriticalChancePoints, FirePercent, EnergyRecovery, Movement, ExplosivePercent, HealthRecovery
+    }
+
     // Pre-release role definitions are discoverable through MatchCoreRules, separately from playable roles.
     internal static class DevelopmentRoleCatalog
     {
-        internal const int DesignRevision = 333;
+        internal const int DesignRevision = 334;
         internal const int ItemDesignRevision = 16;
         internal const string LogisticsRoleId = "logistics-specialist";
 
@@ -15,38 +20,45 @@ namespace TaskForce.Rts
         {
             new(LogisticsRoleId, "보급병", "Logistics Specialist",
                 approved: (300, 250, 3f), suggested: default, approvedUnlockXp: 150,
+                leaderAura: (DevelopmentLeaderEffect.MagazineCapacity, 10),
                 startingItem: ("기본 경량소총", "Basic light rifle", "primary.rifle-light"),
                 skills: new[] { "보급 전문훈련", "소모품 지원요청", "특수소모품 지원요청", "특수 장비 지원요청" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("탄창 보급"), new("특급전사"), new("보급망 숙련") }),
             new("designated-marksman", "분대지정사수", "Designated Marksman",
                 approved: (300, 220, 3f), suggested: default, approvedUnlockXp: 250,
+                leaderAura: (DevelopmentLeaderEffect.CriticalChancePoints, 5),
                 startingItem: ("기본 반자동소총", "Basic semi-auto rifle", "primary.semi-basic"),
                 skills: new[] { "사격술 훈련", "관통탄", "집중 태세", "분대 화력지원" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("쌍안경"), new("특급전사"), new("특등사수") }),
             new("pyro-specialist", "화염방사병", "Pyro Specialist",
                 approved: (350, 180, 2.9f), suggested: default, approvedUnlockXp: 250,
+                leaderAura: (DevelopmentLeaderEffect.FirePercent, 10),
                 startingItem: ("기본 화염방사기", "Basic flamethrower", null),
                 skills: new[] { "화염 전문훈련", "플라즈마 쉴드", "각성제 투약", "연료방출" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("중장비 적응"), new("특급전사"), new("열기 제어") }),
             new("advanced-weapons-specialist", "특수무기전문병", "Advanced Weapons Specialist",
                 approved: (280, 280, 3f), suggested: default, approvedUnlockXp: 350,
+                leaderAura: (DevelopmentLeaderEffect.EnergyRecovery, .5f),
                 startingItem: ("기본 에너지무기", "Basic energy weapon", null),
                 skills: new[] { "에너지 전문훈련", "에너지 체인", "과충전", "플라즈마 폭풍" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("에너지 방호"), new("과충전 제어"), new("공명 숙련") }),
             new("infiltration-specialist", "특수침투병", "Infiltration Specialist",
                 approved: (260, 250, 3.2f), suggested: default, approvedUnlockXp: 400,
+                leaderAura: (DevelopmentLeaderEffect.Movement, .1f),
                 startingItem: ("기본 경량소총", "Basic light rifle", "primary.rifle-light"),
                 skills: new[] { "침투 전문훈련", "위상 충격", "와이어 이동", "궤도 에너지 지원" },
                 training: new DevelopmentTraining[] { new("자가 응급치료", approved: false), new("은신"),
                     new("수직 기동 훈련"), new("와이어 숙련", approved: false) }),
             new("demolition-specialist", "폭발물 전문병", "Demolition Specialist",
                 approved: (300, 250, 3f), suggested: default, approvedUnlockXp: 300,
+                leaderAura: (DevelopmentLeaderEffect.ExplosivePercent, 10),
                 startingItem: ("기본 소총", "Basic rifle", "primary.rifle"),
                 skills: new[] { "폭발물 전문훈련", "지뢰 설치", "C4 설치", "원격 활성화" },
                 training: new DevelopmentTraining[] { new("자가 응급치료", approved: false), new("재충전 숙련"),
                     new("폭발물 전문가"), new("임무 지속력") }),
             new("bio-enhanced-operative", "생체병기", "Bio-Enhanced Operative",
                 approved: (400, 250, 3.1f), suggested: default, approvedUnlockXp: 500,
+                leaderAura: (DevelopmentLeaderEffect.HealthRecovery, 1),
                 startingItem: ("기본 유탄발사기", "Basic grenade launcher", "primary.grenade-launcher-basic"),
                 skills: new[] { "변이 적응", "초재생", "변이 보호막", "변이 폭주" },
                 training: new DevelopmentTraining[] { new("신경 안정화"), new("변이 안정화"), new("재생 촉진"), new("변이 숙련") })
@@ -65,6 +77,7 @@ namespace TaskForce.Rts
         internal string Korean { get; }
         internal string English { get; }
         internal int ApprovedUnlockXp { get; }
+        internal (DevelopmentLeaderEffect Effect, float Amount) ApprovedLeaderAura { get; }
         internal (string Korean, string English, string CatalogId) ApprovedStartingItem { get; }
         internal (int? Health, int? Energy, float? Move) ApprovedStats { get; }
         internal (int? Health, int? Energy, float? Move) SuggestedStats { get; }
@@ -78,6 +91,7 @@ namespace TaskForce.Rts
         internal DevelopmentRole(string id, string korean, string english,
             (int? Health, int? Energy, float? Move) approved,
             (int? Health, int? Energy, float? Move) suggested, int approvedUnlockXp,
+            (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training)
         {
             Id = id;
@@ -86,6 +100,7 @@ namespace TaskForce.Rts
             ApprovedStats = approved;
             SuggestedStats = suggested;
             ApprovedUnlockXp = approvedUnlockXp;
+            ApprovedLeaderAura = leaderAura;
             ApprovedStartingItem = startingItem;
             TrainingBaseStats = ApprovedBaseStats ?? new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
                 (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);

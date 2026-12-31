@@ -24,6 +24,15 @@ namespace TaskForce.Rts
                 : Format("PreReleaseStartingItemWithId", korean, name, item.CatalogId);
         }
 
+        internal static string PreReleaseLeaderAura(DevelopmentRole role, bool korean)
+        {
+            var (effect, amount) = role.ApprovedLeaderAura;
+            bool appliedInTraining = effect is DevelopmentLeaderEffect.HealthRecovery or
+                DevelopmentLeaderEffect.EnergyRecovery or DevelopmentLeaderEffect.Movement;
+            return Format(appliedInTraining ? "PreReleaseLeaderAuraTraining" : "PreReleaseLeaderAuraReference",
+                korean, LeaderAura.Radius, Format("LeaderAuraEffect." + effect, korean, amount));
+        }
+
         internal static string DamageTooltip(GameDamageType? type) => type is null or GameDamageType.None ? null :
             Get("DamageTypeTooltip", Get("DamageType" + type.Value));
 
@@ -729,6 +738,15 @@ namespace TaskForce.Rts
             ["TraitUsed"] = ("{0} used", "{0} 사용 완료"),
             ["TraitCooldown"] = ("{0} {1}s", "{0} {1}초"),
             ["LeaderAuraProvides"] = ("Providing leader aura", "대장 오라 제공 중"),
+            ["PreReleaseLeaderAuraTraining"] = ("Leader aura ({0} m) · {1} · active in QA16", "대장 오라 ({0}m) · {1} · QA16 적용"),
+            ["PreReleaseLeaderAuraReference"] = ("Leader aura ({0} m) · {1} · reference only", "대장 오라 ({0}m) · {1} · 표시 전용"),
+            ["LeaderAuraEffect.MagazineCapacity"] = ("Magazine capacity +{0:0}", "탄창 용량 +{0:0}"),
+            ["LeaderAuraEffect.CriticalChancePoints"] = ("Critical chance +{0:0} percentage points", "치명타율 +{0:0}%p"),
+            ["LeaderAuraEffect.FirePercent"] = ("Fire-type effect +{0:0}%", "화염 타입 효과 +{0:0}%"),
+            ["LeaderAuraEffect.EnergyRecovery"] = ("Natural MP recovery +{0:0.#}/s", "MP 자연회복 +{0:0.#}/초"),
+            ["LeaderAuraEffect.Movement"] = ("Movement stat +{0:0.#}", "이동 스탯 +{0:0.#}"),
+            ["LeaderAuraEffect.ExplosivePercent"] = ("Explosive-type effect +{0:0}%", "폭발 타입 효과 +{0:0}%"),
+            ["LeaderAuraEffect.HealthRecovery"] = ("Natural HP recovery +{0:0.#}/s", "HP 자연회복 +{0:0.#}/초"),
             ["LeaderAuraStatus"] = ("Leader aura ({0})", "대장 오라 ({0})"),
             ["Javelin"] = ("Javelin", "재블린"),
             ["MagazineCounts"] = ("Loaded {0}/{1} · Spare {2}", "장전 {0}/{1} · 예비 {2}"),

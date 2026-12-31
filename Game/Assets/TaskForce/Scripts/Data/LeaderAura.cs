@@ -9,12 +9,14 @@ namespace TaskForce.Rts
         internal const bool IncludeLeaderInPreview = false;
         internal readonly string Role;
         internal readonly float BasicDamage, HealthRecovery, SkillDamage;
+        internal readonly float EnergyRecovery, Movement;
         internal readonly double InstallationHealth;
         internal readonly float CriticalChance, CriticalDamage, Sight, CooldownReduction, ReloadReduction, Defense;
 
         private LeaderAura(string role, float basicDamage = 0, float healthRecovery = 0, float skillDamage = 0,
             double installationHealth = 0, float criticalChance = 0, float criticalDamage = 0, float sight = 0,
-            float cooldownReduction = 0, float reloadReduction = 0, float defense = 0)
+            float cooldownReduction = 0, float reloadReduction = 0, float defense = 0,
+            float energyRecovery = 0, float movement = 0)
         {
             Role = role;
             BasicDamage = basicDamage;
@@ -27,6 +29,8 @@ namespace TaskForce.Rts
             CooldownReduction = cooldownReduction;
             ReloadReduction = reloadReduction;
             Defense = defense;
+            EnergyRecovery = energyRecovery;
+            Movement = movement;
         }
 
         internal static LeaderAura ForRole(string role) => role switch
@@ -42,6 +46,19 @@ namespace TaskForce.Rts
             ClassSkills.Riot => new(role, defense: 5),
             _ => default
         };
+
+        internal static LeaderAura ForDevelopmentRole(string role)
+        {
+            if (DevelopmentRoleCatalog.Find(role) is not { } design) return ForRole(role);
+            var (effect, amount) = design.ApprovedLeaderAura;
+            return effect switch
+            {
+                DevelopmentLeaderEffect.HealthRecovery => new(role, healthRecovery: amount),
+                DevelopmentLeaderEffect.EnergyRecovery => new(role, energyRecovery: amount),
+                DevelopmentLeaderEffect.Movement => new(role, movement: amount),
+                _ => default
+            };
+        }
 
         internal static bool Covers(Vector3 source, Vector3 recipient) =>
             (source - recipient).sqrMagnitude <= Radius * Radius;

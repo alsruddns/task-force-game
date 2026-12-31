@@ -33,8 +33,9 @@ namespace TaskForce.Rts
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
         internal bool ImmuneToGameInfection => vitals?.ImmuneToGameInfection ?? false;
         internal bool Concealed => support?.Concealed ?? false;
-        internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ?? logistics?.EnergyRecovery ??
-            (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null);
+        internal double? EnergyRecovery => (vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ??
+            logistics?.EnergyRecovery ?? (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null)) +
+            DevelopmentLeaderAura.EnergyRecovery;
         internal double? HealthRecovery => CanExerciseRecovery || HasLegacySupportResources
             ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? (HasLegacySupportResources ? LegacyHealthRecovery : MatchCoreRules.RecoveryPerSecond)) +
                 (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0) + DevelopmentMedicRecovery.Rate + DevelopmentLeaderAura.HealthRecovery

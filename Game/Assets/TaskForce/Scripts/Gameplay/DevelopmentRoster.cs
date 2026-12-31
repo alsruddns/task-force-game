@@ -170,7 +170,7 @@ namespace TaskForce.Rts
         {
             get
             {
-                float bonus = DevelopmentMedicMovement.Bonus;
+                float bonus = DevelopmentMedicMovement.Bonus + DevelopmentLeaderAura.Movement;
                 return vitals?.MoveWithBonus(bonus) ?? ((demolition?.Move ?? support?.Move ??
                     (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) *
                         GrowthInvestment.MovementStatPerRank + VeteranMove)) + bonus);
@@ -269,13 +269,14 @@ namespace TaskForce.Rts
         private void AdvanceResources(double seconds)
         {
             double medicalRecovery = medicalWindow.RecoveryDuring(clock, clock + seconds, MedicalKit.Duration, MedicalKit.Magnitude);
-            double supportRecovery = MedicRecoveryThrough(seconds) + DevelopmentLeaderAura.HealthRecovery * seconds;
+            var aura = DevelopmentLeaderAura;
+            double supportRecovery = MedicRecoveryThrough(seconds) + aura.HealthRecovery * seconds;
             clock += seconds;
-            AdvanceLegacySupport(seconds);
-            logistics?.RecoverResources(seconds);
-            vitals?.AdvanceTo(clock);
-            support?.AdvanceTo(clock);
-            demolition?.AdvanceTo(clock);
+            AdvanceLegacySupport(seconds, aura.EnergyRecovery);
+            logistics?.RecoverResources(seconds, aura.EnergyRecovery);
+            vitals?.AdvanceTo(clock, aura.EnergyRecovery);
+            support?.AdvanceTo(clock, aura.EnergyRecovery);
+            demolition?.AdvanceTo(clock, aura.EnergyRecovery);
             if (Health > 0 && (medicalRecovery > 0 || supportRecovery > 0))
                 RestoreDevelopmentHealth(medicalRecovery + supportRecovery);
             if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);

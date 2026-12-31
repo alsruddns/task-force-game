@@ -13,6 +13,89 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentLeaderAuraTests
     {
         [UnityTest]
+        public IEnumerator Gdd334PreReleaseLeaderAurasApplyOnlyTheThreeTrainingStats()
+        {
+            var expected = new (string Role, DevelopmentLeaderEffect Effect, float Amount, string Label, bool Active)[]
+            {
+                (DevelopmentRoleCatalog.LogisticsRoleId, DevelopmentLeaderEffect.MagazineCapacity, 10, "탄창 용량 +10", false),
+                ("designated-marksman", DevelopmentLeaderEffect.CriticalChancePoints, 5, "치명타율 +5%p", false),
+                ("pyro-specialist", DevelopmentLeaderEffect.FirePercent, 10, "화염 타입 효과 +10%", false),
+                (MatchCoreRules.EnergySpecialistId, DevelopmentLeaderEffect.EnergyRecovery, .5f, "MP 자연회복 +0.5/초", true),
+                (MatchCoreRules.InfiltrationSpecialistId, DevelopmentLeaderEffect.Movement, .1f, "이동 스탯 +0.1", true),
+                ("demolition-specialist", DevelopmentLeaderEffect.ExplosivePercent, 10, "폭발 타입 효과 +10%", false),
+                ("bio-enhanced-operative", DevelopmentLeaderEffect.HealthRecovery, 1, "HP 자연회복 +1/초", true),
+            };
+            foreach (var row in expected)
+            {
+                var design = MatchCoreRules.FindPreReleaseRole(row.Role);
+                Assert.That(design.ApprovedLeaderAura, Is.EqualTo((row.Effect, row.Amount)), row.Role);
+                Assert.That(UiText.PreReleaseLeaderAura(design, korean: true),
+                    Does.Contain(row.Label).And.EndsWith(row.Active ? "QA16 적용" : "표시 전용"), row.Role);
+                Assert.That(LeaderAura.ForDevelopmentRole(row.Role).Role, Is.EqualTo(row.Active ? row.Role : null));
+                Assert.That(LeaderAura.ForRole(row.Role).Role, Is.Null, row.Role);
+            }
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var energyLeader = Add(MatchCoreRules.EnergySpecialistId);
+                var moveLeader = Add(MatchCoreRules.InfiltrationSpecialistId);
+                var healthLeader = Add("bio-enhanced-operative");
+                var recipient = Add(DevelopmentRoleCatalog.LogisticsRoleId);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var point = command.DevelopmentTrainingUnits[0].transform.position;
+                foreach (var unit in command.DevelopmentTrainingUnits)
+                    Assert.That(unit.Navigation.Agent.Warp(point), Is.True);
+
+                Assert.That(recipient.DevelopmentLeaderAura.EnergyRecovery, Is.EqualTo(.5f));
+                Assert.That(energyLeader.DevelopmentLeaderAura.Role, Is.Null);
+                recipient.ReceiveEnvironmentEnergy(-20);
+                double energy = recipient.Energy;
+                double recovery = recipient.EnergyRecovery.Value;
+                recipient.Advance(1);
+                Assert.That(recipient.Energy, Is.EqualTo(energy + recovery).Within(.001));
+
+                float move = recipient.Move;
+                SetLeader(moveLeader);
+                Assert.That(recipient.DevelopmentLeaderAura.EnergyRecovery, Is.Zero);
+                Assert.That(recipient.Move, Is.EqualTo(move + .1f).Within(.001));
+
+                SetLeader(healthLeader);
+                Assert.That(recipient.Move, Is.EqualTo(move).Within(.001));
+                Assert.That(recipient.ExerciseRecovery(), Is.True);
+                double health = recipient.Health;
+                Assert.That(recipient.HealthRecovery, Is.EqualTo(MatchCoreRules.RecoveryPerSecond + 1).Within(.001));
+                recipient.Advance(1);
+                Assert.That(recipient.Health, Is.EqualTo(health + MatchCoreRules.RecoveryPerSecond + 1).Within(.001));
+                Assert.That(command.MarkSelectedDevelopmentInactive(), Is.True);
+                Assert.That(recipient.HealthRecovery, Is.EqualTo(MatchCoreRules.RecoveryPerSecond).Within(.001));
+
+                DevelopmentRosterMember Add(string role)
+                {
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                    return panel.Roster.Selected;
+                }
+
+                void SetLeader(DevelopmentRosterMember member)
+                {
+                    command.SelectDevelopmentMember(member.Member);
+                    Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                }
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LeadershipChangesRangeRecoveryAndSightInMixedTrainingAndAfterResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

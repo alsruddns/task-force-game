@@ -84,13 +84,13 @@ namespace TaskForce.Rts
             resourceExercise.Update(clock, ChargeCapacity, InstallationRechargeSeconds);
         }
 
-        internal bool AdvanceTo(double now)
+        internal bool AdvanceTo(double now, double energyRecoveryBonus = 0)
         {
             if (!CheckpointNumber.Time(now) || now < clock) return false;
             if (Health > 0)
             {
                 Health = Math.Min(MaximumHealth, Health + (now - clock) * HealthRecovery);
-                Energy = Math.Min(MaximumEnergy, Energy + (now - clock) * EnergyRecovery);
+                Energy = Math.Min(MaximumEnergy, Energy + (now - clock) * (EnergyRecovery + energyRecoveryBonus));
             }
             clock = now;
             resourceExercise.Update(clock, ChargeCapacity, InstallationRechargeSeconds);
