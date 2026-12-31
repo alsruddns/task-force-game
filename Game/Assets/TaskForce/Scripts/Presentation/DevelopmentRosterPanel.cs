@@ -473,6 +473,10 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("체력 강화", "Health boost")} {member.HealthEnhancementRemaining:0.0}s");
             if (member.MobilityEnhancementRemaining > 0)
                 GUILayout.Label($"{Local("이동 강화", "Mobility boost")} {member.MobilityEnhancementRemaining:0.0}s");
+            GUI.enabled = eligible && trainingDrop == null && command.CanSortDevelopmentInventory;
+            if (GUILayout.Button(UiText.Get("InventorySort")))
+                message = UiText.Get(command.SortDevelopmentInventory() ? "InventorySorted" : "InventoryConfirmUnavailable");
+            GUI.enabled = true;
             DrawTrainingDropZone(member, eligible);
             for (int slot = 0; slot < inventory.Capacity; slot++)
             {

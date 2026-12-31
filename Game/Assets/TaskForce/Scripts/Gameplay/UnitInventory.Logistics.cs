@@ -166,13 +166,20 @@ namespace TaskForce.Rts
             return items;
         }
 
-        internal bool SortGeneral()
+        internal bool SortGeneral(Func<ItemDefinition, bool> include = null)
         {
             if (!HasEquipmentSlots || IsUsing) return false;
-            var ordered = slots.Take(generalCount).SelectMany(items => items)
-                .OrderBy(item => item.Definition.Id, StringComparer.Ordinal).ToArray();
+            var sortable = new List<ItemInstance>();
             var planned = new UnitInventory(generalCount, slots.Length, role, supplyTraining: supplyTraining);
-            foreach (var item in ordered)
+            for (int slot = 0; slot < generalCount; slot++)
+            {
+                var items = slots[slot];
+                if (include == null || items.Count == 0 || include(items[0].Definition))
+                    sortable.AddRange(items);
+                else
+                    planned.slots[slot].AddRange(items);
+            }
+            foreach (var item in sortable.OrderBy(item => item.Definition.Id, StringComparer.Ordinal))
             {
                 int slot = planned.FindSupplySpace(item.Definition);
                 if (slot < 0) return false;

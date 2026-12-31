@@ -93,6 +93,14 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanSortDevelopmentInventory =>
+            DevelopmentTrainingActive && !DevelopmentTrainingPaused && developmentPanel?.InvestmentOpen != true &&
+            DevelopmentSkillMember is { } member && CanHandleDevelopmentInventory(selection.Selected[0]) &&
+            !member.Inventory.IsUsing && !trainingRoster.InstallationOrders.ContainsKey(member.Member.Id);
+
+        internal bool SortDevelopmentInventory() =>
+            CanSortDevelopmentInventory && DevelopmentSkillMember.Inventory.SortGeneral(CanDropDevelopmentItem);
+
         internal bool DropDevelopmentArmor()
         {
             var member = DevelopmentSkillMember;

@@ -10,6 +10,48 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentEnvironmentInstallationTests
     {
         [UnityTest]
+        public IEnumerator SortSupportSuppliesCoalescesStacksWithoutMovingOtherSlotsOrUsingItems()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.TryStartTraining(), Is.True);
+            var member = panel.Roster.Selected;
+            var inventory = member.Inventory;
+            var stamina = new ItemInstance(InventoryCatalog.FindPickup("stamina"));
+            var frame = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId));
+            var energy = Enumerable.Range(0, 3)
+                .Select(_ => new ItemInstance(InventoryCatalog.FindPickup("energy"))).ToArray();
+            Assert.That(inventory.TryStore(stamina), Is.True);
+            Assert.That(inventory.TryStore(frame), Is.True);
+            foreach (var item in energy) Assert.That(inventory.TryStore(item), Is.True);
+            Assert.That(inventory.MoveGeneral(2, 3, 1), Is.True);
+            var fixedSlots = Enumerable.Range(UnitInventory.ReserveSlot, 3).Select(inventory.At).ToArray();
+
+            member.ApplyWeatherExposure(0, member.Energy);
+            Assert.That(command.UseDevelopmentItem(2), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.SortDevelopmentInventory(), Is.False);
+            Assert.That(inventory.Quantity(2), Is.EqualTo(2));
+            Assert.That(inventory.Quantity(3), Is.EqualTo(1));
+            Assert.That(command.CancelDevelopmentItem(), Is.True);
+
+            Assert.That(command.SortDevelopmentInventory(), Is.True);
+            Assert.That(inventory.ItemsAt(0).Select(item => item.InstanceId),
+                Is.EquivalentTo(energy.Select(item => item.InstanceId)));
+            Assert.That(inventory.At(1), Is.SameAs(frame));
+            Assert.That(inventory.At(2), Is.SameAs(stamina));
+            Assert.That(inventory.Quantity(3), Is.Zero);
+            Assert.That(Enumerable.Range(UnitInventory.ReserveSlot, 3).Select(inventory.At), Is.EqualTo(fixedSlots));
+            Assert.That(energy.All(item => item.Owner == inventory), Is.True);
+            Assert.That(command.DevelopmentDroppedGear, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator SplitConsumableDropPreservesIdsThroughResumeAndPickup()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
