@@ -13,6 +13,92 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator PresentedMonsterManaFollowsEachWorldIdentityAcrossPauseRecycleAndResume()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+
+            float previousScale = Time.timeScale;
+            try
+            {
+                var encounter = command.ActiveEncounter;
+                Vector3 origin = command.SquadMembers[0].transform.position;
+                var drained = SpawnIdle(origin + Vector3.back * 40, Map01MonsterDesignCatalog.HunterId);
+                var recovering = SpawnIdle(origin + Vector3.back * 44, Map01MonsterDesignCatalog.HunterId);
+                var removed = SpawnIdle(origin + Vector3.back * 48, Map01MonsterDesignCatalog.HunterId);
+                drained.AdvanceMonsterMana(10);
+                Assert.That(drained.TrySpendMonsterMana(), Is.True);
+                recovering.AdvanceMonsterMana(37.5);
+                removed.AdvanceMonsterMana(200);
+                Assert.That(removed.MonsterManaStatus.Current, Is.EqualTo(150));
+                Guid removedId = removed.WorldEntityId;
+                removed.gameObject.SetActive(false);
+                encounter.Recycle(removed);
+                Assert.That(removed.MonsterManaStatus.Maximum, Is.Zero);
+
+                var passive = SpawnIdle(origin + Vector3.back * 48, "infected-standard");
+                Assert.That(passive, Is.SameAs(removed));
+                Assert.That(passive.WorldEntityId, Is.Not.EqualTo(removedId));
+                Assert.That(passive.MonsterManaStatus.Maximum, Is.Zero);
+                Assert.That(encounter.PresentedMonsterMana(drained), Is.Null);
+
+                Time.timeScale = 0;
+                recovering.AdvanceMonsterMana(100);
+                Assert.That(recovering.MonsterManaStatus.Current, Is.EqualTo(87.5));
+                encounter.AddTestFlare(recovering.transform.position);
+                yield return null;
+                Assert.That(encounter.PresentedMonsterMana(drained), Is.EqualTo(UiText.Get("DisplayCreatureMana", 0, 150)));
+                Assert.That(encounter.PresentedMonsterMana(recovering), Is.EqualTo(UiText.Get("DisplayCreatureMana", 87.5, 150)));
+                Assert.That(encounter.PresentedMonsterMana(passive), Is.Null);
+                Assert.That(FormationPanel.MonsterEncyclopediaDetail(recovering.Monster),
+                    Does.Contain(UiText.Get("EncyclopediaMonsterMana", 150, 50, 1, 60, 60)));
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                string drainedId = drained.WorldEntityId.ToString("N");
+                string recoveringId = recovering.WorldEntityId.ToString("N");
+                string passiveId = passive.WorldEntityId.ToString("N");
+                Assert.That(saved.entities.monsters.Any(row => row.id == removedId.ToString("N")), Is.False);
+                Assert.That(saved.entities.monsters.Single(row => row.id == drainedId).monsterManaRecorded, Is.True);
+                var passiveRow = saved.entities.monsters.Single(row => row.id == passiveId);
+                passiveRow.monsterManaRecorded = true;
+                Assert.That(saved.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+                passiveRow.monsterManaRecorded = false;
+
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                drained = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == drainedId);
+                recovering = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == recoveringId);
+                Assert.That(drained.MonsterManaStatus.Current, Is.Zero);
+                Assert.That(recovering.MonsterManaStatus.Current, Is.EqualTo(87.5));
+                Assert.That(encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == passiveId).MonsterManaStatus.Maximum, Is.Zero);
+                Time.timeScale = 1;
+                drained.AdvanceMonsterMana(1.25);
+                Assert.That(drained.MonsterManaStatus.Current, Is.EqualTo(1.25));
+                Assert.That(recovering.MonsterManaStatus.Current, Is.EqualTo(87.5));
+
+                Combatant SpawnIdle(Vector3 point, string definition)
+                {
+                    var actor = encounter.SpawnMonster(point, definition);
+                    Assert.That(actor, Is.Not.Null, definition);
+                    actor.SetOrder(Order.Stop);
+                    return actor;
+                }
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRosterKeepsPartialWorldBundleAndSharedInventoryIdsAcrossResume()
         {
             const string scene = "Map01";

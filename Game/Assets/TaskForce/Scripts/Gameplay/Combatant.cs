@@ -53,6 +53,14 @@ namespace TaskForce.Rts
         public double MaximumShield => shield.Maximum;
         internal MonsterDefinition Monster { get; private set; }
         private MonsterMana monsterMana;
+        internal (double Current, int Maximum) MonsterManaStatus => Alive && Enemy
+            ? (monsterMana.Current, monsterMana.Profile.Maximum) : default;
+
+        internal void AdvanceMonsterMana(double gameSeconds)
+        {
+            if (Enemy && CanReceiveMatchEffects && Time.timeScale > 0) monsterMana.Recover(gameSeconds);
+        }
+
         internal bool CanSpendMonsterMana => monsterMana.CanSpend;
         internal bool TrySpendMonsterMana() => monsterMana.TrySpend();
         internal string SizeTypeId => Monster == null ? stats.sizeTypeId : Monster.SizeTypeId;
@@ -716,7 +724,7 @@ namespace TaskForce.Rts
                 if (Enemy)
                 {
                     double movementNow = Time.timeAsDouble;
-                    monsterMana.Recover(Time.deltaTime);
+                    AdvanceMonsterMana(Time.deltaTime);
                     AdvanceAutomaticCreatureMovementEffects(movementNow);
                     AdvanceEnemyMovementStatuses(movementNow);
                     AdvanceCreatureVisibility(movementNow);

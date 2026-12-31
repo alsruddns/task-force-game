@@ -9,6 +9,8 @@ namespace TaskForce.Rts
     internal readonly struct MonsterManaProfile
     {
         internal readonly int Maximum, Cost, Cooldown;
+        internal int Initial => Math.Min(50, Maximum);
+        internal int RecoveryPerSecond => Maximum > 0 ? 1 : 0;
 
         private MonsterManaProfile(int maximum, int cost, int cooldown)
         {
@@ -36,13 +38,13 @@ namespace TaskForce.Rts
         internal MonsterMana(MonsterManaProfile profile)
         {
             Profile = profile;
-            Current = Math.Min(50, profile.Maximum);
+            Current = profile.Initial;
         }
 
         internal void Recover(double gameSeconds)
         {
             if (double.IsFinite(gameSeconds) && gameSeconds > 0 && Profile.Maximum > 0)
-                Current = Math.Min(Profile.Maximum, Current + gameSeconds);
+                Current = Math.Min(Profile.Maximum, Current + gameSeconds * Profile.RecoveryPerSecond);
         }
 
         internal bool TryReduce(double amount)
@@ -60,12 +62,13 @@ namespace TaskForce.Rts
         }
 
         internal static bool ValidSnapshot(MonsterManaProfile profile, bool recorded, double current) =>
-            recorded ? double.IsFinite(current) && current >= 0 && current <= profile.Maximum : current == 0;
+            recorded ? profile.Maximum > 0 && double.IsFinite(current) && current >= 0 &&
+                current <= profile.Maximum : current == 0;
 
         internal bool Restore(bool recorded, double current)
         {
             if (!ValidSnapshot(Profile, recorded, current)) return false;
-            Current = recorded ? current : Math.Min(50, Profile.Maximum);
+            Current = recorded ? current : Profile.Initial;
             return true;
         }
     }

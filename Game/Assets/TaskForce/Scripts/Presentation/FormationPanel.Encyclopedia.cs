@@ -377,6 +377,10 @@ namespace TaskForce.Rts
                 defense, critical, monster.Experience);
             detail += "\n" + UiText.Get("EncyclopediaMonsterClassification", UiText.Get("SandboxMonster" + monster.Habitat),
                 monster.SizeTypeId == null ? pending : UiText.Get("SandboxMonsterSize." + monster.SizeTypeId));
+            var mana = MonsterManaProfile.For(monster.Id);
+            if (mana.Maximum > 0)
+                detail += "\n" + UiText.Get("EncyclopediaMonsterMana", mana.Maximum, mana.Initial,
+                    mana.RecoveryPerSecond, mana.Cost, mana.Cooldown);
             if (monster.BodyLengthMeters is float length)
                 detail += "\n" + UiText.Get("SandboxCreatureLength", length);
             if (monster.ConcealmentRevealRadius > 0)

@@ -287,6 +287,13 @@ namespace TaskForce.Rts
                 terrainCues.TryPlay(actor.WorldEntityId, cue, actor.transform.position, now);
         }
 
+        internal string PresentedMonsterMana(Combatant actor)
+        {
+            if (actor == null || !actor.Enemy || actor.CreatureConcealed || !spottedEnemies.Contains(actor)) return null;
+            var mana = actor.MonsterManaStatus;
+            return mana.Maximum > 0 ? UiText.Get("DisplayCreatureMana", mana.Current, mana.Maximum) : null;
+        }
+
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -316,6 +323,11 @@ namespace TaskForce.Rts
                     bar.width *= (float)(actor.CurrentHealth / actor.Maximum);
                     GUI.color = marker;
                     GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                    if (PresentedMonsterMana(actor) is string mana)
+                    {
+                        GUI.color = contrast ? new Color(.65f, .88f, 1f) : new Color(.55f, .78f, 1f);
+                        UiText.DrawMarker(new Rect(p.x - 40, Screen.height - p.y + 5, 122, 20), "DisplayWorldCaption", mana);
+                    }
                 }
 
                 string caption = "";
