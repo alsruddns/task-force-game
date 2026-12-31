@@ -1416,7 +1416,7 @@ namespace TaskForce.Rts
             ["DialogueLeader"] = ("Squad leader", "공격대장"),
             ["DialogueCaption"] = ("{0} ({1})\n{2}", "{0} ({1})\n{2}"),
             ["DialogueStart"] = ("Task Force, the mission begins. Your orders, Commander!", "Task Force, 임무를 시작합니다. 사령관님 명령을!"),
-            ["DialogueGameMalfunction"] = ("Malfunction!", "고장 발생!"),
+            ["DialogueGameMalfunction"] = ("Malfunction!", "기능 고장 발생!"),
             ["DialogueAllyCritical"] = ("Medic, take care of the wounded.", "의무병, 부상자를 부탁한다."),
             ["DialogueObjective"] = ("Objective complete. Moving on to the next one.", "임무 완료, 다음 목표로 넘어간다."),
             ["DialogueRescue"] = ("Move! The rescue ship is here. Let's all get home.", "어서 움직여! 구조선이 도착했다. 모두 귀환하자."),
