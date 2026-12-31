@@ -15,6 +15,15 @@ namespace TaskForce.Rts
         private static bool checkedFont;
         private static GUIStyle markerStyle;
 
+        internal static string PreReleaseStartingItem(DevelopmentRole role, bool korean)
+        {
+            var item = role.ApprovedStartingItem;
+            string name = korean ? item.Korean : item.English;
+            return item.CatalogId == null
+                ? Format("PreReleaseStartingItemWithoutId", korean, name)
+                : Format("PreReleaseStartingItemWithId", korean, name, item.CatalogId);
+        }
+
         internal static string DamageTooltip(GameDamageType? type) => type is null or GameDamageType.None ? null :
             Get("DamageTypeTooltip", Get("DamageType" + type.Value));
 
@@ -505,6 +514,10 @@ namespace TaskForce.Rts
             ["ExtractionComplete"] = ("Extraction complete", "탈출 완료"),
             ["MissingRescue"] = ("Setup error: no valid rescue point", "설정 오류: 유효한 구조선 위치 없음"),
             ["Ready"] = ("Ready", "준비"),
+            ["PreReleaseStartingItemWithId"] = ("Starting item: {0} ({1}) · issuance unavailable",
+                "시작 장비 {0} ({1}) · 지급 미연결"),
+            ["PreReleaseStartingItemWithoutId"] = ("Starting item: {0} · no catalog ID · issuance unavailable",
+                "시작 장비 {0} · 카탈로그 ID 미등록 · 지급 미연결"),
             ["PreReleaseMainRoleStatus"] = ("Coming soon · planned unlock {0} XP", "준비 중 · 정식 해금 비용 {0} XP"),
             ["PreReleaseUnlockXp"] = ("Release unlock cost: {0} XP. Purchase unavailable. QA16 selection is free.",
                 "정식 해금 비용 {0} XP · 구매 미지원 · QA16 무료 편성"),

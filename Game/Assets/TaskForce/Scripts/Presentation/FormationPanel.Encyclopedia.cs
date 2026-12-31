@@ -403,6 +403,7 @@ namespace TaskForce.Rts
                 if (stats.HasValue)
                     details += "\n" + UiText.Get("EncyclopediaRoleStats", stats.Value.Health,
                         stats.Value.Energy, stats.Value.WalkSpeed);
+                details += "\n" + UiText.PreReleaseStartingItem(role, UiText.IsKorean);
                 yield return new EncyclopediaEntry(PreReleaseRoleName(role), details, role.Id);
             }
         }

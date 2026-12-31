@@ -8,6 +8,47 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentRoleCatalogTests
     {
         [Test]
+        public void Gdd333StartingItemNamesResolveOnlyExistingCatalogIdsWithoutIssuingGear()
+        {
+            var expected = new (string RoleId, string Name, string Id, bool InventoryDefinition)[]
+            {
+                ("logistics-specialist", "기본 경량소총", "primary.rifle-light", true),
+                ("designated-marksman", "기본 반자동소총", "primary.semi-basic", false),
+                ("pyro-specialist", "기본 화염방사기", null, false),
+                ("advanced-weapons-specialist", "기본 에너지무기", null, false),
+                ("infiltration-specialist", "기본 경량소총", "primary.rifle-light", true),
+                ("demolition-specialist", "기본 소총", "primary.rifle", true),
+                ("bio-enhanced-operative", "기본 유탄발사기", null, false)
+            };
+            var settings = new FormationSettings
+            {
+                maxSquadSize = 8, maxNameLength = 32,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 1 } }
+            };
+            var qa = new DevelopmentRoster(settings, 100);
+
+            foreach (var row in expected)
+            {
+                var role = MatchCoreRules.FindPreReleaseRole(row.RoleId);
+                Assert.That(role.ApprovedStartingItem.Korean, Is.EqualTo(row.Name), row.RoleId);
+                Assert.That(role.ApprovedStartingItem.English, Is.Not.Empty, row.RoleId);
+                Assert.That(role.ApprovedStartingItem.CatalogId, Is.EqualTo(row.Id), row.RoleId);
+                if (row.Id != null)
+                {
+                    Assert.That(ApprovedEquipmentCatalog.TryGet(row.Id, out var entry), Is.True, row.RoleId);
+                    Assert.That(entry.Korean, Is.EqualTo(row.Name), row.RoleId);
+                    Assert.That(InventoryCatalog.FindPickup(row.Id) != null, Is.EqualTo(row.InventoryDefinition), row.RoleId);
+                }
+                Assert.That(UiText.PreReleaseStartingItem(role, korean: true), Is.EqualTo(row.Id == null
+                    ? $"시작 장비 {row.Name} · 카탈로그 ID 미등록 · 지급 미연결"
+                    : $"시작 장비 {row.Name} ({row.Id}) · 지급 미연결"), row.RoleId);
+                Assert.That(InventoryCatalog.StartingPrimary(row.RoleId), Is.Null, row.RoleId);
+                Assert.That(qa.Add(row.RoleId), Is.EqualTo(FormationIssue.None), row.RoleId);
+                Assert.That(qa.Selected.Inventory.At(UnitInventory.PrimarySlot), Is.Null, row.RoleId);
+            }
+        }
+
+        [Test]
         public void Gdd332UnlockPricesAreReferenceOnlyAndDoNotGateQa16Selection()
         {
             var ids = new[] { "rifleman", "medic", "scout", "radio-operator", "machine-gunner",
