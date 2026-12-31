@@ -18,6 +18,9 @@ namespace TaskForce.Rts
                 checkpoint.Members.Any(row => row.Id == research.OwnerId &&
                     (!row.Moving || row.Destination == research.Destination)))
                 checkpoint.ResearchApproach = research;
+            checkpoint.PickupApproaches = developmentPickupApproaches.Values.Where(approach =>
+                checkpoint.Members.Any(row => row.Id == approach.OwnerId &&
+                    (!row.Moving || row.Destination == approach.Destination))).ToArray();
             return checkpoint;
         }
 
@@ -35,6 +38,12 @@ namespace TaskForce.Rts
             var template = selection.Units.FirstOrDefault();
             if (restored == null || template == null || saved.Members.Any(row =>
                 !template.Navigation.TrySpawnPosition(row.Position, .35f, out _))) return null;
+            if (saved.PickupApproaches is { } orders &&
+                (orders.Length > saved.Members.Length || orders.Any(order => order == null ||
+                    order.Revision < 0 || order.SupplyId == Guid.Empty || !CheckpointNumber.Vector(order.Destination) ||
+                    !saved.Members.Any(row => row.Id == order.OwnerId) || saved.ResearchApproach?.OwnerId == order.OwnerId) ||
+                    orders.Select(order => order.OwnerId).Distinct().Count() != orders.Length))
+                return null;
             return restored;
         }
 
@@ -132,8 +141,14 @@ namespace TaskForce.Rts
                     RestoreDevelopmentResearch(trainingUnits[i], row, research);
                     continue;
                 }
-                if (!row.Moving) continue;
                 var unit = trainingUnits[i];
+                var pickup = saved.PickupApproaches?.FirstOrDefault(order => order.OwnerId == row.Id);
+                if (pickup != null)
+                {
+                    RestoreDevelopmentPickup(unit, row, pickup);
+                    continue;
+                }
+                if (!row.Moving) continue;
                 var issue = RestoreCheckpointMove(unit.Navigation, row.Destination, DevelopmentSupplyFloors,
                     row.AutomaticPickupTravel, closeContact: TrainingExpedition?.IsApproaching(row.Id) == true);
                 if (issue != CheckpointMoveIssue.None) ReportSkippedCheckpointMove(unit, issue);

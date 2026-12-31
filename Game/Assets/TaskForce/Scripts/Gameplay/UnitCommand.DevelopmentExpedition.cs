@@ -69,6 +69,7 @@ namespace TaskForce.Rts
             if (!keepQueuedMoves) trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves.Clear();
             CancelDevelopmentItems(unit);
             CancelDevelopmentResearch(unit, stop: false);
+            EndDevelopmentPickup(unit, SupplyActionResult.PickupCancelled, stop: false);
             if (TrainingExpedition?.CancelApproach(unit.DeploymentMember.Id) == true)
                 DevelopmentBoardingStatus = SkillResult.Cancelled;
         }

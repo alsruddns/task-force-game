@@ -13,6 +13,81 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExplorationObjectiveTests
     {
         [UnityTest]
+        public IEnumerator QaRightClickSupplyKeepsItsRecipientAndApproachAcrossContinue()
+        {
+            float scale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Object.Destroy(command.GetComponent<FormationPanel>());
+                yield return null;
+                var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.SupplyScanRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var first = command.DevelopmentTrainingUnits[0];
+                var other = command.DevelopmentTrainingUnits[1];
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, pad, Vector3.back), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(other, pad + Vector3.back * 3, Vector3.back), Is.True);
+                Assert.That(first.Navigation.TrySpawnPosition(pad + Vector3.back * 16, .35f, out var point), Is.True);
+                Assert.That(command.CanExploreDevelopmentMapPoint(point), Is.True);
+                var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+                var crate = new SupplyCrate(point, new[] { item }, 3, SupplySource.Dropped);
+                panel.Roster.DroppedGear.Add(crate);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(first, false);
+                var view = Object.FindFirstObjectByType<RtsCameraController>();
+                view.FocusMapPoint(point);
+                yield return null;
+                Vector2 marker = view.ViewCamera.WorldToScreenPoint(point);
+                marker.y += 10;
+                Assert.That(command.PickDevelopmentSupply(view.ViewCamera, marker), Is.SameAs(crate));
+                var input = command.GetComponent<RtsInputController>();
+                input.IssueDevelopmentWorldMove(marker, queued: false);
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.ApproachingPickup));
+                Assert.That(item.Owner, Is.Null);
+
+                Assert.That(input.CancelDevelopmentTrainingGesture(), Is.True);
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.PickupCancelled));
+                Assert.That(crate.ItemCount, Is.EqualTo(1));
+                input.IssueDevelopmentWorldMove(marker, queued: false);
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.ApproachingPickup));
+
+                selection.SelectSingle(other, false);
+                command.SetDevelopmentTrainingPaused(true);
+                var checkpoint = command.CaptureDevelopmentCheckpoint();
+                Assert.That(checkpoint.PickupApproaches.Single().SupplyId, Is.EqualTo(crate.EntityId));
+                Assert.That(checkpoint.PickupApproaches.Single().OwnerId, Is.EqualTo(first.DeploymentMember.Id));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                first = command.DevelopmentTrainingUnits[0];
+                other = command.DevelopmentTrainingUnits[1];
+                Assert.That(command.DevelopmentSelectedUnits.Single(), Is.SameAs(other));
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.ApproachingPickup));
+                Assert.That(command.CaptureDevelopmentCheckpoint().PickupApproaches.Single().SupplyId, Is.EqualTo(crate.EntityId));
+
+                command.SetDevelopmentTrainingPaused(false);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, point, Vector3.back), Is.True);
+                command.AdvanceDevelopmentPickupApproaches();
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(panel.Roster.DroppedGear.Any(value => value.EntityId == crate.EntityId), Is.False);
+                var owner = panel.Roster.StateFor(first.DeploymentMember);
+                int slot = Enumerable.Range(0, owner.Inventory.Capacity)
+                    .Single(index => owner.Inventory.At(index)?.InstanceId == item.InstanceId);
+                Assert.That(owner.Inventory.At(slot).InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(panel.Roster.StateFor(other.DeploymentMember).Inventory.Count(item.Definition.Id), Is.Zero);
+                Assert.That(command.CaptureDevelopmentCheckpoint().PickupApproaches, Is.Empty);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RestoredQaWaypointsSkipOnlyTheBlockedStepAndExplainWhy()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");

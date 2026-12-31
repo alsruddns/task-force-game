@@ -5,6 +5,14 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
+    internal sealed class DevelopmentPickupApproach
+    {
+        internal int OwnerId, Revision;
+        internal Guid SupplyId;
+        internal Vector3 Destination;
+    }
+
     public sealed partial class UnitCommand
     {
         private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId, DevelopmentGearGroup? GearGroup)? supplyAim;
@@ -15,6 +23,7 @@ namespace TaskForce.Rts
         internal bool DevelopmentSupplySurfaceDisplayed(Vector3 point) =>
             DevelopmentSupplyFloors?.IsExplorationFloorDisplayed(point) ?? true;
         private readonly System.Random trainingSupplyRandom = new();
+        private readonly Dictionary<int, DevelopmentPickupApproach> developmentPickupApproaches = new();
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
         internal bool DevelopmentGearRequestChoosing => DevelopmentSupplyAiming &&
             supplyAim.Value.Slot == GrowthSkill.R && supplyAim.Value.GearId == null && !supplyAim.Value.GearGroup.HasValue;
@@ -35,6 +44,7 @@ namespace TaskForce.Rts
 
         private void StopDevelopmentSupply()
         {
+            developmentPickupApproaches.Clear();
             ClearDevelopmentPointAim();
             DevelopmentPickupResult = null;
             developmentSupplyPlacement = null;
@@ -207,7 +217,7 @@ namespace TaskForce.Rts
             nextAutomaticPickupScan = now + .12;
             foreach (var unit in selection.Selected)
             {
-                if (!unit.Navigation.CanCollectAlongRoute) continue;
+                if (!unit.Navigation.CanCollectAlongRoute || developmentPickupApproaches.ContainsKey(unit.DeploymentMember.Id)) continue;
                 var member = trainingRoster.StateFor(unit.DeploymentMember);
                 if (member is not { Health: > 0, PracticeInactive: false, DevelopmentActionLocked: false } ||
                     unit.HasExtracted || member.Inventory.IsUsing || member.AutomaticPickup.Allowed == 0) continue;
@@ -242,6 +252,7 @@ namespace TaskForce.Rts
                     float distance = (origin - crate.Position).sqrMagnitude;
                     if (distance >= closest || !Encounter.WithinAutomaticPickupRange(distance) ||
                         !crate.MatchesAutomaticPickup(allowed) ||
+                        developmentPickupApproaches.Values.Any(order => order.SupplyId == crate.EntityId) ||
                         !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) || floor != supplyFloor ||
                         !CanExploreDevelopmentMapPoint(crate.Position) || !unit.Navigation.CanReachDirectly(crate.Position))
                         continue;
@@ -250,6 +261,163 @@ namespace TaskForce.Rts
                     closest = distance;
                 }
             }
+        }
+
+        private IEnumerable<List<SupplyCrate>> DevelopmentSupplyLists()
+        {
+            yield return trainingRoster.TrainingSupplies;
+            yield return trainingRoster.FixedSupplies;
+            yield return trainingRoster.DroppedGear;
+            yield return trainingRoster.ScheduledSupplies;
+        }
+
+        private List<SupplyCrate> FindDevelopmentSupply(Guid id, out SupplyCrate crate)
+        {
+            foreach (var source in DevelopmentSupplyLists())
+            {
+                crate = source.Find(value => value.EntityId == id && !value.IsEmpty);
+                if (crate != null) return source;
+            }
+            crate = null;
+            return null;
+        }
+
+        internal SupplyCrate PickDevelopmentSupply(Camera camera, Vector2 screenPoint)
+        {
+            if (!DevelopmentMapOrdersAvailable || camera == null) return null;
+            SupplyCrate closest = null;
+            float depth = float.PositiveInfinity;
+            foreach (var source in DevelopmentSupplyLists())
+                foreach (var crate in source)
+                {
+                    if (crate.IsEmpty || !DevelopmentSupplySurfaceDisplayed(crate.Position) ||
+                        !CanExploreDevelopmentMapPoint(crate.Position)) continue;
+                    var screen = camera.WorldToScreenPoint(crate.Position);
+                    // The QA world marker is 100 × 25 pixels and ends at the projected supply point.
+                    if (screen.z < camera.nearClipPlane || screen.z >= depth ||
+                        !new Rect(screen.x - 50, screen.y, 100, 25).Contains(screenPoint)) continue;
+                    closest = crate;
+                    depth = screen.z;
+                }
+            return closest;
+        }
+
+        internal SupplyActionResult RequestDevelopmentSupplyPickup(SupplyCrate crate)
+        {
+            if (!DevelopmentMapOrdersAvailable || selection.Selected.Count == 0)
+                return ReportDevelopmentPickup(SupplyActionResult.SelectOneLivingMember);
+            var unit = selection.Selected[0];
+            if (!CanApproachDevelopmentObjective(unit))
+                return ReportDevelopmentPickup(SupplyActionResult.ActionBlocked);
+            if (crate == null || FindDevelopmentSupply(crate.EntityId, out var live) == null || !ReferenceEquals(crate, live) ||
+                !DevelopmentSupplySurfaceDisplayed(crate.Position) || !CanExploreDevelopmentMapPoint(crate.Position))
+                return ReportDevelopmentPickup(SupplyActionResult.EmptyCrate);
+
+            var member = trainingRoster.StateFor(unit.DeploymentMember);
+            if (HasDevelopmentPickupContact(unit, crate))
+            {
+                unit.Navigation.Stop();
+                OnDevelopmentMovementAccepted(unit);
+                return ReportDevelopmentPickup(TakeDevelopmentCrate(member, unit, crate));
+            }
+            if (!TryQueuedMove(unit.Navigation, crate.Position, crate.PickupDistance, requireContact: true,
+                    movementFloors: DevelopmentSupplyFloors))
+                return ReportDevelopmentPickup(SupplyActionResult.PickupUnreachable);
+
+            OnDevelopmentMovementAccepted(unit);
+            developmentPickupApproaches[unit.DeploymentMember.Id] = new DevelopmentPickupApproach
+            {
+                OwnerId = unit.DeploymentMember.Id, SupplyId = crate.EntityId, Revision = crate.Revision,
+                Destination = unit.Navigation.Destination
+            };
+            return ReportDevelopmentPickup(SupplyActionResult.ApproachingPickup);
+        }
+
+        internal void AdvanceDevelopmentPickupApproaches()
+        {
+            if (DevelopmentTrainingPaused || developmentPickupApproaches.Count == 0) return;
+            foreach (var unit in trainingUnits)
+            {
+                if (!developmentPickupApproaches.TryGetValue(unit.DeploymentMember.Id, out var order)) continue;
+                FindDevelopmentSupply(order.SupplyId, out var crate);
+                if (!CanApproachDevelopmentObjective(unit) ||
+                    (unit.Navigation.HasDestination && unit.Navigation.Destination != order.Destination))
+                    EndDevelopmentPickup(unit, SupplyActionResult.PickupCancelled, stop: false);
+                else if (crate == null || crate.Revision != order.Revision)
+                    EndDevelopmentPickup(unit, SupplyActionResult.EmptyCrate, stop: true);
+                else if (HasDevelopmentPickupContact(unit, crate))
+                    EndDevelopmentPickup(unit, TakeDevelopmentCrate(trainingRoster.StateFor(unit.DeploymentMember), unit, crate), stop: true);
+                else if (unit.Navigation.PathFinished(out _))
+                    EndDevelopmentPickup(unit, SupplyActionResult.PickupUnreachable, stop: true);
+            }
+        }
+
+        private bool HasDevelopmentPickupContact(SquadUnit unit, SupplyCrate crate) =>
+            crate.InRange(unit.transform.position) && SameDevelopmentInventoryFloor(unit.transform.position, crate.Position) &&
+            unit.Navigation.CanReachDirectly(crate.Position);
+
+        private void RestoreDevelopmentPickup(SquadUnit unit, DevelopmentMemberSnapshot row, DevelopmentPickupApproach order)
+        {
+            FindDevelopmentSupply(order.SupplyId, out var crate);
+            if (crate == null || crate.Revision != order.Revision || !CanApproachDevelopmentObjective(unit))
+            {
+                ReportDevelopmentPickup(SupplyActionResult.PickupRestoreSkipped);
+                return;
+            }
+
+            if (!HasDevelopmentPickupContact(unit, crate))
+            {
+                var issue = row.Moving && row.Destination == order.Destination && crate.InRange(order.Destination) &&
+                    SameDevelopmentInventoryFloor(order.Destination, crate.Position)
+                    ? RestoreCheckpointMove(unit.Navigation, row.Destination, DevelopmentSupplyFloors,
+                        ordinaryTravel: false, closeContact: true)
+                    : CheckpointMoveIssue.InvalidDestination;
+                if (issue != CheckpointMoveIssue.None)
+                {
+                    ReportSkippedCheckpointMove(unit, issue);
+                    ReportDevelopmentPickup(SupplyActionResult.PickupRestoreSkipped);
+                    return;
+                }
+            }
+
+            developmentPickupApproaches[order.OwnerId] = new DevelopmentPickupApproach
+            {
+                OwnerId = order.OwnerId, SupplyId = order.SupplyId, Revision = order.Revision,
+                Destination = unit.Navigation.Destination
+            };
+            ReportDevelopmentPickup(SupplyActionResult.ApproachingPickup);
+        }
+
+        internal bool CancelSelectedDevelopmentPickup()
+        {
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+                cancelled |= EndDevelopmentPickup(unit, SupplyActionResult.PickupCancelled, stop: true);
+            return cancelled;
+        }
+
+        private bool EndDevelopmentPickup(SquadUnit unit, SupplyActionResult result, bool stop)
+        {
+            if (!developmentPickupApproaches.Remove(unit.DeploymentMember.Id, out var order)) return false;
+            if (stop && unit.Navigation.HasDestination && unit.Navigation.Destination == order.Destination)
+                unit.Navigation.Stop();
+            ReportDevelopmentPickup(result);
+            return true;
+        }
+
+        private SupplyActionResult TakeDevelopmentCrate(DevelopmentRosterMember member, SquadUnit unit, SupplyCrate crate)
+        {
+            var source = FindDevelopmentSupply(crate.EntityId, out var live);
+            if (source == null || !ReferenceEquals(crate, live)) return SupplyActionResult.EmptyCrate;
+            System.Action<ItemInstance> replacement = null;
+            if (source != trainingRoster.DroppedGear && crate.MarkerItem?.Definition.Kind == ItemKind.Armor &&
+                member.Inventory.At(UnitInventory.ArmorSlot)?.Definition.Id == InventoryCatalog.StartingArmorId)
+                replacement = armor => trainingRoster.DroppedGear.Add(new SupplyCrate(
+                    crate.Position, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
+            var result = crate.Take(member.Inventory, alive: true, unit.transform.position, placeReplacement: replacement,
+                allowPartial: crate.Source != SupplySource.InitialSuppliesQa);
+            if (result == SupplyActionResult.Collected && crate.IsEmpty) source.Remove(crate);
+            return result;
         }
 
         internal SupplyActionResult TakeDevelopmentSupply()
@@ -277,15 +445,8 @@ namespace TaskForce.Rts
                     var crate = crates[i];
                     if (!crate.InRange(origin) || !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) ||
                         floor != supplyFloor) continue;
-                    System.Action<ItemInstance> placeReplacement = null;
-                    if (crates != trainingRoster.DroppedGear && crate.MarkerItem?.Definition.Kind == ItemKind.Armor &&
-                        member.Inventory.At(UnitInventory.ArmorSlot)?.Definition.Id == InventoryCatalog.StartingArmorId)
-                        placeReplacement = armor => trainingRoster.DroppedGear.Add(new SupplyCrate(
-                            crate.Position, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
-                    status = crate.Take(member.Inventory, alive: true, origin, placeReplacement: placeReplacement,
-                        allowPartial: crate.Source != SupplySource.InitialSuppliesQa);
+                    status = TakeDevelopmentCrate(member, unit, crate);
                     if (status != SupplyActionResult.Collected) continue;
-                    if (crate.IsEmpty) crates.RemoveAt(i);
                     break;
                 }
                 return status;

@@ -375,16 +375,24 @@ namespace TaskForce.Rts
                     selection.SelectSingle(PickUnit(position), toggleSelection);
                 CancelGesture();
             }
-            if (moveOrder.WasPressedThisFrame())
+            if (moveOrder.WasPressedThisFrame()) IssueDevelopmentWorldMove(position, QueueModifierHeld);
+        }
+
+        internal void IssueDevelopmentWorldMove(Vector2 position, bool queued)
+        {
+            if (!command.DevelopmentMapOrdersAvailable) return;
+            if (!queued && command.PickDevelopmentSupply(cameraController.ViewCamera, position) is { } supply)
             {
-                if (TryPickGround(position, out var point))
-                {
-                    command.ClearDevelopmentPointAim();
-                    if (QueueModifierHeld) command.QueueSelectedMove(point);
-                    else command.MoveSelected(point);
-                }
-                else command.RejectInvalidDestination();
+                command.RequestDevelopmentSupplyPickup(supply);
+                return;
             }
+            if (TryPickGround(position, out var point))
+            {
+                command.ClearDevelopmentPointAim();
+                if (queued) command.QueueSelectedMove(point);
+                else command.MoveSelected(point);
+            }
+            else command.RejectInvalidDestination();
         }
 
         private void Update()
@@ -764,6 +772,7 @@ namespace TaskForce.Rts
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelSelectedDevelopmentResearch() ||
+            command.CancelSelectedDevelopmentPickup() ||
             command.CancelDevelopmentBoarding(stop: true) ||
             command.CancelSelectedQueuedMoves() || command.CancelSelectedAutomaticPickup();
 
