@@ -171,14 +171,37 @@ namespace TaskForce.Rts
         public int[] discountPercent;
         public float health, preparation, reach, duration, cooldown, b3CooldownReduction;
         public int energy;
+        public DevelopmentManaExerciseRules manaExercise;
+        public DevelopmentDisruptionPreview disruptionPreview;
 
-        internal bool Valid => radius?.Length == GrowthInvestment.Limit && radius.All(Positive) &&
+        internal bool Valid => manaExercise?.Valid == true && disruptionPreview?.Valid == true &&
+            radius?.Length == GrowthInvestment.Limit && radius.All(Positive) &&
             discountPercent?.Length == GrowthInvestment.Limit && discountPercent.All(value => value is >= 0 and <= 100) &&
             Positive(health) && Positive(preparation) && Positive(reach) && Positive(duration) &&
             Positive(cooldown) && float.IsFinite(b3CooldownReduction) && b3CooldownReduction >= 0 &&
             b3CooldownReduction <= cooldown && energy >= 0;
 
         private static bool Positive(float value) => float.IsFinite(value) && value > 0;
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentManaExerciseRules
+    {
+        public float radius, cooldown;
+        public int energy;
+        public int[] drain;
+        internal bool Valid => float.IsFinite(radius) && radius > 0 && float.IsFinite(cooldown) && cooldown > 0 &&
+            energy >= 0 && drain?.Length == GrowthInvestment.Limit && drain.All(value => value > 0);
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentDisruptionPreview
+    {
+        public int radius, energy, cooldown;
+        public int[] duration, speedPercent;
+        internal bool Valid => radius > 0 && energy >= 0 && cooldown > 0 &&
+            duration?.Length == GrowthInvestment.Limit && duration.All(value => value > 0) &&
+            speedPercent?.Length == GrowthInvestment.Limit && speedPercent.All(value => value >= 0);
     }
 
     internal sealed class DevelopmentRole
@@ -193,7 +216,7 @@ namespace TaskForce.Rts
         internal bool SupportsQa21Slot(GrowthSkill slot) => slot switch
         {
             GrowthSkill.Q or GrowthSkill.W => Signal != null,
-            GrowthSkill.E => SupplyScan != null,
+            GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null,
             GrowthSkill.Training => true,
             _ => false
         };

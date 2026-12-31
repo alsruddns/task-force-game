@@ -10,15 +10,13 @@ namespace TaskForce.Rts
         internal double SignalCooldownDuration => (Design.Signal.cooldown -
             (Progression.SkillRank(GrowthSkill.Training) >= 3 ? Design.Signal.b3CooldownReduction : 0)) * SupportCooldownFactor;
 
-        internal int SignalBaseEnergy
+        internal int SignalBaseEnergy => ElectronicSupportBaseEnergy(Design.Signal.energy);
+
+        private int ElectronicSupportBaseEnergy(int baseEnergy)
         {
-            get
-            {
-                var rules = Design.Signal;
-                int rank = Progression.SkillRank(GrowthSkill.Q);
-                int discount = rank == 0 ? 0 : rules.discountPercent[rank - 1];
-                return (int)Math.Ceiling(rules.energy * (100 - discount) / 100d);
-            }
+            int rank = Progression.SkillRank(GrowthSkill.Q);
+            int discount = rank == 0 ? 0 : Design.Signal.discountPercent[rank - 1];
+            return (int)Math.Ceiling(baseEnergy * (100 - discount) / 100d);
         }
 
         private DevelopmentSkillStatus ReadTrainingSignal()

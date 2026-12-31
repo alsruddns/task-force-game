@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private (DevelopmentRosterMember Owner, int Grade, bool Sustained, bool SignalPractice)? bioMarkerAim;
+        private (DevelopmentRosterMember Owner, int Grade, bool Sustained, bool SignalPractice, string ManaProfile)? bioMarkerAim;
         internal bool DevelopmentBioMarkerAiming => bioMarkerAim?.Owner != null && bioMarkerAim.Value.Owner == DevelopmentSkillMember;
         internal IReadOnlyList<DevelopmentBioMarker> DevelopmentBioMarkers =>
             trainingRoster?.BioExercises.Markers ?? Array.Empty<DevelopmentBioMarker>();
@@ -19,7 +19,7 @@ namespace TaskForce.Rts
         {
             if (Time.timeScale <= 0 || !CanEditDevelopmentMarkers || grade is < 1 or > 4) return false;
             ClearDevelopmentPointAim();
-            bioMarkerAim = (DevelopmentSkillMember, grade, sustained, false);
+            bioMarkerAim = (DevelopmentSkillMember, grade, sustained, false, null);
             return true;
         }
 
@@ -28,7 +28,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (DevelopmentTrainingPaused || member?.Design?.Signal == null) return false;
             ClearDevelopmentPointAim();
-            bioMarkerAim = (member, 1, false, true);
+            bioMarkerAim = (member, 1, false, true, null);
             return true;
         }
 
@@ -37,7 +37,7 @@ namespace TaskForce.Rts
             if (Time.timeScale <= 0 || !DevelopmentBioMarkerAiming ||
                 DevelopmentSupplyFloors?.TryResolveAreaFloor(point, out _) != true ||
                 !trainingRoster.BioExercises.Register(point, bioMarkerAim.Value.Grade, bioMarkerAim.Value.Sustained,
-                    bioMarkerAim.Value.SignalPractice)) return false;
+                    bioMarkerAim.Value.SignalPractice, bioMarkerAim.Value.ManaProfile)) return false;
             bioMarkerAim = null;
             return true;
         }

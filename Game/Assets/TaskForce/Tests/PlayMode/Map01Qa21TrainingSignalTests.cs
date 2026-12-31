@@ -33,7 +33,7 @@ namespace TaskForce.Rts.Tests
                 for (int rank = 0; rank < 3; rank++) Assert.That(member.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
                 for (int rank = 0; rank < 4; rank++) Assert.That(member.Invest(GrowthSkill.Q), Is.EqualTo(InvestmentResult.Applied));
                 for (int rank = 0; rank < 2; rank++) Assert.That(member.Invest(GrowthSkill.W), Is.EqualTo(InvestmentResult.Applied));
-                Assert.That(member.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Inactive));
+                Assert.That(member.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(member.Invest(GrowthSkill.R), Is.EqualTo(InvestmentResult.Inactive));
                 Assert.That(member.SignalCooldownDuration, Is.EqualTo(180));
                 Assert.That(member.SignalBaseEnergy, Is.EqualTo(24));

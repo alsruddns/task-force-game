@@ -45,6 +45,13 @@ namespace TaskForce.Rts
                 Current = Math.Min(Profile.Maximum, Current + gameSeconds);
         }
 
+        internal bool TryReduce(double amount)
+        {
+            if (Current <= 0 || amount <= 0 || !double.IsFinite(amount)) return false;
+            Current = Math.Max(0, Current - amount);
+            return true;
+        }
+
         internal bool TrySpend()
         {
             if (!CanSpend) return false;

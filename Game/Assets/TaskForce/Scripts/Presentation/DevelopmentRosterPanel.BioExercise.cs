@@ -32,7 +32,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
-                if (marker.SignalPractice) continue;
+                if (marker.DisplayPracticeOnly) continue;
                 bool selected = command.DevelopmentBioMarkerSelected(marker.Id);
                 string status = marker.ActionLockRemaining > 0
                     ? Local($" · 행동불가 {marker.ActionLockRemaining:0.0}s", $" · Action lock {marker.ActionLockRemaining:0.0}s") : "";
@@ -60,7 +60,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
-                if (marker.SignalPractice || marker.Health <= 0)
+                if (marker.DisplayPracticeOnly || marker.Health <= 0)
                 {
                     resonanceSelection.Remove(marker.Id);
                     continue;
@@ -82,6 +82,19 @@ namespace TaskForce.Rts
             GUI.enabled = true;
         }
 
+        private void DrawManaPractice()
+        {
+            if (GUILayout.Button(UiText.Get("Qa21PlaceManaPractice150")))
+                command.BeginDevelopmentManaPracticeMarker(Map01MonsterDesignCatalog.HunterId);
+            if (GUILayout.Button(UiText.Get("Qa21PlaceManaPractice250")))
+                command.BeginDevelopmentManaPracticeMarker(Map01MonsterDesignCatalog.TitanId);
+            if (GUILayout.Button(UiText.Get("Qa21PlaceManaPracticeZero")))
+                command.BeginDevelopmentManaPracticeMarker(Map01MonsterDesignCatalog.CreeperId);
+            foreach (var marker in command.DevelopmentBioMarkers)
+                if (marker.ManaProfile != null)
+                    GUILayout.Label(UiText.Get("Qa21ManaPracticeStatus", marker.Mana, marker.MaximumMana));
+        }
+
         private void DrawBioExerciseWorld()
         {
             if (command.DevelopmentBioMarkers.Count == 0 || Camera.main is not Camera camera) return;
@@ -89,11 +102,13 @@ namespace TaskForce.Rts
             {
                 var marker = command.DevelopmentBioMarkers[index];
                 if (marker.SignalPractice && !command.DevelopmentSignalShowsMarker(marker)) continue;
+                if (marker.ManaProfile != null && CurrentSkillMember?.Design?.Signal == null) continue;
                 var screen = camera.WorldToScreenPoint(marker.Point);
                 if (screen.z < camera.nearClipPlane || ContainsPointer(screen)) continue;
                 string selected = command.DevelopmentBioMarkerSelected(marker.Id) ? "✓ " : "";
                 GUI.Box(new Rect(screen.x - 48, Screen.height - screen.y - 25, 96, 25), marker.SignalPractice
-                    ? UiText.Get("Qa21SignalPracticeMarker") : $"{selected}#{index + 1} LV{marker.Grade}");
+                    ? UiText.Get("Qa21SignalPracticeMarker") : marker.ManaProfile != null
+                        ? $"MP {marker.Mana:0.#}/{marker.MaximumMana}" : $"{selected}#{index + 1} LV{marker.Grade}");
             }
         }
     }

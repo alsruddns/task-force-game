@@ -73,6 +73,7 @@ namespace TaskForce.Rts.Tests
                                 ("uav-operator", GrowthSkill.E) => DevelopmentAction.SupplyScan,
                                 ("electronic-warfare-specialist", GrowthSkill.Q) => DevelopmentAction.Passive,
                                 ("electronic-warfare-specialist", GrowthSkill.W) => DevelopmentAction.TrainingSignal,
+                                ("electronic-warfare-specialist", GrowthSkill.E) => DevelopmentAction.ManaExercise,
                                 _ => DevelopmentAction.Unavailable
                             }));
                 }

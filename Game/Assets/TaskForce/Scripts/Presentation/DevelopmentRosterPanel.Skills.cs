@@ -70,6 +70,8 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.TrainingSignal)
                 message = command.AimDevelopmentTrainingSignal() ? UiText.Get("Qa21TrainingSignalPlacement", member.Design.Signal.reach)
                     : SkillMessage(member.ReadSkill(slot.Value).Block is SkillResult.None ? SkillResult.Blocked : member.ReadSkill(slot.Value).Block);
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.ManaExercise)
+                message = SkillMessage(command.UseDevelopmentManaExercise());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
                 message = SkillMessage(command.UseDevelopmentSupplyScan());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
@@ -173,6 +175,14 @@ namespace TaskForce.Rts
                 if (status.Action == DevelopmentAction.TrainingSignal)
                     detail = UiText.Get("Qa21TrainingSignalTooltip", string.Join("/", member.Design.Signal.radius),
                         member.Design.Signal.duration, member.SignalCooldownDuration);
+                if (status.Action == DevelopmentAction.ManaExercise)
+                {
+                    var rules = member.Design.Signal.manaExercise;
+                    detail = UiText.Get("Qa21ManaExerciseTooltip", rules.radius, string.Join("/", rules.drain), rules.energy, rules.cooldown);
+                }
+                if (slot == GrowthSkill.R && member.Design?.Signal?.disruptionPreview is { } previewRules)
+                    detail = UiText.Get("Qa21DisruptionPreview", previewRules.radius, string.Join("/", previewRules.duration),
+                        string.Join("/", previewRules.speedPercent), previewRules.energy, previewRules.cooldown);
                 if (status.Action == DevelopmentAction.SupplyScan)
                     detail = UiText.Get("Qa21SupplyScanTooltip", string.Join("/", member.Design.SupplyScan.radius),
                         member.SupplyScanDuration, member.Design.SupplyScan.energy, member.Design.SupplyScan.cooldown);
@@ -400,6 +410,7 @@ namespace TaskForce.Rts
             {
                 GUI.enabled = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;
                 if (GUILayout.Button(UiText.Get("Qa21AddSignalPracticeMarker"))) command.BeginDevelopmentSignalPracticeMarker();
+                DrawManaPractice();
                 if (command.DevelopmentBioMarkerAiming) GUILayout.Label(UiText.Get("Qa21ChooseSignalPracticePoint"));
                 GUI.enabled = true;
             }

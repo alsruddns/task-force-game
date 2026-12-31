@@ -64,7 +64,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
         [System.Runtime.Serialization.OptionalField] internal DevelopmentSupplyScanCheckpoint SupplyScan;
-        [System.Runtime.Serialization.OptionalField] internal double SignalCooldownRemaining;
+        [System.Runtime.Serialization.OptionalField] internal double SignalCooldownRemaining, ManaExerciseCooldownRemaining;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentRadioCheckpoint Radio;
         [System.Runtime.Serialization.OptionalField]
@@ -304,6 +304,7 @@ namespace TaskForce.Rts
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
             LegacySupport = CaptureLegacySupport(), SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
+            ManaExerciseCooldownRemaining = ManaExerciseCooldown,
             Radio = CaptureRadio(),
             MedicEffects = CaptureMedicEffects(),
             DevelopmentTraits = CaptureDevelopmentTraits(),
@@ -376,7 +377,7 @@ namespace TaskForce.Rts
                 (state.Progression.SkillRank(GrowthSkill.Training) > design.Qa21TrainingRankLimit ||
                     (design.Signal == null && (state.Progression.SkillRank(GrowthSkill.Q) > 0 ||
                         state.Progression.SkillRank(GrowthSkill.W) > 0)) ||
-                    (design.SupplyScan == null && state.Progression.SkillRank(GrowthSkill.E) > 0) ||
+                    (!design.SupportsQa21Slot(GrowthSkill.E) && state.Progression.SkillRank(GrowthSkill.E) > 0) ||
                     state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
             state.startingArmorPending = false;
             state.SetTrainingInventory(inventory);
@@ -387,7 +388,8 @@ namespace TaskForce.Rts
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint) ||
-                !state.RestoreSignalCooldown(row.SignalCooldownRemaining)) return null;
+                !state.RestoreSignalCooldown(row.SignalCooldownRemaining) ||
+                !state.RestoreManaExerciseCooldown(row.ManaExerciseCooldownRemaining)) return null;
             if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)
