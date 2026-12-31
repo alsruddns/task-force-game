@@ -13,6 +13,9 @@ namespace TaskForce.Rts
         internal float MovementBonus => AttributeRank(GrowthAttribute.Mobility) * AttributeGrowth.movementStatPerRank;
         private readonly int[] attributes = new int[GrowthInvestment.AttributeCount];
         private readonly int[] skills = new int[GrowthInvestment.SkillCount];
+        private int trainingInvestmentLimit = GrowthInvestment.Limit;
+
+        internal void SetTrainingInvestmentLimit(int limit) => trainingInvestmentLimit = limit;
 
         public int AttributeRank(GrowthAttribute attribute) => Rank(attributes, (int)attribute);
         public int SkillRank(GrowthSkill skill) => Rank(skills, (int)skill);
@@ -24,7 +27,10 @@ namespace TaskForce.Rts
         {
             int rank = SkillRank(skill);
             int requiredLevel = RequiredLevel(skill, rank);
-            return Check(skills, (int)skill, expectedRank, SkillPoints, requiredLevel);
+            var result = Check(skills, (int)skill, expectedRank, SkillPoints, requiredLevel);
+            return (result is InvestmentResult.Applied or InvestmentResult.InsufficientPoints) &&
+                skill == GrowthSkill.Training && rank >= trainingInvestmentLimit
+                ? InvestmentResult.PrerequisiteUnavailable : result;
         }
 
         internal int RequiredLevel(GrowthSkill skill, int currentRank) => ultimateLevels == null

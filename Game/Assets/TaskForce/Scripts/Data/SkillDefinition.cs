@@ -310,7 +310,12 @@ namespace TaskForce.Rts
             return null;
         }
 
-        internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary) =>
-            (!auxiliary ? ClassSkills.IsolatedSupportSkill(role, slot) : null) ?? Catalog.Value.Resolve(role, slot, auxiliary);
+        internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary)
+        {
+            if (!auxiliary) return ClassSkills.IsolatedSupportSkill(role, slot) ?? Catalog.Value.Resolve(role, slot, false);
+            if (role == DevelopmentRoleCatalog.MarksmanRoleId && slot == GrowthSkill.E) return ClassSkills.TrainingBinoculars;
+            if (slot == GrowthSkill.Q && DevelopmentRoleCatalog.Find(role)?.CommonSelfAid == true) return SelfAid;
+            return Catalog.Value.Resolve(role, slot, true);
+        }
     }
 }

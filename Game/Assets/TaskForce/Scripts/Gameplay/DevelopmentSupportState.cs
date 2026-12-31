@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentSupportState
     {
         private enum Role { Marksman, Energy, Infiltration }
-        private const string MarksmanId = "designated-marksman";
+        private const string MarksmanId = DevelopmentRoleCatalog.MarksmanRoleId;
         private const string EnergyId = MatchCoreRules.EnergySpecialistId;
         private const string InfiltrationId = MatchCoreRules.InfiltrationSpecialistId;
         internal const float AuraRadius = 60;
@@ -82,7 +82,8 @@ namespace TaskForce.Rts
         internal float MovementTrainingBonus => MatchCoreRules.RolePassiveStats(id, Q, Training).Move;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + EnergyTrainingBonus;
         internal int ShieldCapacityBonus => MatchCoreRules.EnergyShieldTrainingBonus(id, Training);
-        internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
+        internal float StaminaBonus => role == Role.Marksman && ClassSkills.HasEliteTraining(id, Training)
+            ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
             MovementTrainingBonus;
         internal int RangeBonus => role == Role.Marksman

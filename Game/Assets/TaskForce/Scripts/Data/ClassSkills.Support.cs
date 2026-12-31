@@ -177,7 +177,7 @@ namespace TaskForce.Rts
 
         internal static int EliteTrainingRank(string role) => role switch
         {
-            Rifleman or MachineGunner or Riot or "javelin" => 3,
+            Rifleman or MachineGunner or Riot or "javelin" or DevelopmentRoleCatalog.MarksmanRoleId => 3,
             Scout => 4,
             _ => 0
         };

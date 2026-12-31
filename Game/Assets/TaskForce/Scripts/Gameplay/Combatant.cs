@@ -284,6 +284,8 @@ namespace TaskForce.Rts
             isolatedLeaderMovement = 0;
             if (roleStats.HasValue)
             {
+                if (owner.IsolatedRoleRoster && MatchCoreRules.FindPreReleaseRole(ClassRole) is { ElitePrerequisitePending: true } design)
+                    progression.SetTrainingInvestmentLimit(design.Qa21TrainingRankLimit);
                 squadMember.InitializeSkills(this);
                 progression.Changed += RefreshTrainingStats;
                 navigation.SetStaminaPolicy(owner.MatchStamina);

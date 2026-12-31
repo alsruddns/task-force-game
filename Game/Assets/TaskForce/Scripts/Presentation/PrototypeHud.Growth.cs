@@ -238,6 +238,7 @@ namespace TaskForce.Rts
             {
                 InvestmentResult.MaximumRank => UiText.Get("GrowthMax"),
                 InvestmentResult.LevelLocked => UiText.Get("GrowthSkillLevelGate", requiredLevel),
+                InvestmentResult.PrerequisiteUnavailable => UiText.Get("PlanPrerequisiteUnavailable"),
                 InvestmentResult.InsufficientPoints => UiText.Get("GrowthNoSkillPoints"),
                 _ => UiText.Get("GrowthInvest")
             };
@@ -257,6 +258,9 @@ namespace TaskForce.Rts
 
         private static string TrainingValue(string role, int rank, string fallback)
         {
+            if (rank >= 1 && DevelopmentRoleCatalog.Find(role) is { ElitePrerequisitePending: true } design)
+                return UiText.Get("GrowthElitePrerequisite", design.TrainingBonus.stamina, design.TrainingBonus.move);
+
             if (rank >= 1)
             {
                 string bonus = role switch

@@ -2,7 +2,7 @@ namespace TaskForce.Rts
 {
     public enum GrowthAttribute { Health, Energy, Mobility, Defense, Accuracy, CriticalChance, CriticalDamage, Mastery }
     public enum GrowthSkill { Q, W, E, R, Training }
-    public enum InvestmentResult { Applied, Inactive, InvalidTarget, StaleRank, MaximumRank, InsufficientPoints, LevelLocked }
+    public enum InvestmentResult { Applied, Inactive, InvalidTarget, StaleRank, MaximumRank, InsufficientPoints, LevelLocked, PrerequisiteUnavailable }
 
     internal static class GrowthInvestment
     {

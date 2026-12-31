@@ -13,6 +13,90 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedEliteTrainingRequiresItsPrerequisiteAndSelfAidContinues()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { DevelopmentRoleCatalog.MarksmanRoleId, "mortar-specialist", "grenadier" };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+                yield return null;
+
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(DevelopmentRoleCatalog.Roles.Count(role =>
+                    SkillCatalog.Resolve(role.Id, GrowthSkill.Q, auxiliary: true) == SkillCatalog.SelfAid), Is.EqualTo(9));
+                var marksman = command.SquadMembers[0];
+                var actor = marksman.GetComponent<Combatant>();
+                float stamina = marksman.Navigation.StaminaCapacity;
+                float walk = actor.WalkSpeed;
+                command.ToggleAuxiliarySkills();
+                selection.SelectSingle(marksman, false);
+                marksman.Progression.AwardExperience(3000);
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.TrainingBinoculars));
+                Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.E).TryRank(marksman.Progression, out _), Is.False);
+                Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.StaleRank));
+                Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.E).TryRank(marksman.Progression, out var binoculars), Is.True);
+                Assert.That(binoculars.Duration, Is.EqualTo(5));
+                Assert.That(marksman.Navigation.StaminaCapacity, Is.EqualTo(stamina));
+                Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(marksman.Navigation.StaminaCapacity, Is.EqualTo(stamina + 20));
+                Assert.That(marksman.Navigation.WalkSpeed, Is.EqualTo(walk + .1f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+                marksman.Navigation.RestoreStamina(10);
+                float savedStamina = marksman.Navigation.CheckpointStamina;
+
+                for (int i = 1; i < roles.Length; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(450);
+                    Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                    long sp = member.Progression.SkillPoints;
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.PrerequisiteUnavailable));
+                    Assert.That(member.Progression.SkillPoints, Is.EqualTo(sp));
+                    Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                }
+
+                var mortar = command.SquadMembers[1];
+                selection.SelectSingle(mortar, false);
+                actor = mortar.GetComponent<Combatant>();
+                actor.SetExternalVitalModifiers(-60, 0);
+                actor.SetExternalVitalModifiers(0, 0);
+                double hp = actor.CurrentHealth, mp = actor.Energy;
+                input.PressSkill(GrowthSkill.Q, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp + 25));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 20));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                marksman = command.SquadMembers[0];
+                mortar = command.SquadMembers[1];
+                Assert.That(marksman.Navigation.StaminaCapacity, Is.EqualTo(stamina + 20));
+                Assert.That(marksman.Navigation.CheckpointStamina, Is.EqualTo(savedStamina).Within(.001));
+                Assert.That(marksman.Navigation.WalkSpeed, Is.EqualTo(walk + .1f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+                Assert.That(mortar.Progression.CheckSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.PrerequisiteUnavailable));
+                Assert.That(mortar.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.02));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedTrainingAppliesScanDurationAndSharedResourceBonusesAfterContinue()
         {
             float previousScale = Time.timeScale;
