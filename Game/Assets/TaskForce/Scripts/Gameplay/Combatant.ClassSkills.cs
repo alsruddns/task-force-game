@@ -102,36 +102,32 @@ namespace TaskForce.Rts
         private SupportEffectWindow stimulantWindow;
         private SkillRankData stimulant;
         private bool itemRadarEnabled, stealthRequested, machineSecondaryHealthEnabled;
-        private double[] medicRecoveryUntil;
-        private static readonly string[] MedicRecoveryEffectIds =
-            { "medic-recovery-2", "medic-recovery-3", "medic-recovery-4", "medic-recovery-5" };
+        private MedicRecoveryEffect[] medicRecovery;
 
-        internal bool CanReceiveMedicRecovery(SkillRankData rank, double now)
-        {
-            int index = rank.HealthRecovery - 2;
-            return EligibleForSupport && (uint)index < MedicRecoveryEffectIds.Length &&
-                (CanTreat(InjuryTreatment.InfectionCure) ||
-                    (medicRecoveryUntil?[index] ?? 0) < now + rank.Duration);
-        }
+        internal bool CanGrantMedicRecovery(Combatant recipient, SkillRankData rank, double now) =>
+            recipient != null && recipient.CanReceiveMedicRecovery(ClassRank(GrowthSkill.W) - 1, rank, now);
 
-        internal bool ApplyMedicRecovery(Combatant recipient, SkillRankData rank, double now)
+        private bool CanReceiveMedicRecovery(int index, SkillRankData rank, double now) =>
+            EligibleForSupport && (uint)index < GrowthInvestment.Limit &&
+            MedicRecoveryEffect.Valid(new RecoveryTuning(rank.Duration, rank.HealthRecovery), rank.Duration) &&
+            (CanTreat(InjuryTreatment.InfectionCure) || (medicRecovery?[index].ExpiresAt ?? 0) < now + rank.Duration);
+
+        internal bool ApplyMedicRecovery(Combatant recipient, SkillRankData rank, double now) =>
+            ApplyMedicRecovery(recipient, ClassRank(GrowthSkill.W), rank, now);
+
+        internal bool ApplyMedicRecovery(Combatant recipient, int learnedRank, SkillRankData rank, double now)
         {
-            if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.CanReceiveMedicRecovery(rank, now))
+            int index = learnedRank - 1;
+            if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.CanReceiveMedicRecovery(index, rank, now))
                 return false;
             recipient.TreatInjuries(InjuryTreatment.InfectionCure, this);
-            recipient.medicRecoveryUntil ??= new double[MedicRecoveryEffectIds.Length];
-            int index = rank.HealthRecovery - 2;
-            recipient.medicRecoveryUntil[index] = Math.Max(recipient.medicRecoveryUntil[index], now + rank.Duration);
+            recipient.medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
+            MedicRecoveryEffect.Refresh(recipient.medicRecovery, index, rank, now);
             return true;
         }
 
-        internal (int Rate, double Remaining) MedicRecoveryAt(double now)
-        {
-            if (medicRecoveryUntil == null || !EligibleForSupport) return default;
-            for (int index = medicRecoveryUntil.Length - 1; index >= 0; index--)
-                if (medicRecoveryUntil[index] > now) return (index + 2, medicRecoveryUntil[index] - now);
-            return default;
-        }
+        internal (int Rate, double Remaining) MedicRecoveryAt(double now) =>
+            EligibleForSupport ? MedicRecoveryEffect.StrongestAt(medicRecovery, now) : default;
         private double lastReconAttack = double.NegativeInfinity;
 
         internal bool StealthEnabled => stealthRequested && EligibleForSupport && CanUseSkill && Energy > 0;

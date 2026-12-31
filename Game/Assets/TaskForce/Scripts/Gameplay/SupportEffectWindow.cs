@@ -98,6 +98,53 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001;
     }
 
+    internal readonly struct MedicRecoveryEffect
+    {
+        // Persisted IDs are rank keys. Their historical numeric suffixes are fixed for save compatibility.
+        private static readonly string[] Ids =
+            { "medic-recovery-2", "medic-recovery-3", "medic-recovery-4", "medic-recovery-5" };
+
+        internal readonly double ExpiresAt;
+        internal readonly RecoveryTuning Tuning;
+        internal int Rate => (int)Tuning.rate;
+
+        internal MedicRecoveryEffect(double expiresAt, RecoveryTuning tuning)
+        {
+            ExpiresAt = expiresAt;
+            Tuning = tuning;
+        }
+
+        internal static string IdAt(int index) => Ids[index];
+        internal static int IndexOf(string id) => System.Array.IndexOf(Ids, id);
+
+        internal static RecoveryTuning LegacyTuning(int index) => new(60 + index * 10, 2 + index);
+
+        internal static bool Valid(RecoveryTuning tuning, double remaining) =>
+            tuning.ValidFor(remaining) && tuning.rate <= int.MaxValue && tuning.rate == System.Math.Truncate(tuning.rate);
+
+        internal static (int Rate, double Remaining) StrongestAt(MedicRecoveryEffect[] effects, double now)
+        {
+            if (effects == null) return default;
+            int rate = 0;
+            double expires = now;
+            for (int index = effects.Length - 1; index >= 0; index--)
+            {
+                var effect = effects[index];
+                if (effect.ExpiresAt <= now || effect.Rate <= rate) continue;
+                rate = effect.Rate;
+                expires = effect.ExpiresAt;
+            }
+            return (rate, expires - now);
+        }
+
+        internal static void Refresh(MedicRecoveryEffect[] effects, int index, SkillRankData rank, double now)
+        {
+            double expires = now + rank.Duration;
+            if (effects[index].ExpiresAt < expires)
+                effects[index] = new MedicRecoveryEffect(expires, new RecoveryTuning(rank.Duration, rank.HealthRecovery));
+        }
+    }
+
     internal readonly struct SupportEffectWindow
     {
         internal double ExpiresAt { get; }

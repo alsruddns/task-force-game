@@ -303,7 +303,7 @@ namespace TaskForce.Rts
             itemBuffs.Clear();
             ClearStimulant();
             ClearIsolatedVitalEffects();
-            medicRecoveryUntil = null;
+            medicRecovery = null;
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();
@@ -539,7 +539,7 @@ namespace TaskForce.Rts
             injuries?.Clear();
             ClearStimulant();
             ClearIsolatedVitalEffects();
-            medicRecoveryUntil = null;
+            medicRecovery = null;
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();

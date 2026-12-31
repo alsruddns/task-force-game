@@ -106,14 +106,11 @@ namespace TaskForce.Rts
             foreach (var effect in saved.effects)
             {
                 double until = now + effect.remaining;
-                int medicIndex = Array.IndexOf(MedicRecoveryEffectIds, effect.id);
+                int medicIndex = MedicRecoveryEffect.IndexOf(effect.id);
                 if (medicIndex >= 0)
                 {
-                    if (!ClassSkills.InfectionTreatment.TryGetRank(medicIndex + 1, out var rank) ||
-                        effect.magnitude != rank.HealthRecovery || effect.remaining > rank.Duration + .000001 || effect.secondary != 0)
-                        return false;
-                    medicRecoveryUntil ??= new double[MedicRecoveryEffectIds.Length];
-                    medicRecoveryUntil[medicIndex] = until;
+                    medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
+                    medicRecovery[medicIndex] = new MedicRecoveryEffect(until, effect.MedicTuning(medicIndex));
                     continue;
                 }
                 switch (effect.id)
@@ -168,9 +165,17 @@ namespace TaskForce.Rts
             Add("firepower", firepowerUntil, firepowerBonus);
             Add("suppression", suppressionUntil, suppression);
             Add(TitanSlowEffectId, titanSlowUntil, Map01MonsterDesignCatalog.TitanSlowPenalty);
-            if (medicRecoveryUntil != null)
-                for (int index = 0; index < medicRecoveryUntil.Length; index++)
-                    Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
+            if (medicRecovery != null)
+                for (int index = 0; index < medicRecovery.Length; index++)
+                {
+                    var effect = medicRecovery[index];
+                    if (effect.ExpiresAt <= now) continue;
+                    result.Add(new TimedSquadEffect
+                    {
+                        id = MedicRecoveryEffect.IdAt(index), remaining = effect.ExpiresAt - now,
+                        magnitude = effect.Rate, recoveryDuration = effect.Tuning.duration
+                    });
+                }
             foreach (var entry in itemBuffs)
             {
                 if ((entry.Key is ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Medical) && entry.Value.Until <= now)

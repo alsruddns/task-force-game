@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 Effect.MedicRecovery => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Support, data,
                     (actor, target, rank) => actor.ApplyMedicRecovery(target.Ally ?? actor, rank, Time.timeAsDouble),
-                    (actor, target, rank) => (target.Ally ?? actor).CanReceiveMedicRecovery(rank, Time.timeAsDouble),
+                    (actor, target, rank) => actor.CanGrantMedicRecovery(target.Ally ?? actor, rank, Time.timeAsDouble),
                     labelKey: labelKey, icon: icon),
                 Effect.MedicRevival => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Corpse, data, null, (_, target, _) => target.Ally.CanRevive, labelKey: labelKey,

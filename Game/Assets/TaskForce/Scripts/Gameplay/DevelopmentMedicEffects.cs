@@ -8,12 +8,13 @@ namespace TaskForce.Rts
     {
         internal double RecoveryCooldown, MovementCooldown, MovementRemaining;
         internal double[] RecoveryRemaining;
+        [System.Runtime.Serialization.OptionalField] internal RecoveryTuning[] RecoveryTunings;
         internal int MovementRank;
     }
 
     internal sealed partial class DevelopmentRosterMember
     {
-        private double[] medicRecoveryEnds;
+        private MedicRecoveryEffect[] medicRecovery;
         private double medicRecoveryReadyAt, medicMovementReadyAt, medicMovementEnds;
         private int medicMovementRank;
 
@@ -25,18 +26,8 @@ namespace TaskForce.Rts
             _ => null
         };
 
-        internal (int Rate, double Remaining) DevelopmentMedicRecovery
-        {
-            get
-            {
-                if (medicRecoveryEnds == null) return default;
-                for (int index = medicRecoveryEnds.Length - 1; index >= 0; index--)
-                    if (medicRecoveryEnds[index] > clock &&
-                        ClassSkills.InfectionTreatment.TryGetRank(index + 1, out var rank))
-                        return (rank.HealthRecovery, medicRecoveryEnds[index] - clock);
-                return default;
-            }
-        }
+        internal (int Rate, double Remaining) DevelopmentMedicRecovery =>
+            MedicRecoveryEffect.StrongestAt(medicRecovery, clock);
 
         internal (float Bonus, double Remaining) DevelopmentMedicMovement =>
             medicMovementEnds > clock && MedicSupportSkill(GrowthSkill.E).TryGetRank(medicMovementRank, out var rank)
@@ -47,14 +38,14 @@ namespace TaskForce.Rts
 
         private double MedicRecoveryThrough(double seconds)
         {
-            if (medicRecoveryEnds == null || seconds <= 0) return 0;
+            if (medicRecovery == null || seconds <= 0) return 0;
             double healing = 0, coveredUntil = clock, end = clock + seconds;
-            for (int index = medicRecoveryEnds.Length - 1; index >= 0; index--)
+            while (coveredUntil < end)
             {
-                double expires = Math.Min(end, medicRecoveryEnds[index]);
-                if (expires <= coveredUntil ||
-                    !ClassSkills.InfectionTreatment.TryGetRank(index + 1, out var rank)) continue;
-                healing += (expires - coveredUntil) * rank.HealthRecovery;
+                var effect = MedicRecoveryEffect.StrongestAt(medicRecovery, coveredUntil);
+                if (effect.Rate == 0) break;
+                double expires = Math.Min(end, coveredUntil + effect.Remaining);
+                healing += (expires - coveredUntil) * effect.Rate;
                 coveredUntil = expires;
             }
             return healing;
@@ -87,11 +78,14 @@ namespace TaskForce.Rts
             bool canRemoveTag = developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
             double expires = clock + rank.Duration;
             int index = learnedRank - 1;
-            if (!canRemoveTag && (medicRecoveryEnds?[index] ?? 0) >= expires) return SkillResult.NoBenefit;
+            if ((uint)index >= GrowthInvestment.Limit ||
+                !MedicRecoveryEffect.Valid(new RecoveryTuning(rank.Duration, rank.HealthRecovery), rank.Duration))
+                return SkillResult.InvalidTarget;
+            if (!canRemoveTag && (medicRecovery?[index].ExpiresAt ?? 0) >= expires) return SkillResult.NoBenefit;
 
             if (canRemoveTag) developmentInjuries.Treat(InjuryTreatment.InfectionCure);
-            medicRecoveryEnds ??= new double[GrowthInvestment.Limit];
-            medicRecoveryEnds[index] = Math.Max(medicRecoveryEnds[index], expires);
+            medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
+            MedicRecoveryEffect.Refresh(medicRecovery, index, rank, clock);
             return SkillResult.Applied;
         }
 
@@ -108,18 +102,23 @@ namespace TaskForce.Rts
         private DevelopmentMedicEffectsCheckpoint CaptureMedicEffects()
         {
             double[] recovery = null;
+            RecoveryTuning[] tunings = null;
             if (DevelopmentMedicRecovery.Rate > 0)
             {
                 recovery = new double[GrowthInvestment.Limit];
+                tunings = new RecoveryTuning[GrowthInvestment.Limit];
                 for (int i = 0; i < recovery.Length; i++)
-                    recovery[i] = CheckpointNumber.Remaining(medicRecoveryEnds[i], clock);
+                {
+                    recovery[i] = CheckpointNumber.Remaining(medicRecovery[i].ExpiresAt, clock);
+                    if (recovery[i] > 0) tunings[i] = medicRecovery[i].Tuning;
+                }
             }
             double movement = DevelopmentMedicMovement.Remaining;
             if (recovery == null && movement == 0 && MedicRecoveryCooldown == 0 && MedicMovementCooldown == 0) return null;
             return new DevelopmentMedicEffectsCheckpoint
             {
                 RecoveryCooldown = MedicRecoveryCooldown, MovementCooldown = MedicMovementCooldown,
-                RecoveryRemaining = recovery, MovementRemaining = movement,
+                RecoveryRemaining = recovery, RecoveryTunings = tunings, MovementRemaining = movement,
                 MovementRank = movement > 0 ? medicMovementRank : 0
             };
         }
@@ -131,14 +130,24 @@ namespace TaskForce.Rts
                 !ValidMedicCooldown(GrowthSkill.E, saved.MovementCooldown) ||
                 !CheckpointNumber.Time(saved.MovementRemaining)) return false;
 
+            var tunings = saved.RecoveryTunings;
+            if (tunings != null && (saved.RecoveryRemaining == null || tunings.Length != GrowthInvestment.Limit)) return false;
             if (saved.RecoveryRemaining is { } recovery)
             {
                 if (PracticeInactive || Health <= 0 || (!CanExerciseRecovery && !HasLegacySupportResources) ||
                     recovery.Length != GrowthInvestment.Limit || vitals?.RecoveryActive == true) return false;
+                medicRecovery = new MedicRecoveryEffect[GrowthInvestment.Limit];
                 for (int i = 0; i < recovery.Length; i++)
-                    if (!CheckpointNumber.Time(recovery[i]) || !ClassSkills.InfectionTreatment.TryGetRank(i + 1, out var rank) ||
-                        recovery[i] > rank.Duration) return false;
-                medicRecoveryEnds = Array.ConvertAll(recovery, time => clock + time);
+                {
+                    var tuning = tunings == null ? MedicRecoveryEffect.LegacyTuning(i) : tunings[i];
+                    if (recovery[i] == 0)
+                    {
+                        if (tunings != null && tuning.Present) return false;
+                        continue;
+                    }
+                    if (!MedicRecoveryEffect.Valid(tuning, recovery[i])) return false;
+                    medicRecovery[i] = new MedicRecoveryEffect(clock + recovery[i], tuning);
+                }
             }
 
             if (saved.MovementRemaining > 0)
@@ -162,7 +171,7 @@ namespace TaskForce.Rts
 
         private void ClearReceivedMedicEffects()
         {
-            medicRecoveryEnds = null;
+            medicRecovery = null;
             medicMovementRank = 0;
             medicMovementEnds = 0;
         }

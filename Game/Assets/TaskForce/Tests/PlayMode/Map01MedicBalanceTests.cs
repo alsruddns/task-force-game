@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -37,14 +38,14 @@ namespace TaskForce.Rts.Tests
             patient.ReceiveDirectHealthDamage(65);
             Assert.That(patient.TryApplyInjury(Injury.AdvancedInfection, now), Is.True);
             double hp = patient.CurrentHealth;
-            Assert.That(caster.ApplyMedicRecovery(patient, strong, now), Is.True);
+            Assert.That(caster.ApplyMedicRecovery(patient, 4, strong, now), Is.True);
             Assert.That(patient.IsInfected, Is.False);
             Assert.That(patient.CurrentHealth, Is.EqualTo(hp));
-            Assert.That(caster.ApplyMedicRecovery(patient, weak, now + 40), Is.True);
+            Assert.That(caster.ApplyMedicRecovery(patient, 1, weak, now + 40), Is.True);
             var matching = patient.MedicRecoveryAt(now + 40);
             Assert.That(matching.Rate, Is.EqualTo(5));
             Assert.That(matching.Remaining, Is.EqualTo(50).Within(.00001));
-            Assert.That(caster.ApplyMedicRecovery(patient, strong, now + 5), Is.True);
+            Assert.That(caster.ApplyMedicRecovery(patient, 4, strong, now + 5), Is.True);
             Assert.That(patient.MedicRecoveryAt(now + 90).Rate, Is.EqualTo(5));
             Assert.That(patient.MedicRecoveryAt(now + 90).Remaining, Is.EqualTo(5).Within(.00001));
             Assert.That(patient.MedicRecoveryAt(now + 95.01).Rate, Is.EqualTo(2));
@@ -58,9 +59,94 @@ namespace TaskForce.Rts.Tests
             patient.Recover(1);
             Assert.That(patient.CurrentHealth, Is.EqualTo(hp));
             Assert.That(patient.MedicRecoveryAt(now).Rate, Is.EqualTo(5));
-            Assert.That(caster.ApplyMedicRecovery(patient, weak, now + 6), Is.True);
+            Assert.That(caster.ApplyMedicRecovery(patient, 1, weak, now + 6), Is.True);
             Assert.That(patient.IsInfected, Is.False);
             Assert.That(patient.MedicRecoveryAt(now + 6).Rate, Is.EqualTo(5));
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueKeepsMedicRecoveryTuningAcrossBalanceChanges()
+        {
+            float previousScale = Time.timeScale;
+            var skill = ClassSkills.InfectionTreatment;
+            var ranks = (SkillRankData[])typeof(SkillDefinition)
+                .GetField("ranks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(skill);
+            var original = ranks[0];
+            try
+            {
+                yield return Deploy();
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                var medic = member.GetComponent<Combatant>();
+                member.Progression.AwardExperience(3000);
+                Assert.That(member.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(command.UseSkill(member, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(skill.TryGetRank(4, out var strong), Is.True);
+                double now = Time.timeAsDouble;
+                Assert.That(medic.ApplyMedicRecovery(medic, 4, strong, now - 55), Is.True);
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                var effects = saved.squad.members[0].effects;
+                int first = Array.FindIndex(effects, effect => effect.id == "medic-recovery-2");
+                Assert.That(first, Is.GreaterThanOrEqualTo(0));
+                var originalEffect = effects[first];
+                Assert.That(originalEffect.recoveryDuration, Is.EqualTo(original.Duration));
+
+                ranks[0] = new SkillRankData(original.Energy, original.Cooldown, range: original.Range,
+                    duration: 12, healthRecovery: 7);
+                effects[first].recoveryDuration = 0;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Ok));
+                effects[first].magnitude = 7;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                effects[first] = originalEffect;
+                effects[first].recoveryDuration = 12;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                effects[first] = originalEffect;
+
+                saved.kind = MapMatchCheckpoint.PlayerKind;
+                saved.slotName = "Medic recovery tuning";
+                var store = new MatchCheckpointStore(Path.Combine(saveFolder, "Manual"));
+                Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(saveFolder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                Time.timeScale = 0;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.RunId, Is.EqualTo(saved.runId));
+                medic = command.SquadMembers[0].GetComponent<Combatant>();
+                now = Time.timeAsDouble;
+                Assert.That(medic.MedicRecoveryAt(now).Rate, Is.EqualTo(5));
+                Assert.That(medic.MedicRecoveryAt(now + 36).Rate, Is.EqualTo(2));
+                Assert.That(medic.MedicRecoveryAt(now + 36).Remaining, Is.EqualTo(originalEffect.remaining - 36).Within(.01));
+                Assert.That(medic.ApplyMedicRecovery(medic, 1, ranks[0], now), Is.False);
+                var other = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(medic.ApplyMedicRecovery(other, 1, ranks[0], now), Is.True);
+                var fresh = other.MedicRecoveryAt(now);
+                Assert.That(fresh.Rate, Is.EqualTo(7));
+                Assert.That(fresh.Remaining, Is.EqualTo(12).Within(.000001));
+                Assert.That(encounter.CaptureCheckpoint(out var recaptured), Is.EqualTo(CheckpointStatus.Ok));
+                var created = recaptured.squad.members[1].effects.Single(effect => effect.id == originalEffect.id);
+                Assert.That((created.magnitude, created.recoveryDuration), Is.EqualTo((7f, 12d)));
+
+                Assert.That(medic.ApplyMedicRecovery(medic, 1, ranks[0], now + 55), Is.True);
+                var refreshed = medic.MedicRecoveryAt(now + 55);
+                Assert.That(refreshed.Rate, Is.EqualTo(7));
+                Assert.That(refreshed.Remaining, Is.EqualTo(12).Within(.000001));
+                Assert.That(medic.MedicRecoveryAt(now + 67.01).Rate, Is.Zero);
+            }
+            finally
+            {
+                ranks[0] = original;
+                Time.timeScale = previousScale;
+            }
         }
 
         [UnityTest]

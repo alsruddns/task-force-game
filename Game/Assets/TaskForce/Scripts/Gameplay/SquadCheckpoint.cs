@@ -238,9 +238,22 @@ namespace TaskForce.Rts
         public double recoveryDuration;
         internal bool Valid => !string.IsNullOrEmpty(id) && CheckpointNumber.Time(remaining) &&
             float.IsFinite(magnitude) && float.IsFinite(secondary) &&
-            (recoveryDuration == 0 || (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining))) &&
+            RecoveryValid() &&
             (id != Combatant.TitanSlowEffectId || (magnitude == Map01MonsterDesignCatalog.TitanSlowPenalty &&
                 remaining > 0 && remaining <= Map01MonsterDesignCatalog.TitanSlowDuration + .000001 && secondary == 0));
+
+        private bool RecoveryValid()
+        {
+            int index = MedicRecoveryEffect.IndexOf(id);
+            if (index < 0)
+                return recoveryDuration == 0 ||
+                    (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining));
+            var tuning = MedicTuning(index);
+            return secondary == 0 && tuning.rate == magnitude && MedicRecoveryEffect.Valid(tuning, remaining);
+        }
+
+        internal RecoveryTuning MedicTuning(int index) => recoveryDuration == 0 ? MedicRecoveryEffect.LegacyTuning(index) :
+            new RecoveryTuning(recoveryDuration, magnitude);
     }
 
     // Rehydrated in isolation: no agents, callbacks, accounts, or world targets are attached.
