@@ -172,6 +172,9 @@ namespace TaskForce.Rts
                 roster.states.Add(row.Id, state);
             }
 
+            bool MatchesSavedFloor(Vector3 point, int floor) =>
+                MapFloorRules.TryResolveAreaFloor(map, point, out int actual) && actual == floor;
+
             bool ValidSupplyLanding(Vector3 point) =>
                 (supplyPlacement ??= new MapSupplyPlacement(map)).TryResolveLanding(point, out _);
 
@@ -222,7 +225,7 @@ namespace TaskForce.Rts
                     if (crate?.Valid != true ||
                         (crate.source != source && !(source == SupplySource.RadioSupport && crate.source == SupplySource.InitialSuppliesQa)) ||
                         (source == SupplySource.Fixed && crate.storage != SupplyStorage.Loose) ||
-                        !validPoint(crate.position) || !UniqueId(crate.id, ids)) return false;
+                        !MatchesSavedFloor(crate.position, crate.floor) || !UniqueId(crate.id, ids)) return false;
                     var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
                     if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
                         (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
@@ -283,7 +286,7 @@ namespace TaskForce.Rts
             }
             roster.Reveals.RestoreFrom(FlareVision.RestorePreview(saved.Reveals, 0));
             roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint, expandedRoster);
-            if (roster.BioExercises == null || !roster.PrepareInstallationRestore(saved, resolve, validPoint, ids)) return null;
+            if (roster.BioExercises == null || !roster.PrepareInstallationRestore(saved, resolve, validPoint, map, ids)) return null;
             if (saved.Expedition != null)
             {
                 roster.Expedition = DevelopmentExpedition.Restore(saved.Expedition, map, roster, saved.Members);

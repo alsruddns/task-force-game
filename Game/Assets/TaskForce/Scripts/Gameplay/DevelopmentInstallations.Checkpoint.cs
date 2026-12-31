@@ -62,7 +62,7 @@ namespace TaskForce.Rts
         }
 
         private bool PrepareInstallationRestore(DevelopmentTrainingCheckpoint saved, Func<string, ItemDefinition> resolve,
-            Func<Vector3, bool> validPoint, HashSet<Guid> ids)
+            Func<Vector3, bool> validPoint, Map01Layout map, HashSet<Guid> ids)
         {
             if (saved.Installations == null || saved.InstallationOrders == null) return false;
             InstallationRestore = new (DevelopmentInstallationSnapshot, ItemInstance, UnitInventory)[saved.Installations.Length];
@@ -75,7 +75,8 @@ namespace TaskForce.Rts
                 var row = saved.Installations[i];
                 var site = row?.Site;
                 var definition = site?.item == null ? null : resolve(site.item.definition);
-                if (site == null || !states.TryGetValue(row.Owner, out var ownerState) || !validPoint(site.position) ||
+                if (site == null || !states.TryGetValue(row.Owner, out var ownerState) ||
+                    !MapFloorRules.TryResolveAreaFloor(map, site.position, out int floor) || floor != site.floor ||
                     !UniqueId(site.id, ids) || site.baseMaximum != site.maximum || site.recoveryPlanned) return false;
                 if (site.kind == InstallationKind.ReconRadar)
                 {
@@ -160,6 +161,10 @@ namespace TaskForce.Rts
                     var reserved = state.Inventory.At(order.Slot);
                     if (!UnitCommand.DevelopmentSupportKit(reserved?.Definition) || reserved.InstanceId != order.Item ||
                         order.Remaining > reserved.Definition.Duration) return false;
+                    var origin = Array.Find(saved.Members, member => member.Id == order.Owner).Position;
+                    if (!MapFloorRules.TryResolveAreaFloor(map, origin, out int ownerFloor) ||
+                        !MapFloorRules.TryResolveAreaFloor(map, order.Point, out int targetFloor) ||
+                        ownerFloor != targetFloor) return false;
                 }
             }
 

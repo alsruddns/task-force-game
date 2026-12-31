@@ -101,20 +101,32 @@ namespace TaskForce.Rts
         internal int FloorAt(Vector3 point) =>
             TrySurface(point, out var hit) ? SurfaceFloor(hit) : 1;
 
-        internal bool TryResolveAreaFloor(Vector3 point, out int floor)
+        internal bool TryResolveAreaFloor(Vector3 point, out int floor) =>
+            TryResolveAreaFloor(layout, point, groundMask, out floor);
+
+        // Checkpoint preflight can run before the training scene has bound its floor controller.
+        internal static bool TryResolveAreaFloor(Map01Layout map, Vector3 point, out int floor) =>
+            TryResolveAreaFloor(map, point, LayerMask.GetMask("Ground"), out floor);
+
+        private static bool TryResolveAreaFloor(Map01Layout map, Vector3 point, int mask, out int floor)
         {
             floor = 0;
-            if (!CheckpointNumber.Vector(point) || !InMap(point) || !TrySurface(point, out var hit)) return false;
-            floor = SurfaceFloor(hit);
+            if (!CheckpointNumber.Vector(point) || !map.Bounds.Contains(MapRoute.Flat(point)) ||
+                !TrySurface(point, mask, out var hit)) return false;
+            floor = SurfaceFloor(hit, map.floorHeight);
             return true;
         }
 
-        private int SurfaceFloor(RaycastHit hit) =>
-            hit.collider.TryGetComponent<MapFloorSurface>(out var surface)
-                ? surface.FloorAt(hit.point, layout.floorHeight) : 1;
+        private int SurfaceFloor(RaycastHit hit) => SurfaceFloor(hit, layout.floorHeight);
 
-        private bool TrySurface(Vector3 point, out RaycastHit hit) =>
-            Physics.Raycast(point + Vector3.up * .75f, Vector3.down, out hit, 1.5f, groundMask, QueryTriggerInteraction.Ignore);
+        private static int SurfaceFloor(RaycastHit hit, float floorHeight) =>
+            hit.collider.TryGetComponent<MapFloorSurface>(out var surface)
+                ? surface.FloorAt(hit.point, floorHeight) : 1;
+
+        private bool TrySurface(Vector3 point, out RaycastHit hit) => TrySurface(point, groundMask, out hit);
+
+        private static bool TrySurface(Vector3 point, int mask, out RaycastHit hit) =>
+            Physics.Raycast(point + Vector3.up * .75f, Vector3.down, out hit, 1.5f, mask, QueryTriggerInteraction.Ignore);
 
         internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
         {
