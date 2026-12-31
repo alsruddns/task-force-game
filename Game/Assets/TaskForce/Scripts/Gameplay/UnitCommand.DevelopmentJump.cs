@@ -66,7 +66,8 @@ namespace TaskForce.Rts
 
         internal void ApplyDevelopmentFall(long healthLoss, int fracturePercent, Func<int> rollPercent)
         {
-            if (healthLoss <= 0 || HasDevelopmentTrait(CommonTrait.AirborneTraining)) return;
+            (healthLoss, fracturePercent) = GeneralJumpFallRules.ApplyTraitProtection((healthLoss, fracturePercent), developmentTraits);
+            if (healthLoss <= 0) return;
             ApplyDevelopmentDirectHealthLoss(healthLoss);
             if (Health > 0 && (rollPercent?.Invoke() ?? UnityEngine.Random.Range(0, 100)) < fracturePercent)
             {

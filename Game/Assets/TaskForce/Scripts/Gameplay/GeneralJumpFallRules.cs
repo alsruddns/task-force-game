@@ -15,6 +15,10 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal static (long BaseHpPenalty, int LegFracturePercent) ApplyTraitProtection(
+            (long BaseHpPenalty, int LegFracturePercent) effect, TraitRun traits) =>
+            traits?.Equipped(CommonTrait.AirborneTraining) == true ? default : effect;
+
         // The caller supplies an authored connection between its two logical floor tags.
         internal readonly struct FloorConnection
         {

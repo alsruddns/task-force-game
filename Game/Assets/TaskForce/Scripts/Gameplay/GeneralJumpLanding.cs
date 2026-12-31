@@ -27,7 +27,8 @@ namespace TaskForce.Rts
                     member.InstallationOwner.Progression?.SkillRank(GrowthSkill.Training) ?? 0, out var effect) ||
                 floors.DepartureFloor <= floors.LandingFloor) return false;
 
-            landing = new GeneralJumpLanding(member, effect.BaseHpPenalty, effect.LegFracturePercent);
+            var protectedEffect = GeneralJumpFallRules.ApplyTraitProtection(effect, member.RunTraits);
+            landing = new GeneralJumpLanding(member, protectedEffect.BaseHpPenalty, protectedEffect.LegFracturePercent);
             return true;
         }
 

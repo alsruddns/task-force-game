@@ -74,7 +74,14 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator DevelopmentJumpUsesAuthoredFloorsAndRestoresTrainingFallStatus()
+        public IEnumerator DevelopmentJumpUsesAuthoredFloorsAndRestoresTrainingFallStatus() =>
+            VerifyDevelopmentFall(airborne: false);
+
+        [UnityTest]
+        public IEnumerator AirborneTraitPreventsFallLossThroughQaJumpAndPersistsAcrossContinue() =>
+            VerifyDevelopmentFall(airborne: true);
+
+        private static IEnumerator VerifyDevelopmentFall(bool airborne)
         {
             float scale = Time.timeScale;
             NavMeshData data = null;
@@ -94,6 +101,8 @@ namespace TaskForce.Rts.Tests
                 panel = command.OpenDevelopmentRoster();
                 Assert.That(panel.Roster.Add(GeneralJumpFallRules.InfiltrationRole), Is.EqualTo(FormationIssue.None));
                 var member = panel.Roster.Selected;
+                if (airborne)
+                    Assert.That(panel.Roster.SetDevelopmentTrait(member, 0, CommonTrait.AirborneTraining), Is.True);
                 member.Progression.AwardExperience(3000);
                 for (int rank = 0; rank < 3; rank++)
                     Assert.That(member.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
@@ -172,6 +181,29 @@ namespace TaskForce.Rts.Tests
                 Assert.That(beforeB3, Is.EqualTo((100L, 40)));
                 Assert.That(floors.TryResolveGeneralJump(unit.Navigation, clicked, out _, out _, out _), Is.True,
                     "The authored test corridor must be navigable.");
+                if (airborne)
+                {
+                    Assert.That(GeneralJumpFallRules.TryEvaluateForMember(connection, GeneralJumpFallRules.InfiltrationRole, 3,
+                        out var withB3), Is.True);
+                    Assert.That(withB3, Is.EqualTo((50L, 20)));
+                    Assert.That(command.BeginDevelopmentJump(), Is.True);
+                    Assert.That(command.ConfirmDevelopmentJump(clicked,
+                        () => throw new InvalidOperationException("An immune landing must skip the fracture roll.")), Is.True);
+                    Assert.That(command.DevelopmentJumpRemaining, Is.EqualTo(2.5).Within(.001));
+                    Assert.That(member.Health, Is.EqualTo(fullHealth));
+                    Assert.That(member.DevelopmentFallInjuryRemaining, Is.Zero);
+
+                    Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                    Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                    member = command.DevelopmentSkillMember;
+                    Assert.That(member.DevelopmentTraitAt(0), Is.EqualTo(CommonTrait.AirborneTraining));
+                    Assert.That(member.Health, Is.EqualTo(fullHealth));
+                    Assert.That(member.DevelopmentFallInjuryRemaining, Is.Zero);
+                    member.ApplyWeatherExposure(10, 0);
+                    Assert.That(member.Health, Is.EqualTo(fullHealth - 10));
+                    Assert.That(member.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+                    yield break;
+                }
                 Assert.That(command.BeginDevelopmentJump(), Is.True);
                 Assert.That(command.ConfirmDevelopmentJump(clicked, () => 20), Is.True);
                 Assert.That(member.Health, Is.EqualTo(fullHealth - 50));
