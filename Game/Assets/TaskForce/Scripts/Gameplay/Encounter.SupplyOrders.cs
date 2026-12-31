@@ -12,8 +12,99 @@ namespace TaskForce.Rts
         public double remaining;
     }
 
+    [Serializable]
+    internal sealed class NeutralManaCheckpoint
+    {
+        public string id, profile;
+        public Vector3 position;
+        public double current;
+
+        internal bool Valid => MonsterManaProfile.IsPracticeProfile(profile) && CheckpointNumber.Vector(position) &&
+            MonsterMana.ValidSnapshot(MonsterManaProfile.For(profile), MonsterManaProfile.For(profile).Maximum > 0, current);
+    }
+
+    internal sealed class NeutralManaPractice
+    {
+        internal Guid Id { get; }
+        internal Vector3 Position { get; }
+        internal string Profile { get; }
+        internal double Current => mana.Current;
+        internal int Maximum => mana.Profile.Maximum;
+        private MonsterMana mana;
+
+        internal NeutralManaPractice(Guid id, Vector3 position, string profile)
+        {
+            Id = id;
+            Position = position;
+            Profile = profile;
+            mana = new MonsterMana(MonsterManaProfile.For(profile));
+        }
+
+        internal void Recover(double seconds) => mana.Recover(seconds);
+        internal bool Reduce(double amount) => mana.TryReduce(amount);
+        internal bool Restore(double current) => mana.Restore(Maximum > 0, current);
+    }
+
     public sealed partial class Encounter
     {
+        private readonly List<NeutralManaPractice> manaPractice = new();
+        internal IReadOnlyList<NeutralManaPractice> ManaPracticeMarkers => manaPractice;
+
+        internal bool TryAddNeutralManaPractice(Vector3 point, string profile)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || !MonsterManaProfile.IsPracticeProfile(profile) ||
+                !IsManaPracticePoint(point)) return false;
+            manaPractice.Add(new NeutralManaPractice(Guid.NewGuid(), point, profile));
+            return true;
+        }
+
+        private bool IsManaPracticePoint(Vector3 point) => supportFloors != null &&
+            supportFloors.TryResolveAreaFloor(point, out _);
+
+        internal (int Count, double Current, int Maximum) ManaPracticeStatus(Vector3 origin, float radius)
+        {
+            int count = 0, maximum = 0;
+            double current = 0;
+            foreach (var marker in manaPractice)
+            {
+                if (!InManaPracticeRange(marker.Position, origin, radius)) continue;
+                count++;
+                current += marker.Current;
+                maximum += marker.Maximum;
+            }
+            return (count, current, maximum);
+        }
+
+        internal bool ReducePracticeMana(Vector3 origin, float radius, int amount)
+        {
+            bool changed = false;
+            foreach (var marker in manaPractice)
+                if (InManaPracticeRange(marker.Position, origin, radius)) changed |= marker.Reduce(amount);
+            return changed;
+        }
+
+        private static bool InManaPracticeRange(Vector3 point, Vector3 origin, float radius) =>
+            (MapRoute.Flat(point) - MapRoute.Flat(origin)).sqrMagnitude <= radius * radius;
+
+        internal void AdvanceManaPractice(double seconds)
+        {
+            foreach (var marker in manaPractice) marker.Recover(seconds);
+        }
+
+        private NeutralManaCheckpoint[] CaptureManaPractice()
+        {
+            if (manaPractice.Count == 0) return null;
+            var rows = new NeutralManaCheckpoint[manaPractice.Count];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var marker = manaPractice[i];
+                rows[i] = new NeutralManaCheckpoint
+                {
+                    id = marker.Id.ToString("N"), profile = marker.Profile, position = marker.Position, current = marker.Current
+                };
+            }
+            return rows;
+        }
         private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, double ExpiresAt)> staticSupport = new();
 
         internal bool PlaceStaticSupport(SquadUnit owner)

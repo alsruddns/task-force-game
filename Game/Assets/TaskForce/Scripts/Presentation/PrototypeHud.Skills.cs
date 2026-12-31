@@ -238,6 +238,10 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.TankSupportProtection)
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
+                else if (definition.Id == ClassSkills.ManaPracticeId)
+                    details = UiText.Get("SkillManaPracticeTooltip", ClassSkills.SurveyFacilityRules.manaExercise.drain[
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E) - 1], rank.AreaRadius,
+                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
                         rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
@@ -434,6 +438,15 @@ namespace TaskForce.Rts
             skillPanel.sizeDelta += new Vector2(0, 15);
         }
 
+        internal static string ManaPracticeStatus(Encounter encounter, SquadUnit unit)
+        {
+            if (!encounter.IsolatedRoleRoster || unit.DeploymentMember?.RoleId != DevelopmentRoleCatalog.ElectronicWarfareRoleId)
+                return null;
+            var (count, current, maximum) = encounter.ManaPracticeStatus(unit.transform.position,
+                ClassSkills.SurveyFacilityRules.manaExercise.radius);
+            return count > 0 ? UiText.Get("SkillManaPracticeStatus", count, current, maximum) : null;
+        }
+
         internal static string OwnedSupportStatus(Encounter encounter, SquadUnit unit, double now)
         {
             if (encounter.TankSupportFor(unit) is { } tank) return TankSupportStatus(tank, now);
@@ -516,6 +529,9 @@ namespace TaskForce.Rts
             double scanRemaining = command.ActiveEncounter.SupplyScanRemaining(unit, now);
             if (scanRemaining > 0)
                 status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(scanRemaining));
+            string practiceStatus = ManaPracticeStatus(command.ActiveEncounter, unit);
+            if (practiceStatus != null)
+                status += " · " + practiceStatus;
             string supportStatus = OwnedSupportStatus(command.ActiveEncounter, unit, now);
             if (supportStatus != null)
                 status += " · " + supportStatus;

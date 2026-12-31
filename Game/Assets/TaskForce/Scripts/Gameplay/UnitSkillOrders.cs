@@ -278,7 +278,7 @@ namespace TaskForce.Rts
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
-                    ClassSkills.StaticSupportId)
+                    ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
@@ -706,7 +706,8 @@ namespace TaskForce.Rts
         }
 
         private int BaseEnergyCost(SkillDefinition skill, SkillRankData rank) =>
-            skill.Id == ClassSkills.SurveyFacilityId && actor.ClassRole == DevelopmentRoleCatalog.ElectronicWarfareRoleId
+            (skill.Id is ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId) &&
+                actor.ClassRole == DevelopmentRoleCatalog.ElectronicWarfareRoleId
                 ? ClassSkills.SurveyFacilityRules.DiscountedEnergy(rank.Energy, unit.Progression.SkillRank(GrowthSkill.Q))
                 : rank.Energy;
 
@@ -737,7 +738,7 @@ namespace TaskForce.Rts
         private static bool UsesOrdinarySupportCooldown(string id) => id is
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
-            ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or
+            ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
             "training-flare" or "training-binoculars";
 

@@ -13,6 +13,112 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedManaPracticeUsesApprovedRanksAndContinuesNeutralState()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                string role = DevelopmentRoleCatalog.ElectronicWarfareRoleId;
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { role, role, role, role }, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var pad = Map01Probe.CampfirePad;
+                for (int index = 0; index < command.SquadMembers.Count; index++)
+                {
+                    var member = command.SquadMembers[index];
+                    Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad + Vector3.right * (index * 2),
+                        Vector3.back), Is.True);
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(3000);
+                    for (int rank = 0; rank <= index; rank++)
+                    {
+                        Assert.That(command.InvestSkill(member, GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+                        Assert.That(command.InvestSkill(member, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    }
+                }
+                var first = command.SquadMembers[0];
+                selection.SelectSingle(first, false);
+                var e = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(e, Is.SameAs(ClassSkills.ManaPractice));
+                var firstActor = first.GetComponent<Combatant>();
+                double startingMp = firstActor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(firstActor.Energy, Is.EqualTo(startingMp));
+                Assert.That(first.SkillOrders.Read(e, Time.timeAsDouble).Seconds, Is.Zero);
+
+                Assert.That(encounter.TryAddNeutralManaPractice(pad, Map01MonsterDesignCatalog.TitanId), Is.True);
+                Assert.That(encounter.TryAddNeutralManaPractice(pad + Vector3.right * 2, Map01MonsterDesignCatalog.CreeperId), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 135, out var distant), Is.True);
+                Assert.That(encounter.TryAddNeutralManaPractice(distant, Map01MonsterDesignCatalog.HunterId), Is.True);
+                var nearby = encounter.ManaPracticeMarkers[0];
+                var noMana = encounter.ManaPracticeMarkers[1];
+                var outside = encounter.ManaPracticeMarkers[2];
+                encounter.AdvanceManaPractice(250);
+                Assert.That(command.QueueSelectedMove(pad + Vector3.back * 10).MovedCount, Is.EqualTo(1));
+                input.PressSkill(GrowthSkill.E, true);
+                Assert.That(first.SkillOrders.Pending, Is.GreaterThanOrEqualTo(2));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(first.SkillOrders.Pending, Is.Zero);
+                Assert.That(firstActor.Energy, Is.EqualTo(startingMp));
+                Assert.That(first.SkillOrders.Read(e, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(nearby.Current, Is.EqualTo(250));
+
+                int[] expectedMp = { 57, 54, 51, 48 };
+                int[] expectedRemaining = { 150, 100, 50, 0 };
+                for (int index = 0; index < command.SquadMembers.Count; index++)
+                {
+                    var member = command.SquadMembers[index];
+                    selection.SelectSingle(member, false);
+                    encounter.AdvanceManaPractice(250);
+                    var actor = member.GetComponent<Combatant>();
+                    double mp = actor.Energy;
+                    Assert.That(member.SkillOrders.Read(e, Time.timeAsDouble).Energy, Is.EqualTo(expectedMp[index]));
+                    input.PressSkill(GrowthSkill.E, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                    Assert.That(actor.Energy, Is.EqualTo(mp - expectedMp[index]));
+                    Assert.That(member.SkillOrders.Read(e, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.02));
+                    Assert.That(nearby.Current, Is.EqualTo(expectedRemaining[index]));
+                    Assert.That(noMana.Current, Is.Zero);
+                    Assert.That(outside.Current, Is.EqualTo(outside.Maximum));
+                }
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                Assert.That(decoded.entities.manaPractice.Single(marker => marker.id == nearby.Id.ToString("N")).current, Is.Zero);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                var restored = encounter.ManaPracticeMarkers.Single(marker => marker.Id == nearby.Id);
+                var last = command.SquadMembers[3];
+                Assert.That(restored.Current, Is.Zero);
+                Assert.That(last.SkillOrders.Read(e, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.02));
+                encounter.AdvanceManaPractice(3);
+                Assert.That(restored.Current, Is.EqualTo(3));
+                Time.timeScale = 1;
+                command.GetComponent<UnitSelection>().SelectSingle(last, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                string display = PrototypeHud.ManaPracticeStatus(encounter, last);
+                Assert.That(display, Is.Not.Null);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<UnityEngine.UI.Text>().text, Does.Contain(display));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedStaticSupportEnergyAuraUsesHighestSourceAndUpdatesHud()
         {
             float previousScale = Time.timeScale;

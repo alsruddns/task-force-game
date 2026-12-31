@@ -75,6 +75,7 @@ namespace TaskForce.Rts
                 {
                     AdvanceCorpseCooldowns(now);
                     AdvanceStaticSupport(now);
+                    AdvanceManaPractice(step);
                     AdvanceInstallations(now, (float)step);
                     AdvanceNeutralCreatures((float)step);
                 }

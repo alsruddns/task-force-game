@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
         public RadioNetworkCheckpoint[] radioNetworks;
         public StaticSupportCheckpoint[] staticSupport;
+        public NeutralManaCheckpoint[] manaPractice;
         public RepairCompanionCheckpoint[] repairCompanions;
         public CargoCompanionCheckpoint[] cargoCompanions;
         public SilenceAuraMarker silenceAura;
@@ -143,6 +144,10 @@ namespace TaskForce.Rts
                         row.remaining > ClassSkills.RadioSurveyDuration ||
                         string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !WorldIdentity.Add(row.id, ids))
                         return false;
+            if (manaPractice != null)
+                foreach (var marker in manaPractice)
+                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || marker?.Valid != true ||
+                        !WorldIdentity.Add(marker.id, ids)) return false;
             if (staticSupport != null)
             {
                 var supportOwners = new HashSet<string>(StringComparer.Ordinal);

@@ -85,6 +85,13 @@ namespace TaskForce.Rts
             reconRadar.RestoreFrom(resume.Entities.Radar);
             radioSurveys.RestoreFrom(resume.Entities.RadioSurveys);
             supplyScans.RestoreFrom(resume.Entities.SupplyScans);
+            if (saved.entities.manaPractice != null)
+                foreach (var row in saved.entities.manaPractice)
+                {
+                    var marker = new NeutralManaPractice(Guid.ParseExact(row.id, "N"), row.position, row.profile);
+                    if (!marker.Restore(row.current)) return CheckpointStatus.Corrupt;
+                    manaPractice.Add(marker);
+                }
             if (saved.entities.staticSupport != null)
                 foreach (var marker in saved.entities.staticSupport)
                     staticSupport.Add((Guid.ParseExact(marker.id, "N"), allies[marker.owner].InstallationOwner, marker.position,

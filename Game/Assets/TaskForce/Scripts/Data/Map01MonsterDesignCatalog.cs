@@ -19,6 +19,9 @@ namespace TaskForce.Rts
             Cooldown = cooldown;
         }
 
+        internal static bool IsPracticeProfile(string id) => id is
+            Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId or Map01MonsterDesignCatalog.CreeperId;
+
         internal static MonsterManaProfile For(string id) => id switch
         {
             Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),

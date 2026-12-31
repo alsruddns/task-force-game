@@ -69,6 +69,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.Q) => StaticSupportDurationTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
+            (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
@@ -431,6 +432,19 @@ namespace TaskForce.Rts
             SkillDelivery.Instant, SkillTargetKind.Self,
             new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
             null, passive: true, labelKey: "SkillSurveyEnergyTraining");
+
+        internal const string ManaPracticeId = "neutral-mana-practice";
+        internal static SkillDefinition ManaPractice => ManaPracticeDefinition.Value;
+
+        private static class ManaPracticeDefinition
+        {
+            private static readonly DevelopmentManaExerciseRules Rules = SurveyFacilityRules.manaExercise;
+            internal static readonly SkillDefinition Value = new(ManaPracticeId, GrowthSkill.E, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self,
+                new[] { new SkillRankData(Rules.energy, Rules.cooldown, areaRadius: Rules.radius) }, null,
+                (actor, _, data) => actor.CanUseManaPractice(data.AreaRadius), labelKey: "SkillManaPractice",
+                tryCommit: (actor, _, data) => actor.UseManaPractice(data.AreaRadius));
+        }
 
         internal const string SurveyFacilityId = "field-survey-facility";
         internal static DevelopmentSignalRules SurveyFacilityRules =>

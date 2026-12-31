@@ -44,6 +44,7 @@ namespace TaskForce.Rts
                 radioNetworks = CaptureRadioNetworks(now),
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 staticSupport = CaptureStaticSupport(now),
+                manaPractice = CaptureManaPractice(),
                 supplyScans = supplyScans.Areas.Count == 0 ? null : supplyScans.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
@@ -213,6 +214,10 @@ namespace TaskForce.Rts
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         !ValidSupplyScan(area, owner.Progress)) return false;
+
+            if (saved.manaPractice != null)
+                foreach (var marker in saved.manaPractice)
+                    if (!IsolatedRoleRoster || !IsManaPracticePoint(marker.position)) return false;
 
             if (saved.staticSupport != null)
                 foreach (var marker in saved.staticSupport)

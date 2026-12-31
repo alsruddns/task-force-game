@@ -110,8 +110,7 @@ namespace TaskForce.Rts
         internal int MaximumMana => mana.Profile.Maximum;
         private MonsterMana mana;
 
-        internal static bool IsManaPracticeProfile(string profile) => profile is
-            Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId or Map01MonsterDesignCatalog.CreeperId;
+        internal static bool IsManaPracticeProfile(string profile) => MonsterManaProfile.IsPracticeProfile(profile);
 
         internal bool TryReducePracticeMana(double amount) => ManaProfile != null && mana.TryReduce(amount);
         private readonly bool sustained;

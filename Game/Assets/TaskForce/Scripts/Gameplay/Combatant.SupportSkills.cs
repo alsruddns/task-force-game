@@ -230,6 +230,14 @@ namespace TaskForce.Rts
         internal bool RepairTankSupport() => CanRepairTankSupport() &&
             encounter.TankSupportFor(squadMember).BeginTrainingTankRepair(Time.timeAsDouble, ClassRank(GrowthSkill.E));
 
+        internal bool CanUseManaPractice(float radius) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
+            encounter.ManaPracticeStatus(transform.position, radius).Current > 0;
+
+        internal bool UseManaPractice(float radius) => CanUseManaPractice(radius) &&
+            encounter.ReducePracticeMana(transform.position, radius,
+                ClassSkills.SurveyFacilityRules.manaExercise.drain[ClassRank(GrowthSkill.E) - 1]);
+
         internal bool CanPlaceSurveyFacility(Vector3 point) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
             encounter.CanPlaceSurveyFacility(this, point, Time.timeAsDouble);
