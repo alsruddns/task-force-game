@@ -11,7 +11,8 @@ namespace TaskForce.Rts
         internal bool DevelopmentSupportAiming => supportAim.HasValue && supportAim.Value.Owner == DevelopmentSkillMember;
         internal IReadOnlyList<FlareVision.RevealArea> DevelopmentReveals => trainingRoster?.Reveals.Areas;
         internal bool HasDevelopmentReveal(Vector3 point) =>
-            trainingRoster?.Reveals.Covers(point, trainingRoster.Clock) == true || DevelopmentInstallationLightCovers(point);
+            trainingRoster?.Reveals.Covers(point, trainingRoster.Clock) == true || DevelopmentInstallationLightCovers(point) ||
+            trainingRoster?.UavSupportCovers(point) == true;
 
         internal (int Sources, double? Bonus) DevelopmentAura(DevelopmentRosterMember target)
         {

@@ -78,6 +78,8 @@ namespace TaskForce.Rts
             foreach (var marker in command.DevelopmentBioMarkers)
                 if (command.DevelopmentSignalShowsMarker(marker))
                     DrawDevelopmentMapMarker(map, bounds, marker.Point, "?", null);
+            foreach (var survey in command.DevelopmentUavSurveys())
+                DrawDevelopmentMapMarker(map, bounds, survey.Center, "◇", UiText.Get("Qa21UavSurveyMarker"));
             foreach (var crate in command.DevelopmentScannedSupplies())
                 DrawDevelopmentMapMarker(map, bounds, crate.Position, "+", null);
             GUILayout.BeginArea(new Rect(map.xMin, Screen.height - map.yMax - 22, map.width, 22));

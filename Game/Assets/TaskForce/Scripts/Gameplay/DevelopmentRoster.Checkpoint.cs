@@ -64,6 +64,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
         [System.Runtime.Serialization.OptionalField] internal DevelopmentSupplyScanCheckpoint SupplyScan;
+        [System.Runtime.Serialization.OptionalField] internal DevelopmentUavSupportCheckpoint UavSupport;
         [System.Runtime.Serialization.OptionalField] internal double SignalCooldownRemaining, ManaExerciseCooldownRemaining;
         [System.Runtime.Serialization.OptionalField] internal double TankSummonRemaining, TankRepairRemaining;
         [System.Runtime.Serialization.OptionalField]
@@ -107,7 +108,7 @@ namespace TaskForce.Rts
                 DroppedGear = CaptureCrates(DroppedGear, floor),
                 Inspected = Selected?.Member.Id ?? Formation.Leader.Id,
                 Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(), Groups = groups,
-                Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
+                Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation, Clock)).ToArray(),
                 Supplies = CaptureCrates(TrainingSupplies, floor),
                 Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture(), BioExercises = BioExercises.Capture()
             };
@@ -292,7 +293,7 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        internal DevelopmentMemberSnapshot CaptureMember(UnitNavigation movement) => new()
+        internal DevelopmentMemberSnapshot CaptureMember(UnitNavigation movement, double? trainingNow = null) => new()
         {
             Id = Member.Id, Role = Member.RoleId, Name = Member.Name,
             Vitals = vitals?.Capture(), Support = support?.Capture(), Demolition = demolition?.Capture(),
@@ -304,7 +305,8 @@ namespace TaskForce.Rts
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
-            LegacySupport = CaptureLegacySupport(), SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
+            LegacySupport = CaptureLegacySupport(), UavSupport = CaptureUavSupport(trainingNow ?? clock),
+            SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
             ManaExerciseCooldownRemaining = ManaExerciseCooldown,
             TankSummonRemaining = TankSummonCooldown, TankRepairRemaining = TankRepairCooldown,
             Radio = CaptureRadio(),
@@ -392,7 +394,8 @@ namespace TaskForce.Rts
                 !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint) ||
                 !state.RestoreSignalCooldown(row.SignalCooldownRemaining) ||
                 !state.RestoreManaExerciseCooldown(row.ManaExerciseCooldownRemaining) ||
-                !state.RestoreTankSupportCooldowns(row.TankSummonRemaining, row.TankRepairRemaining)) return null;
+                !state.RestoreTankSupportCooldowns(row.TankSummonRemaining, row.TankRepairRemaining) ||
+                !state.RestoreUavSupport(row.UavSupport, ids, validPoint)) return null;
             if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)

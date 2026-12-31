@@ -84,6 +84,7 @@ namespace TaskForce.Rts
             public DevelopmentSupplyScanRules supplyScan;
             public DevelopmentSignalRules signal;
             public DevelopmentTankSupportRules tankSupport;
+            public DevelopmentUavSupportRules uavSupport;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -105,6 +106,7 @@ namespace TaskForce.Rts
                     (row.supplyScan?.radius is { Length: > 0 } && !row.supplyScan.Valid) ||
                     (row.signal?.radius is { Length: > 0 } && !row.signal.Valid) ||
                     (row.tankSupport?.repair is { Length: > 0 } && !row.tankSupport.Valid) ||
+                    (row.uavSupport?.radius is { Length: > 0 } && !row.uavSupport.Valid) ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
                     throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
@@ -116,7 +118,8 @@ namespace TaskForce.Rts
                     resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null,
                     supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null,
                     signal: row.signal?.radius is { Length: > 0 } ? row.signal : null,
-                    tankSupport: row.tankSupport?.repair is { Length: > 0 } ? row.tankSupport : null);
+                    tankSupport: row.tankSupport?.repair is { Length: > 0 } ? row.tankSupport : null,
+                    uavSupport: row.uavSupport?.radius is { Length: > 0 } ? row.uavSupport : null);
             }
         }
 
@@ -224,20 +227,38 @@ namespace TaskForce.Rts
             specializations?.Length == GrowthInvestment.Limit && specializations.All(value => !string.IsNullOrWhiteSpace(value));
     }
 
+    [Serializable]
+    internal sealed class DevelopmentUavSupportRules
+    {
+        public float[] radius;
+        public int[] qDurationBonus;
+        public int duration, cost, cooldown, b4CooldownReduction, healthReference, defenseReference;
+        public float b3Radius, b3EnergyRecovery;
+        public string[] specializations;
+
+        internal bool Valid => radius?.Length == GrowthInvestment.Limit && radius.All(value => float.IsFinite(value) && value > 0) &&
+            qDurationBonus?.Length == GrowthInvestment.Limit && qDurationBonus.All(value => value >= 0) && duration > 0 &&
+            cost >= 0 && cooldown > 0 && b4CooldownReduction >= 0 && b4CooldownReduction <= cooldown &&
+            float.IsFinite(b3Radius) && b3Radius > 0 && float.IsFinite(b3EnergyRecovery) && b3EnergyRecovery >= 0 &&
+            healthReference > 0 && defenseReference >= 0 && specializations?.Length == GrowthInvestment.Limit &&
+            specializations.All(value => !string.IsNullOrWhiteSpace(value));
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
         internal DevelopmentTrainingBonus TrainingBonus { get; }
         // B1 is common. Only a connected consecutive rank can extend the investment path.
-        internal int Qa21TrainingRankLimit => TankSupport != null ? 4 : Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
+        internal int Qa21TrainingRankLimit => TankSupport != null || UavSupport != null ? 4 : Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
         internal DevelopmentSupplyScanRules SupplyScan { get; }
         internal DevelopmentSignalRules Signal { get; }
         internal DevelopmentTankSupportRules TankSupport { get; }
+        internal DevelopmentUavSupportRules UavSupport { get; }
         internal bool SupportsQa21Slot(GrowthSkill slot) => slot switch
         {
-            GrowthSkill.Q => Signal != null,
-            GrowthSkill.W => Signal != null || TankSupport != null,
+            GrowthSkill.Q => Signal != null || UavSupport != null,
+            GrowthSkill.W => Signal != null || TankSupport != null || UavSupport != null,
             GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null || TankSupport != null,
             GrowthSkill.Training => true,
             _ => false
@@ -264,13 +285,14 @@ namespace TaskForce.Rts
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
             DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null,
             DevelopmentSupplyScanRules supplyScan = null, DevelopmentSignalRules signal = null,
-            DevelopmentTankSupportRules tankSupport = null)
+            DevelopmentTankSupportRules tankSupport = null, DevelopmentUavSupportRules uavSupport = null)
         {
             Resources = resources;
             TrainingBonus = trainingBonus;
             SupplyScan = supplyScan;
             Signal = signal;
             TankSupport = tankSupport;
+            UavSupport = uavSupport;
             Id = id;
             Korean = korean;
             English = english;

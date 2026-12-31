@@ -74,6 +74,8 @@ namespace TaskForce.Rts
                 message = SkillMessage(command.UseDevelopmentTankSupport(slot.Value));
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.ManaExercise)
                 message = SkillMessage(command.UseDevelopmentManaExercise());
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.UavSurvey)
+                message = SkillMessage(command.UseDevelopmentUavSupport());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
                 message = SkillMessage(command.UseDevelopmentSupplyScan());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
@@ -194,6 +196,13 @@ namespace TaskForce.Rts
                 if (slot == GrowthSkill.R && member.Design?.Signal?.disruptionPreview is { } previewRules)
                     detail = UiText.Get("Qa21DisruptionPreview", previewRules.radius, string.Join("/", previewRules.duration),
                         string.Join("/", previewRules.speedPercent), previewRules.energy, previewRules.cooldown);
+                if (member.Design?.UavSupport is { } survey)
+                {
+                    if (slot == GrowthSkill.Q) detail = UiText.Get("Qa21UavDurationTraining", string.Join("/", survey.qDurationBonus));
+                    if (slot == GrowthSkill.W) detail = UiText.Get("Qa21UavSurveyTooltip", string.Join("/", survey.radius),
+                        member.UavSupportDuration, member.UavSupportCooldownDuration, survey.healthReference, survey.defenseReference);
+                    if (slot == GrowthSkill.R && korean) detail = string.Join(" / ", survey.specializations);
+                }
                 if (status.Action == DevelopmentAction.SupplyScan)
                     detail = UiText.Get("Qa21SupplyScanTooltip", string.Join("/", member.Design.SupplyScan.radius),
                         member.SupplyScanDuration, member.Design.SupplyScan.energy, member.Design.SupplyScan.cooldown);
@@ -409,7 +418,14 @@ namespace TaskForce.Rts
             GUI.enabled = true;
             if (member.Shield > 0) GUILayout.Label($"{Local("쉴드", "Shield")} {member.Shield:0.#}");
             DrawShieldCapacityExercise(member, eligible && !InvestmentOpen);
-            if (member.EnergyRecovery is double mp) GUILayout.Label($"MP +{mp:0.##}/s");
+            if (member.EnergyRecovery is double mp)
+            {
+                double surveyRecovery = command.DevelopmentUavRecovery(member);
+                double additional = System.Math.Max(0, surveyRecovery - member.DevelopmentLeaderAura.EnergyRecovery);
+                GUILayout.Label($"MP +{mp + additional:0.##}/s");
+            }
+            if (member.ActiveUavSurvey(roster.Clock) is { } activeSurvey)
+                GUILayout.Label(UiText.Get("Qa21UavSurveyActive", activeSurvey.ExpiresAt - roster.Clock));
             if (member.HealthRecovery is double hp) GUILayout.Label($"HP +{hp:0.##}/s");
             if (member.ImmuneToGameInfection) GUILayout.Label(Local("가상 감염 면역", "Game infection immunity"));
             if (member.Concealed) GUILayout.Label(Local("은신 상태 활성", "Concealment active"));

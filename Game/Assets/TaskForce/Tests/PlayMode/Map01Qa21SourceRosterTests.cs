@@ -71,6 +71,8 @@ namespace TaskForce.Rts.Tests
                             Is.EqualTo((id, slot) switch
                             {
                                 ("uav-operator", GrowthSkill.E) => DevelopmentAction.SupplyScan,
+                                ("uav-operator", GrowthSkill.W) => DevelopmentAction.UavSurvey,
+                                ("uav-operator", GrowthSkill.Q) => DevelopmentAction.Passive,
                                 ("electronic-warfare-specialist", GrowthSkill.Q) => DevelopmentAction.Passive,
                                 ("electronic-warfare-specialist", GrowthSkill.W) => DevelopmentAction.TrainingSignal,
                                 ("electronic-warfare-specialist", GrowthSkill.E) => DevelopmentAction.ManaExercise,

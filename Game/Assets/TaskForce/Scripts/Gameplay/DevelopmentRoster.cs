@@ -120,14 +120,16 @@ namespace TaskForce.Rts
             while (remaining > 0)
             {
                 ExpireEnvironmentInstallations(now);
+                FinishExpiredUavSupport(now);
                 bool snow = Environment?.Weather.ActiveKind == WeatherKind.Snow;
                 double seconds = EnvironmentInstallationStep(Environment?.ResourceStep(remaining) ?? remaining, now);
+                if (ExpandedRoster) seconds = UavSupportStep(now, seconds);
                 if (seconds <= 0) break;
                 var exposure = Environment?.Advance(seconds) ?? default;
                 foreach (var state in states.Values)
                 {
                     if (Expedition?.HasBoarded(state.Member.Id) == true) continue;
-                    state.Advance(seconds);
+                    state.Advance(seconds, UavSupportRecoveryAt(state, now));
                     state.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
                     state.ApplySupportInstallationRecovery(this, seconds, snow);
                 }
@@ -136,6 +138,7 @@ namespace TaskForce.Rts
                 now += seconds;
             }
             ExpireEnvironmentInstallations(Clock);
+            FinishExpiredUavSupport(Clock);
         }
     }
 
@@ -274,32 +277,33 @@ namespace TaskForce.Rts
             return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
         }
 
-        internal void Advance(double seconds)
+        internal void Advance(double seconds, double uavRecovery = 0)
         {
             double next = clock + seconds;
             if (healthUntil > clock && healthUntil <= next)
             {
-                AdvanceResources(healthUntil - clock);
+                AdvanceResources(healthUntil - clock, uavRecovery);
                 healthUntil = 0;
                 SetHealthEnhancement(0);
             }
-            AdvanceResources(next - clock);
+            AdvanceResources(next - clock, uavRecovery);
             if (Inventory.IsUsing) ItemUseResult = Inventory.FinishDevelopmentUse(clock, ApplyDevelopmentItem);
             ApplyNavigationStats();
         }
 
-        private void AdvanceResources(double seconds)
+        private void AdvanceResources(double seconds, double uavRecovery)
         {
             double medicalRecovery = medicalWindow.RecoveryDuring(clock, clock + seconds, MedicalKit.Duration, MedicalKit.Magnitude);
             var aura = DevelopmentLeaderAura;
             double supportRecovery = MedicRecoveryThrough(seconds) + LastStandRecovery(seconds) +
                 (aura.HealthRecovery + DevelopmentTraitValue(CommonTrait.SteelHeart, 2)) * seconds;
             clock += seconds;
-            AdvanceLegacySupport(seconds, aura.EnergyRecovery + DevelopmentTraitValue(CommonTrait.EnergyCirculation, 0));
-            logistics?.RecoverResources(seconds, aura.EnergyRecovery);
-            vitals?.AdvanceTo(clock, aura.EnergyRecovery);
-            support?.AdvanceTo(clock, aura.EnergyRecovery);
-            demolition?.AdvanceTo(clock, aura.EnergyRecovery);
+            double auraRecovery = Math.Max(aura.EnergyRecovery, uavRecovery);
+            AdvanceLegacySupport(seconds, auraRecovery + DevelopmentTraitValue(CommonTrait.EnergyCirculation, 0));
+            logistics?.RecoverResources(seconds, auraRecovery);
+            vitals?.AdvanceTo(clock, auraRecovery);
+            support?.AdvanceTo(clock, auraRecovery);
+            demolition?.AdvanceTo(clock, auraRecovery);
             if (Health > 0 && (medicalRecovery > 0 || supportRecovery > 0))
                 RestoreDevelopmentHealth(medicalRecovery + supportRecovery);
             if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);
