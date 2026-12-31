@@ -26,6 +26,8 @@ namespace TaskForce.Rts
             }
             TrySpendMonsterMana();
             creatureLeapReadyAt = now + leap.Cooldown;
+            if (id == Map01MonsterDesignCatalog.ColossusId)
+                encounter.PresentCreatureTerrainCue(this, TerrainCue.ColossusLanding, now);
             return true;
         }
         private Dictionary<Combatant, double> wavePathRetries;

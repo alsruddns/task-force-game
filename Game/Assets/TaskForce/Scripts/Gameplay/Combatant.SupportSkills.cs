@@ -100,7 +100,11 @@ namespace TaskForce.Rts
                 unit.RefreshInventoryWalkSpeed();
                 delivered = true;
             }
-            if (delivered && TrySpendMonsterMana()) titanSlowReadyAt = now + monsterMana.Profile.Cooldown;
+            if (delivered && TrySpendMonsterMana())
+            {
+                titanSlowReadyAt = now + monsterMana.Profile.Cooldown;
+                encounter.PresentCreatureTerrainCue(this, TerrainCue.TitanImpact, now);
+            }
         }
 
         internal void AdvanceEnemyMovementStatuses(double now)

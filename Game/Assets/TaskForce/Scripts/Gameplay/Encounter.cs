@@ -279,6 +279,13 @@ namespace TaskForce.Rts
         private Material skin;
         private Camera view;
         private Material installationMaterial;
+        private readonly TerrainCueBuffer terrainCues = new();
+
+        internal void PresentCreatureTerrainCue(Combatant actor, TerrainCue cue, double now)
+        {
+            if (IsCreaturePresented(actor))
+                terrainCues.TryPlay(actor.WorldEntityId, cue, actor.transform.position, now);
+        }
 
         private void OnGUI()
         {
@@ -290,6 +297,7 @@ namespace TaskForce.Rts
             var display = command?.Display;
             bool contrast = display?.Shows(HudDisplay.Contrast) == true;
             double now = Time.timeAsDouble;
+            terrainCues.Draw(view, now);
             foreach (var actor in Actors)
             {
                 actor.DrawAbyssWormEmergence(view, now);

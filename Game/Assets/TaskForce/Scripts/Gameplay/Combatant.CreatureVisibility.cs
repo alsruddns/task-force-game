@@ -29,7 +29,7 @@ namespace TaskForce.Rts
             if (!IsAbyssWorm || !Alive) return;
             var phase = abyssWormEmergence.PhaseAt(now);
             if (phase != AbyssWormEmergencePhase.Underground)
-                AbyssWormEmergenceVisual.Draw(view, creatureNavigation.Snapshot.anchor, phase, abyssWormEmergence.Remaining(now));
+                CreatureTerrainVisual.DrawWorm(view, creatureNavigation.Snapshot.anchor, phase, abyssWormEmergence.Remaining(now));
         }
 
         private void InitializeCreatureVisibility(double now)

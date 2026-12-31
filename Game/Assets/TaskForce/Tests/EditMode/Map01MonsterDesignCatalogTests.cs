@@ -7,6 +7,31 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void TerrainCuesKeepOneAnchorPerActiveSourceAndReleaseCapacityAtExpiry()
+        {
+            var cues = new TerrainCueBuffer();
+            var titan = Guid.NewGuid();
+            var colossus = Guid.NewGuid();
+            var center = UnityEngine.Vector3.one;
+            var landing = UnityEngine.Vector3.right * 12;
+            Assert.That(cues.TryPlay(titan, TerrainCue.TitanImpact, center, 10), Is.True);
+            Assert.That(cues.TryPlay(titan, TerrainCue.TitanImpact, landing, 10.1), Is.False);
+            Assert.That(cues.TryPlay(colossus, TerrainCue.ColossusLanding, landing, 10.1), Is.True);
+            Assert.That(cues[0].Anchor, Is.EqualTo(center));
+            Assert.That(cues[1].Anchor, Is.EqualTo(landing));
+            for (int index = 2; index < TerrainCueBuffer.Capacity; index++)
+                Assert.That(cues.TryPlay(Guid.NewGuid(), TerrainCue.TitanImpact, center, 10.1), Is.True);
+            Assert.That(cues.TryPlay(Guid.NewGuid(), TerrainCue.ColossusLanding, landing, 10.2), Is.False);
+
+            cues.RemoveExpired(11);
+            Assert.That(cues.Count, Is.EqualTo(1));
+            Assert.That(cues[0].Kind, Is.EqualTo(TerrainCue.ColossusLanding));
+            Assert.That(cues.TryPlay(titan, TerrainCue.TitanImpact, center, 11), Is.True);
+            cues.RemoveExpired(12);
+            Assert.That(cues.Count, Is.Zero);
+        }
+
+        [Test]
         public void CreatureStateEventsUseGameTimeChargeOnceAndResumeEachEmergencePhase()
         {
             var mana = new MonsterMana(MonsterManaProfile.For(Map01MonsterDesignCatalog.AlphaPredatorId));
