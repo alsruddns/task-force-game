@@ -103,6 +103,60 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RenderLongRosterNameWithFullHoverCaption()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfRosterNameCapture");
+            if (option < 0) Assert.Ignore("Run with -tfRosterNameCapture and a fresh output directory.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            string directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory) && !Directory.Exists(directory), Is.True);
+            Directory.CreateDirectory(directory);
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = StartCaptureMatch(2);
+            var first = command.SquadMembers[0];
+            var member = command.SquadMembers[1];
+            first.name = "Lee";
+            member.name = "Alexandria Nightingale";
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(member, false);
+            yield return null;
+            yield return null;
+
+            var card = GameObject.Find("Select member 2");
+            var label = card.GetComponentsInChildren<Text>().First();
+            string fullName = $"2 {(member.IsLeader ? "★ " : "")}{member.name}";
+            Assert.That(label.text, Does.StartWith("2 ").And.EndsWith("…"));
+            Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + .05f));
+            var shortLabel = GameObject.Find("Select member 1").GetComponentsInChildren<Text>().First();
+            Assert.That(shortLabel.text, Does.EndWith("Lee"));
+            Assert.That(GameObject.Find("Full roster name tooltip"), Is.Null);
+            var pointer = new PointerEventData(EventSystem.current);
+            ExecuteEvents.Execute(card, pointer, ExecuteEvents.pointerEnterHandler);
+            Assert.That(GameObject.Find("Full roster name").GetComponent<Text>().text, Is.EqualTo(fullName));
+
+            var camera = command.GetComponent<RtsInputController>().CameraController;
+            CaptureCameraFrame(directory, "task-force-roster-name-1080p", new Vector2Int(1920, 1080), command,
+                camera, member, false, new[] { "Squad Roster HUD", "Full roster name tooltip" },
+                new List<string>(), new List<string>(), view =>
+                {
+                    var tooltip = GameObject.Find("Full roster name tooltip").GetComponent<RectTransform>();
+                    var rect = ScreenBounds(tooltip, view);
+                    Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(rect.xMax, Is.LessThanOrEqualTo(1920));
+                    Assert.That(rect.yMin, Is.GreaterThan(ScreenBounds(card.GetComponent<RectTransform>(), view).yMax));
+                });
+
+            ExecuteEvents.Execute(card, pointer, ExecuteEvents.pointerExitHandler);
+            Assert.That(GameObject.Find("Full roster name tooltip"), Is.Null);
+            Assert.That(selection.Selected, Is.EqualTo(new[] { member }));
+        }
+
+        [UnityTest]
         public IEnumerator RenderCompactMatchInformationAndCycleFocus()
         {
             var args = Environment.GetCommandLineArgs();

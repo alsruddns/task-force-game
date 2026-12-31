@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -6,7 +7,9 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform rosterPanel, rosterCards, groupManager;
+        private RectTransform rosterPanel, rosterCards, groupManager, rosterNameTooltip;
+        private Text rosterFullName;
+        private int hoveredRosterCard = -1;
         private Text openGroupsLabel, groupHeader, groupAssignLabel, groupClearLabel, groupCloseLabel;
         private Text[] groupMembers;
         private Button[] groupTabs;
@@ -18,7 +21,7 @@ namespace TaskForce.Rts
         private Text[] rosterNames, rosterStates, rosterGroupLabels;
         private RectTransform[] rosterHealth;
         private int[] displayedGroupCounts;
-        private (string Name, bool IsLeader)[] displayedNames;
+        private (string Name, bool IsLeader, Font Font)[] displayedNames;
         private (string Key, string RoleId, string RoleLabel, bool Korean)?[] displayedStates;
 
         private void CreateRosterStrip()
@@ -83,7 +86,7 @@ namespace TaskForce.Rts
             rosterNames = new Text[capacity];
             rosterStates = new Text[capacity];
             rosterHealth = new RectTransform[capacity];
-            displayedNames = new (string, bool)[capacity];
+            displayedNames = new (string, bool, Font)[capacity];
             displayedStates = new (string, string, string, bool)?[capacity];
             float width = 516f / capacity;
             for (int index = 0; index < capacity; index++)
@@ -95,10 +98,8 @@ namespace TaskForce.Rts
                 var name = rosterNames[index];
                 PositionTop(name.rectTransform, 3, 1, width - 8, 17);
                 name.fontSize = 11;
-                name.resizeTextForBestFit = true;
-                name.resizeTextMinSize = 9;
-                name.resizeTextMaxSize = 11;
-                name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                name.supportRichText = false;
                 var state = rosterStates[index] = CreateLabel("Member status", (RectTransform)button.transform, 2, 17, width - 4);
                 PositionTop(state.rectTransform, 2, 17, width - 4, 16);
                 state.fontSize = 10;
@@ -125,8 +126,28 @@ namespace TaskForce.Rts
                         command.AcceptsWorldInput && button.IsInteractable() && slot < command.SquadMembers.Count)
                         input.CameraController.FocusMapPoint(command.SquadMembers[slot].transform.position);
                 });
-                button.gameObject.AddComponent<EventTrigger>().triggers.Add(click);
+                var trigger = button.gameObject.AddComponent<EventTrigger>();
+                trigger.triggers.Add(click);
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ =>
+                {
+                    hoveredRosterCard = slot;
+                    RefreshRosterNameTooltip();
+                });
+                trigger.triggers.Add(enter);
+                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                exit.callback.AddListener(_ => HideRosterNameTooltip());
+                trigger.triggers.Add(exit);
             }
+
+            rosterNameTooltip = CreatePanel("Full roster name tooltip", rosterPanel, Vector2.up,
+                Vector2.zero, new Vector2(220, 26));
+            rosterNameTooltip.pivot = Vector2.zero;
+            rosterNameTooltip.GetComponent<Image>().raycastTarget = false;
+            rosterFullName = CreateLabel("Full roster name", rosterNameTooltip, 6, 2, 208);
+            rosterFullName.supportRichText = false;
+            rosterFullName.horizontalOverflow = HorizontalWrapMode.Overflow;
+            rosterNameTooltip.gameObject.SetActive(false);
             CreateGroupManager();
             rosterPanel.gameObject.SetActive(false);
         }
@@ -228,7 +249,11 @@ namespace TaskForce.Rts
             var units = command.SquadMembers;
             bool visible = command.AcceptsWorldInput && units.Count > 0;
             rosterPanel.gameObject.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                HideRosterNameTooltip();
+                return;
+            }
 
             bool showRoster = command.Display.Shows(HudDisplay.Roster);
             rosterToggleText.text = UiText.Get(showRoster ? "RosterHide" : "RosterShow");
@@ -253,7 +278,11 @@ namespace TaskForce.Rts
                 rosterGroupLabels[index].text = count > 0 ? $"{(index + 1) % 10}:{count}" : $"{(index + 1) % 10}";
             }
             RefreshGroupManager();
-            if (!showRoster) return;
+            if (!showRoster)
+            {
+                HideRosterNameTooltip();
+                return;
+            }
             bool korean = UiText.IsKorean;
             for (int index = 0; index < rosterButtons.Length; index++)
             {
@@ -270,15 +299,65 @@ namespace TaskForce.Rts
                 float health = actor?.Maximum > 0 ? Mathf.Clamp01((float)(actor.CurrentHealth / actor.Maximum)) : 0;
                 rosterHealth[index].anchorMax = new Vector2(health, 1);
             }
+            if (hoveredRosterCard >= 0) RefreshRosterNameTooltip();
+        }
+
+        private void HideRosterNameTooltip()
+        {
+            hoveredRosterCard = -1;
+            rosterNameTooltip.gameObject.SetActive(false);
+        }
+
+        private void RefreshRosterNameTooltip()
+        {
+            int index = hoveredRosterCard;
+            if (index < 0 || index >= command.SquadMembers.Count || !rosterButtons[index].gameObject.activeInHierarchy)
+            {
+                HideRosterNameTooltip();
+                return;
+            }
+
+            var info = displayedNames[index];
+            string fullName = RosterName(index, info.IsLeader, info.Name);
+            bool shortened = rosterNames[index].text != fullName;
+            rosterNameTooltip.gameObject.SetActive(shortened);
+            if (!shortened || rosterFullName.text == fullName) return;
+            rosterFullName.text = fullName;
+            float width = Mathf.Max(100, Mathf.Ceil(rosterFullName.preferredWidth) + 12);
+            rosterNameTooltip.sizeDelta = new Vector2(width, 26);
+            PositionTop(rosterFullName.rectTransform, 6, 2, width - 12, 22);
+            rosterNameTooltip.anchoredPosition = new Vector2(
+                Mathf.Min(300, ((RectTransform)rosterButtons[index].transform).anchoredPosition.x), 4);
+        }
+
+        private static string RosterName(int index, bool leader, string name) =>
+            $"{index + 1} {(leader ? "★ " : "")}{name}";
+
+        private static string FitRosterName(Text label, string prefix, string name)
+        {
+            var generator = label.cachedTextGeneratorForLayout;
+            var settings = label.GetGenerationSettings(Vector2.zero);
+            float available = label.rectTransform.rect.width * label.pixelsPerUnit;
+            bool Fits(string text) => generator.GetPreferredWidth(text, settings) <= available;
+            if (Fits(prefix + name)) return prefix + name;
+
+            var boundaries = StringInfo.ParseCombiningCharacters(name);
+            for (int count = boundaries.Length - 1; count >= 0; count--)
+            {
+                string candidate = prefix + name.Substring(0, boundaries[count]) + "…";
+                if (Fits(candidate)) return candidate;
+            }
+            return prefix.TrimEnd();
         }
 
         private void RefreshRosterCardText(int index, SquadUnit unit, Combatant actor, bool korean)
         {
-            var name = (Name: unit.name, unit.IsLeader);
+            var label = rosterNames[index];
+            var name = (Name: unit.name, unit.IsLeader, label.font);
             if (displayedNames[index] != name)
             {
                 displayedNames[index] = name;
-                rosterNames[index].text = $"{index + 1} {(name.IsLeader ? "★ " : "")}{name.Name}";
+                label.text = FitRosterName(label, RosterName(index, name.IsLeader, ""), name.Name);
             }
 
             string key = unit.HasExtracted ? "RosterExtracted" : actor?.Alive != true ? "RosterDead"
