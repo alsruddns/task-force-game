@@ -26,8 +26,7 @@ namespace TaskForce.Rts
                 ? ResumeCheckpoint(saved, profile, isolated: true) : CheckpointStatus.Unavailable;
 
         internal CheckpointStatus ResumePlayerCheckpoint(MapMatchCheckpoint saved, TraitProfile profile) =>
-            PlayerSaves != null && profile != null && saved?.CanResume == true &&
-            !PlayerSaves.IsClosed(saved.runId, profile)
+            PlayerSaves != null && profile != null && saved?.CanResume == true
                 ? ResumeCheckpoint(saved, profile, isolated: !profile.IsRegularProfile) : CheckpointStatus.Unavailable;
 
         internal CheckpointStatus ResumeIsolatedRoleRoster(MapMatchCheckpoint saved, TraitProfile profile) =>
@@ -40,6 +39,11 @@ namespace TaskForce.Rts
             if (!HasMapSettlement || encounterStarted || restoreAttempted || SandboxMember != null) return CheckpointStatus.Unavailable;
             var status = saved?.Validate(isolatedRoster) ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
+            // Every resume entry point must respect the profile's finalized run, including isolated checkpoints.
+            bool runClosed = saved.kind == MapMatchCheckpoint.PlayerKind && PlayerSaves != null
+                ? PlayerSaves.IsClosed(saved.runId, profile)
+                : profile.HasSettledRun(saved.runId);
+            if (runClosed) return CheckpointStatus.Ended;
             if (!saved.HasResumeState || (saved.entities?.scheduledLoot != null) != scheduledLootQa ||
                 (saved.entities?.scheduledLoot?.splitEquipment == true) != scheduledGearQa ||
                 (saved.entities?.scheduledLoot?.occupiedSeatQa == true) != scheduledSeatQa)
