@@ -45,16 +45,20 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRoster
     {
         internal bool CanEditDevelopmentTraits => !Started && Environment == null;
-        private bool initialSuppliesIssued;
+        private bool initialDeploymentPrepared;
 
-        internal void IssueInitialSupplies(System.Collections.Generic.IReadOnlyList<SquadUnit> units,
+        internal void PrepareInitialDeployment(System.Collections.Generic.IReadOnlyList<SquadUnit> units,
             System.Func<string, ItemDefinition> resolve, float pickupDistance)
         {
-            if (initialSuppliesIssued) return;
-            initialSuppliesIssued = true;
+            if (initialDeploymentPrepared) return;
+            initialDeploymentPrepared = true;
             foreach (var unit in units)
-                if (StateFor(unit.DeploymentMember)?.HasDevelopmentTrait(CommonTrait.InitialSupplies) == true)
+            {
+                var member = StateFor(unit.DeploymentMember);
+                member.FillStartingResources();
+                if (member.HasDevelopmentTrait(CommonTrait.InitialSupplies))
                     TrainingSupplies.AddRange(InitialSupplyReward.Create(unit.transform.position, resolve, pickupDistance));
+            }
         }
 
         internal bool SetDevelopmentTrait(DevelopmentRosterMember member, int slot, CommonTrait trait) =>

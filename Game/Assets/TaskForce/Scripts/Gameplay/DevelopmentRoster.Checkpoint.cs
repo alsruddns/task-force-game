@@ -206,8 +206,8 @@ namespace TaskForce.Rts
                 !RestoreCrates(saved.FixedSupplies, roster.FixedSupplies, SupplySource.Fixed) ||
                 (saved.LockerPoint.HasValue && !validPoint(saved.LockerPoint.Value))) return null;
             roster.FixedSuppliesPopulated = true;
-            // A loaded expedition has already departed, including earlier checkpoints without this reward.
-            roster.initialSuppliesIssued = true;
+            // A checkpoint has already departed. Keep saved vitals and supplies, including older saves.
+            roster.initialDeploymentPrepared = true;
             roster.LockerPoint = saved.LockerPoint;
             roster.Locker = UnitInventory.RestoreStorage(saved.Locker, id =>
             {

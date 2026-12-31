@@ -198,7 +198,7 @@ namespace TaskForce.Rts
                 trainingUnits.Add(unit);
             }
 
-            roster.IssueInitialSupplies(trainingUnits, ResolveDevelopmentItem, settings.supplies.pickupDistance);
+            roster.PrepareInitialDeployment(trainingUnits, ResolveDevelopmentItem, settings.supplies.pickupDistance);
             BindDevelopmentLeader();
             RefreshDevelopmentNavigationStats();
             selection.SelectionChanged += SyncDevelopmentSelection;

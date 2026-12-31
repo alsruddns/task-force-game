@@ -169,6 +169,12 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal void FillStartingResources()
+        {
+            if (Health < MaximumHealth) RestoreDevelopmentHealth(MaximumHealth - Health);
+            if (Energy < MaximumEnergy) RestoreDevelopmentEnergy(MaximumEnergy - Energy);
+        }
+
         private void RestoreDevelopmentHealth(double amount)
         {
             if (UsesBasicResources) legacyHealth = System.Math.Clamp(Health + amount, 0, MaximumHealth);

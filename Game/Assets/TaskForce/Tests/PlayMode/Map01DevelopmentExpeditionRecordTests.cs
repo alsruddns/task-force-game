@@ -13,6 +13,100 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExpeditionRecordTests
     {
         [UnityTest]
+        public IEnumerator Qa21NextExpeditionUsesFreshVitalsWithTheRetainedTraits()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                var roster = panel.Roster;
+                Assert.That(roster.Add(DevelopmentRoleCatalog.LogisticsRoleId, 5), Is.EqualTo(FormationIssue.None));
+                var logistics = roster.Selected;
+                Assert.That(roster.SetDevelopmentTrait(logistics, 0, CommonTrait.Physical), Is.True);
+                Assert.That(roster.SetDevelopmentTrait(logistics, 1, CommonTrait.EnergyCirculation), Is.True);
+                Assert.That(roster.Add(DevelopmentRoleCatalog.SupplyScanRoleId, 12), Is.EqualTo(FormationIssue.None));
+                var scout = roster.Selected;
+                Assert.That(scout.Member.TryRename("Supply Scout"), Is.True);
+                Assert.That(roster.SetDevelopmentTrait(scout, 1, CommonTrait.InitialSupplies), Is.True);
+                Assert.That(roster.Formation.SetLeader(scout.Member), Is.True);
+                Assert.That(panel.TryStartTraining(expedition: true), Is.True);
+
+                var oldSupplyIds = roster.TrainingSupplies.Select(crate => crate.EntityId).ToArray();
+                Assert.That(oldSupplyIds, Has.Length.EqualTo(6));
+                command.SelectDevelopmentMember(logistics.Member);
+                var unit = command.DevelopmentTrainingUnits[0];
+                var site = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, site, Vector3.back), Is.True);
+                var storageKit = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(logistics.Inventory.TryStore(storageKit), Is.True);
+                int slot = Enumerable.Range(0, logistics.Inventory.Capacity).Single(i => logistics.Inventory.At(i) == storageKit);
+                Assert.That(command.AimDevelopmentInstallation(slot), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(site), Is.True);
+                roster.Advance(3);
+                command.AdvanceDevelopmentInstallations();
+                Assert.That(command.DevelopmentInstallations, Has.Count.EqualTo(1));
+
+                logistics.Progression.AwardExperience(150.5m);
+                Assert.That(logistics.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                logistics.ApplyWeatherExposure(110, 50);
+                Assert.That(logistics.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.Applied));
+                double health = logistics.Health, energy = logistics.Energy;
+                double cooldown = logistics.Logistics.SelfAidRemaining(roster.Clock);
+                Assert.That(cooldown, Is.GreaterThan(0));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                roster = panel.Roster;
+                logistics = roster.Selected;
+                Assert.That(logistics.Health, Is.EqualTo(health).Within(.001));
+                Assert.That(logistics.Energy, Is.EqualTo(energy).Within(.001));
+                Assert.That(logistics.Logistics.SelfAidRemaining(roster.Clock), Is.EqualTo(cooldown).Within(.001));
+                var oldFacility = command.DevelopmentInstallations.Single();
+
+                var research = command.DevelopmentExplorationObjectives.Single(row => row.Id == SurvivalObjectiveRules.Research);
+                roster.Advance(research.AvailableAt - roster.Clock + .25);
+                Assert.That(research.Complete(roster.Environment.Elapsed), Is.True);
+                var expedition = command.TrainingExpedition;
+                roster.Advance(expedition.Rescue.Snapshot.settings.closeSeconds - expedition.Rescue.Elapsed);
+                command.AdvanceDevelopmentExpedition();
+                Assert.That(expedition.Record, Is.Not.Null);
+                Assert.That(panel.PrepareNextExpedition(), Is.True);
+
+                var next = panel.Roster;
+                Assert.That(next.Formation.Members.Select(member => (member.Id, member.RoleId)), Is.EqualTo(new[]
+                {
+                    (5, DevelopmentRoleCatalog.LogisticsRoleId), (12, DevelopmentRoleCatalog.SupplyScanRoleId)
+                }));
+                Assert.That(next.Formation.Leader.Name, Is.EqualTo("Supply Scout"));
+                Assert.That(next.Selected.Member.Id, Is.EqualTo(5));
+                Assert.That(next.Selected.DevelopmentTraitAt(0), Is.EqualTo(CommonTrait.Physical));
+                Assert.That(next.Selected.DevelopmentTraitAt(1), Is.EqualTo(CommonTrait.EnergyCirculation));
+                Assert.That(next.StateFor(next.Formation.Leader).DevelopmentTraitAt(1), Is.EqualTo(CommonTrait.InitialSupplies));
+                Assert.That(oldFacility == null || !oldFacility.Active, Is.True);
+                Assert.That(panel.TryStartTraining(expedition: true), Is.True);
+
+                var fresh = next.Selected;
+                Assert.That(fresh.Health, Is.EqualTo(fresh.MaximumHealth), "HP after next expedition");
+                Assert.That(fresh.Energy, Is.EqualTo(fresh.MaximumEnergy), "MP after next expedition");
+                Assert.That(fresh.Progression.TotalEarnedExperience, Is.Zero);
+                Assert.That(fresh.Logistics.SelfAidRemaining(next.Clock), Is.Zero);
+                Assert.That(command.DevelopmentInstallations, Is.Empty);
+                Assert.That(command.DevelopmentExplorationObjectives.All(row => !row.Completed), Is.True);
+                Assert.That(next.TrainingSupplies, Has.Count.EqualTo(6));
+                Assert.That(next.TrainingSupplies.Select(crate => crate.EntityId).Intersect(oldSupplyIds), Is.Empty);
+                Assert.That(command.ActiveEncounter, Is.Null);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NoRescueRecordsObjectivesAndGrowthAcrossRestoreAndStartsFresh()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
