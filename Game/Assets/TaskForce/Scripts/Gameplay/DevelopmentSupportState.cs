@@ -17,7 +17,6 @@ namespace TaskForce.Rts
         private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };
         private static readonly double[] AuraCritical = { 0, .10, .15, .20, .25 };
         private static readonly double[] SideEffect = { 0, .50, .60, .70, .80 };
-        private static readonly int[] MoveRange = { 0, 150, 200, 250, 300 };
         private readonly string id;
         private readonly Role role;
         private readonly float baseMove;
@@ -277,7 +276,7 @@ namespace TaskForce.Rts
                     duration: 3, tick: 1, areaHealthLoss: new[] { 2000, 2500, 3000, 3500 }[index]),
                 (Role.Infiltration, GrowthSkill.W) => new(40, 30, range: 300, areaRadius: 30,
                     duration: TrainingActionLockSeconds, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
-                (Role.Infiltration, GrowthSkill.E) => new(40, 45, range: MoveRange[rank]),
+                (Role.Infiltration, GrowthSkill.E) when ClassSkills.InfiltrationFloorMove.TryGetRank(rank, out var movement) => movement,
                 (Role.Infiltration, GrowthSkill.R) => new(120, InfiltrationCooldown, range: 600, areaRadius: 50,
                     duration: InfiltrationDuration, tick: 1, directHealthLoss: InfiltrationInitial[index],
                     areaHealthLoss: InfiltrationPerTick[index]),

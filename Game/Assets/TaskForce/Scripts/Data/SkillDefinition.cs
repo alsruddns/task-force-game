@@ -306,6 +306,6 @@ namespace TaskForce.Rts
         }
 
         internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary) =>
-            (!auxiliary ? ClassSkills.IsolatedVitalSkill(role, slot) : null) ?? Catalog.Value.Resolve(role, slot, auxiliary);
+            (!auxiliary ? ClassSkills.IsolatedSupportSkill(role, slot) : null) ?? Catalog.Value.Resolve(role, slot, auxiliary);
     }
 }

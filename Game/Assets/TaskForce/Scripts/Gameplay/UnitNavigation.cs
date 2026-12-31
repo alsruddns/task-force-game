@@ -182,6 +182,20 @@ namespace TaskForce.Rts
                 floors.AllowsMoveSnap(point, destination) && (destination - origin).sqrMagnitude <= limit;
         }
 
+        internal bool TryPlanAuthoredFloorMove(MapFloorRules floors, Vector3 point, float range,
+            out Vector3 destination, out NavMeshPath path)
+        {
+            path = null;
+            destination = default;
+            if (ActionBlocked || floors == null || !floors.TryResolveAreaFloor(point, out int floor) ||
+                floor < floors.FloorAt(transform.position) ||
+                !TryResolveSkillDestination(floors, point, range, .3f, out destination) ||
+                (destination - transform.position).sqrMagnitude < .0001f) return false;
+
+            path = new NavMeshPath();
+            return TryPlan(destination, path);
+        }
+
         internal bool CanReachDirectly(Vector3 point) => CanReachDirectlyFrom(transform.position, point);
 
         internal bool CanReachDirectlyFrom(Vector3 origin, Vector3 point) => IsReady &&

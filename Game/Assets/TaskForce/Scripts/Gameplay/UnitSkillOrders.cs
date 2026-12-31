@@ -270,14 +270,16 @@ namespace TaskForce.Rts
                 append = false;
             }
 
-            if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection)
+            if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
+                skill == ClassSkills.InfiltrationFloorMove)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
                 {
                     var readiness = Read(skill, now).Status;
                     if (readiness != SkillResult.None) return Fail(readiness);
-                    if (skill.HasBenefit?.Invoke(actor, target, rank) == false) return Fail(SkillResult.NoBenefit);
+                    if (skill.HasBenefit?.Invoke(actor, target, rank) == false)
+                        return Fail(skill == ClassSkills.InfiltrationFloorMove ? SkillResult.InvalidTarget : SkillResult.NoBenefit);
                 }
             }
 
@@ -449,10 +451,12 @@ namespace TaskForce.Rts
                 {
                     if (current == null && !pending.TryDequeue(out current)) return;
                     if (!AdvanceCurrent(now)) return;
+                    bool startedFloorMove = current.Skill == ClassSkills.InfiltrationFloorMove && Result == SkillResult.Applied;
                     FinishSupportPresentation(SupportActionPhase.Interrupted, now);
                     current = null;
                     preparing = walking = false;
                     timing = null;
+                    if (startedFloorMove) return;
                 }
             }
             finally { pumping = false; }

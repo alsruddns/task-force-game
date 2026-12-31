@@ -45,12 +45,22 @@ namespace TaskForce.Rts
             _ => 0
         };
 
-        internal static SkillDefinition IsolatedVitalSkill(string role, GrowthSkill slot) => (role, slot) switch
+        internal static readonly SkillDefinition InfiltrationFloorMove = new("infiltration-floor-move", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new[]
+            {
+                new SkillRankData(40, 45, range: 150), new SkillRankData(40, 45, range: 200),
+                new SkillRankData(40, 45, range: 250), new SkillRankData(40, 45, range: 300)
+            }, null, (actor, target, rank) => actor.TryPlanInfiltrationMove(target.Point, rank.Range, out _, out _),
+            labelKey: "SkillInfiltrationFloorMove",
+            tryCommit: (actor, target, rank) => actor.TryStartInfiltrationMove(target.Point, rank.Range));
+
+        internal static SkillDefinition IsolatedSupportSkill(string role, GrowthSkill slot) => (role, slot) switch
         {
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
+            (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,
             _ => null
         };
 

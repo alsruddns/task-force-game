@@ -176,6 +176,8 @@ namespace TaskForce.Rts
                 }
                 else if (definition == ClassSkills.PlasmaProtection)
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, rank.Energy, cooldown);
+                else if (definition == ClassSkills.InfiltrationFloorMove)
+                    details = UiText.Get("SkillFloorMoveTooltip", label, rank.Range, rank.Energy, cooldown);
                 else if (definition == ClassSkills.BioProtection)
                     details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
                         ClassSkills.BioProtectionReduction(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E)) * 100,

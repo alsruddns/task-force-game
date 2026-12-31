@@ -27,6 +27,19 @@ namespace TaskForce.Rts
         internal bool CanUseIsolatedVitalSkill(string role) =>
             encounter?.IsolatedRoleRoster == true && ClassRole == role && CanUseSkill;
 
+        internal bool TryPlanInfiltrationMove(Vector3 point, float range, out Vector3 destination,
+            out UnityEngine.AI.NavMeshPath path)
+        {
+            destination = default;
+            path = null;
+            return CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
+                navigation.TryPlanAuthoredFloorMove(encounter.PlacementFloors, point, range, out destination, out path);
+        }
+
+        internal bool TryStartInfiltrationMove(Vector3 point, float range) =>
+            TryPlanInfiltrationMove(point, range, out var destination, out var path) &&
+            navigation.TryApply(destination, path, fromQueue: true);
+
         internal bool CanStartBioRegeneration => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
             !bioRecoveryWindow.IsActive(Time.timeAsDouble) && health < Maximum;
 

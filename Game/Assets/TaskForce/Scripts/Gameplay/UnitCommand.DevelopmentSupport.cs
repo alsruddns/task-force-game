@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace TaskForce.Rts
 {
@@ -73,7 +72,7 @@ namespace TaskForce.Rts
         internal bool ConfirmDevelopmentSupport(Vector3 point)
         {
             var floors = DevelopmentSupplyFloors;
-            if (Time.timeScale <= 0 || !DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out int floor))
+            if (Time.timeScale <= 0 || !DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out _))
                 return false;
             var (member, action, _) = supportAim.Value;
             var unit = selection.Selected[0];
@@ -84,7 +83,7 @@ namespace TaskForce.Rts
                 DevelopmentAction.ScoutMarker => TryPlaceDevelopmentScoutMarker(member, unit, point),
                 DevelopmentAction.ScoutLeap => TryDevelopmentScoutLeap(member, unit, point),
                 DevelopmentAction.Binoculars => member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock),
-                DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange)),
+                DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, member.FloorMoveRange)),
                 DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise => TryDevelopmentAreaExercise(member, action, origin, point),
                 _ => false
             };
@@ -116,18 +115,12 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private bool TryDevelopmentFloorMove(SquadUnit unit, Vector3 point, int floor, float range)
+        private bool TryDevelopmentFloorMove(SquadUnit unit, Vector3 point, float range)
         {
-            var floors = DevelopmentSupplyFloors;
             var navigation = unit.Navigation;
-            var origin = unit.transform.position;
-            if (unit.HasExtracted || floors == null || floor < floors.FloorAt(origin) ||
-                !navigation.TryResolveSkillDestination(floors, point, range, .3f, out var landing) ||
-                (landing - origin).sqrMagnitude < .0001f) return false;
-
-            var path = new NavMeshPath();
-            // Use authored walkable links. Unconnected floors remain unavailable.
-            if (!navigation.TryPlan(landing, path) || !navigation.TryApply(landing, path)) return false;
+            if (unit.HasExtracted ||
+                !navigation.TryPlanAuthoredFloorMove(DevelopmentSupplyFloors, point, range, out var landing, out var path) ||
+                !navigation.TryApply(landing, path)) return false;
             OnDevelopmentMovementAccepted(unit);
             return true;
         }

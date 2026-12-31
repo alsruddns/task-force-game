@@ -10,6 +10,101 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentUpperFloorTests
     {
         [UnityTest]
+        public IEnumerator IsolatedFloorSkillUsesMapInputAndResumesPaidAuthoredRoute()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            RtsPrototypeSettings fixture = null;
+            var settingsField = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                fixture = Object.Instantiate((RtsPrototypeSettings)settingsField.GetValue(command));
+                fixture.enableRoaming = fixture.enableEvacuation = true;
+                settingsField.SetValue(command, fixture);
+                Assert.That(command.DeployIsolatedRoleRoster(
+                    new[] { MatchCoreRules.InfiltrationSpecialistId, ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+                var unit = command.SquadMembers[0];
+                var reserve = command.SquadMembers[1];
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(skill, Is.SameAs(ClassSkills.InfiltrationFloorMove));
+                Assert.That(skill.TryGetRank(1, out var rank), Is.True);
+                Assert.That(rank.Range, Is.EqualTo(150));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                var ramp = GameObject.Find("F1 to F2").GetComponent<BoxCollider>();
+                Vector3 a = RampEnd(ramp, -1), b = RampEnd(ramp, 1);
+                var deck = GameObject.Find("F2 Deck").GetComponent<Collider>();
+                var upper = new Vector3(deck.bounds.center.x, deck.bounds.max.y, deck.bounds.center.z);
+                Assert.That(unit.Navigation.TrySpawnPosition(a.y < b.y ? a : b, 2, out var origin), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+                unit.SetSightFloor(1);
+                Assert.That(command.FloorRules.FloorAt(origin), Is.EqualTo(1));
+                Assert.That(command.FloorRules.FloorAt(upper), Is.EqualTo(2));
+                double energy = actor.Energy, hp = actor.CurrentHealth;
+                float stamina = unit.Navigation.CheckpointStamina;
+                Vector3 reservePosition = reserve.transform.position;
+
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.AimingSkill, Is.True);
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.AimingSkill, Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(upper + Vector3.right * 500)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(upper)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(unit.Navigation.CheckpointStamina, Is.EqualTo(stamina));
+                Assert.That(unit.transform.position, Is.EqualTo(origin));
+                Assert.That(reserve.transform.position, Is.EqualTo(reservePosition));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Vector3 target = unit.Navigation.Destination;
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.001));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var restored = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                Assert.That(restored.squad.members[0].deferred, Is.Empty);
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                settingsField.SetValue(command, fixture);
+                Assert.That(command.ResumeIsolatedRoleRoster(restored, profile), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(1));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(Vector3.Distance(unit.Navigation.Destination, target), Is.LessThan(.05f));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.001));
+                Time.timeScale = 1;
+                float deadline = Time.time + 6;
+                while (command.FloorRules.FloorAt(unit.transform.position) != 2 && Time.time < deadline)
+                    yield return null;
+                Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(2));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                if (fixture != null) Object.Destroy(fixture);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FloorMovementCancelsOnlyAfterAcceptanceAndResumesThePaidRoute()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");
