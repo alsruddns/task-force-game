@@ -4,14 +4,22 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal readonly struct DevelopmentRangePreview
+    internal readonly struct WorldRangePreview
     {
         internal readonly Vector3 Origin;
         internal readonly float Distance, Radius;
         internal readonly Vector3? EffectCenter;
         internal readonly string DistanceLabel;
 
-        internal DevelopmentRangePreview(Vector3 origin, float distance, Vector3? effectCenter, float radius,
+        internal static float SupportInstallationRadius(InstallationKind? kind) => kind switch
+        {
+            InstallationKind.SupplyStorage => UnitInventory.TransferDistance,
+            InstallationKind.RestSite or InstallationKind.FieldInfirmary =>
+                EquipmentContent.InstallationRecovery(kind.Value).Radius,
+            _ => 0
+        };
+
+        internal WorldRangePreview(Vector3 origin, float distance, Vector3? effectCenter, float radius,
             string distanceLabel = "RangePreviewSkill")
         {
             Origin = origin;
@@ -43,7 +51,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal DevelopmentRangePreview? ReadDevelopmentRangePreview(Vector3? cursor = null)
+        internal WorldRangePreview? ReadDevelopmentRangePreview(Vector3? cursor = null)
         {
             var member = DevelopmentSkillMember;
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || developmentPanel?.InvestmentOpen == true ||
@@ -57,14 +65,21 @@ namespace TaskForce.Rts
                 if (DevelopmentGearRequestChoosing) return null;
                 var slot = supplyAim.Value.Slot;
                 return member.ReadSkill(slot).Block == SkillResult.None && member.SkillPreview(slot) is SkillRankData supply
-                    ? new DevelopmentRangePreview(origin, supply.Range, null, 0) : null;
+                    ? new WorldRangePreview(origin, supply.Range, null, 0) : null;
             }
             if (DevelopmentInstallationAiming)
             {
                 var (_, slot, item) = installationAim.Value;
                 if (member.Inventory.IsUsing || (item != null && member.Inventory.At(slot) != item)) return null;
                 if (!DevelopmentInventoryLightAiming)
-                    return new DevelopmentRangePreview(origin, Encounter.PlacementReach, null, 0);
+                {
+                    var kind = item?.Definition.Installation;
+                    float radius = WorldRangePreview.SupportInstallationRadius(kind);
+                    Vector3? center = radius > 0 && cursor is Vector3 point &&
+                        CanPlaceDevelopmentInstallation(selection.Selected[0], point, trainingRoster.Clock, kind)
+                        ? point : null;
+                    return new WorldRangePreview(origin, Encounter.PlacementReach, center, radius);
+                }
                 return MapPointPreview(origin, cursor, Encounter.InventoryLightRange, item.Definition.Magnitude, planar: true);
             }
             if (DevelopmentSupportAiming)
@@ -75,7 +90,7 @@ namespace TaskForce.Rts
                     DevelopmentRosterMember.ScoutSupportSkill(slot).TryRank(member.Progression, out var scout))
                     return action == DevelopmentAction.ScoutMarker
                         ? MapPointPreview(origin, cursor, scout.Range, scout.AreaRadius, requireFloor: true)
-                        : new DevelopmentRangePreview(origin, scout.Range, null, 0, "RangePreviewTravel");
+                        : new WorldRangePreview(origin, scout.Range, null, 0, "RangePreviewTravel");
                 if (action == DevelopmentAction.RadioNetwork &&
                     ClassSkills.RadioNetwork.TryRank(member.Progression, out var radio))
                     return MapPointPreview(origin, cursor, radio.Range, radio.AreaRadius, requireFloor: true);
@@ -93,32 +108,32 @@ namespace TaskForce.Rts
             {
                 var point = site.transform.position;
                 if (site.Kind is InstallationKind.Generator or InstallationKind.SupplyStorage)
-                    return new DevelopmentRangePreview(point, UnitInventory.TransferDistance, null, 0, "RangePreviewInteraction");
+                    return new WorldRangePreview(point, UnitInventory.TransferDistance, null, 0, "RangePreviewInteraction");
                 var (radius, _) = EquipmentContent.InstallationRecovery(site.Kind);
                 if (radius > 0 && (site.Kind != InstallationKind.Campfire || TrainingEnvironment.Weather.ActiveKind == WeatherKind.Snow))
-                    return new DevelopmentRangePreview(point, 0, point, radius);
+                    return new WorldRangePreview(point, 0, point, radius);
                 return null;
             }
             if (developmentRangeReveal is Guid id)
             {
                 foreach (var area in DevelopmentReveals)
                     if (area.Id == id && area.ExpiresAt > trainingRoster.Clock)
-                        return new DevelopmentRangePreview(origin, 0, area.Center, area.Radius);
+                        return new WorldRangePreview(origin, 0, area.Center, area.Radius);
             }
 
             if (member.ActiveRadioNetwork is { } network)
-                return new DevelopmentRangePreview(origin, 0, network.Center, network.Rank.AreaRadius);
+                return new WorldRangePreview(origin, 0, network.Center, network.Rank.AreaRadius);
             var ultimate = member.ReadSkill(GrowthSkill.R);
             if (ultimate.Action == DevelopmentAction.MarksmanAura && ultimate.Active)
-                return new DevelopmentRangePreview(origin, 0, origin, DevelopmentSupportState.AuraRadius);
+                return new WorldRangePreview(origin, 0, origin, DevelopmentSupportState.AuraRadius);
             if (DevelopmentBioSelectedCount > 0 && ultimate.Block == SkillResult.None &&
                 (ultimate.Action is DevelopmentAction.BioExercise or DevelopmentAction.PyroExercise) &&
                 member.SkillPreview(GrowthSkill.R) is SkillRankData exercise)
-                return new DevelopmentRangePreview(origin, exercise.Range, null, 0);
+                return new WorldRangePreview(origin, exercise.Range, null, 0);
             return null;
         }
 
-        private DevelopmentRangePreview MapPointPreview(Vector3 origin, Vector3? cursor, float distance, float radius,
+        private WorldRangePreview MapPointPreview(Vector3 origin, Vector3? cursor, float distance, float radius,
             bool planar = false, bool requireFloor = false, string distanceLabel = "RangePreviewSkill")
         {
             Vector3? center = null;
@@ -129,7 +144,7 @@ namespace TaskForce.Rts
                 if (planar) offset.y = 0;
                 if (offset.sqrMagnitude <= distance * distance) center = point;
             }
-            return new DevelopmentRangePreview(origin, distance, center, radius, distanceLabel);
+            return new WorldRangePreview(origin, distance, center, radius, distanceLabel);
         }
 
         private void InspectLatestDevelopmentReveal() => developmentRangeReveal = trainingRoster.Reveals.Areas.Last().Id;

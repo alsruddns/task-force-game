@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                 return;
             }
             DrawSkillRangePreview();
+            DrawSupportInstallationRangePreview();
             var rules = command.ActiveEncounter?.PlacementFloors;
             if (rules == null || !command.Display.Shows(HudDisplay.Placement) || !AimingInstallation || pointer == null ||
                 !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
@@ -183,6 +184,7 @@ namespace TaskForce.Rts
             itemSource = source;
             itemSlot = slot;
             aimedItem = item;
+            rangePreviewSource = source;
         }
 
         private void OnDisable()

@@ -70,6 +70,39 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
+        internal WorldRangePreview? ReadSupportInstallationRangePreview(Vector3? cursor = null)
+        {
+            float radius = WorldRangePreview.SupportInstallationRadius(aimedItem?.Definition.Installation);
+            if (radius <= 0 || itemSource == null || rangePreviewSource != itemSource ||
+                !command.AcceptsWorldInput || Time.timeScale <= 0 ||
+                cameraHud?.SkillInvestmentOpen == true || cameraHud?.LiveGrowthPlanOpen == true ||
+                cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true ||
+                !command.TryGetInvestmentTarget(itemSource, out var actor) || !actor.CanUseSkill ||
+                itemSource.Inventory.IsUsing || itemSource.Inventory.At(itemSlot) != aimedItem)
+                return null;
+
+            Vector3 origin = itemSource.transform.position;
+            if (command.FloorRules is { } floors && floors.FloorAt(origin) > floors.DisplayedFloor) return null;
+
+            Vector3? center = cursor is Vector3 point &&
+                command.ActiveEncounter.CanPlaceInstallation(actor, point, aimedItem.Definition.Installation)
+                ? point : null;
+            return new WorldRangePreview(origin, Encounter.PlacementReach, center, radius);
+        }
+
+        private void DrawSupportInstallationRangePreview()
+        {
+            var camera = cameraController.ViewCamera;
+            if (camera == null || ReadSupportInstallationRangePreview() is not { } preview) return;
+            if (pointer != null)
+            {
+                Vector2 screen = pointer.ReadValue<Vector2>();
+                if (!IsOverUi(screen) && TryPickGround(screen, out var point))
+                    preview = ReadSupportInstallationRangePreview(point) ?? preview;
+            }
+            DrawWorldRangePreview(camera, preview);
+        }
+
         private void DrawDevelopmentRangePreview()
         {
             var camera = cameraController.ViewCamera;
@@ -80,7 +113,11 @@ namespace TaskForce.Rts
                 if (!command.DevelopmentPointerOverPanel(screen) && TryPickGround(screen, out var point))
                     preview = command.ReadDevelopmentRangePreview(point) ?? preview;
             }
+            DrawWorldRangePreview(camera, preview);
+        }
 
+        private static void DrawWorldRangePreview(Camera camera, WorldRangePreview preview)
+        {
             Color previous = GUI.color;
             if (preview.Distance > 0)
             {

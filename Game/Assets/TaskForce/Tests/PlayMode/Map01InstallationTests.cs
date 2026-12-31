@@ -43,6 +43,28 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RecoveryKitAimShowsPlacementReachAndValidEffectRadius()
+        {
+            var selection = Object.FindFirstObjectByType<UnitSelection>();
+            Assert.That(engineer.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("rest-site"))), Is.True);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+
+            var preview = input.ReadSupportInstallationRangePreview(Pad).Value;
+            Assert.That(preview.Origin, Is.EqualTo(engineer.transform.position));
+            Assert.That(preview.Distance, Is.EqualTo(Encounter.PlacementReach));
+            Assert.That(preview.Radius, Is.EqualTo(10));
+            Assert.That(preview.EffectCenter, Is.EqualTo(Pad));
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad + Vector3.forward * 10).Value.EffectCenter, Is.Null);
+
+            selection.SelectSingle(partner, false);
+            selection.SelectSingle(engineer, false);
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad), Is.Null);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            input.ConfirmInventoryPoint(Pad);
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad), Is.Null);
+        }
+
+        [Test]
         public void BarricadeAcceptsTheLayeredMapRampAndIndoorFloor()
         {
             var floors = encounter.PlacementFloors;
