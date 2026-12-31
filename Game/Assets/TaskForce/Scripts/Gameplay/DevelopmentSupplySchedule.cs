@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    internal enum DevelopmentGearGroup { Armor, Parts, CatalogRecords }
+
     internal sealed class DevelopmentSupplySchedule
     {
         private const int SeedSalt = 0x51a601;
@@ -48,8 +50,19 @@ namespace TaskForce.Rts
             return tier > 0 && tier <= ScheduledLootSession.MaximumTierAt(elapsed);
         }
 
+        private static readonly IReadOnlyDictionary<string, ItemDefinition> CatalogSupplyRecords = ApprovedEquipmentCatalog.Entries
+            .Where(entry => entry.Status == EquipmentCatalogStatus.FarmDisplay)
+            .ToDictionary(entry => entry.Id, ItemDefinition.ForTrainingSupplyRecord, StringComparer.Ordinal);
+
+        internal static ItemDefinition CatalogSupplyRecord(string id) =>
+            id != null && CatalogSupplyRecords.TryGetValue(id, out var record) ? record : null;
+
+        internal static bool IsCatalogSupplyRecord(ItemDefinition item) =>
+            item?.Kind == ItemKind.InventoryOnly && item.SameDefinition(CatalogSupplyRecord(item.Id));
+
         internal static int RequestTier(string id)
         {
+            if (CatalogSupplyRecord(id) is { } record) return record.Level;
             foreach (var part in EquipmentContent.ApprovedParts)
                 if (part.Id == id) return part.Level;
             foreach (var candidate in Catalog)
@@ -63,15 +76,21 @@ namespace TaskForce.Rts
             Catalog.Any(candidate => candidate.Id == id && candidate.Group == LootGroup.OtherEquipment &&
                 candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed));
 
-        internal static bool IsGearRequestGroup(LootGroup group) => group is LootGroup.Equipment or LootGroup.Parts;
+        internal static bool IsGearRequestGroup(DevelopmentGearGroup group) =>
+            group is DevelopmentGearGroup.Armor or DevelopmentGearGroup.Parts or DevelopmentGearGroup.CatalogRecords;
 
-        internal static string RollGearRequest(LootGroup group, double elapsed, System.Random random, Func<string, bool> capped = null)
+        internal static string RollGearRequest(DevelopmentGearGroup group, double elapsed, System.Random random, Func<string, bool> capped = null)
         {
             if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
             int tier = ScheduledLootSession.TierAt((long)elapsed, random.Next(100));
-            string id = group == LootGroup.Parts
-                ? FarmSession.PickApprovedLoosePart(tier, random, item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id
-                : FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id;
+            string id = group switch
+            {
+                DevelopmentGearGroup.Parts => FarmSession.PickApprovedLoosePart(tier, random,
+                    item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id,
+                DevelopmentGearGroup.CatalogRecords => FarmSession.PickDisplayEquipmentForTier(
+                    EquipmentContent.RollPrimaryClass(random.Next(100)), tier, random, capped)?.Id,
+                _ => FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id
+            };
             return AllowsGearRequest(id, elapsed) ? id : null;
         }
 

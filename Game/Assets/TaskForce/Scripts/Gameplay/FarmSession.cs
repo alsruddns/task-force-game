@@ -608,11 +608,18 @@ namespace TaskForce.Rts
                 PrimaryClass.CloseRange or PrimaryClass.Support => closeAndSupportChoices,
                 _ => choices
             };
+            return PickDisplayEquipmentForTier(category, requestedTier, itemChoices,
+                id => displayTierThree.GetValueOrDefault(id) >= ScheduledLootSession.TierThreePerId);
+        }
+
+        internal static ItemDefinition PickDisplayEquipmentForTier(PrimaryClass category, int requestedTier,
+            Random choices, Func<string, bool> capped)
+        {
             for (int tier = requestedTier; tier >= 1; tier--)
             {
                 var eligible = InventoryCatalog.FarmDisplayEquipment.Where(item => item.Category == category && item.Level == tier &&
-                    (tier != 3 || displayTierThree.GetValueOrDefault(item.Id) < ScheduledLootSession.TierThreePerId)).ToArray();
-                if (eligible.Length != 0) return eligible[itemChoices.Next(eligible.Length)];
+                    (tier != 3 || capped?.Invoke(item.Id) != true)).ToArray();
+                if (eligible.Length != 0) return eligible[choices.Next(eligible.Length)];
             }
             return null;
         }

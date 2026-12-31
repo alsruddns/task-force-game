@@ -16,23 +16,27 @@ namespace TaskForce.Rts
             GUILayout.Label(Local("고정 지점에 허용 품목만 생성합니다.", "Only permitted items drop at fixed sites."));
             if (command.DevelopmentGearRequestChoosing)
             {
-                GUILayout.Label(Local("방어구와 파츠는 선택한 분류의 Map01 규칙으로 추첨합니다.",
-                    "Armor and loose parts use the Map01 draw for the chosen category."));
+                GUILayout.Label(Local("선택한 분류의 Map01 추첨 규칙을 사용합니다. 도감 기록은 장착할 수 없습니다.",
+                    "Map01 draws within the chosen category. Catalog records cannot be equipped."));
                 if (GUILayout.Button(ArmorRequestLabel))
-                    command.SelectDevelopmentGearRequestGroup(LootGroup.Equipment);
+                    command.SelectDevelopmentGearRequestGroup(DevelopmentGearGroup.Armor);
                 if (GUILayout.Button(PartRequestLabel))
-                    command.SelectDevelopmentGearRequestGroup(LootGroup.Parts);
+                    command.SelectDevelopmentGearRequestGroup(DevelopmentGearGroup.Parts);
+                if (GUILayout.Button(CatalogRequestLabel))
+                    command.SelectDevelopmentGearRequestGroup(DevelopmentGearGroup.CatalogRecords);
                 if (GUILayout.Button(Local("장비 선택 취소", "Cancel gear selection"))) command.CancelDevelopmentSupply();
             }
             else if (command.DevelopmentSupplyAiming)
             {
-                if (command.DevelopmentGearRequestGroup == LootGroup.Equipment)
+                if (command.DevelopmentGearRequestGroup == DevelopmentGearGroup.Armor)
                     GUILayout.Label(ArmorRequestLabel);
-                else if (command.DevelopmentGearRequestGroup == LootGroup.Parts)
+                else if (command.DevelopmentGearRequestGroup == DevelopmentGearGroup.Parts)
                     GUILayout.Label(PartRequestLabel);
+                else if (command.DevelopmentGearRequestGroup == DevelopmentGearGroup.CatalogRecords)
+                    GUILayout.Label(CatalogRequestLabel);
                 if (command.DevelopmentGearRollUnavailable)
-                    GUILayout.Label(Local("추첨 품목은 QA16 보급 대상에서 제외됩니다. 보급 비용은 소비되지 않았습니다.",
-                        "The drawn item is outside the QA16 delivery pool. No supply cost was spent."));
+                    GUILayout.Label(Local("추첨 품목은 현재 훈련 보급 대상에서 제외됩니다. 보급 비용은 소비되지 않았습니다.",
+                        "The drawn item is outside the training delivery pool. No supply cost was spent."));
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
                 if (GUILayout.Button(Local("지정 취소", "Cancel location"))) command.CancelDevelopmentSupply();
             }
@@ -73,6 +77,7 @@ namespace TaskForce.Rts
             }
         }
 
+        private string CatalogRequestLabel => Local("장비 도감 소유 기록 추첨", "Equipment catalog ownership draw");
         private string PartRequestLabel => Local("파츠 보급 추첨", "Loose part supply draw");
         private string ArmorRequestLabel => Local("방어구 보급 추첨", "Armor supply draw");
 

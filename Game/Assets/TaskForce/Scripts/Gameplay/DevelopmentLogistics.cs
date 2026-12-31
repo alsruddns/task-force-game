@@ -169,7 +169,7 @@ namespace TaskForce.Rts
 
         internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
             Func<Vector3, Vector3?> resolveLanding, System.Random random, string gearId = null, double trainingElapsed = 0,
-            LootGroup? gearGroup = null, Func<string, bool> capped = null)
+            DevelopmentGearGroup? gearGroup = null, Func<string, bool> capped = null)
         {
             GearRollUnavailable = false;
             if (!IsSupplySkill(slot) || pending != null || delivering ||
@@ -178,7 +178,7 @@ namespace TaskForce.Rts
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
 
             if (SupplyPreview(slot) is not SkillRankData skill || Energy < Quote(skill.Energy).Cost ||
-                (slot == GrowthSkill.R && (gearGroup is LootGroup group
+                (slot == GrowthSkill.R && (gearGroup is DevelopmentGearGroup group
                     ? !DevelopmentSupplySchedule.IsGearRequestGroup(group)
                     : !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed) || capped?.Invoke(gearId) == true))) return false;
             Vector3? landing = resolveLanding(requested);

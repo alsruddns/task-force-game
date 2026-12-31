@@ -221,7 +221,7 @@ namespace TaskForce.Rts
                         bool legacyGear = DevelopmentSupplySchedule.IsLegacyGearRequestItem(definition.Id, environment.Elapsed);
                         var expected = gearDelivery && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
                         if (crate.storage != expected || ((gearDelivery || legacyGear) && items.Length != 1) ||
-                            ((definition.Kind is ItemKind.Armor or ItemKind.Part) && !gearDelivery)) return false;
+                            ((definition.Kind is ItemKind.Armor or ItemKind.Part || DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)) && !gearDelivery)) return false;
                     }
                     if (survivingScheduled != null)
                     {

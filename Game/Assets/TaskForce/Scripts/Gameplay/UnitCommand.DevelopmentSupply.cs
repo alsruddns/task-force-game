@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId, LootGroup? GearGroup)? supplyAim;
+        private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId, DevelopmentGearGroup? GearGroup)? supplyAim;
         internal bool DevelopmentGearRollUnavailable { get; private set; }
         private MapFloorRules ownedDevelopmentSupplyFloors;
         private MapSupplyPlacement developmentSupplyPlacement;
@@ -16,7 +16,7 @@ namespace TaskForce.Rts
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
         internal bool DevelopmentGearRequestChoosing => DevelopmentSupplyAiming &&
             supplyAim.Value.Slot == GrowthSkill.R && supplyAim.Value.GearId == null && !supplyAim.Value.GearGroup.HasValue;
-        internal LootGroup? DevelopmentGearRequestGroup => DevelopmentSupplyAiming ? supplyAim.Value.GearGroup : null;
+        internal DevelopmentGearGroup? DevelopmentGearRequestGroup => DevelopmentSupplyAiming ? supplyAim.Value.GearGroup : null;
 
         internal IReadOnlyList<SupplyCrate> DevelopmentSupplies => trainingRoster?.TrainingSupplies as IReadOnlyList<SupplyCrate>
             ?? Array.Empty<SupplyCrate>();
@@ -58,13 +58,13 @@ namespace TaskForce.Rts
 
         internal bool SelectDevelopmentGearRequest(string id)
         {
-            if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing ||
+            if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing || DevelopmentSupplySchedule.CatalogSupplyRecord(id) != null ||
                 !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed) || GearRequestCapped(id)) return false;
             supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id, null);
             return true;
         }
 
-        internal bool SelectDevelopmentGearRequestGroup(LootGroup group)
+        internal bool SelectDevelopmentGearRequestGroup(DevelopmentGearGroup group)
         {
             if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing || !DevelopmentSupplySchedule.IsGearRequestGroup(group))
                 return false;
@@ -90,8 +90,7 @@ namespace TaskForce.Rts
                 return true;
             }
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
-                requested => slot == GrowthSkill.E ? ResolveDevelopmentSupplyLanding(unit, requested)
-                    : ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw),
+                requested => ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw),
                 random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup, GearRequestCapped))
             {
                 DevelopmentGearRollUnavailable = member.Logistics.GearRollUnavailable;
@@ -151,16 +150,18 @@ namespace TaskForce.Rts
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || floors == null) return;
             if (supplyAim.HasValue && !DevelopmentSupplyAiming) supplyAim = null;
             var active = trainingUnits.Where(unit => !unit.HasExtracted).ToArray();
-            var allies = active.Select(unit => (Inventory: unit.Inventory, Position: unit.transform.position, Floor:
-                floors.FloorAt(unit.transform.position))).ToArray();
+            var allies = active.Where(CanHandleDevelopmentInventory).Select(unit => (Inventory: unit.Inventory,
+                Position: unit.transform.position, Floor: floors.FloorAt(unit.transform.position))).ToArray();
             for (int i = 0; i < active.Length; i++)
             {
                 var unit = active[i];
-                if (unit.SightFloor != allies[i].Floor) unit.SetSightFloor(allies[i].Floor);
+                int floor = floors.FloorAt(unit.transform.position);
+                if (unit.SightFloor != floor) unit.SetSightFloor(floor);
                 var member = trainingRoster.StateFor(unit.DeploymentMember);
                 if (member.Logistics is not { } logistics) continue;
                 logistics.AdvanceSupply(member.Clock, AddDevelopmentSupply);
-                logistics.AdvanceAutoTransfer(member.Clock, allies[i].Position, allies[i].Floor, allies);
+                if (CanHandleDevelopmentInventory(unit))
+                    logistics.AdvanceAutoTransfer(member.Clock, unit.transform.position, floor, allies);
             }
         }
 
@@ -171,14 +172,9 @@ namespace TaskForce.Rts
             string tierThree = null;
             foreach (var entry in contents)
             {
-                var definition = entry.Id switch
-                {
-                    "treatment" => ItemDefinition.ForSupply(settings.supplies.treatment),
-                    "infection-cure" => ItemDefinition.ForSupply(settings.supplies.infectionCure),
-                    _ => InventoryCatalog.FindPickup(entry.Id)
-                };
+                var definition = ResolveDevelopmentItem(entry.Id);
                 if (definition == null || entry.Quantity < 1) return false;
-                if (definition.Kind is ItemKind.Armor or ItemKind.Part)
+                if (definition.Kind is ItemKind.Armor or ItemKind.Part || DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition))
                 {
                     if (contents.Count != 1 || entry.Quantity != 1 ||
                         !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed)) return false;

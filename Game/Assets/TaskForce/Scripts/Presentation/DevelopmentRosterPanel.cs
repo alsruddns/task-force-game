@@ -278,9 +278,12 @@ namespace TaskForce.Rts
             GUILayout.Label(Local("대원 선택", "Selected squad members") + $" ({selectedCount})");
             foreach (var unit in command.DevelopmentSelectedUnits)
                 if (roster.StateFor(unit.DeploymentMember) is { } member)
+                {
                     GUILayout.Label($"{member.Member.Name} · HP {member.Health:0.#}/{member.MaximumHealth} " +
                         $"· MP {member.Energy:0.#}/{member.MaximumEnergy} " +
                         $"· {Local("스태미나", "Stamina")} {member.Stamina:0.#}/{member.StaminaCapacity:0.#}");
+                    if (TrainingStarterLine(member, korean) is string starter) GUILayout.Label(starter);
+                }
             GUILayout.Label(Local("스킬·장비 상세는 대원 한 명을 선택하세요.", "Select one squad member for skill and gear details."));
         }
 
@@ -313,10 +316,7 @@ namespace TaskForce.Rts
                     if (suggested.Health.HasValue || suggested.Energy.HasValue || suggested.Move.HasValue)
                         GUILayout.Label($"{Local("추천 기본값", "Suggested base")}: {Stats(suggested)}");
                     GUILayout.Label(UiText.Format("PreReleaseUnlockXp", korean, design.ApprovedUnlockXp));
-                    GUILayout.Label(state.Inventory.DevelopmentStartingItem is { } starter
-                        ? UiText.Format("DevelopmentStartingItemRecord", korean, starter.Definition.Level,
-                            korean ? design.ApprovedStartingItem.Korean : design.ApprovedStartingItem.English)
-                        : UiText.PreReleaseStartingItem(design, korean));
+                    GUILayout.Label(TrainingStarterLine(state, korean) ?? UiText.PreReleaseStartingItem(design, korean));
                     GUILayout.Label(UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, korean));
                     GUILayout.Label(UiText.PreReleaseLeaderAura(design, korean));
                     if (design.Resources is { } rules) GUILayout.Label(UiText.Qa21RoleDefaults(rules, korean));

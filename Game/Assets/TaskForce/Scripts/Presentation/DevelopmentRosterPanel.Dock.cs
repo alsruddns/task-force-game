@@ -80,10 +80,19 @@ namespace TaskForce.Rts
             }
         }
 
+        internal static string TrainingStarterLine(DevelopmentRosterMember member, bool korean)
+        {
+            if (member?.Inventory.DevelopmentStartingItem is not { } starter ||
+                !ApprovedEquipmentCatalog.TryGet(starter.Definition.Id, out var entry)) return null;
+            return UiText.Format("DevelopmentStartingItemRecord", korean, starter.Definition.Level,
+                korean ? entry.Korean : entry.English);
+        }
+
         private void DrawTrainingDockInventory(DevelopmentRosterMember member, bool eligible)
         {
             GUI.Box(new Rect(604, 542, 318, 166), GUIContent.none);
-            GUI.Label(new Rect(616, 549, 292, 23), UiText.Get("InventoryTitle"));
+            string inventoryTitle = TrainingStarterLine(member, korean) ?? UiText.Get("InventoryTitle");
+            GUI.Label(new Rect(616, 549, 292, 23), new GUIContent(inventoryTitle, inventoryTitle));
             bool previous = GUI.enabled;
             GUI.enabled = previous && eligible && !InvestmentOpen;
             for (int slot = 0; slot < UnitInventory.SlotCount; slot++)

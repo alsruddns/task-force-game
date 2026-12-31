@@ -50,10 +50,10 @@ namespace TaskForce.Rts.Tests
         public void GearRequestIncludesApprovedCategoriesAndKeepsLegacySavesReadable()
         {
             const double elapsed = 1800;
-            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Equipment), Is.True);
-            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.OtherEquipment), Is.False);
-            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Parts), Is.True);
-            Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, elapsed, new Random(1)), Is.Null);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(DevelopmentGearGroup.Armor), Is.True);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup((DevelopmentGearGroup)99), Is.False);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(DevelopmentGearGroup.Parts), Is.True);
+            Assert.That(DevelopmentSupplySchedule.RollGearRequest((DevelopmentGearGroup)99, elapsed, new Random(1)), Is.Null);
             var allowed = FarmPolicy.ApprovedArmors.Where(row => DevelopmentSupplySchedule.AllowsGearRequest(row.Id, elapsed)).ToArray();
             Assert.That(allowed.Select(row => (row.Id, row.Tier)), Is.EquivalentTo(new[]
             {

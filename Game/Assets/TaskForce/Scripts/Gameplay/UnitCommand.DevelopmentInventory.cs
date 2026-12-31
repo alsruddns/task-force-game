@@ -63,7 +63,8 @@ namespace TaskForce.Rts
             definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision or ItemEffect.Communications;
 
         internal static bool DevelopmentStorageItem(ItemDefinition definition) =>
-            DevelopmentFixedItem(definition) || DevelopmentSupplySchedule.IsLooseRequestPart(definition);
+            DevelopmentFixedItem(definition) || DevelopmentSupplySchedule.IsLooseRequestPart(definition) ||
+                DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition);
 
         internal static bool CanDropDevelopmentItem(ItemDefinition definition) =>
             DevelopmentStorageItem(definition) && !DevelopmentLightItem(definition);

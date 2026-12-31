@@ -94,6 +94,9 @@ namespace TaskForce.Rts
         internal static ItemDefinition ForTrainingStarter(EquipmentCatalogEntry entry) =>
             new(entry.Id, "DevelopmentStartingItemRecord", ItemKind.InventoryOnly, level: entry.Tier);
 
+        internal static ItemDefinition ForTrainingSupplyRecord(EquipmentCatalogEntry entry) =>
+            new(entry.Id, entry.English, ItemKind.InventoryOnly, level: entry.Tier);
+
         internal bool Compatible(string role) => roles.Length == 0 || Array.IndexOf(roles, role) >= 0;
 
         internal bool SupportsInventoryPart(ItemDefinition part)
