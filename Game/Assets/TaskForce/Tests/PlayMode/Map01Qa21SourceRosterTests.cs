@@ -33,7 +33,7 @@ namespace TaskForce.Rts.Tests
             {
                 var expected = new (string Id, int Hp, int Mp, float Move, int Xp, string Item)[]
                 {
-                    ("mortar-specialist", 300, 250, 2.9f, 350, null),
+                    ("mortar-specialist", 300, 250, 2.9f, 350, "primary.mortar-basic"),
                     ("grenadier", 300, 250, 3f, 250, "primary.grenade-launcher-basic"),
                     ("electronic-warfare-specialist", 250, 300, 3f, 350, "primary.rifle-light"),
                     ("uav-operator", 270, 280, 3f, 450, "primary.rifle-light"),

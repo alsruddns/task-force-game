@@ -24,7 +24,6 @@ namespace TaskForce.Rts
             logistics?.CancelSupply();
             developmentInjuries.Clear();
             ClearReceivedMedicEffects();
-            ClearShieldCapacityExercise();
             developmentActionLockUntil = mobilityUntil = healthUntil = 0;
             medicalWindow = default;
             vitals?.ClearRevivalEffects();

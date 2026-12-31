@@ -21,7 +21,8 @@
       "itemKo": "기본 박격포",
       "skills": ["간접화력 전문훈련","집중화력","화력 재정비","광역화력 지원"],
       "training": ["자가 응급치료","장비 숙련","특급전사","화력지원 숙련"],
-      "itemEn": "Basic mortar"
+      "itemEn": "Basic mortar",
+      "itemId": "primary.mortar-basic"
     },
     {
       "id": "grenadier",

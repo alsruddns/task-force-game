@@ -60,6 +60,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
         [System.Runtime.Serialization.OptionalField] internal double? ShieldCapacityExercise;
+        [System.Runtime.Serialization.OptionalField] internal ItemCheckpoint DevelopmentStartingItem;
         [System.Runtime.Serialization.OptionalField] internal Guid? MovementPracticeFrameId;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
@@ -304,7 +305,7 @@ namespace TaskForce.Rts
             Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
             AutomaticPickup = AutomaticPickup, AutomaticPickupTravel = movement.HasDestination && movement.AutomaticPickupTravel,
             ArmorShield = CaptureArmorShield(),
-            ShieldCapacityExercise = ShieldCapacityExercise,
+            DevelopmentStartingItem = Inventory.DevelopmentStartingItem?.CaptureItem(clock),
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
             LegacySupport = CaptureLegacySupport(), UavSupport = CaptureUavSupport(trainingNow ?? clock),
             SourceBuff = CaptureSourceBuff(),
@@ -387,10 +388,11 @@ namespace TaskForce.Rts
                     state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
             state.startingArmorPending = false;
             state.SetTrainingInventory(inventory);
-            if (!state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||
+            if (!state.RestoreDevelopmentStartingItem(row.DevelopmentStartingItem, ids) ||
+                !state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||
                 row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
                 !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) ||
-                !state.RestoreRevival(row) || !state.RestoreShieldCapacityExercise(row.ShieldCapacityExercise) ||
+                !state.RestoreRevival(row) || !state.MigrateShieldCapacityExercise(row.ShieldCapacityExercise) ||
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint) ||

@@ -313,7 +313,10 @@ namespace TaskForce.Rts
                     if (suggested.Health.HasValue || suggested.Energy.HasValue || suggested.Move.HasValue)
                         GUILayout.Label($"{Local("추천 기본값", "Suggested base")}: {Stats(suggested)}");
                     GUILayout.Label(UiText.Format("PreReleaseUnlockXp", korean, design.ApprovedUnlockXp));
-                    GUILayout.Label(UiText.PreReleaseStartingItem(design, korean));
+                    GUILayout.Label(state.Inventory.DevelopmentStartingItem is { } starter
+                        ? UiText.Format("DevelopmentStartingItemRecord", korean, starter.Definition.Level,
+                            korean ? design.ApprovedStartingItem.Korean : design.ApprovedStartingItem.English)
+                        : UiText.PreReleaseStartingItem(design, korean));
                     GUILayout.Label(UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, korean));
                     GUILayout.Label(UiText.PreReleaseLeaderAura(design, korean));
                     if (design.Resources is { } rules) GUILayout.Label(UiText.Qa21RoleDefaults(rules, korean));

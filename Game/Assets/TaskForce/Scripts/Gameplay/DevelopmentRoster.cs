@@ -274,7 +274,10 @@ namespace TaskForce.Rts
         {
             if (!SupportsSkillInvestment(slot)) return InvestmentResult.Inactive;
             int rank = Progression.SkillRank(slot);
-            return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
+            var result = demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
+            if (result == InvestmentResult.Applied && slot == GrowthSkill.Training && ShieldCapacityBonus > 0)
+                RefreshDevelopmentEquipment();
+            return result;
         }
 
         internal void Advance(double seconds, double uavRecovery = 0)

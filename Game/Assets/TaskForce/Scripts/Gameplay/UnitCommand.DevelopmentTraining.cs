@@ -178,7 +178,7 @@ namespace TaskForce.Rts
                 }
 
                 var state = roster.StateFor(roster.Formation.Members[index]);
-                state.IssueDevelopmentStartingArmor(startingArmor);
+                state.IssueDevelopmentStartingEquipment(startingArmor);
                 unit.DeploymentMember = state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;

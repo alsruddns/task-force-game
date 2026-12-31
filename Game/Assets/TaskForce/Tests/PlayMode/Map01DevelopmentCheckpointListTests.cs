@@ -16,7 +16,7 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCheckpointListTests
     {
         [UnityTest]
-        public IEnumerator EarlierFileLeavesNewExercisesOffAndRejectsUnlearnedSupportRanks()
+        public IEnumerator EarlierFilePreservesShieldCurrentAndRejectsUnlearnedSupportRanks()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -42,9 +42,10 @@ namespace TaskForce.Rts.Tests
                 Assert.That(energy.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(panel.TryStartTraining(), Is.True);
                 Assert.That(marksman.UseSkill(GrowthSkill.E), Is.EqualTo(SkillResult.Applied));
-                Assert.That(energy.StartShieldCapacityExercise(), Is.True);
-                Assert.That(energy.ReduceShieldCapacityExercise(17), Is.True);
+                energy.Inventory.Unequip(UnitInventory.ArmorSlot);
                 var captured = command.CaptureDevelopmentCheckpoint();
+                captured.Members[1].ArmorShield = null;
+                captured.Members[1].ShieldCapacityExercise = 33;
 
                 string current = store.Export(captured);
                 Assert.That(current, Is.Not.Null);
@@ -59,7 +60,7 @@ namespace TaskForce.Rts.Tests
 
                 Assert.That(panel.ImportTrainingCheckpoint(store, earlierId), Is.True);
                 var restored = command.CaptureDevelopmentCheckpoint();
-                Assert.That(command.DevelopmentSkillMember.ShieldCapacityExercise, Is.Null);
+                Assert.That(command.DevelopmentSkillMember.ArmorShield, Is.Zero);
                 Assert.That(command.DevelopmentSkillMember.DevelopmentTraitAt(0), Is.EqualTo(CommonTrait.None));
                 Assert.That(restored.CompletedExplorationObjectives, Is.Empty);
                 Assert.That(restored.Members[0].Support.focusRemaining, Is.EqualTo(captured.Members[0].Support.focusRemaining));
@@ -77,7 +78,7 @@ namespace TaskForce.Rts.Tests
                 invalid = store.Import(current);
                 invalid.Members[0].Id = invalid.Members[1].Id;
                 Assert.That(panel.ImportTrainingCheckpoint(store, store.Export(invalid)), Is.False);
-                Assert.That(command.DevelopmentSkillMember.ShieldCapacityExercise, Is.Null);
+                Assert.That(command.DevelopmentSkillMember.ArmorShield, Is.Zero);
                 Assert.That(command.DevelopmentSkillMember.Energy, Is.EqualTo(restored.Members[1].Support.energy));
             }
             finally

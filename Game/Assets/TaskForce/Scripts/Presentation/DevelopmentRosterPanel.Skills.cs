@@ -117,28 +117,6 @@ namespace TaskForce.Rts
             GUILayout.EndHorizontal();
         }
 
-        private void DrawShieldCapacityExercise(DevelopmentRosterMember member, bool eligible)
-        {
-            if (member.ShieldCapacityBonus <= 0) return;
-            string title = Local("B2 독립 쉴드 연습", "B2 standalone shield exercise");
-            if (member.ShieldCapacityExercise is double current)
-            {
-                GUILayout.Label($"{title} {current:0.#}/{member.ShieldCapacityBonus}");
-                GUI.enabled = eligible && current > 0;
-                if (GUILayout.Button(Local("연습 쉴드 비우기", "Empty exercise shield")))
-                    member.ReduceShieldCapacityExercise(current);
-                GUI.enabled = eligible;
-                if (GUILayout.Button(Local("쉴드 연습 종료", "End shield exercise"))) member.ClearShieldCapacityExercise();
-            }
-            else
-            {
-                GUILayout.Label($"{title} · {Local("최대치", "Capacity")} {member.ShieldCapacityBonus}");
-                GUI.enabled = eligible && member.CanStartShieldCapacityExercise;
-                if (GUILayout.Button(Local("쉴드 연습 시작", "Start shield exercise"))) member.StartShieldCapacityExercise();
-            }
-            GUI.enabled = true;
-        }
-
         private void DrawReceivedAuraIcons(DevelopmentRosterMember member)
         {
             var units = command.DevelopmentTrainingUnits;
@@ -448,7 +426,8 @@ namespace TaskForce.Rts
             }
             GUI.enabled = true;
             if (member.Shield > 0) GUILayout.Label($"{Local("쉴드", "Shield")} {member.Shield:0.#}");
-            DrawShieldCapacityExercise(member, eligible && !InvestmentOpen);
+            if (member.HeavyEquipmentAdaptation > 0)
+                GUILayout.Label(UiText.Get("DevelopmentHeavyEquipmentAdaptation", member.HeavyEquipmentAdaptation));
             if (member.EnergyRecovery is double mp)
             {
                 double surveyRecovery = command.DevelopmentUavRecovery(member);

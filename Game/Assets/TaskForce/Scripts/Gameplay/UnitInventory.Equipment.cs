@@ -5,6 +5,15 @@ namespace TaskForce.Rts
         private PartClass? detaching;
         // F7 catalog gear owns its character stat bonuses separately from the legacy PrimarySlot.
         internal ItemInstance DisplayEquipment { get; private set; }
+        internal ItemInstance DevelopmentStartingItem { get; private set; }
+
+        internal bool RecordDevelopmentStartingItem(ItemInstance item)
+        {
+            if (DevelopmentStartingItem != null || item?.Definition.Kind != ItemKind.InventoryOnly || item.Owner != null) return false;
+            DevelopmentStartingItem = item;
+            item.Owner = this;
+            return true;
+        }
 
         internal ItemInstance ItemForInventoryUi(int slot) => slot == PrimarySlot ? DisplayEquipment ?? At(slot) : At(slot);
 

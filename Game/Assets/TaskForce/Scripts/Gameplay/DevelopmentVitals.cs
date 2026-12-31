@@ -7,6 +7,8 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentVitals
     {
         private static readonly int[] PlasmaShield = { 500, 700, 900, 1200 };
+        internal const int HeavyEquipmentAdaptationPercent = 10;
+        internal int HeavyEquipmentAdaptation => pyro && Training >= 2 ? HeavyEquipmentAdaptationPercent : 0;
         private static readonly int[] Regeneration = { 200, 300, 400, 500 };
         private static readonly double[] Protection = { 0, .50, .60, .70, .70 };
         private static readonly int[] BurnValues = { 20, 25, 30, 40 };

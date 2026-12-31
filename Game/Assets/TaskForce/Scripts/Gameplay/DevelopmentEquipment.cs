@@ -20,45 +20,35 @@ namespace TaskForce.Rts
         private CombatShield armorShield;
         private bool startingArmorPending = true;
 
-        internal void IssueDevelopmentStartingArmor(ItemDefinition definition)
+        internal void IssueDevelopmentStartingEquipment(ItemDefinition definition)
         {
             if (Design == null || !startingArmorPending) return;
             startingArmorPending = false;
+            if (DevelopmentStartingItemDefinition(Design.ApprovedStartingItem.CatalogId) is { } starter)
+                Inventory.RecordDevelopmentStartingItem(new ItemInstance(starter));
             if (Inventory.At(UnitInventory.ArmorSlot) == null && Inventory.TryEquip(new ItemInstance(definition), out _))
-                armorShield.Reset(EquippedArmorShield);
+                armorShield.Reset(EquippedArmorShield - ShieldCapacityBonus);
+            RefreshDevelopmentEquipment();
         }
-        private double? shieldCapacityExercise;
-        internal bool CanStartShieldCapacityExercise => Health > 0 && !PracticeInactive &&
-            ShieldCapacityBonus > 0 && Inventory.At(UnitInventory.ArmorSlot) == null && Shield == 0;
-        internal double? ShieldCapacityExercise => CanStartShieldCapacityExercise ? shieldCapacityExercise : null;
+        private ItemDefinition DevelopmentStartingItemDefinition(string id) =>
+            !string.IsNullOrEmpty(id) && id == Design?.ApprovedStartingItem.CatalogId &&
+            ApprovedEquipmentCatalog.TryGet(id, out var entry) ? ItemDefinition.ForTrainingStarter(entry) : null;
 
-        internal bool StartShieldCapacityExercise()
+        private bool RestoreDevelopmentStartingItem(ItemCheckpoint saved, System.Collections.Generic.HashSet<System.Guid> ids)
         {
-            if (!CanStartShieldCapacityExercise || shieldCapacityExercise.HasValue) return false;
-            shieldCapacityExercise = ShieldCapacityBonus;
-            return true;
-        }
-
-        internal bool ReduceShieldCapacityExercise(double amount)
-        {
-            if (ShieldCapacityExercise is not > 0 || !double.IsFinite(amount) || amount <= 0) return false;
-            shieldCapacityExercise = System.Math.Max(0, shieldCapacityExercise.Value - amount);
-            return true;
+            if (saved == null) return true;
+            var item = ItemInstance.FromCheckpoint(saved, DevelopmentStartingItemDefinition, ids, clock, 0);
+            return item != null && Inventory.RecordDevelopmentStartingItem(item);
         }
 
-        internal void ClearShieldCapacityExercise() => shieldCapacityExercise = null;
-
-        private bool RestoreShieldCapacityExercise(double? saved)
+        private bool MigrateShieldCapacityExercise(double? saved)
         {
-            // Earlier QA16 files omit this optional resource. Only an explicit saved value activates it.
-            if (!saved.HasValue)
-            {
-                ClearShieldCapacityExercise();
-                return true;
-            }
-            if (!CanStartShieldCapacityExercise || !CheckpointNumber.Time(saved.Value) || saved.Value > ShieldCapacityBonus)
-                return false;
-            shieldCapacityExercise = saved;
+            // A legacy standalone exercise could be active only with no armor or temporary shield.
+            if (!saved.HasValue) return true;
+            if (Health <= 0 || PracticeInactive || ShieldCapacityBonus <= 0 || Inventory.At(UnitInventory.ArmorSlot) != null ||
+                Shield > 0 || !CheckpointNumber.Time(saved.Value) || saved.Value > ShieldCapacityBonus) return false;
+            double current = System.Math.Min(armorShield.Maximum, armorShield.Current + saved.Value);
+            armorShield = CombatShield.FromCheckpoint(armorShield.Maximum, current, armorShield.CaptureDelay(clock), clock);
             return true;
         }
         internal double ArmorShield => armorShield.Current;
@@ -88,7 +78,7 @@ namespace TaskForce.Rts
         internal double MedicalRemaining => medicalWindow.Remaining(clock);
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
         internal float EquippedArmorShield => (Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
-            DevelopmentTraitValue(CommonTrait.SteelHeart, 0);
+            DevelopmentTraitValue(CommonTrait.SteelHeart, 0) + ShieldCapacityBonus;
         internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision) + DevelopmentTraitValue(CommonTrait.NightOwl, 0);
         private ItemInstance movementPracticeFrame;
         internal ItemInstance MovementPracticeFrame => movementPracticeFrame?.Owner == Inventory ? movementPracticeFrame : null;
@@ -137,7 +127,6 @@ namespace TaskForce.Rts
         private void RefreshDevelopmentEquipment()
         {
             if (movementPracticeFrame?.Owner != Inventory) movementPracticeFrame = null;
-            if (!CanStartShieldCapacityExercise) ClearShieldCapacityExercise();
             if (UsesBasicResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = DevelopmentEnergyGearFor(Inventory);

@@ -8,7 +8,7 @@ namespace TaskForce.Rts
     {
         Automatic, Sniper, Shotgun, Machine, SemiAuto,
         Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame,
-        GrenadeLauncher, Flamethrower, EnergyWeapon
+        GrenadeLauncher, Flamethrower, EnergyWeapon, Mortar
     }
 
     internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay }
@@ -125,6 +125,8 @@ namespace TaskForce.Rts
                 EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future),
             new("primary.energy-weapon-basic", "Basic energy weapon", "기본 에너지무기", 1,
                 EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.Future),
+            new("primary.mortar-basic", "Basic mortar", "기본 박격포", 1,
+                EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.Future),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),

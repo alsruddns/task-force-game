@@ -31,6 +31,7 @@ namespace TaskForce.Rts
         internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null || logistics != null || Design?.Qa21SourceOnly == true;
         internal double Shield => vitals?.Shield ?? 0;
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
+        internal int HeavyEquipmentAdaptation => vitals?.HeavyEquipmentAdaptation ?? 0;
         internal bool ImmuneToGameInfection => HasDevelopmentTrait(CommonTrait.Vaccine) || vitals?.ImmuneToGameInfection == true;
         internal bool Concealed => support?.Concealed ?? false;
         internal double? EnergyRecovery => (vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ??
@@ -129,7 +130,6 @@ namespace TaskForce.Rts
             logistics?.ApplyResolvedHealthLoss(directLoss);
             if (Health <= 0)
             {
-                ClearShieldCapacityExercise();
                 developmentTraits?.ClearLastStandBuff();
             }
             ObserveDevelopmentTraitHealth();
