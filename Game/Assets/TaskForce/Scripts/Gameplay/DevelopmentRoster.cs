@@ -328,7 +328,7 @@ namespace TaskForce.Rts
             if (navigation == null) return;
             navigation.SetDevelopmentActionLocked(DevelopmentActionLocked);
             navigation.DevelopmentStaminaRecovery = DevelopmentTraitValue(CommonTrait.LongMarch, 1);
-            navigation.DevelopmentWeatherResistance = DevelopmentTraitValue(CommonTrait.WeatherAdaptation, 0) / 100;
+            navigation.DevelopmentWeatherResistance = developmentTraits?.WeatherResistance ?? 0;
             float speed = Move * Map01Layout.MetersPerSecondPerStat;
             if (speed != lastWalkSpeed)
             {

@@ -87,7 +87,8 @@ namespace TaskForce.Rts
             int floor = floors != null ? floors.FloorAt(origin) : unit.SightFloor;
             float baseRange = explorationClock == null ? settings.RangeAtFloor(floor, isNight) :
                 settings.ExplorationRangeAtFloor(floor, explorationClock);
-            sight = new ObserverSight(origin, floor, observer.SightRange(baseRange + weatherSight));
+            sight = new ObserverSight(origin, floor, observer.SightRange(baseRange + weatherSight,
+                nightExploration: explorationClock?.IsNight == true));
             return true;
         }
 

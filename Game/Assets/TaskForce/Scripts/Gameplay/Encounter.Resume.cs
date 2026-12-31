@@ -31,7 +31,8 @@ namespace TaskForce.Rts
             {
                 var row = restored.State;
                 var unit = existing[row.unitId];
-                unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank) { Growth = row.plan.Copy() };
+                unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank,
+                    developmentTraits: IsolatedRoleRoster) { Growth = row.plan.Copy() };
                 unit.name = row.name;
                 unit.DeploymentMember.TryRename(row.name);
                 unit.IsLeader = row.leader;

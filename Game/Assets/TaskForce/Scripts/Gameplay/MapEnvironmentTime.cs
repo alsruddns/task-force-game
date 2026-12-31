@@ -19,6 +19,12 @@ namespace TaskForce.Rts
             wind = new WindCycle(seed);
         }
 
+        internal static float MovementAdjustment(float weather, float headwind, float resistance)
+        {
+            float penaltyFactor = 1 - UnityEngine.Mathf.Clamp01(resistance);
+            return (weather < 0 ? weather * penaltyFactor : weather) - headwind * penaltyFactor;
+        }
+
         internal WindState WindAt(double elapsed) => wind.At(elapsed);
         internal double WindRemaining(double elapsed) => WindCycle.SecondsUntilChange(elapsed);
 

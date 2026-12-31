@@ -13,6 +13,89 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator EnvironmentTraitsFollowTheMemberInMapExplorationAndResume()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman, ClassSkills.Rifleman }, 0,
+                    profile, CommonTrait.NightOwl, CommonTrait.WeatherAdaptation), Is.True);
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                var bearer = command.SquadMembers[0].GetComponent<Combatant>();
+                var other = command.SquadMembers[1].GetComponent<Combatant>();
+                var anchor = new Vector3(-1050, 0, -1200);
+                var bearerNav = command.SquadMembers[0].Navigation;
+                var otherNav = command.SquadMembers[1].Navigation;
+                Assert.That(bearerNav.TrySpawnPosition(anchor, 1, out var bearerPoint), Is.True);
+                Assert.That(otherNav.TrySpawnPosition(anchor + Vector3.left * 3, 1, out var otherPoint), Is.True);
+                Assert.That(bearerNav.Agent.Warp(bearerPoint), Is.True);
+                Assert.That(otherNav.Agent.Warp(otherPoint), Is.True);
+
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+                float clearSpeed = bearer.WalkSpeed;
+                Assert.That(bearer.SightRange(200), Is.EqualTo(other.SightRange(200)));
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, true, WeatherKind.Snow), Is.True);
+                Assert.That(encounter.WorldTime.TryRestore(WorldTimeState.At(0, permanentNight: true)), Is.True);
+                var windCycle = new WindCycle(encounter.DiagnosticSeed);
+                int windyInterval = Enumerable.Range(1, 16).First(i =>
+                    windCycle.At(i * WindCycle.IntervalSeconds).HeadwindWalkPenalty > 0);
+                encounter.Evacuation.Advance(windyInterval * WindCycle.IntervalSeconds - encounter.Evacuation.Elapsed);
+                var wind = encounter.Wind.Value;
+                Assert.That(encounter.Weather.Movement, Is.LessThan(0));
+                Assert.That(bearer.WalkSpeed, Is.EqualTo(clearSpeed).Within(.001));
+                Assert.That(bearer.WalkSpeedIntoWind(bearer.WalkSpeed, wind.IncomingDirection),
+                    Is.EqualTo(clearSpeed).Within(.001));
+                Assert.That(other.WalkSpeedIntoWind(other.WalkSpeed, wind.IncomingDirection), Is.LessThan(other.WalkSpeed));
+                Assert.That(bearer.SightRange(100, nightExploration: true) - other.SightRange(100, nightExploration: true),
+                    Is.EqualTo(100).Within(.001));
+                Assert.That(bearer.SightRange(100), Is.EqualTo(other.SightRange(100)));
+
+                var bounds = encounter.ExplorationShadeBounds;
+                var shade = encounter.ReadExplorationShade();
+                int size = shade.width;
+                float reachWithoutTrait = other.SightRange(100 + encounter.Weather.Sight, nightExploration: true);
+                float reachWithTrait = bearer.SightRange(100 + encounter.Weather.Sight, nightExploration: true);
+                int index = Enumerable.Range(0, size * size).First(i =>
+                {
+                    var candidate = Encounter.GroundExplorationSamplePoint(bounds, size, i % size, i / size);
+                    return Vector3.Distance(candidate, other.transform.position) > reachWithoutTrait + 1 &&
+                        Vector3.Distance(candidate, bearer.transform.position) < reachWithTrait &&
+                        encounter.CanExploreMapPoint(candidate);
+                });
+                Assert.That(shade.GetPixel(index % size, index / size).a, Is.Zero);
+                double windTime = encounter.Evacuation.Elapsed;
+                yield return null;
+                Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(windTime));
+                Assert.That(encounter.CaptureCheckpoint(out var captured, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(captured));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Unavailable));
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                bearer = command.SquadMembers[0].GetComponent<Combatant>();
+                other = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(encounter.Wind.Value.Matches(wind), Is.True);
+                Assert.That(bearer.WalkSpeedIntoWind(bearer.WalkSpeed, wind.IncomingDirection),
+                    Is.EqualTo(clearSpeed).Within(.001));
+                Assert.That(other.RunTraits.NightExplorationSight, Is.Zero);
+                var restoredShade = encounter.ReadExplorationShade();
+                Assert.That(restoredShade.GetPixel(index % size, index / size).a, Is.Zero);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FieldMedicUpgradesExistingTrainingSelfAidAndKeepsOtherStatuses()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

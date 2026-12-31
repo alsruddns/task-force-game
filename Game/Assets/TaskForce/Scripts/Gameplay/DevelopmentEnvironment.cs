@@ -47,11 +47,8 @@ namespace TaskForce.Rts
 
         internal float WalkSpeed(float baseSpeed, Vector3 heading, float resistance = 0)
         {
-            float scale = Map01Layout.MetersPerSecondPerStat;
-            float penaltyFactor = 1 - Mathf.Clamp01(resistance);
-            float weather = Weather.Movement;
-            if (weather < 0) weather *= penaltyFactor;
-            return Mathf.Max(0, baseSpeed + (weather - Wind.MovementPenalty(heading) * penaltyFactor) * scale);
+            float adjustment = MapEnvironmentTime.MovementAdjustment(Weather.Movement, Wind.MovementPenalty(heading), resistance);
+            return Mathf.Max(0, baseSpeed + adjustment * Map01Layout.MetersPerSecondPerStat);
         }
 
         internal DevelopmentEnvironmentCheckpoint Capture() => new()

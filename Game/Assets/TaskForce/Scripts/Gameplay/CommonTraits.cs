@@ -118,6 +118,9 @@ namespace TaskForce.Rts
                     (development && ApprovedCommonTraits.Find(trait)?.active == true)));
         }
 
+        internal static bool IsEnvironmentTrait(CommonTrait trait) =>
+            trait is CommonTrait.WeatherAdaptation or CommonTrait.NightOwl;
+
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
         internal static bool TryParse(string text, out CommonTrait trait, bool development = false)
@@ -340,6 +343,11 @@ namespace TaskForce.Rts
         private int combatInstinctStacks;
         private double combatInstinctExpires;
         private bool wasLow;
+
+        internal float WeatherResistance => Equipped(CommonTrait.WeatherAdaptation)
+            ? ApprovedCommonTraits.Value(CommonTrait.WeatherAdaptation, 0) / 100 : 0;
+        internal float NightExplorationSight => Equipped(CommonTrait.NightOwl)
+            ? ApprovedCommonTraits.Value(CommonTrait.NightOwl, 0) : 0;
 
         internal TraitRun(CommonTrait first, CommonTrait second)
         {

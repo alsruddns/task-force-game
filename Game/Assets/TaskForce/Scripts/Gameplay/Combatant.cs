@@ -129,7 +129,8 @@ namespace TaskForce.Rts
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (traits?.LastStandMove(Time.timeAsDouble) ?? 0) +
-                (encounter?.Weather?.Movement ?? 0) - penalty -
+                MapEnvironmentTime.MovementAdjustment(encounter?.Weather?.Movement ?? 0, penalty,
+                    traits?.WeatherResistance ?? 0) -
                 (titanSlowUntil > 0 ? Map01MonsterDesignCatalog.TitanSlowPenalty : 0),
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
@@ -141,9 +142,10 @@ namespace TaskForce.Rts
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal bool ActiveSkillSuppressed => encounter?.ActiveSkillSuppressedAt(transform.position) == true;
         internal float NightVisionSightBonus => AtNight && !HasInjury(Injury.Concussion) ? Passive(ItemEffect.NightVision) : 0;
-        internal float SightRange(float baseline) =>
+        internal float SightRange(float baseline, bool nightExploration = false) =>
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters :
-                Mathf.Max(0, baseline + ActiveLeaderAura.Sight + NightVisionSightBonus);
+                Mathf.Max(0, baseline + ActiveLeaderAura.Sight + NightVisionSightBonus +
+                    (nightExploration ? traits?.NightExplorationSight ?? 0 : 0));
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? Monster?.AttackInterval ?? stats.interval) -

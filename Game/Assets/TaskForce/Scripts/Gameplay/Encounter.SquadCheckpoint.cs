@@ -65,12 +65,15 @@ namespace TaskForce.Rts
         {
             member = null;
             var progress = UnitProgression.FromCheckpoint(row.progress);
+            bool AllowedIsolatedTrait(CommonTrait trait) => trait == CommonTrait.None ||
+                CommonTraits.Find(trait)?.RuntimeAvailable == true || (isolatedFixture && CommonTraits.IsEnvironmentTrait(trait));
             if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
                 (row.sniperMode != SniperSpecialMode.Off && (row.role != ClassSkills.Sniper ||
                     (progress?.SkillRank(GrowthSkill.E) ?? 0) == 0))) return false;
-            var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now);
+            var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now, development: isolatedFixture);
             var injuries = InjuryState.FromCheckpoint(row.injuries, now);
             if (progress == null || traitRun == null || injuries == null ||
+                !AllowedIsolatedTrait(traitRun.At(0)) || !AllowedIsolatedTrait(traitRun.At(1)) ||
                 row.spentAp.Skip((int)progress.Level).Any(value => value) ||
                 row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
             if (row.life != SquadLife.Active) traitRun.ClearLastStandBuff();
