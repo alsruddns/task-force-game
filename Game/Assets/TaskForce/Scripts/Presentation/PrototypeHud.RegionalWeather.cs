@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         private Canvas mapCanvas;
         private RadioSurveyMapGraphic mapSurvey;
         private SupplyScanMapGraphic mapSupplyScan;
+        private SurveyFacilityMapGraphic mapSurveyFacilities;
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
@@ -70,6 +71,14 @@ namespace TaskForce.Rts
             mapSupplyScan.raycastTarget = false;
             mapSupplyScan.color = new Color(.98f, .82f, .43f, .95f);
             SetMapRect(mapSupplyScan.rectTransform, Vector2.zero, Vector2.one);
+
+            var facilities = new GameObject("Minimap survey facilities", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(SurveyFacilityMapGraphic));
+            facilities.transform.SetParent(interior, false);
+            mapSurveyFacilities = facilities.GetComponent<SurveyFacilityMapGraphic>();
+            mapSurveyFacilities.raycastTarget = false;
+            mapSurveyFacilities.color = new Color(.4f, .84f, .92f, .95f);
+            SetMapRect(mapSurveyFacilities.rectTransform, Vector2.zero, Vector2.one);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -333,6 +342,7 @@ namespace TaskForce.Rts
             }
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
+            mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)
@@ -428,16 +438,32 @@ namespace TaskForce.Rts
         }
     }
 
-    internal sealed class SupplyScanMapGraphic : MaskableGraphic
+    internal sealed class SupplyScanMapGraphic : MinimapPointGraphic
+    {
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadSupplyScanMarkers(points, now);
+    }
+
+    internal sealed class SurveyFacilityMapGraphic : MinimapPointGraphic
+    {
+        protected override bool Square => true;
+
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadSurveyFacilityMarkers(points, now);
+    }
+
+    internal abstract class MinimapPointGraphic : MaskableGraphic
     {
         private List<Vector3> markers = new(), buffer = new();
         private Rect bounds;
 
         internal int MarkerCount => markers.Count;
+        protected virtual bool Square => false;
+        protected abstract void ReadPoints(Encounter encounter, List<Vector3> points, double now);
 
         internal void Show(Rect mapBounds, Encounter encounter, double now)
         {
-            encounter.ReadSupplyScanMarkers(buffer, now);
+            ReadPoints(encounter, buffer, now);
             if (bounds == mapBounds && SameMarkers()) return;
             bounds = mapBounds;
             (markers, buffer) = (buffer, markers);
@@ -458,15 +484,17 @@ namespace TaskForce.Rts
             if (markers.Count == 0) return;
             var rect = rectTransform.rect;
             var scale = new Vector2(rect.width / bounds.width, rect.height / bounds.height);
-            const float halfSize = 2;
+            float halfSize = Square ? 2.5f : 2f;
+            Vector2 top = Square ? new Vector2(-1, 1) : Vector2.up;
+            Vector2 right = Square ? Vector2.one : Vector2.right;
             foreach (var point in markers)
             {
                 var center = rect.min + Vector2.Scale(MapRoute.Flat(point) - bounds.min, scale);
                 int index = mesh.currentVertCount;
-                mesh.AddVert(center + Vector2.up * halfSize, color, Vector2.zero);
-                mesh.AddVert(center + Vector2.right * halfSize, color, Vector2.zero);
-                mesh.AddVert(center + Vector2.down * halfSize, color, Vector2.zero);
-                mesh.AddVert(center + Vector2.left * halfSize, color, Vector2.zero);
+                mesh.AddVert(center + top * halfSize, color, Vector2.zero);
+                mesh.AddVert(center + right * halfSize, color, Vector2.zero);
+                mesh.AddVert(center - top * halfSize, color, Vector2.zero);
+                mesh.AddVert(center - right * halfSize, color, Vector2.zero);
                 mesh.AddTriangle(index, index + 1, index + 2);
                 mesh.AddTriangle(index + 2, index + 3, index);
             }

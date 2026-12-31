@@ -94,6 +94,7 @@ namespace TaskForce.Rts
                 aimedSkill == ClassSkills.EngineerGroundInstallation ? InstallationKind.EngineerGroundFacility : (InstallationKind?)null;
             bool valid = aimedSkill == ClassSkills.EngineerBarricade ? actor.CanPlaceSkillBarricade(point, placementYaw) :
                 aimedSkill == ClassSkills.ReconRadar ? encounter.CanPlaceReconRadar(actor, point) :
+                aimedSkill?.Id == ClassSkills.SurveyFacilityId ? actor.CanPlaceSurveyFacility(point) :
                 facility.HasValue ? aimedSkill.TryRank(unit.Progression, out var rank) &&
                     actor.CanPlaceEngineerFacility(facility.Value, point, rank) :
                     encounter.CanPlaceInstallation(actor, point, aimedItem?.Definition.Installation, placementYaw);

@@ -272,7 +272,7 @@ namespace TaskForce.Rts
             }
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
-                skill == ClassSkills.InfiltrationFloorMove)
+                skill == ClassSkills.InfiltrationFloorMove || skill?.Id == ClassSkills.SurveyFacilityId)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
@@ -696,15 +696,18 @@ namespace TaskForce.Rts
                 ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
             if (ClassSkills.IsLogisticsSupply(skill.Id) && unit.Progression.SkillRank(GrowthSkill.Training) >= 4)
                 traitFactor *= ClassSkills.LogisticsTrainedCooldownFactor;
-            return rank.Cooldown > 0
-                ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now) * traitFactor)
+            double cooldown = skill.Id == ClassSkills.SurveyFacilityId
+                ? ClassSkills.SurveyFacilityRules.CooldownAtTrainingRank(unit.Progression.SkillRank(GrowthSkill.Training))
+                : rank.Cooldown;
+            return cooldown > 0
+                ? Math.Max(1, actor.EffectiveSkillCooldown(cooldown) * actor.SkillCooldownFactorAt(now) * traitFactor)
                 : 0;
         }
 
         private static bool UsesOrdinarySupportCooldown(string id) => id is
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
-            ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or "training-flare" or "training-binoculars";
+            ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

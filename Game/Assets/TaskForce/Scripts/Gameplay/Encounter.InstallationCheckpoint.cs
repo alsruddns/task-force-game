@@ -34,7 +34,7 @@ namespace TaskForce.Rts
         private static bool SupportsRepairCheckpoint(InstallationKind? kind) =>
             kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.Barricade or
                 InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.OccupiedStation or
-                InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
+                InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility or InstallationKind.SurveyFacility;
 
         internal bool HasUnrestorableInstallationOrder
         {

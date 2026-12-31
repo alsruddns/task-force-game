@@ -7,8 +7,8 @@ namespace TaskForce.Rts
     {
         private double signalReadyAt;
         private double SignalCooldown => CheckpointNumber.Remaining(signalReadyAt, clock);
-        internal double SignalCooldownDuration => (Design.Signal.cooldown -
-            (Progression.SkillRank(GrowthSkill.Training) >= 3 ? Design.Signal.b3CooldownReduction : 0)) * SupportCooldownFactor;
+        internal double SignalCooldownDuration =>
+            Design.Signal.CooldownAtTrainingRank(Progression.SkillRank(GrowthSkill.Training)) * SupportCooldownFactor;
 
         internal int SignalBaseEnergy => ElectronicSupportBaseEnergy(Design.Signal.energy);
 

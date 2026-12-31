@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility, TrainingTankSupport }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility, TrainingTankSupport, SurveyFacility }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -16,11 +16,13 @@ namespace TaskForce.Rts
         internal UnitInventory Storage { get; private set; }
         internal FacilityRetrievalPolicy RetrievalPolicy { get; private set; }
         internal double BaseMaximumHealth { get; private set; }
-        internal double MaximumHealth => Kind == InstallationKind.ReconRadar || IsEngineerFacility(Kind) ? BaseMaximumHealth :
+        internal double MaximumHealth => FixedHealth(Kind) ? BaseMaximumHealth :
             BaseMaximumHealth * (1 + (encounter?.AuraAt(transform.position).InstallationHealth ?? 0));
         internal float RevealRadius { get; private set; }
         internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
-        internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire;
+        internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire or InstallationKind.SurveyFacility;
+        internal static bool FixedHealth(InstallationKind kind) =>
+            kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility || IsEngineerFacility(kind);
         internal void SetExpiry(double expiresAt) => ExpiresAt = expiresAt;
         internal void SetReveal(float radius, double expiresAt)
         {

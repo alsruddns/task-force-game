@@ -273,6 +273,9 @@ namespace TaskForce.Rts
                         MatchCoreRules.EnergyShieldTrainingBonus(role, 2)),
                     _ => null
                 };
+                if (role == DevelopmentRoleCatalog.ElectronicWarfareRoleId && rank >= 2)
+                    bonus += " · " + UiText.Get("GrowthSurveyFacilityB3", ClassSkills.SurveyFacilityRules.b3CooldownReduction,
+                        UiText.Get(rank >= 3 ? "GrowthSurveyFacilityActive" : "GrowthSurveyFacilityNext"));
                 if (bonus != null)
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }

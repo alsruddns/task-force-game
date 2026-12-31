@@ -217,6 +217,13 @@ namespace TaskForce.Rts
         internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target) =>
             CanCommitLogisticsSupply(target) && encounter.DeliverLogisticsSupplies(slot, target);
 
+        internal bool CanPlaceSurveyFacility(Vector3 point) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
+            encounter.CanPlaceSurveyFacility(this, point, Time.timeAsDouble);
+
+        internal bool PlaceSurveyFacility(Vector3 point, float yaw, SkillRankData rank) =>
+            CanPlaceSurveyFacility(point) && encounter.PlaceSurveyFacility(this, point, yaw, rank);
+
         internal bool StartSupplyScan(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) &&
             encounter.StartSupplyScan(squadMember, rank);

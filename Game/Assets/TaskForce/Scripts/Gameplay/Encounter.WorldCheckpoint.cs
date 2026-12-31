@@ -164,6 +164,11 @@ namespace TaskForce.Rts
                         return false;
                 }
                 var owner = owners[placed.owner];
+                if (placed.kind == InstallationKind.SurveyFacility &&
+                    (!IsolatedRoleRoster || owner.State.role != DevelopmentRoleCatalog.ElectronicWarfareRoleId ||
+                        owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
+                        !facilityCounts.TryAdd((placed.owner, placed.kind), 1))) return false;
+
                 var facilitySkill = ClassSkills.EngineerFacilitySkill(placed.kind);
                 if (facilitySkill != null)
                 {

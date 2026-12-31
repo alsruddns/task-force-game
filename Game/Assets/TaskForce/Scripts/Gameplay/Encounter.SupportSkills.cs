@@ -114,6 +114,7 @@ namespace TaskForce.Rts
                 radius = radius,
                 durationSeconds = seconds
             }, planar: true, source: source);
+            InvalidateExplorationShade();
             nextMarkerScan = 0;
         }
     }

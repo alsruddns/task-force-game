@@ -83,6 +83,12 @@ namespace TaskForce.Rts
                  !ClassSkills.Resurrection.TryGetRank(request.preparedRank, out var rank) ||
                  request.remaining > rank.Preparation + .000001)))
                 return false;
+            if (row.DeferredOrders.Any(request => request.skill == ClassSkills.SurveyFacilityId &&
+                (!isolatedFixture || row.role != DevelopmentRoleCatalog.ElectronicWarfareRoleId ||
+                    progress.SkillRank(GrowthSkill.W) == 0 || request.stage is not (0 or 2) ||
+                    (request.stage == 2 && (request.preparedRank < 1 || request.preparedRank > progress.SkillRank(GrowthSkill.W))) ||
+                    request.remaining > ClassSkills.SurveyFacilityRules.preparation + .000001))) return false;
+
             var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
                 traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now, developmentLogistics: isolatedFixture && row.role == DevelopmentRoleCatalog.LogisticsRoleId ? progress : null,
                 supplyManagementStackBonus: traitRun.SupplyStackBonus);

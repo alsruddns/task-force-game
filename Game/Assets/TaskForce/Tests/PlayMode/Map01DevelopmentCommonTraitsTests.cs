@@ -13,6 +13,133 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedBinocularsAndSurveyFacilityShareMapPresentationAndContinue()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { DevelopmentRoleCatalog.MarksmanRoleId, DevelopmentRoleCatalog.ElectronicWarfareRoleId };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+                yield return null;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var encounter = command.ActiveEncounter;
+                var marksman = command.SquadMembers[0];
+                var engineer = command.SquadMembers[1];
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, pad, Vector3.back), Is.True);
+
+                selection.SelectSingle(marksman, false);
+                marksman.Progression.AwardExperience(450);
+                for (int rank = 0; rank < 2; rank++)
+                    Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var bounds = command.MinimapLayout.Bounds;
+                var shade = encounter.ReadExplorationShade();
+                int width = shade.width;
+                int cell = Enumerable.Range(0, width * width).First(i =>
+                {
+                    var point = Encounter.GroundExplorationSamplePoint(bounds, width, i % width, i / width);
+                    float distance = Vector3.Distance(marksman.transform.position, point);
+                    return distance > 320 && distance < 500 && !encounter.LayeredExplorationShadeBounds.Contains(MapRoute.Flat(point)) &&
+                        !encounter.CanExploreMapPoint(point) && shade.GetPixel(i % width, i / width).a > 0;
+                });
+                var lookout = Encounter.GroundExplorationSamplePoint(bounds, width, cell % width, cell / width);
+                command.ToggleAuxiliarySkills();
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(lookout)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(encounter.CanExploreMapPoint(lookout), Is.True);
+                Assert.That(encounter.ReadExplorationShade().GetPixel(cell % width, cell / width).a, Is.Zero);
+
+                command.ToggleAuxiliarySkills();
+                selection.SelectSingle(engineer, false);
+                engineer.Progression.AwardExperience(450);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                var w = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(w, Is.SameAs(ClassSkills.SurveyFacility));
+                var actor = engineer.GetComponent<Combatant>();
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad + Vector3.right * 10)), Is.EqualTo(SkillResult.NoBenefit));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(encounter.Installations, Is.Empty);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Preparing));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var pending, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(pending));
+                Assert.That(decoded.squad.members[1].DeferredOrders.Single().remaining, Is.EqualTo(2).Within(.02));
+                Assert.That(decoded.entities.flares.Single().remaining, Is.EqualTo(5).Within(.02));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                engineer = command.SquadMembers[1];
+                actor = engineer.GetComponent<Combatant>();
+                Assert.That(encounter.CanExploreMapPoint(lookout), Is.True);
+                Assert.That(encounter.ReadExplorationShade().GetPixel(cell % width, cell / width).a, Is.Zero);
+                Assert.That(actor.Energy, Is.EqualTo(mp).Within(.01));
+
+                Time.timeScale = 4;
+                yield return new WaitForSeconds(2.05f);
+                var facility = encounter.Installations.Single(value => value.Kind == InstallationKind.SurveyFacility);
+                Assert.That(facility.MaximumHealth, Is.EqualTo(200));
+                Assert.That(facility.Health, Is.EqualTo(200));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 30).Within(1));
+                Assert.That(engineer.SkillOrders.Read(w, Time.timeAsDouble).Seconds, Is.EqualTo(180).Within(.5));
+                Assert.That(actor.CanPlaceSurveyFacility(pad + Vector3.right), Is.False);
+                var graphic = Object.FindFirstObjectByType<SurveyFacilityMapGraphic>();
+                Assert.That(graphic, Is.Not.Null);
+                graphic.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+
+                yield return new WaitForSeconds(3.1f);
+                Assert.That(encounter.CanExploreMapPoint(lookout), Is.False);
+                encounter.InvalidateExplorationShade();
+                Assert.That(encounter.ReadExplorationShade().GetPixel(cell % width, cell / width).a, Is.GreaterThan(0));
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var built, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var facilityRecord = built.entities.installations.Single(row => row.kind == InstallationKind.SurveyFacility);
+                Assert.That(facilityRecord.remaining, Is.EqualTo(177).Within(.7));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var builtDecoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(built));
+                Assert.That(builtDecoded.entities.installations.Single().Valid, Is.True, "Facility payload must pass JSON validation.");
+                Assert.That(builtDecoded.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(command.ResumeIsolatedRoleRoster(builtDecoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                facility = encounter.Installations.Single();
+                Assert.That(facility.EntityId.ToString("N"), Is.EqualTo(facilityRecord.id));
+                Assert.That(facility.Health, Is.EqualTo(200));
+                yield return null;
+                graphic = Object.FindFirstObjectByType<SurveyFacilityMapGraphic>();
+                Assert.That(graphic, Is.Not.Null);
+                graphic.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+                double expiry = facility.ExpiresAt;
+                encounter.AdvanceInstallations(expiry, .01f);
+                graphic.Show(bounds, encounter, expiry);
+                Assert.That(graphic.MarkerCount, Is.Zero);
+                Assert.That(encounter.Installations, Is.Empty);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedEliteTrainingRequiresItsPrerequisiteAndSelfAidContinues()
         {
             float previousScale = Time.timeScale;

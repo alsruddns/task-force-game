@@ -188,6 +188,8 @@ namespace TaskForce.Rts
         public DevelopmentManaExerciseRules manaExercise;
         public DevelopmentDisruptionPreview disruptionPreview;
 
+        internal double CooldownAtTrainingRank(int rank) => cooldown - (rank >= 3 ? b3CooldownReduction : 0);
+
         internal bool Valid => manaExercise?.Valid == true && disruptionPreview?.Valid == true &&
             radius?.Length == GrowthInvestment.Limit && radius.All(Positive) &&
             discountPercent?.Length == GrowthInvestment.Limit && discountPercent.All(value => value is >= 0 and <= 100) &&

@@ -246,6 +246,31 @@ namespace TaskForce.Rts
             return (active, active == 0 ? 0 : next - now);
         }
 
+        internal bool CanPlaceSurveyFacility(Combatant actor, Vector3 point, double now)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || supportFloors == null || !CheckpointNumber.Vector(point)) return false;
+            var origin = actor.transform.position;
+            float reach = ClassSkills.SurveyFacilityRules.reach;
+            if ((point - origin).sqrMagnitude > reach * reach || supportFloors.FloorAt(point) != supportFloors.FloorAt(origin) ||
+                supportFloors.CheckPlacement(point, now) != MapPlacementResult.Placed) return false;
+            foreach (var value in installations)
+                if (value.Kind == InstallationKind.SurveyFacility && value.Owner == actor.InstallationOwner &&
+                    value.Active && value.ExpiresAt > now) return false;
+            return true;
+        }
+
+        internal bool PlaceSurveyFacility(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
+            CreateInstallation(actor, InstallationKind.SurveyFacility, point, yaw, rank.InstallationHealth, remaining: rank.Duration);
+
+        internal void ReadSurveyFacilityMarkers(List<Vector3> markers, double now)
+        {
+            markers.Clear();
+            foreach (var value in installations)
+                if (value.Kind == InstallationKind.SurveyFacility && value.Active && value.ExpiresAt > now &&
+                    supportFloors.FloorAt(value.transform.position) <= supportFloors.DisplayedFloor)
+                    markers.Add(value.transform.position);
+        }
+
         internal bool CanPlaceReconRadar(Combatant actor, Vector3 point) =>
             CanPlaceInstallation(actor, point) &&
             ReconRadarStatus(actor.InstallationOwner, Time.timeAsDouble).Active < ReconRadarLimit;
@@ -262,7 +287,8 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             bool radar = kind == InstallationKind.ReconRadar;
             bool campfire = kind == InstallationKind.Campfire;
-            double expiresAt = radar || campfire
+            bool surveyFacility = kind == InstallationKind.SurveyFacility;
+            double expiresAt = radar || campfire || surveyFacility
                 ? now + (restored?.remaining ?? (campfire ? EquipmentContent.CampfireLifetime : remaining))
                 : double.PositiveInfinity;
             if ((kind == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
@@ -291,7 +317,7 @@ namespace TaskForce.Rts
 
             var built = root.AddComponent<InstalledStructure>();
             built.Initialize(this, kind, actor.InstallationOwner, item,
-                restored?.baseMaximum ?? (radar || InstalledStructure.IsEngineerFacility(kind)
+                restored?.baseMaximum ?? (InstalledStructure.FixedHealth(kind)
                     ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier),
                 value =>
                 {
@@ -308,7 +334,7 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 }, storage);
             installations.Add(built);
-            if (campfire) built.SetExpiry(expiresAt);
+            if (campfire || surveyFacility) built.SetExpiry(expiresAt);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
             if (radar)

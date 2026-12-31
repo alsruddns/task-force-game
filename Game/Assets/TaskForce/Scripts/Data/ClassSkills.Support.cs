@@ -65,6 +65,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
+            (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             _ => null
         };
@@ -417,6 +418,28 @@ namespace TaskForce.Rts
                 return new SkillDefinition(SupplyScanId, GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
                     ranks, null, labelKey: "SkillSupplyScan",
                     tryCommit: (actor, _, rank) => actor.StartSupplyScan(rank));
+            }
+        }
+
+        internal const string SurveyFacilityId = "field-survey-facility";
+        internal static DevelopmentSignalRules SurveyFacilityRules =>
+            DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.ElectronicWarfareRoleId).Signal;
+        internal static SkillDefinition SurveyFacility => SurveyFacilityDefinition.Value;
+
+        private static class SurveyFacilityDefinition
+        {
+            internal static readonly SkillDefinition Value = Create();
+
+            private static SkillDefinition Create()
+            {
+                var rules = SurveyFacilityRules;
+                var rank = new SkillRankData(rules.energy, rules.cooldown, range: rules.reach,
+                    preparation: rules.preparation, duration: rules.duration, installationHealth: (int)rules.health);
+                return new SkillDefinition(SurveyFacilityId, GrowthSkill.W, 1, SkillDelivery.Instant,
+                    SkillTargetKind.Placement, new[] { rank }, null,
+                    (actor, target, _) => actor.CanPlaceSurveyFacility(target.Point),
+                    labelKey: "SkillSurveyFacility",
+                    tryCommit: (actor, target, data) => actor.PlaceSurveyFacility(target.Point, target.Yaw, data));
             }
         }
 

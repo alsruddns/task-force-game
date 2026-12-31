@@ -349,7 +349,7 @@ namespace TaskForce.Rts
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (InstalledStructure.IsEngineerFacility(kind) ? !usesItem && baseMaximum == ClassSkills.EngineerFacilityHealth &&
                 maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar ||
-                    (kind == InstallationKind.TrainingTankSupport && tankMana.HasValue)) &&
+                    (kind == InstallationKind.TrainingTankSupport && tankMana.HasValue) || kind == InstallationKind.SurveyFacility) &&
             charging != null &&
             timerValid && StorageStateValid && SeatStateValid &&
             (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&
@@ -402,7 +402,17 @@ namespace TaskForce.Rts
 
         private bool TimerStateValid => kind == InstallationKind.Campfire
             ? revealRadius == 0 && CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= EquipmentContent.CampfireLifetime + .000001
-            : RadarStateValid;
+            : kind == InstallationKind.SurveyFacility ? SurveyFacilityStateValid : RadarStateValid;
+
+        private bool SurveyFacilityStateValid
+        {
+            get
+            {
+                var rules = ClassSkills.SurveyFacilityRules;
+                return !usesItem && baseMaximum == rules.health && maximum == rules.health && revealRadius == 0 &&
+                    CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= rules.duration + .000001;
+            }
+        }
 
         private bool RadarStateValid => kind != InstallationKind.ReconRadar ? remaining == 0 && revealRadius == 0 :
             !usesItem && baseMaximum == 150 && maximum == 150 && CheckpointNumber.Time(remaining) && remaining > 0 &&
