@@ -11,6 +11,65 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01RoamingTests
     {
         [UnityTest]
+        public IEnumerator RoamingIdentityAndRemovalCountSurviveResume()
+        {
+            float previousScale = Time.timeScale;
+            try
+            {
+                var profile = new TraitProfile();
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                var encounter = command.ActiveEncounter;
+                double until = Time.realtimeSinceStartupAsDouble + 4;
+                while (encounter.Roaming.Created < 2 && Time.realtimeSinceStartupAsDouble < until)
+                    yield return null;
+                Time.timeScale = 0;
+
+                var roaming = encounter.Roaming;
+                var actors = encounter.Actors.Where(actor => actor.Alive && actor.IsRoaming).ToArray();
+                Assert.That(actors.Length, Is.GreaterThanOrEqualTo(2));
+                Assert.That(actors.Length, Is.EqualTo(roaming.Active));
+                var ids = actors.Select(actor => actor.WorldEntityId).ToArray();
+                Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Length));
+                Assert.That(ids.All(encounter.CreatureLives.Contains), Is.True);
+
+                var removed = actors[0];
+                var removedId = removed.WorldEntityId;
+                // Retire the test object directly and use the same lifecycle counters as a live removal.
+                removed.gameObject.SetActive(false);
+                Assert.That(encounter.CreatureLives.Remove(removedId, encounter.SurvivalWaves, roaming), Is.True);
+                Assert.That(encounter.CreatureLives.Remove(removedId, encounter.SurvivalWaves, roaming), Is.False);
+                Assert.That(roaming.Defeated, Is.EqualTo(1));
+                Assert.That(encounter.SurvivalWaves.Defeated.Total, Is.Zero);
+                Assert.That(encounter.CaptureCheckpoint(out var captured), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(captured));
+                Assert.That(saved.entities.monsters.Where(row => row.source == MonsterSpawnSource.Roaming)
+                    .Select(row => row.id), Is.EquivalentTo(ids.Skip(1).Select(id => id.ToString("N"))));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                roaming = encounter.Roaming;
+                Assert.That(roaming.Created, Is.EqualTo(ids.Length));
+                Assert.That(roaming.Defeated, Is.EqualTo(1));
+                Assert.That(roaming.Active, Is.EqualTo(ids.Length - 1));
+                Assert.That(encounter.Actors.Where(actor => actor.Alive && actor.IsRoaming)
+                    .Select(actor => actor.WorldEntityId), Is.EquivalentTo(ids.Skip(1)));
+                Assert.That(ids.Skip(1).All(encounter.CreatureLives.Contains), Is.True);
+                Assert.That(encounter.CreatureLives.Contains(removedId), Is.False);
+                Assert.That(encounter.SurvivalWaves.Active.Total, Is.Zero);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FullMapSpawnsRoamingIndependentlyAndRejectsVisibleOrNearbySites()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

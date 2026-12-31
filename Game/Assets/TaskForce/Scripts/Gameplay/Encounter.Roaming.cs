@@ -101,6 +101,14 @@ namespace TaskForce.Rts
                 outcome = CheckRoamingSpawn(candidate, region, out var point);
                 if (outcome != RoamingBlock.None) continue;
                 var enemy = SpawnResolved(point, monster: request.Monster);
+                if (enemy == null) return RoamingBlock.Unreachable;
+                if (!CreatureLives.TryRegister(enemy.WorldEntityId, request.Monster.Grade, enemy.CurrentHealth,
+                    MonsterSpawnSource.Roaming))
+                {
+                    enemy.gameObject.SetActive(false);
+                    Recycle(enemy);
+                    return RoamingBlock.Collision;
+                }
                 enemy.BeginRoaming(request.Region, region, random);
                 roamingFrameSpawns.Add(point);
                 return RoamingBlock.None;

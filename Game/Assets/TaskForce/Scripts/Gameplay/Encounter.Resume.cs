@@ -134,7 +134,7 @@ namespace TaskForce.Rts
                         specialEvent: row.source == MonsterSpawnSource.SilenceEvent, restoring: true);
                 if (actor == null || !actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
-                if (row.source is MonsterSpawnSource.Wave or MonsterSpawnSource.HiveSummon &&
+                if (row.source is MonsterSpawnSource.Wave or MonsterSpawnSource.Roaming or MonsterSpawnSource.HiveSummon &&
                     !CreatureLives.TryRegister(actor.WorldEntityId, row.grade, row.health, row.source))
                     return ResumeGeometryError("creature identity", row.id, row.position);
                 if (row.source == MonsterSpawnSource.SilenceEvent && !RegisterSilenceActor(actor, row.silenceSequence))

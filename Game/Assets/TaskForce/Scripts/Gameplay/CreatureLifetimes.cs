@@ -19,10 +19,11 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool Remove(Guid id, SurvivalWaveRun waves)
+        internal bool Remove(Guid id, SurvivalWaveRun waves, RoamingRun roaming = null)
         {
             if (!active.Remove(id, out var life)) return false;
             if (life.Source == MonsterSpawnSource.Wave) waves?.RecordDefeat(life.Grade);
+            if (life.Source == MonsterSpawnSource.Roaming) roaming?.RecordDefeat();
             if (life.Source == MonsterSpawnSource.HiveSummon) ActiveHiveSummons--;
             return true;
         }

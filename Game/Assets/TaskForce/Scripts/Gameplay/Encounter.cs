@@ -794,13 +794,12 @@ namespace TaskForce.Rts
         private void OnEnemyDefeated(Combatant enemy, int generation)
         {
             if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
-            CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves);
+            CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves, Roaming);
             if (enemy.Monster?.CanSpawnFixedTree == true)
             {
                 MarkFixedTreeRemoved(enemy.WorldEntityId);
                 return;
             }
-            if (enemy.IsRoaming) Roaming?.RecordDefeat();
             ResolveMonsterDefeatArea(enemy, Time.timeAsDouble);
 
             var recipients = new List<UnitProgression>(squad.Count);
