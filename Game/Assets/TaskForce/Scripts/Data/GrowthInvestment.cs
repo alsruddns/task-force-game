@@ -30,9 +30,8 @@ namespace TaskForce.Rts
             System.Math.Clamp(1d - communications - System.Math.Max(radioNetwork, leaderAura) -
                 CooldownReductionAt(masteryRank), 0, 1);
 
-        private static readonly int[] UltimateLevels = { 6, 11, 16, 20 };
 
         internal static int RequiredLevel(GrowthSkill skill, int currentRank) =>
-            skill == GrowthSkill.R && currentRank < Limit ? UltimateLevels[currentRank] : 1;
+            MatchGrowthPolicy.DefaultRequiredLevel(skill, currentRank);
     }
 }

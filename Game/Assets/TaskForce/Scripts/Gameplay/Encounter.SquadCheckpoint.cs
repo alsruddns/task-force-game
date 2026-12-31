@@ -60,11 +60,11 @@ namespace TaskForce.Rts
                 isolatedFixture: true, out member);
         }
 
-        private static bool TryReadSquadMember(SquadMemberCheckpoint row, Func<string, ItemDefinition> resolve,
+        private bool TryReadSquadMember(SquadMemberCheckpoint row, Func<string, ItemDefinition> resolve,
             HashSet<Guid> ids, double now, bool isolatedFixture, out RestoredSquadMember member)
         {
             member = null;
-            var progress = UnitProgression.FromCheckpoint(row.progress);
+            var progress = UnitProgression.FromCheckpoint(row.progress, matchGrowth);
             bool AllowedIsolatedTrait(CommonTrait trait) => trait == CommonTrait.None ||
                 CommonTraits.Find(trait)?.RuntimeAvailable == true || (isolatedFixture && CommonTraits.IsIsolatedMatchTrait(trait));
             if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||

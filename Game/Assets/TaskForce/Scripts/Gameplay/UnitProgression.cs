@@ -6,6 +6,7 @@ namespace TaskForce.Rts
     {
         private readonly ProgressionSettings.LevelStep[] steps;
         private readonly bool finiteMatch;
+        private readonly int[] ultimateLevels;
         private readonly int[] attributes = new int[GrowthInvestment.AttributeCount];
         private readonly int[] skills = new int[GrowthInvestment.SkillCount];
 
@@ -18,9 +19,13 @@ namespace TaskForce.Rts
         internal InvestmentResult CheckSkill(GrowthSkill skill, int expectedRank)
         {
             int rank = SkillRank(skill);
-            int requiredLevel = rank < 0 ? 1 : GrowthInvestment.RequiredLevel(skill, rank);
+            int requiredLevel = RequiredLevel(skill, rank);
             return Check(skills, (int)skill, expectedRank, SkillPoints, requiredLevel);
         }
+
+        internal int RequiredLevel(GrowthSkill skill, int currentRank) => ultimateLevels == null
+            ? MatchGrowthPolicy.DefaultRequiredLevel(skill, currentRank)
+            : MatchGrowthPolicy.RequiredLevel(ultimateLevels, skill, currentRank);
 
         internal InvestmentResult InvestAttribute(GrowthAttribute attribute, int expectedRank)
         {
@@ -76,6 +81,16 @@ namespace TaskForce.Rts
             if (finiteMatch) SkillPoints = AttributePoints = 1;
         }
 
+        internal UnitProgression(MatchGrowthPolicy policy)
+        {
+            if (!policy.Valid) throw new ArgumentException("Invalid match growth policy.", nameof(policy));
+            steps = (ProgressionSettings.LevelStep[])policy.steps.Clone();
+            ultimateLevels = (int[])policy.ultimateLevels.Clone();
+            finiteMatch = true;
+            AttributePoints = policy.initialAp;
+            SkillPoints = policy.initialSp;
+        }
+
         internal ProgressCheckpoint CaptureProgress() => new()
         {
             level = Level, xp = CheckpointNumber.Xp(Experience), postCap = CheckpointNumber.Xp(PostCapExperience),
@@ -83,14 +98,14 @@ namespace TaskForce.Rts
             attributes = (int[])attributes.Clone(), skills = (int[])skills.Clone()
         };
 
-        internal static UnitProgression FromCheckpoint(ProgressCheckpoint data)
+        internal static UnitProgression FromCheckpoint(ProgressCheckpoint data, MatchGrowthPolicy? policy = null)
         {
-            var progress = MatchCoreRules.NewProgression();
+            var progress = MatchCoreRules.NewProgression(policy);
             if (data == null || data.level < 1 || data.level > progress.steps.Length + 1 || data.ap < 0 || data.sp < 0 ||
                 data.attributes?.Length != progress.attributes.Length || data.skills?.Length != progress.skills.Length ||
                 !CheckpointNumber.Xp(data.xp, out decimal xp) || !CheckpointNumber.Xp(data.postCap, out decimal postCap) ||
                 !CheckpointNumber.Xp(data.total, out decimal total)) return null;
-            long ap = 1, sp = 1;
+            long ap = progress.AttributePoints, sp = progress.SkillPoints;
             decimal required = 0;
             for (int i = 0; i < data.level - 1; i++)
             {
@@ -108,7 +123,7 @@ namespace TaskForce.Rts
             {
                 int rank = data.skills[i];
                 if (rank is < 0 or > GrowthInvestment.Limit ||
-                    (rank > 0 && data.level < GrowthInvestment.RequiredLevel((GrowthSkill)i, rank - 1))) return null;
+                    (rank > 0 && data.level < progress.RequiredLevel((GrowthSkill)i, rank - 1))) return null;
                 sp -= rank;
             }
             bool capped = data.level > progress.steps.Length;

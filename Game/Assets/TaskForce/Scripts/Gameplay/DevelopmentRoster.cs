@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         private readonly float baseStamina;
         internal SquadFormation Formation { get; }
         internal bool ExpandedRoster { get; }
+        private readonly MatchGrowthPolicy matchGrowth;
         internal IReadOnlyList<FormationSettings.Role> Roles { get; }
         internal DevelopmentRosterMember Selected { get; private set; }
         internal bool Started { get; private set; }
@@ -30,10 +31,12 @@ namespace TaskForce.Rts
         internal DevelopmentEnvironment Environment { get; set; }
         internal DevelopmentExpedition Expedition { get; set; }
 
-        internal DevelopmentRoster(FormationSettings normal, float baseStamina, bool expandedRoster = false)
+        internal DevelopmentRoster(FormationSettings normal, float baseStamina, bool expandedRoster = false,
+            MatchGrowthPolicy? growth = null)
         {
             this.baseStamina = baseStamina;
             ExpandedRoster = expandedRoster;
+            matchGrowth = growth?.Copy() ?? MatchGrowthPolicy.Default;
             var developmentRoles = expandedRoster ? DevelopmentRoleCatalog.Roles : MatchCoreRules.PreReleaseRoles;
             var catalog = new FormationSettings
             {
@@ -60,7 +63,7 @@ namespace TaskForce.Rts
             var result = Formation.TryAdd(role, presetId);
             if (result != FormationIssue.None) return result;
             var member = Formation.Members[^1];
-            states.Add(member.Id, new DevelopmentRosterMember(member, Design(role), baseStamina));
+            states.Add(member.Id, new DevelopmentRosterMember(member, Design(role), baseStamina, matchGrowth));
             if (Formation.Leader == null) Formation.SetLeader(member);
             Select(member);
             return result;
@@ -197,23 +200,23 @@ namespace TaskForce.Rts
         private float VeteranMove => logistics?.VeteranBonus.Move ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteMoveBonus : 0);
 
-        internal DevelopmentRosterMember(SquadFormation.Member member, DevelopmentRole design, float baseStamina)
+        internal DevelopmentRosterMember(SquadFormation.Member member, DevelopmentRole design, float baseStamina,
+            MatchGrowthPolicy? growth = null)
         {
             Member = member;
             Design = design;
             this.baseStamina = baseStamina;
+            Progression = MatchCoreRules.NewProgression(growth);
             switch (member.RoleId)
             {
-                case DevelopmentRoleCatalog.LogisticsRoleId: logistics = new DevelopmentLogistics(); break;
+                case DevelopmentRoleCatalog.LogisticsRoleId: logistics = new DevelopmentLogistics(Progression); break;
                 case "pyro-specialist":
-                case "bio-enhanced-operative": vitals = new DevelopmentVitals(member.RoleId); break;
+                case "bio-enhanced-operative": vitals = new DevelopmentVitals(member.RoleId, Progression, 0); break;
                 case "designated-marksman":
                 case "advanced-weapons-specialist":
-                case "infiltration-specialist": support = new DevelopmentSupportState(member.RoleId); break;
-                case DevelopmentDemolition.RoleId: demolition = new DevelopmentDemolition(); break;
+                case "infiltration-specialist": support = new DevelopmentSupportState(member.RoleId, Progression, 0); break;
+                case DevelopmentDemolition.RoleId: demolition = new DevelopmentDemolition(Progression, 0); break;
             }
-            Progression = logistics?.Progression ?? vitals?.Progression ?? support?.Progression ?? demolition?.Progression ??
-                MatchCoreRules.NewProgression();
             baseline = design?.TrainingBaseStats ?? MatchCoreRules.ForRole(member.RoleId);
             SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }

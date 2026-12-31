@@ -70,7 +70,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentDemolition(double now = 0) : this(MatchCoreRules.NewProgression(), now) { }
 
-        private DevelopmentDemolition(UnitProgression progress, double now)
+        internal DevelopmentDemolition(UnitProgression progress, double now)
         {
             if (!CheckpointNumber.Time(now)) throw new ArgumentOutOfRangeException(nameof(now));
             var stats = MatchCoreRules.FindPreReleaseRole(RoleId).TrainingBaseStats;
@@ -160,11 +160,11 @@ namespace TaskForce.Rts
             SelfAid = selfAid.Capture("self-aid", clock), ResourceExercise = resourceExercise.Capture(ResourceExerciseId, clock)
         };
 
-        internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
+        internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, MatchGrowthPolicy? growth = null)
         {
             if (saved == null || !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.Health) ||
                 !CheckpointNumber.Time(saved.Energy)) return null;
-            var progress = UnitProgression.FromCheckpoint(saved.Progress);
+            var progress = UnitProgression.FromCheckpoint(saved.Progress, growth);
             if (progress == null) return null;
             var state = new DevelopmentDemolition(progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;

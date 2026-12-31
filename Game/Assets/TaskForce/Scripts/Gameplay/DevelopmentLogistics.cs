@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         private PendingSupply pending;
         private bool delivering;
 
-        internal UnitProgression Progression { get; } = MatchCoreRules.NewProgression();
+        internal UnitProgression Progression { get; }
         internal UnitInventory Inventory { get; }
         private static readonly DevelopmentRole RoleDefinition =
             MatchCoreRules.FindPreReleaseRole(DevelopmentRoleCatalog.LogisticsRoleId);
@@ -114,8 +114,9 @@ namespace TaskForce.Rts
         }
         internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
 
-        internal DevelopmentLogistics()
+        internal DevelopmentLogistics(UnitProgression progression = null)
         {
+            Progression = progression ?? MatchCoreRules.NewProgression();
             Inventory = UnitInventory.CreateDevelopmentLogistics(Progression);
             Energy = RoleDefinition.TrainingBaseStats.Energy;
             Health = MaximumHealth;

@@ -319,6 +319,7 @@ namespace TaskForce.Rts
         private readonly Stack<Combatant> pool = new(), airWavePool = new(), undergroundWavePool = new();
         private readonly List<SquadUnit> squad = new();
         private ExperienceSharing experienceSharing;
+        private MatchGrowthPolicy matchGrowth;
         private Material skin;
         private Camera view;
         private Material installationMaterial;
@@ -496,12 +497,13 @@ namespace TaskForce.Rts
             experienceSharing = coreMatch
                 ? new ExperienceSharing(restoring?.experienceSharing.Restore() ?? MatchExperienceSharingPolicy.Read(map))
                 : new ExperienceSharing(progression.sharingRadius);
+            if (coreMatch) matchGrowth = restoring?.growth.Restore() ?? MatchGrowthPolicy.Read(map);
             PrepareFarm(map, supplies);
             if (restoring == null) ConfigureSupplies(supplies);
             else if (supplies?.IsValid == true) equipmentPickupDistance = supplies.pickupDistance;
             foreach (var unit in restoring == null ? selection.Units : System.Array.Empty<SquadUnit>())
             {
-                unit.Progression = coreMatch ? MatchCoreRules.NewProgression() : new UnitProgression(progression);
+                unit.Progression = coreMatch ? MatchCoreRules.NewProgression(matchGrowth) : new UnitProgression(progression);
                 unit.HasExtracted = false;
                 if (coreMatch)
                 {

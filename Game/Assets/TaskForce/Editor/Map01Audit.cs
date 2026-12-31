@@ -35,6 +35,8 @@ namespace TaskForce.Rts.Editor
                 return errors;
             }
 
+            if (!data.matchGrowth.Valid)
+                errors.Add("Match growth needs 19 positive XP steps, nonnegative point grants, and four ordered R unlock levels from 1 to 20.");
             if (!data.matchExperienceSharing.Valid)
                 errors.Add("Match XP sharing needs a positive finite radius and eight percentage values between 1 and 100.");
 

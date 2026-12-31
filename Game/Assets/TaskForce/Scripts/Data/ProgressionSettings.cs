@@ -4,6 +4,74 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     [Serializable]
+    public struct MatchGrowthPolicy
+    {
+        internal const int MaximumLevel = 20;
+        private static readonly int[] DefaultXp =
+        {
+            100, 150, 200, 250, 300, 350, 450, 550, 650, 800,
+            950, 1100, 1300, 1550, 1850, 2200, 2700, 3300, 4000
+        };
+        private static readonly int[] DefaultUltimateLevels = { 6, 11, 16, 20 };
+
+        [Min(0)] public int initialAp, initialSp;
+        [Tooltip("Entry 0 advances level 1 to 2. Provide one entry for each level through 20.")]
+        public ProgressionSettings.LevelStep[] steps;
+        [Tooltip("Minimum level for each R rank, in ascending order.")]
+        public int[] ultimateLevels;
+
+        internal static MatchGrowthPolicy Default => new()
+        {
+            initialAp = 1, initialSp = 1,
+            steps = Array.ConvertAll(DefaultXp, xp => new ProgressionSettings.LevelStep
+            {
+                requiredXp = xp, attributePoints = 1, skillPoints = 1
+            }),
+            ultimateLevels = (int[])DefaultUltimateLevels.Clone()
+        };
+
+        internal bool Valid
+        {
+            get
+            {
+                if (initialAp < 0 || initialSp < 0 || steps?.Length != MaximumLevel - 1 ||
+                    ultimateLevels?.Length != GrowthInvestment.Limit) return false;
+                foreach (var step in steps)
+                    if (step.requiredXp <= 0 || step.attributePoints < 0 || step.skillPoints < 0) return false;
+                int previous = 1;
+                foreach (int level in ultimateLevels)
+                {
+                    if (level < previous || level > MaximumLevel) return false;
+                    previous = level;
+                }
+                return true;
+            }
+        }
+
+        internal bool CanRestore => Valid || (initialAp == 0 && initialSp == 0 &&
+            (steps == null || steps.Length == 0) && (ultimateLevels == null || ultimateLevels.Length == 0));
+
+        internal static MatchGrowthPolicy Read(Map01Layout map) =>
+            map != null && map.matchGrowth.Valid ? map.matchGrowth.Copy() : Default;
+
+        internal MatchGrowthPolicy Restore() => Valid ? Copy() : Default;
+
+        internal MatchGrowthPolicy Copy() => new()
+        {
+            initialAp = initialAp, initialSp = initialSp,
+            steps = (ProgressionSettings.LevelStep[])steps.Clone(), ultimateLevels = (int[])ultimateLevels.Clone()
+        };
+
+        internal int RequiredLevel(GrowthSkill skill, int currentRank) => RequiredLevel(ultimateLevels, skill, currentRank);
+
+        internal static int DefaultRequiredLevel(GrowthSkill skill, int currentRank) =>
+            RequiredLevel(DefaultUltimateLevels, skill, currentRank);
+
+        internal static int RequiredLevel(int[] levels, GrowthSkill skill, int currentRank) =>
+            skill == GrowthSkill.R && (uint)currentRank < GrowthInvestment.Limit ? levels[currentRank] : 1;
+    }
+
+    [Serializable]
     public struct MatchExperienceSharingPolicy
     {
         internal const float DefaultRadius = 300f;

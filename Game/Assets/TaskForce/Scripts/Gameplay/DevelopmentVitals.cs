@@ -78,7 +78,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentVitals(string role, double now = 0) : this(role, MatchCoreRules.NewProgression(), now) { }
 
-        private DevelopmentVitals(string role, UnitProgression progression, double now)
+        internal DevelopmentVitals(string role, UnitProgression progression, double now)
         {
             if (role is not ("pyro-specialist" or "bio-enhanced-operative") || !CheckpointNumber.Time(now))
                 throw new ArgumentOutOfRangeException(nameof(role));
@@ -278,14 +278,14 @@ namespace TaskForce.Rts
             pyroExercise = pyroExercise.Capture("pyro-exercise", clock)
         };
 
-        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
+        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, MatchGrowthPolicy? growth = null)
         {
             if (saved == null || saved.role is not ("pyro-specialist" or "bio-enhanced-operative") ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
                 !CheckpointNumber.Time(saved.shield) || !CheckpointNumber.Time(saved.shieldRemaining) ||
                 !CheckpointNumber.Time(saved.recoveryRate) || !CheckpointNumber.Time(saved.recoveryRemaining) ||
                 !CheckpointNumber.Time(saved.movementBonus) || !CheckpointNumber.Time(saved.movementRemaining)) return null;
-            var progress = UnitProgression.FromCheckpoint(saved.progress);
+            var progress = UnitProgression.FromCheckpoint(saved.progress, growth);
             if (progress == null) return null;
             var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||

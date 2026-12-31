@@ -250,7 +250,7 @@ namespace TaskForce.Rts
         {
             int rank = progress?.SkillRank(Investment) ?? 0;
             if (Investment == GrowthSkill.R && rank >= RequiredRank &&
-                progress.Level < GrowthInvestment.RequiredLevel(GrowthSkill.R, rank - 1))
+                progress.Level < progress.RequiredLevel(GrowthSkill.R, rank - 1))
             {
                 data = default;
                 return false;

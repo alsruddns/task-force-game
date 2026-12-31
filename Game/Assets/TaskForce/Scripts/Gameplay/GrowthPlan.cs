@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class GrowthPlan
     {
-        internal const int Levels = 20;
+        internal const int Levels = MatchGrowthPolicy.MaximumLevel;
         internal const int Skip = 0;
 
         [SerializeField] private bool enabled;

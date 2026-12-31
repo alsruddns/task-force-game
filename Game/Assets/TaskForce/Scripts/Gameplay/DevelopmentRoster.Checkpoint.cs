@@ -29,6 +29,7 @@ namespace TaskForce.Rts
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
         [System.Runtime.Serialization.OptionalField] internal MatchExperienceSharingPolicy ExperienceSharing;
+        [System.Runtime.Serialization.OptionalField] internal MatchGrowthPolicy Growth;
         [System.Runtime.Serialization.OptionalField] internal FacilityRetrievalPolicy FacilityRetrieval;
         [System.Runtime.Serialization.OptionalField] internal bool ExpandedRoster;
         [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
@@ -109,7 +110,7 @@ namespace TaskForce.Rts
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(units),
-                FacilityRetrieval = FacilityRetrieval, ExperienceSharing = ExperienceSharing.Capture(),
+                FacilityRetrieval = FacilityRetrieval, ExperienceSharing = ExperienceSharing.Capture(), Growth = matchGrowth.Copy(),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
@@ -136,9 +137,9 @@ namespace TaskForce.Rts
 
             var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
-            if (exercise == null || environment == null || !saved.ExperienceSharing.CanRestore ||
+            if (exercise == null || environment == null || !saved.ExperienceSharing.CanRestore || !saved.Growth.CanRestore ||
                 !saved.FacilityRetrieval.TryRestore(out var retrieval)) return null;
-            var roster = new DevelopmentRoster(formation, stamina, expandedRoster)
+            var roster = new DevelopmentRoster(formation, stamina, expandedRoster, saved.Growth.Restore())
             {
                 BurnExercise = exercise, Environment = environment, FacilityRetrieval = retrieval,
                 ExperienceSharing = new ExperienceSharing(saved.ExperienceSharing.Restore())
@@ -164,7 +165,7 @@ namespace TaskForce.Rts
                 var member = roster.Formation.Members[^1];
                 if (string.IsNullOrWhiteSpace(row.Name) || !member.TryRename(row.Name)) return null;
                 var state = DevelopmentRosterMember.RestoreMember(row, member, roster.Design(row.Role), stamina,
-                    resolve, ids, validPoint, environment.Elapsed, tiers);
+                    resolve, ids, validPoint, environment.Elapsed, tiers, roster.matchGrowth);
                 if (state == null) return null;
                 roster.states.Add(row.Id, state);
             }
@@ -340,7 +341,7 @@ namespace TaskForce.Rts
 
         internal static DevelopmentRosterMember RestoreMember(DevelopmentMemberSnapshot row, SquadFormation.Member member,
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
-            Func<Vector3, bool> validPoint, double trainingElapsed, FarmTierPolicy? tiers = null)
+            Func<Vector3, bool> validPoint, double trainingElapsed, FarmTierPolicy? tiers = null, MatchGrowthPolicy? growth = null)
         {
             if ((row.QueuedMoves != null && !row.QueuedMoves.All(validPoint)) ||
                 !row.AutomaticPickup.Valid || (row.AutomaticPickupTravel && !row.Moving) ||
@@ -355,7 +356,7 @@ namespace TaskForce.Rts
                 (design == null && (row.MedicalRemaining > 0 ||
                     (row.HealthEnhancementRemaining > 0 && row.LegacySupport == null)))) return null;
             int healthBonus = row.HealthEnhancementRemaining > 0 ? (int)HealthEnhancer.Magnitude : 0;
-            var state = new DevelopmentRosterMember(member, design, stamina)
+            var state = new DevelopmentRosterMember(member, design, stamina, growth)
             {
                 healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining,
                 medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining),
@@ -370,7 +371,7 @@ namespace TaskForce.Rts
                 (row.Progress != null) != (design == null || design.Qa21SourceOnly) || (row.Vitals != null && row.Vitals.role != row.Role) ||
                 (row.Support != null && row.Support.role != row.Role)) return null;
 
-            var logisticsProgress = row.Logistics != null ? UnitProgression.FromCheckpoint(row.Logistics.Progress) : null;
+            var logisticsProgress = row.Logistics != null ? UnitProgression.FromCheckpoint(row.Logistics.Progress, growth) : null;
             if (row.Logistics != null && logisticsProgress == null) return null;
             var inventory = UnitInventory.FromCheckpoint(row.Inventory, row.Role, false, false, resolve, ids, 0, logisticsProgress,
                 state.TraitStackBonus);
@@ -383,13 +384,13 @@ namespace TaskForce.Rts
                 !UnitInventory.IsDevelopmentConsumable(inventory.At(inventory.PendingUseSlot)?.Definition) ||
                 row.Inventory.useRemaining > inventory.At(inventory.PendingUseSlot).Definition.UseTime)) return null;
             var gear = state.DevelopmentEnergyGearFor(inventory);
-            if (row.Vitals != null && (state.vitals = DevelopmentVitals.Restore(row.Vitals, 0, healthBonus, gear)) == null) return null;
-            if (row.Support != null && (state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus, gear)) == null) return null;
-            if (row.Demolition != null && (state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus, gear)) == null) return null;
+            if (row.Vitals != null && (state.vitals = DevelopmentVitals.Restore(row.Vitals, 0, healthBonus, gear, growth)) == null) return null;
+            if (row.Support != null && (state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus, gear, growth)) == null) return null;
+            if (row.Demolition != null && (state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus, gear, growth)) == null) return null;
             if (row.Logistics != null && (state.logistics = DevelopmentLogistics.Restore(row.Logistics,
                 logisticsProgress, inventory, validPoint, healthBonus, gear, trainingElapsed, tiers)) == null) return null;
             state.Progression = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
-                logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
+                logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress, growth);
             if (state.Progression == null || (design?.Qa21SourceOnly == true &&
                 (state.Progression.SkillRank(GrowthSkill.Training) > design.Qa21TrainingRankLimit ||
                     (!design.SupportsQa21Slot(GrowthSkill.Q) && state.Progression.SkillRank(GrowthSkill.Q) > 0) ||

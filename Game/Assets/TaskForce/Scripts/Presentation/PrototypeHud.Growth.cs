@@ -178,7 +178,7 @@ namespace TaskForce.Rts
                 var skill = (GrowthSkill)i;
                 int rank = progress.SkillRank(skill);
                 string values = rank == GrowthInvestment.Limit ? UiText.Get("GrowthMax") : skill == GrowthSkill.R
-                    ? UiText.Get("GrowthSkillLevel", rank + 1, GrowthInvestment.RequiredLevel(skill, rank))
+                    ? UiText.Get("GrowthSkillLevel", rank + 1, progress.RequiredLevel(skill, rank))
                     : UiText.Get("GrowthNextRank", rank + 1);
                 string name = skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString();
                 if (skill == GrowthSkill.Training) values = TrainingValue(subject.ClassRole, rank, values);
@@ -191,7 +191,7 @@ namespace TaskForce.Rts
                         values = skill == GrowthSkill.Q
                             ? UiText.Get("GrowthMedicAidNext", System.Math.Round(next.Healing * ClassSkills.HealingMultiplier(
                                 subject.ClassRole, progress.SkillRank(GrowthSkill.Training))))
-                            : UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(skill, rank),
+                            : UiText.Get("GrowthMedicReviveNext", progress.RequiredLevel(skill, rank),
                                 next.RevivalPercent, next.Preparation);
                     }
                 }
@@ -216,7 +216,7 @@ namespace TaskForce.Rts
 
                 var availability = progress.CheckSkill(skill, rank);
                 SetRow(skillRows[i], growthSkills, rank, name, values, availability,
-                    SkillInvestmentAction(availability, skill, rank));
+                    SkillInvestmentAction(availability, progress.RequiredLevel(skill, rank)));
             }
         }
 
@@ -224,11 +224,11 @@ namespace TaskForce.Rts
             definition == null ? UiText.Get("GrowthSkillEmptySlot", name) :
             !definition.Implemented ? UiText.Get("GrowthSkillDisabledSlot", name) : name;
 
-        private static string SkillInvestmentAction(InvestmentResult availability, GrowthSkill skill, int rank) =>
+        private static string SkillInvestmentAction(InvestmentResult availability, int requiredLevel) =>
             availability switch
             {
                 InvestmentResult.MaximumRank => UiText.Get("GrowthMax"),
-                InvestmentResult.LevelLocked => UiText.Get("GrowthSkillLevelGate", GrowthInvestment.RequiredLevel(skill, rank)),
+                InvestmentResult.LevelLocked => UiText.Get("GrowthSkillLevelGate", requiredLevel),
                 InvestmentResult.InsufficientPoints => UiText.Get("GrowthNoSkillPoints"),
                 _ => UiText.Get("GrowthInvest")
             };

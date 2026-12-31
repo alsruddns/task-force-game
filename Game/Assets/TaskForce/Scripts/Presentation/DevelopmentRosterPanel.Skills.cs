@@ -340,8 +340,12 @@ namespace TaskForce.Rts
                     if (status.Cooldown > 0) state += $" · {status.Cooldown:0.0}s";
                     text += $" · {state}";
                 }
+                var investment = InvestmentOpen ? member.CheckSkillInvestment(slot) : InvestmentResult.Inactive;
+                if (investment == InvestmentResult.LevelLocked)
+                    text += " · " + UiText.Get("GrowthSkillLevelGate",
+                        member.Progression.RequiredLevel(slot, member.Progression.SkillRank(slot)));
                 GUI.enabled = eligible && !pending && (InvestmentOpen
-                    ? member.CheckSkillInvestment(slot) == InvestmentResult.Applied
+                    ? investment == InvestmentResult.Applied
                     : status.Block == SkillResult.None);
                 // A support action displayed in place of an original slot keeps its own metadata.
                 var type = member.Design != null || InvestmentOpen || status.Action == DevelopmentAction.Unavailable

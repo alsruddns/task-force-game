@@ -105,7 +105,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentSupportState(string id, double now = 0) : this(id, MatchCoreRules.NewProgression(), now) { }
 
-        private DevelopmentSupportState(string id, UnitProgression progress, double now)
+        internal DevelopmentSupportState(string id, UnitProgression progress, double now)
         {
             if (!CheckpointNumber.Time(now)) throw new ArgumentOutOfRangeException(nameof(now));
             role = id switch
@@ -319,7 +319,7 @@ namespace TaskForce.Rts
             overchargeExercise = overchargeExercise.Capture("overcharge-exercise", clock)
         };
 
-        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
+        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, MatchGrowthPolicy? growth = null)
         {
             if (saved == null || saved.role is not (MarksmanId or EnergyId or InfiltrationId) ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
@@ -330,7 +330,7 @@ namespace TaskForce.Rts
                 (saved.focusRemaining > 0 && saved.focusRank == 0) || (saved.auraRemaining > 0 && saved.auraRank == 0))
                 return null;
 
-            var progress = UnitProgression.FromCheckpoint(saved.progress);
+            var progress = UnitProgression.FromCheckpoint(saved.progress, growth);
             if (progress == null) return null;
             var state = new DevelopmentSupportState(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||

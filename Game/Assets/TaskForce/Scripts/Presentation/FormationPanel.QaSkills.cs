@@ -35,6 +35,7 @@ namespace TaskForce.Rts
             }
 
             var roleId = settings.roles[qaSkillRoleIndex].id;
+            var growth = MatchGrowthPolicy.Read(command.MinimapLayout);
             Label(saveCard, UiText.Get("QaSkillsClassSlots"), 24, 200, 304, 23, 16);
             Label(saveCard, UiText.Get("QaSkillsTrainingSlots"), 350, 200, 304, 23, 16);
             for (var slot = GrowthSkill.Q; slot <= GrowthSkill.R; slot++)
@@ -55,7 +56,7 @@ namespace TaskForce.Rts
                 if (skill?.Implemented == true)
                 {
                     string investment = skill.Investment == GrowthSkill.Training ? UiText.Get("PlanTraining") : skill.Investment.ToString();
-                    int level = GrowthInvestment.RequiredLevel(skill.Investment, skill.RequiredRank - 1);
+                    int level = growth.RequiredLevel(skill.Investment, skill.RequiredRank - 1);
                     string gate = level > 1 ? UiText.Get("QaSkillsLevelGate", investment, skill.RequiredRank, level) :
                         UiText.Get("QaSkillsRankGate", investment, skill.RequiredRank);
                     text += "\n" + gate + " · " + UiText.Get(skill.Passive ? "SkillPassive" : "QaSkillsActive");

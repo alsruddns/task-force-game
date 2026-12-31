@@ -65,21 +65,6 @@ namespace TaskForce.Rts
         };
 
         private static readonly decimal[] DefeatXp = { .5m, 4m, 12m, 30m };
-        private static readonly int[] Costs =
-        {
-            100, 150, 200, 250, 300, 350, 450, 550, 650, 800,
-            950, 1100, 1300, 1550, 1850, 2200, 2700, 3300, 4000
-        };
-        private static readonly ProgressionSettings Curve = new()
-        {
-            sharingRadius = SharingRadius,
-            finiteMatch = true,
-            steps = Array.ConvertAll(Costs, cost => new ProgressionSettings.LevelStep
-            {
-                requiredXp = cost, skillPoints = 1, attributePoints = 1
-            })
-        };
-
         internal static int RoleCount => Roles.Count;
         internal static bool HasRole(string id) => Roles.ContainsKey(id);
         internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
@@ -99,7 +84,8 @@ namespace TaskForce.Rts
         internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Qa16Roles;
         internal static DevelopmentRole FindPreReleaseRole(string id) => DevelopmentRoleCatalog.Find(id);
         internal static decimal Reward(int grade) => DefeatXp[grade - 1];
-        internal static UnitProgression NewProgression() => new(Curve);
+        internal static UnitProgression NewProgression(MatchGrowthPolicy? policy = null) =>
+            new(policy ?? MatchGrowthPolicy.Default);
 
         internal static VisionSettings ForMapVision(VisionSettings original) => new()
         {

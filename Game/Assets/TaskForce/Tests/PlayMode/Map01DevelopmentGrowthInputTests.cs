@@ -10,6 +10,100 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentGrowthInputTests
     {
         [UnityTest]
+        public IEnumerator EditedGrowthCurveAndInvestmentGatesSurviveTrainingAndMapContinue()
+        {
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            var field = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var tuned = MatchGrowthPolicy.Default;
+            tuned.initialAp = 2;
+            tuned.initialSp = 0;
+            tuned.steps[0] = new ProgressionSettings.LevelStep { requiredXp = 40, attributePoints = 2, skillPoints = 3 };
+            tuned.ultimateLevels[0] = 2;
+            map.matchGrowth = tuned;
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            field.SetValue(command, map);
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var member = command.DevelopmentSkillMember;
+                var progress = member.Progression;
+                Assert.That(progress.NextLevelExperience, Is.EqualTo(40));
+                Assert.That(progress.AttributePoints, Is.EqualTo(2));
+                Assert.That(progress.SkillPoints, Is.Zero);
+                Assert.That(member.CheckSkillInvestment(GrowthSkill.R), Is.EqualTo(InvestmentResult.LevelLocked));
+                Assert.That(panel.TryGrantTrainingExperience("40"), Is.True);
+                Assert.That(progress.Level, Is.EqualTo(2));
+                Assert.That(progress.AttributePoints, Is.EqualTo(4));
+                Assert.That(progress.SkillPoints, Is.EqualTo(3));
+                Assert.That(member.Invest(GrowthSkill.R), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+
+                map.matchGrowth = MatchGrowthPolicy.Default;
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                progress = command.DevelopmentSkillMember.Progression;
+                Assert.That(progress.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+                Assert.That(progress.SkillPoints, Is.EqualTo(2));
+                Assert.That(progress.RequiredLevel(GrowthSkill.R, 1), Is.EqualTo(11));
+                Assert.That(progress.NextLevelExperience, Is.EqualTo(150));
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchGrowth = tuned;
+                field.SetValue(command, map);
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Medic }, 0, profile), Is.True);
+                var selected = command.SquadMembers[0];
+                progress = selected.Progression;
+                Assert.That(progress.CheckSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.LevelLocked));
+                progress.AwardExperience(40);
+                Assert.That(progress.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchGrowth = MatchGrowthPolicy.Default;
+                field.SetValue(command, map);
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                progress = command.SquadMembers[0].Progression;
+                Assert.That(progress.Level, Is.EqualTo(2));
+                Assert.That(progress.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+                Assert.That(progress.AttributePoints, Is.EqualTo(4));
+                Assert.That(progress.SkillPoints, Is.EqualTo(2));
+                progress.AwardExperience(100000);
+                Assert.That(progress.Level, Is.EqualTo(20));
+                Assert.That(progress.NextLevelExperience, Is.Zero);
+
+                var legacy = default(MatchGrowthPolicy).Restore();
+                Assert.That(legacy.Valid, Is.True);
+                Assert.That(legacy.steps[0].requiredXp, Is.EqualTo(100));
+                Assert.That(legacy.ultimateLevels, Is.EqualTo(new[] { 6, 11, 16, 20 }));
+                legacy.ultimateLevels[1] = 5;
+                Assert.That(legacy.CanRestore, Is.False);
+            }
+            finally
+            {
+                if (command != null) command.EndDevelopmentTraining();
+                if (panel != null) Object.Destroy(panel);
+                Object.Destroy(map);
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TrainingGrowthPresetKeepsManualCreditsAndLevelHoldsThroughResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
