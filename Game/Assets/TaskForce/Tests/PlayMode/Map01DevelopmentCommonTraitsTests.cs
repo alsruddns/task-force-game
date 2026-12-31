@@ -13,6 +13,125 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedSupportCostsAndFacilityMapIdentitiesFollowTheLiveMatch()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman, DevelopmentRoleCatalog.ElectronicWarfareRoleId },
+                    0, profile), Is.True);
+                yield return null;
+                var selection = command.GetComponent<UnitSelection>();
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[0];
+                var specialist = command.SquadMembers[1];
+                selection.SelectSingle(owner, false);
+                var pad = Map01Probe.CampfirePad;
+                var kits = new[] { "rest-site", "field-infirmary", "supply-storage", "placed-light", "generator", "campfire" };
+                foreach (var id in kits)
+                {
+                    var item = new ItemInstance(InventoryCatalog.FindPickup(id));
+                    Assert.That(owner.Inventory.TryStore(item), Is.True);
+                    var point = AvailablePad(owner);
+                    Assert.That(command.PlaceInventoryFlare(owner, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+                    encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .01, .01f);
+                }
+
+                var graphic = Object.FindFirstObjectByType<SupportFacilityMapGraphic>();
+                var bounds = command.MinimapLayout.Bounds;
+                graphic.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(graphic.Markers.Select(marker => marker.Kind), Is.EquivalentTo(new[]
+                {
+                    InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.SupplyStorage,
+                    InstallationKind.Light, InstallationKind.Generator, InstallationKind.Campfire
+                }));
+                var ids = graphic.Markers.Select(marker => marker.Id).ToArray();
+                var rest = encounter.Installations.Single(value => value.Kind == InstallationKind.RestSite);
+                var roof = new GameObject("Facility floor fixture") { layer = LayerMask.NameToLayer("Ground") };
+                roof.transform.position = rest.transform.position + Vector3.up * 4.9f;
+                roof.AddComponent<BoxCollider>().size = new Vector3(6, .2f, 6);
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", roof.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                encounter.PlacementFloors.CycleFloor();
+                encounter.PlacementFloors.CycleFloor();
+                Assert.That(encounter.PlacementFloors.DisplayedFloor, Is.EqualTo(2));
+                graphic.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(graphic.Markers.Select(marker => marker.Id), Is.EquivalentTo(ids.Where(value => value != rest.EntityId)));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[0];
+                specialist = command.SquadMembers[1];
+                selection = command.GetComponent<UnitSelection>();
+                graphic = Object.FindFirstObjectByType<SupportFacilityMapGraphic>();
+                graphic.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(graphic.Markers.Select(marker => marker.Id), Is.EquivalentTo(ids));
+
+                Time.timeScale = 1;
+                selection.SelectSingle(owner, false);
+                var storage = encounter.Installations.Single(value => value.Kind == InstallationKind.SupplyStorage);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, storage.transform.position, Vector3.back), Is.True);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginRecovery(owner.GetComponent<Combatant>(), storage, now), Is.True);
+                encounter.AdvanceInstallations(now + FacilityRetrievalPolicy.Default.preparationSeconds + .01, .01f);
+                graphic.Show(bounds, encounter, now);
+                Assert.That(graphic.Markers.Any(marker => marker.Id == storage.EntityId), Is.False);
+                var fire = encounter.Installations.Single(value => value.Kind == InstallationKind.Campfire);
+                graphic.Show(bounds, encounter, fire.ExpiresAt);
+                Assert.That(graphic.Markers.Any(marker => marker.Id == fire.EntityId), Is.False);
+
+                selection.SelectSingle(specialist, false);
+                specialist.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(specialist, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                var w = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(ClassSkills.SurveyEnergyTraining));
+                Assert.That(specialist.SkillOrders.Read(w, now).Energy, Is.EqualTo(30));
+                int[] expected = { 29, 27, 26, 24 };
+                for (int rank = 0; rank < expected.Length; rank++)
+                {
+                    Assert.That(command.InvestSkill(specialist, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(specialist.SkillOrders.Read(w, now).Energy, Is.EqualTo(expected[rank]));
+                }
+                var actor = specialist.GetComponent<Combatant>();
+                Assert.That(actor.TrySpendEnergy(actor.Energy - 25), Is.True);
+                var installationPoint = AvailablePad(specialist);
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(installationPoint)), Is.EqualTo(SkillResult.Preparing));
+                specialist.SkillOrders.Advance(now + 2.01);
+                Assert.That(specialist.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(1).Within(.01));
+
+                Vector3 AvailablePad(SquadUnit unit)
+                {
+                    for (int x = -4; x <= 4; x++)
+                    for (int z = -4; z <= 4; z++)
+                    {
+                        var point = pad + new Vector3(x * 5, 0, z * 5);
+                        if (encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed &&
+                            Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back)) return point;
+                    }
+                    throw new InvalidOperationException("No ordinary placement pad is available in the test neighborhood.");
+                }
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedBinocularsAndSurveyFacilityShareMapPresentationAndContinue()
         {
             float previousScale = Time.timeScale;

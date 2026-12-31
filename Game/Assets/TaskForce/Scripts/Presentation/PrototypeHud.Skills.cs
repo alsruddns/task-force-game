@@ -222,7 +222,10 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
-                        rank.Duration, actor.SkillEnergyCost(rank.Energy, now), cooldown);
+                        rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                else if (definition == ClassSkills.SurveyEnergyTraining)
+                    details = UiText.Get("SkillSurveyEnergyTrainingTooltip", ClassSkills.SurveyFacilityRules.DiscountAtSkillRank(
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
                 else if (definition.Id == ClassSkills.SupplyScanId)
                     details = UiText.Get("SkillSupplyScanTooltip", rank.AreaRadius, ClassSkills.SupplyScanRules.DurationAtTrainingRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)), rank.Energy, cooldown);

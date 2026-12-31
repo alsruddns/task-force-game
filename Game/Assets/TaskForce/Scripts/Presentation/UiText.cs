@@ -592,6 +592,8 @@ namespace TaskForce.Rts
             ["GrowthEnergyRecoveryBonus"] = ("MP regeneration +{0:0.##}/s", "MP 자연회복 +{0:0.##}/초"),
             ["GrowthTrainingSupplyScan"] = ("Supply search duration +{0:0}s", "물자 탐색 지속시간 +{0:0}초"),
             ["GrowthTrainingEnergyShield"] = ("Maximum shield +{0:0}", "최대 쉴드 +{0:0}"),
+            ["SkillSurveyEnergyTraining"] = ("Support energy training", "전자전 전문훈련"),
+            ["SkillSurveyEnergyTrainingTooltip"] = ("W MP cost reduced by {0}%", "W MP 비용 {0}% 감소"),
             ["SkillSurveyFacility"] = ("Survey facility", "신호 탐지 시설"),
             ["InstallationSurveyFacility"] = ("Survey facility", "신호 탐지 시설"),
             ["InstallationSurveyFacilityStatus"] = ("Survey facility · HP {0}/{1} · {2:0}s remaining",

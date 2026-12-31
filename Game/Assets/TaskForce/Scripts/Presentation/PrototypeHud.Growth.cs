@@ -208,6 +208,14 @@ namespace TaskForce.Rts
                             UiText.Get("GrowthEnergyRecoveryBonus",
                                 MatchCoreRules.RolePassiveStats(subject.ClassRole, rank + 1, 0).EnergyRecovery));
                     }
+                    else if (definition == ClassSkills.SurveyEnergyTraining)
+                    {
+                        name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                        var rules = ClassSkills.SurveyFacilityRules;
+                        string current = UiText.Get("SkillSurveyEnergyTrainingTooltip", rules.DiscountAtSkillRank(rank));
+                        values = rank == GrowthInvestment.Limit ? current : UiText.Get("GrowthChange", current,
+                            UiText.Get("SkillSurveyEnergyTrainingTooltip", rules.DiscountAtSkillRank(rank + 1)));
+                    }
                     else if (definition != null && definition.PassiveEffectCategory != GameEffectCategory.Unclassified)
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";

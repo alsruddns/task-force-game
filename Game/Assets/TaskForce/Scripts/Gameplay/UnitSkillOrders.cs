@@ -672,7 +672,7 @@ namespace TaskForce.Rts
         private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now, double? cooldown = null)
         {
             bool paid = skill == ClassSkills.EngineerCompanion
-                ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(rank.Energy, now);
+                ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(BaseEnergyCost(skill, rank), now);
             if (!paid) return false;
             recharge.Spend(now, cooldown ?? CooldownFor(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
@@ -686,8 +686,13 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private int EnergyCost(SkillDefinition skill, SkillRankData rank, double now) =>
-            skill == ClassSkills.EngineerCompanion ? rank.Energy : actor.SkillEnergyCost(rank.Energy, now);
+        private int BaseEnergyCost(SkillDefinition skill, SkillRankData rank) =>
+            skill.Id == ClassSkills.SurveyFacilityId && actor.ClassRole == DevelopmentRoleCatalog.ElectronicWarfareRoleId
+                ? ClassSkills.SurveyFacilityRules.DiscountedEnergy(rank.Energy, unit.Progression.SkillRank(GrowthSkill.Q))
+                : rank.Energy;
+
+        internal int EnergyCost(SkillDefinition skill, SkillRankData rank, double now) =>
+            skill == ClassSkills.EngineerCompanion ? rank.Energy : actor.SkillEnergyCost(BaseEnergyCost(skill, rank), now);
 
         internal double CooldownFor(SkillDefinition skill, SkillRankData rank, double now)
         {

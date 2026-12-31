@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private RadioSurveyMapGraphic mapSurvey;
         private SupplyScanMapGraphic mapSupplyScan;
         private SurveyFacilityMapGraphic mapSurveyFacilities;
+        private SupportFacilityMapGraphic mapSupportFacilities;
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
@@ -79,6 +80,13 @@ namespace TaskForce.Rts
             mapSurveyFacilities.raycastTarget = false;
             mapSurveyFacilities.color = new Color(.4f, .84f, .92f, .95f);
             SetMapRect(mapSurveyFacilities.rectTransform, Vector2.zero, Vector2.one);
+
+            var supportFacilities = new GameObject("Minimap general support facilities", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(SupportFacilityMapGraphic));
+            supportFacilities.transform.SetParent(interior, false);
+            mapSupportFacilities = supportFacilities.GetComponent<SupportFacilityMapGraphic>();
+            mapSupportFacilities.raycastTarget = false;
+            SetMapRect(mapSupportFacilities.rectTransform, Vector2.zero, Vector2.one);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -343,6 +351,7 @@ namespace TaskForce.Rts
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
             mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
+            mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)
@@ -495,6 +504,58 @@ namespace TaskForce.Rts
                 mesh.AddVert(center + right * halfSize, color, Vector2.zero);
                 mesh.AddVert(center - top * halfSize, color, Vector2.zero);
                 mesh.AddVert(center - right * halfSize, color, Vector2.zero);
+                mesh.AddTriangle(index, index + 1, index + 2);
+                mesh.AddTriangle(index + 2, index + 3, index);
+            }
+        }
+    }
+
+    internal sealed class SupportFacilityMapGraphic : MaskableGraphic
+    {
+        private List<Encounter.SupportFacilityMarker> markers = new(), buffer = new();
+        private Rect bounds;
+        internal IReadOnlyList<Encounter.SupportFacilityMarker> Markers => markers;
+
+        internal void Show(Rect mapBounds, Encounter encounter, double now)
+        {
+            encounter.ReadSupportFacilityMarkers(buffer, now);
+            if (bounds == mapBounds && SameMarkers()) return;
+            bounds = mapBounds;
+            (markers, buffer) = (buffer, markers);
+            SetVerticesDirty();
+        }
+
+        private bool SameMarkers()
+        {
+            if (markers.Count != buffer.Count) return false;
+            for (int i = 0; i < markers.Count; i++)
+                if (markers[i].Id != buffer[i].Id || markers[i].Kind != buffer[i].Kind ||
+                    markers[i].Point != buffer[i].Point) return false;
+            return true;
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (markers.Count == 0) return;
+            var rect = rectTransform.rect;
+            var scale = new Vector2(rect.width / bounds.width, rect.height / bounds.height);
+            const float halfSize = 2.5f;
+            foreach (var marker in markers)
+            {
+                var center = rect.min + Vector2.Scale(MapRoute.Flat(marker.Point) - bounds.min, scale);
+                Color32 tint = marker.Kind switch
+                {
+                    InstallationKind.RestSite => new Color(.58f, .89f, .54f),
+                    InstallationKind.FieldInfirmary => new Color(.97f, .55f, .54f),
+                    InstallationKind.SupplyStorage => new Color(.98f, .82f, .41f),
+                    _ => new Color(.74f, .81f, 1f)
+                };
+                int index = mesh.currentVertCount;
+                mesh.AddVert(center + new Vector2(-halfSize, halfSize), tint, Vector2.zero);
+                mesh.AddVert(center + new Vector2(halfSize, halfSize), tint, Vector2.zero);
+                mesh.AddVert(center + new Vector2(halfSize, -halfSize), tint, Vector2.zero);
+                mesh.AddVert(center + new Vector2(-halfSize, -halfSize), tint, Vector2.zero);
                 mesh.AddTriangle(index, index + 1, index + 2);
                 mesh.AddTriangle(index + 2, index + 3, index);
             }

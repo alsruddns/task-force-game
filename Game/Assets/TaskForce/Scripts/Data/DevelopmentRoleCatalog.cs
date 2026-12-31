@@ -190,6 +190,11 @@ namespace TaskForce.Rts
 
         internal double CooldownAtTrainingRank(int rank) => cooldown - (rank >= 3 ? b3CooldownReduction : 0);
 
+        internal int DiscountAtSkillRank(int rank) => rank > 0 && rank <= discountPercent.Length ? discountPercent[rank - 1] : 0;
+
+        internal int DiscountedEnergy(int normalCost, int rank) =>
+            (int)Math.Ceiling(normalCost * (100 - DiscountAtSkillRank(rank)) / 100d);
+
         internal bool Valid => manaExercise?.Valid == true && disruptionPreview?.Valid == true &&
             radius?.Length == GrowthInvestment.Limit && radius.All(Positive) &&
             discountPercent?.Length == GrowthInvestment.Limit && discountPercent.All(value => value is >= 0 and <= 100) &&

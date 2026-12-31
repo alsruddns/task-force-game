@@ -12,12 +12,8 @@ namespace TaskForce.Rts
 
         internal int SignalBaseEnergy => ElectronicSupportBaseEnergy(Design.Signal.energy);
 
-        private int ElectronicSupportBaseEnergy(int baseEnergy)
-        {
-            int rank = Progression.SkillRank(GrowthSkill.Q);
-            int discount = rank == 0 ? 0 : Design.Signal.discountPercent[rank - 1];
-            return (int)Math.Ceiling(baseEnergy * (100 - discount) / 100d);
-        }
+        private int ElectronicSupportBaseEnergy(int baseEnergy) =>
+            Design.Signal.DiscountedEnergy(baseEnergy, Progression.SkillRank(GrowthSkill.Q));
 
         private DevelopmentSkillStatus ReadTrainingSignal()
         {

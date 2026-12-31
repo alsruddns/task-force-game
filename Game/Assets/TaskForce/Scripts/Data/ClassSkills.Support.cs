@@ -66,6 +66,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
+            (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             _ => null
         };
@@ -420,6 +421,11 @@ namespace TaskForce.Rts
                     tryCommit: (actor, _, rank) => actor.StartSupplyScan(rank));
             }
         }
+
+        internal static readonly SkillDefinition SurveyEnergyTraining = new("survey-energy-training", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self,
+            new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
+            null, passive: true, labelKey: "SkillSurveyEnergyTraining");
 
         internal const string SurveyFacilityId = "field-survey-facility";
         internal static DevelopmentSignalRules SurveyFacilityRules =>

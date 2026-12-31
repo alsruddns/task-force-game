@@ -262,6 +262,34 @@ namespace TaskForce.Rts
         internal bool PlaceSurveyFacility(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
             CreateInstallation(actor, InstallationKind.SurveyFacility, point, yaw, rank.InstallationHealth, remaining: rank.Duration);
 
+        internal readonly struct SupportFacilityMarker
+        {
+            internal readonly Guid Id;
+            internal readonly InstallationKind Kind;
+            internal readonly Vector3 Point;
+
+            internal SupportFacilityMarker(Guid id, InstallationKind kind, Vector3 point)
+            {
+                Id = id;
+                Kind = kind;
+                Point = point;
+            }
+        }
+
+        internal void ReadSupportFacilityMarkers(List<SupportFacilityMarker> markers, double now)
+        {
+            markers.Clear();
+            foreach (var site in installations)
+            {
+                if (!site.Active || site.ExpiresAt <= now ||
+                    site.Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or
+                        InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire)) continue;
+                var point = site.transform.position;
+                if (supportFloors != null && !supportFloors.IsExplorationFloorDisplayed(point, supportFloors.FloorAt(point))) continue;
+                markers.Add(new SupportFacilityMarker(site.EntityId, site.Kind, point));
+            }
+        }
+
         internal void ReadSurveyFacilityMarkers(List<Vector3> markers, double now)
         {
             markers.Clear();
