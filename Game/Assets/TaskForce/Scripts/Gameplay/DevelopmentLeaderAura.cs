@@ -12,6 +12,9 @@ namespace TaskForce.Rts
 
     public sealed partial class UnitCommand
     {
+        private SquadUnit developmentLeaderUnit;
+        private LeaderAura developmentLeaderAuraDefinition;
+
         internal bool CanMakeDevelopmentLeader => !DevelopmentTrainingPaused &&
             DevelopmentSkillMember is { Health: > 0, PracticeInactive: false } member &&
             member.Member != trainingRoster.Formation.Leader &&
@@ -21,10 +24,24 @@ namespace TaskForce.Rts
         {
             if (!CanMakeDevelopmentLeader || !trainingRoster.Formation.SetLeader(DevelopmentSkillMember.Member))
                 return false;
-            foreach (var unit in trainingUnits)
-                unit.IsLeader = unit.DeploymentMember == trainingRoster.Formation.Leader;
+            BindDevelopmentLeader();
             RefreshDevelopmentNavigationStats();
             return true;
+        }
+
+        private void BindDevelopmentLeader()
+        {
+            var leader = trainingRoster.Formation.Leader;
+            developmentLeaderUnit = null;
+            foreach (var unit in trainingUnits)
+            {
+                unit.IsLeader = unit.DeploymentMember == leader;
+                if (unit.IsLeader) developmentLeaderUnit = unit;
+            }
+
+            var aura = LeaderAura.ForDevelopmentRole(developmentLeaderUnit?.DeploymentMember.RoleId);
+            developmentLeaderAuraDefinition = aura.HealthRecovery > 0 || aura.Sight > 0 || aura.CooldownReduction > 0 ||
+                aura.EnergyRecovery > 0 || aura.Movement > 0 ? aura : default;
         }
 
         private void RefreshDevelopmentNavigationStats()
@@ -35,13 +52,11 @@ namespace TaskForce.Rts
 
         private LeaderAura ReadDevelopmentLeaderAura(SquadUnit recipient)
         {
-            var leader = trainingUnits.Find(unit => unit.DeploymentMember == trainingRoster.Formation.Leader);
-            if (!CanReceiveDevelopmentLeaderAura(recipient) || !CanReceiveDevelopmentLeaderAura(leader) ||
-                (leader == recipient && !LeaderAura.IncludeLeaderInPreview) ||
+            var leader = developmentLeaderUnit;
+            if (developmentLeaderAuraDefinition.Role == null || !CanReceiveDevelopmentLeaderAura(recipient) ||
+                !CanReceiveDevelopmentLeaderAura(leader) || (leader == recipient && !LeaderAura.IncludeLeaderInPreview) ||
                 !LeaderAura.Covers(leader.transform.position, recipient.transform.position)) return default;
-            var aura = LeaderAura.ForDevelopmentRole(leader.DeploymentMember.RoleId);
-            return aura.HealthRecovery > 0 || aura.Sight > 0 || aura.CooldownReduction > 0 ||
-                aura.EnergyRecovery > 0 || aura.Movement > 0 ? aura : default;
+            return developmentLeaderAuraDefinition;
         }
 
         private bool CanReceiveDevelopmentLeaderAura(SquadUnit unit) =>

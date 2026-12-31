@@ -160,7 +160,6 @@ namespace TaskForce.Rts
 
                 var state = roster.StateFor(roster.Formation.Members[index]);
                 unit.DeploymentMember = state.Member;
-                unit.IsLeader = roster.Formation.Leader == state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;
                 unit.Navigation.Stop();
@@ -172,6 +171,7 @@ namespace TaskForce.Rts
                 trainingUnits.Add(unit);
             }
 
+            BindDevelopmentLeader();
             RefreshDevelopmentNavigationStats();
             selection.SelectionChanged += SyncDevelopmentSelection;
             SelectDevelopmentMember(roster.Selected?.Member ?? roster.Formation.Leader);
@@ -255,6 +255,8 @@ namespace TaskForce.Rts
             }
             trainingOriginals.Clear();
             trainingUnits.Clear();
+            developmentLeaderUnit = null;
+            developmentLeaderAuraDefinition = default;
             developmentMapRegions.Clear();
             trainingRoster = null;
             ApplySceneLighting();

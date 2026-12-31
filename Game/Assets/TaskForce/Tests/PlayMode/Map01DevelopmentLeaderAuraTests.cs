@@ -13,6 +13,71 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentLeaderAuraTests
     {
         [UnityTest]
+        public IEnumerator SameClassLeaderChangeUsesTheNewUnitsPositionForLiveAuraReads()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var first = Add(MatchCoreRules.EnergySpecialistId);
+                var second = Add(MatchCoreRules.EnergySpecialistId);
+                var recipient = Add(ClassSkills.Medic);
+                Assert.That(panel.TryStartTraining(), Is.True);
+
+                var recipientUnit = Unit(recipient);
+                Vector3 near = recipientUnit.transform.position;
+                Assert.That(Unit(first).Navigation.Agent.Warp(near), Is.True);
+
+                var distantLeader = Unit(second);
+                bool outside = false;
+                foreach (var direction in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                {
+                    if (!distantLeader.Navigation.TrySpawnPosition(near + direction * 250, 10, out var far) ||
+                        LeaderAura.Covers(near, far) || !distantLeader.Navigation.Agent.Warp(far)) continue;
+                    outside = true;
+                    break;
+                }
+                Assert.That(outside, Is.True);
+                Assert.That(recipient.DevelopmentLeaderAura.Role, Is.EqualTo(first.Member.RoleId));
+
+                command.SelectDevelopmentMember(second.Member);
+                Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                Assert.That(distantLeader.IsLeader, Is.True);
+                Assert.That(Unit(first).IsLeader, Is.False);
+                Assert.That(recipient.DevelopmentLeaderAura.Role, Is.Null,
+                    "A leader with the same role must still become the new spatial source.");
+
+                Assert.That(distantLeader.Navigation.Agent.Warp(near), Is.True);
+                Assert.That(recipient.DevelopmentLeaderAura.Role, Is.EqualTo(second.Member.RoleId),
+                    "The source identity can be reused, but its current position must be read.");
+                Assert.That(second.DevelopmentLeaderAura.Role, Is.Null);
+
+                command.EndDevelopmentTraining();
+                Assert.That(recipient.DevelopmentLeaderAura.Role, Is.Null);
+
+                DevelopmentRosterMember Add(string role)
+                {
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                    return panel.Roster.Selected;
+                }
+
+                SquadUnit Unit(DevelopmentRosterMember state) =>
+                    command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember == state.Member);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PausedRestoreSynchronizesNavigationWithLeaderAndSavedConsumables()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
