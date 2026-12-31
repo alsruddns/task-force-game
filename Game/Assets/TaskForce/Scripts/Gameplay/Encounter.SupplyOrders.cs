@@ -201,7 +201,7 @@ namespace TaskForce.Rts
             if (supplyScans.Areas.Count == 0) return;
             foreach (var crate in supplyCrates)
                 if (!crate.IsEmpty && supplyScans.Covers(crate.Position, now) &&
-                    (supportFloors == null || supportFloors.FloorAt(crate.Position) <= supportFloors.DisplayedFloor))
+                    SupplySurfaceDisplayed(crate.Position))
                     markers.Add(crate.Position);
         }
 
@@ -291,11 +291,11 @@ namespace TaskForce.Rts
             return removed;
         }
 
+        private bool SupplySurfaceDisplayed(Vector3 point) => supportFloors?.IsExplorationFloorDisplayed(point) ?? true;
+
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
-            if (crate.IsEmpty) return SupplyMarkerVisibility.Hidden;
-            if (supportFloors != null && supportFloors.FloorAt(crate.Position) > supportFloors.DisplayedFloor)
-                return SupplyMarkerVisibility.Hidden;
+            if (crate.IsEmpty || !SupplySurfaceDisplayed(crate.Position)) return SupplyMarkerVisibility.Hidden;
             if (!CoreMatch || VisibleSupply(crate)) return SupplyMarkerVisibility.Normal;
             bool surveyed = crate.MatchesAutomaticPickup(AutomaticPickupOptions.ValidMask) &&
                 radioSurveys.Covers(crate.Position, Time.timeAsDouble);

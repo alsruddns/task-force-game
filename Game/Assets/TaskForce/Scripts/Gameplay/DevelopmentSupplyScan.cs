@@ -118,7 +118,7 @@ namespace TaskForce.Rts
             foreach (var crates in DevelopmentGroundSupplyLists())
             foreach (var crate in crates)
             {
-                if (crate.ItemCount <= 0) continue;
+                if (crate.IsEmpty || !DevelopmentSupplySurfaceDisplayed(crate.Position)) continue;
                 var point = MapRoute.Flat(crate.Position);
                 foreach (var area in areas)
                 {

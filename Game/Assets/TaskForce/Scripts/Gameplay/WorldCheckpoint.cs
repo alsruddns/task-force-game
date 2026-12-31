@@ -325,6 +325,10 @@ namespace TaskForce.Rts
             float.IsFinite(pickupDistance) && pickupDistance > 0 &&
             Enum.IsDefined(typeof(SupplySource), source) && Enum.IsDefined(typeof(SupplyStorage), storage) &&
             items is { Length: > 0 } && (storage == SupplyStorage.Loose || items.Length == 1);
+
+        // Each revision of a loose, surviving scheduled bundle represents at least one collected item.
+        internal bool MatchesGeneratedBundleSize(int quantity) => revision == 0
+            ? items.Length == quantity : items.Length + (long)revision <= quantity;
     }
 
     [Serializable]

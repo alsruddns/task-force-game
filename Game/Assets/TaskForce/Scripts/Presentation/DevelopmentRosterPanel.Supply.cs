@@ -195,7 +195,8 @@ namespace TaskForce.Rts
             {
                 Refresh(command.DevelopmentSupplies, command.DevelopmentFixedSupplies,
                     command.DevelopmentScheduledSupplies, command.DevelopmentDroppedGear);
-                rows.RemoveAll(row => !command.CanExploreDevelopmentMapPoint(row.Position));
+                rows.RemoveAll(row => !command.DevelopmentSupplySurfaceDisplayed(row.Position) ||
+                    !command.CanExploreDevelopmentMapPoint(row.Position));
             }
 
             internal void Refresh(IReadOnlyList<SupplyCrate> support, IReadOnlyList<SupplyCrate> fixedSupplies,
@@ -214,6 +215,7 @@ namespace TaskForce.Rts
                 for (int i = 0; i < crates.Count; i++)
                 {
                     var crate = crates[i];
+                    if (crate.IsEmpty) continue;
                     var position = crate.Position;
                     if (indexByPosition.TryGetValue(position, out int index))
                         rows[index] = (position, rows[index].Count + crate.ItemCount);

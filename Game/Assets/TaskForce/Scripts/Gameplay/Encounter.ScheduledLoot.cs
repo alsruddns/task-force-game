@@ -88,8 +88,9 @@ namespace TaskForce.Rts
             if (!scheduledDefinitions.ContainsKey(id)) return false;
             foreach (var entry in scheduledCatalog)
                 if (entry.Id == id)
-                    return entry.Quantity == row.items.Length &&
-                        row.storage == (entry.IsArmor ? SupplyStorage.Equipment : SupplyStorage.Loose);
+                    return entry.IsArmor
+                        ? row.items.Length == entry.Quantity && row.storage == SupplyStorage.Equipment
+                        : row.storage == SupplyStorage.Loose && row.MatchesGeneratedBundleSize(entry.Quantity);
             return false;
         }
     }

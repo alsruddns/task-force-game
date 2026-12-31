@@ -878,6 +878,61 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SupplyScanAndWorldMarkersShareTheDisplayedSupplySurface()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { DevelopmentRoleCatalog.SupplyScanRoleId }, 0, new TraitProfile()), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var unit = command.SquadMembers[0];
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(unit.Navigation.Agent.Warp(Map01Probe.CampfirePad), Is.True);
+            Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            Assert.That(command.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var lower = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Dropped);
+            var roof = new GameObject("Upper supply surface") { layer = LayerMask.NameToLayer("Ground") };
+            roof.transform.position = lower.Position + Vector3.up * 4.9f;
+            roof.AddComponent<BoxCollider>().size = new Vector3(8, .2f, 8);
+            JsonUtility.FromJsonOverwrite("{\"floor\":2}", roof.AddComponent<MapFloorSurface>());
+            Physics.SyncTransforms();
+
+            var upper = SupplyCrate.CreateBundle(lower.Position + Vector3.up * 5, item.Definition, 1,
+                lower.PickupDistance, SupplySource.Dropped);
+            ((System.Collections.Generic.IList<SupplyCrate>)encounter.SupplyCrates).Add(upper);
+            var input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.E, false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+
+            var markers = new System.Collections.Generic.List<Vector3>();
+            var floors = encounter.PlacementFloors;
+            encounter.ReadSupplyScanMarkers(markers, Time.timeAsDouble);
+            Assert.That(markers, Does.Contain(lower.Position));
+            Assert.That(markers, Has.No.Member(upper.Position));
+            Assert.That(encounter.SupplyVisibility(upper), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+
+            floors.CycleFloor();
+            floors.CycleFloor();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+            encounter.ReadSupplyScanMarkers(markers, Time.timeAsDouble);
+            Assert.That(markers, Has.No.Member(lower.Position));
+            Assert.That(markers, Does.Contain(upper.Position));
+            Assert.That(encounter.SupplyVisibility(lower), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+
+            floors.CycleFloor();
+            floors.CycleFloor();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(encounter.TakeTargetedSupply(unit, lower, lower.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            encounter.ReadSupplyScanMarkers(markers, Time.timeAsDouble);
+            Assert.That(markers, Has.No.Member(lower.Position));
+            Assert.That(encounter.SupplyCrates, Does.Contain(upper));
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedSupplyScanShowsOnlyTemporaryMinimapItemsAfterContinue()
         {
             float previousScale = Time.timeScale;

@@ -12,6 +12,8 @@ namespace TaskForce.Rts
         private MapFloorRules ownedDevelopmentSupplyFloors;
         private MapSupplyPlacement developmentSupplyPlacement;
         private MapFloorRules DevelopmentSupplyFloors => FloorRules ?? ownedDevelopmentSupplyFloors;
+        internal bool DevelopmentSupplySurfaceDisplayed(Vector3 point) =>
+            DevelopmentSupplyFloors?.IsExplorationFloorDisplayed(point) ?? true;
         private readonly System.Random trainingSupplyRandom = new();
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
         internal bool DevelopmentGearRequestChoosing => DevelopmentSupplyAiming &&
@@ -228,8 +230,8 @@ namespace TaskForce.Rts
             FindNearest(trainingRoster.ScheduledSupplies);
             if (nearest == null) return;
 
-            var result = nearest.TakeLoose(member.Inventory);
-            if (result == SupplyActionResult.Collected) source.Remove(nearest);
+            var result = nearest.TakeLoose(member.Inventory, allowPartial: nearest.Source != SupplySource.InitialSuppliesQa);
+            if (result == SupplyActionResult.Collected && nearest.IsEmpty) source.Remove(nearest);
             if (result == SupplyActionResult.InventoryFull) unit.Navigation.CancelAutomaticPickupTravel();
             ReportDevelopmentPickup(result);
 
@@ -280,7 +282,8 @@ namespace TaskForce.Rts
                         member.Inventory.At(UnitInventory.ArmorSlot)?.Definition.Id == InventoryCatalog.StartingArmorId)
                         placeReplacement = armor => trainingRoster.DroppedGear.Add(new SupplyCrate(
                             crate.Position, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
-                    status = crate.Take(member.Inventory, alive: true, origin, placeReplacement: placeReplacement);
+                    status = crate.Take(member.Inventory, alive: true, origin, placeReplacement: placeReplacement,
+                        allowPartial: crate.Source != SupplySource.InitialSuppliesQa);
                     if (status != SupplyActionResult.Collected) continue;
                     if (crate.IsEmpty) crates.RemoveAt(i);
                     break;

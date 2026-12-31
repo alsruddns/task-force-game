@@ -11,6 +11,82 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01Qa21SupplyScanTests
     {
         [UnityTest]
+        public IEnumerator SourceScheduledBundleSurvivesPartialPickupAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.SupplyScanRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                panel.Roster.Advance(2 * ScheduledLootSession.IntervalSeconds);
+                var crate = command.DevelopmentScheduledSupplies.First(bundle => bundle.ItemCount > 1 &&
+                    bundle.MarkerItem.Definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure);
+                var unit = command.DevelopmentTrainingUnits.Single();
+                Assert.That(unit.Navigation.Agent.Warp(crate.Position), Is.True);
+                // Independent spawn rolls may share a station. Leave only this bundle in pickup range.
+                var origin = unit.transform.position;
+                panel.Roster.ScheduledSupplies.RemoveAll(other => other != crate && other.InRange(origin));
+                panel.Roster.FixedSupplies.RemoveAll(other => other.InRange(origin));
+                var member = panel.Roster.Selected;
+                var inventory = member.Inventory;
+                var definition = crate.MarkerItem.Definition;
+                Assert.That(member.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseDevelopmentSupplyScan(), Is.EqualTo(SkillResult.Applied));
+                var floors = command.GetComponents<MapFloorRules>().Single();
+                var roof = new GameObject("Upper QA supply surface") { layer = LayerMask.NameToLayer("Ground") };
+                roof.transform.position = crate.Position + Vector3.up * 4.9f;
+                roof.AddComponent<BoxCollider>().size = new Vector3(8, .2f, 8);
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", roof.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                Assert.That(command.DevelopmentScannedSupplies(), Does.Contain(crate));
+                floors.CycleFloor();
+                floors.CycleFloor();
+                Assert.That(command.DevelopmentScannedSupplies(), Has.No.Member(crate));
+                floors.CycleFloor();
+                floors.CycleFloor();
+                Assert.That(command.DevelopmentScannedSupplies(), Does.Contain(crate));
+                Object.DestroyImmediate(roof);
+
+                var original = crate.CaptureSupply(0, 1);
+                while (inventory.TryStore(new ItemInstance(definition))) { }
+                Assert.That(inventory.Drop(0, 1), Has.Length.EqualTo(1));
+                Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(crate.ItemCount, Is.EqualTo(original.items.Length - 1));
+                Assert.That(crate.Revision, Is.EqualTo(original.revision + 1));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+                var restored = command.DevelopmentScheduledSupplies.Single(bundle => bundle.EntityId == crate.EntityId);
+                var remainder = restored.CaptureSupply(0, 1);
+                Assert.That(remainder.items.Select(item => item.id), Is.EqualTo(original.items.Skip(1).Select(item => item.id)));
+                Assert.That(command.DevelopmentScannedSupplies(), Does.Contain(restored));
+                inventory = command.DevelopmentSkillMember.Inventory;
+                Assert.That(Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .SelectMany(slot => inventory.ItemsAt(slot)).Count(item => item.InstanceId.ToString("N") == original.items[0].id), Is.EqualTo(1));
+                Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.InventoryFull));
+                Assert.That(restored.ItemCount, Is.EqualTo(original.items.Length - 1));
+                for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++) inventory.Drop(slot, inventory.Quantity(slot));
+                Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(command.DevelopmentScheduledSupplies, Has.No.Member(restored));
+                Assert.That(command.DevelopmentScannedSupplies(), Has.No.Member(restored));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.DevelopmentScheduledSupplies.Any(bundle => bundle.EntityId == restored.EntityId), Is.False);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = 1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SourceSupplyScanShowsOnlyLiveNearbyItemsAndResumesUntilExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

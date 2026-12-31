@@ -173,7 +173,7 @@ namespace TaskForce.Rts
                 saved.items.Length > rolls.SuccessfulItems(definition.Id) - alreadyCounted) return false;
 
             return Candidates.Any(candidate => candidate.Id == definition.Id &&
-                saved.items.Length == SupplyCrate.BundleUnits(definition, candidate.Quantity));
+                saved.MatchesGeneratedBundleSize(SupplyCrate.BundleUnits(definition, candidate.Quantity)));
         }
 
         private bool IsStation(Vector3 point) => Array.IndexOf(stations, point) >= 0;
