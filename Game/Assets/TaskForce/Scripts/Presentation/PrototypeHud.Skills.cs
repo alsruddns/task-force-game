@@ -220,6 +220,16 @@ namespace TaskForce.Rts
                 }
                 else if (definition == ClassSkills.RadioSurvey)
                     details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
+                else if (definition.Id == ClassSkills.TankSupportSummonId)
+                    details = UiText.Get("SkillTankSupportSummonTooltip", ClassSkills.TankSupportRules.health,
+                        ClassSkills.TankSupportRules.mana, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                else if (definition.Id == ClassSkills.TankSupportRepairId)
+                    details = UiText.Get("SkillTankSupportRepairTooltip", ClassSkills.TankSupportRules.repair[
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E) - 1], rank.Duration,
+                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                else if (definition == ClassSkills.TankSupportProtection)
+                    details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
                         rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);

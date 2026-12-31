@@ -67,6 +67,9 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
+            (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
+            (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
+            (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             _ => null
         };
@@ -447,6 +450,31 @@ namespace TaskForce.Rts
                     labelKey: "SkillSurveyFacility",
                     tryCommit: (actor, target, data) => actor.PlaceSurveyFacility(target.Point, target.Yaw, data));
             }
+        }
+
+        internal const string TankSupportSummonId = "tank-support-summon", TankSupportRepairId = "tank-support-repair";
+        internal static DevelopmentTankSupportRules TankSupportRules =>
+            DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.TankSupportRoleId).TankSupport;
+        internal static SkillDefinition TankSupportProtection => TankSupportDefinitions.Protection;
+        internal static SkillDefinition TankSupportSummon => TankSupportDefinitions.Summon;
+        internal static SkillDefinition TankSupportRepair => TankSupportDefinitions.Repair;
+
+        private static class TankSupportDefinitions
+        {
+            private static readonly DevelopmentTankSupportRules Rules = TankSupportRules;
+            internal static readonly SkillDefinition Protection = new("tank-support-protection", GrowthSkill.Q, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
+                null, passive: true, labelKey: "SkillTankSupportProtection");
+            internal static readonly SkillDefinition Summon = new(TankSupportSummonId, GrowthSkill.W, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self,
+                new[] { new SkillRankData(Rules.summonCost, Rules.summonCooldown, installationHealth: Rules.health) }, null,
+                (actor, _, _) => actor.CanSummonTankSupport(), labelKey: "SkillTankSupportSummon",
+                tryCommit: (actor, _, _) => actor.SummonTankSupport());
+            internal static readonly SkillDefinition Repair = new(TankSupportRepairId, GrowthSkill.E, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self,
+                new[] { new SkillRankData(Rules.repairCost, Rules.repairCooldown, duration: Rules.repairDuration) }, null,
+                (actor, _, _) => actor.CanRepairTankSupport(), labelKey: "SkillTankSupportRepair",
+                tryCommit: (actor, _, _) => actor.RepairTankSupport());
         }
 
         internal const double RadioSurveyDuration = 30;

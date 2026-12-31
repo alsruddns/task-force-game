@@ -246,6 +246,17 @@ namespace TaskForce.Rts
             return (active, active == 0 ? 0 : next - now);
         }
 
+        internal InstalledStructure TankSupportFor(SquadUnit owner)
+        {
+            if (!IsolatedRoleRoster || owner == null) return null;
+            foreach (var site in installations)
+                if (site.Kind == InstallationKind.TrainingTankSupport && site.Active && site.Owner == owner) return site;
+            return null;
+        }
+
+        internal bool CreateTankSupport(Combatant actor, Vector3 point) =>
+            CreateInstallation(actor, InstallationKind.TrainingTankSupport, point, 0, ClassSkills.TankSupportRules.health);
+
         internal bool CanPlaceSurveyFacility(Combatant actor, Vector3 point, double now)
         {
             if (!IsolatedRoleRoster || MatchEnded || supportFloors == null || !CheckpointNumber.Vector(point)) return false;
@@ -283,7 +294,7 @@ namespace TaskForce.Rts
             {
                 if (!site.Active || site.ExpiresAt <= now ||
                     site.Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or
-                        InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire)) continue;
+                        InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.TrainingTankSupport)) continue;
                 var point = site.transform.position;
                 if (supportFloors != null && !supportFloors.IsExplorationFloorDisplayed(point, supportFloors.FloorAt(point))) continue;
                 markers.Add(new SupportFacilityMarker(site.EntityId, site.Kind, point));
@@ -316,6 +327,7 @@ namespace TaskForce.Rts
             bool radar = kind == InstallationKind.ReconRadar;
             bool campfire = kind == InstallationKind.Campfire;
             bool surveyFacility = kind == InstallationKind.SurveyFacility;
+            bool tankSupport = kind == InstallationKind.TrainingTankSupport;
             double expiresAt = radar || campfire || surveyFacility
                 ? now + (restored?.remaining ?? (campfire ? EquipmentContent.CampfireLifetime : remaining))
                 : double.PositiveInfinity;
@@ -357,12 +369,15 @@ namespace TaskForce.Rts
                         foreach (var items in value.Storage.DrainStorage())
                             supplyCrates.Add(new SupplyCrate(value.transform.position, items, equipmentPickupDistance, SupplySource.Dropped));
                     installations.Remove(value);
+                    if (tankSupport && !MatchEnded && actor != null)
+                        actor.InstallationOwner.SkillOrders.BeginTankSupportCooldown(Time.timeAsDouble);
                     if (radar) reconRadar.Remove(value.EntityId);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;
                 }, storage);
             installations.Add(built);
             if (campfire || surveyFacility) built.SetExpiry(expiresAt);
+            if (tankSupport) built.InitializeTrainingTankSupport(ClassSkills.TankSupportRules, now, restored);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
             if (radar)
@@ -497,6 +512,8 @@ namespace TaskForce.Rts
             {
                 var value = installations[index];
                 if (value.Timed && value.ExpiresAt <= now) value.Remove();
+                else if (value.Kind == InstallationKind.TrainingTankSupport)
+                    value.AdvanceTrainingTankSupport(now - seconds, seconds, value.Owner.Progression.SkillRank(GrowthSkill.Training));
                 else value.ClampHealthToCurrentMaximum();
             }
             installationActors.Clear();

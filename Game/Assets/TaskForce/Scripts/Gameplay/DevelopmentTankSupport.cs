@@ -15,12 +15,8 @@ namespace TaskForce.Rts
 
         internal double TankSupportCooldownDuration(GrowthSkill slot)
         {
-            var rules = Design.TankSupport;
-            int training = Progression.SkillRank(GrowthSkill.Training);
-            int duration = slot == GrowthSkill.W
-                ? rules.summonCooldown - (training >= 4 ? rules.b4SummonReduction : 0)
-                : rules.repairCooldown - (training >= 3 ? rules.b3RepairReduction : 0);
-            return duration * SupportCooldownFactor;
+            return Design.TankSupport.CooldownAtTrainingRank(slot, Progression.SkillRank(GrowthSkill.Training)) *
+                SupportCooldownFactor;
         }
 
         private DevelopmentSkillStatus ReadTankSupportSkill(GrowthSkill slot, DevelopmentAction action)
@@ -81,9 +77,12 @@ namespace TaskForce.Rts
 
         internal double TrainingTankRepairRemaining(double now) => tankRepair.Remaining(now);
 
+        internal bool CanBeginTrainingTankRepair(double now) =>
+            tankSupport != null && Active && Health < MaximumHealth && !tankRepair.IsActive(now);
+
         internal bool BeginTrainingTankRepair(double now, int rank)
         {
-            if (tankSupport == null || !Active || Health >= MaximumHealth || tankRepair.IsActive(now)) return false;
+            if (!CanBeginTrainingTankRepair(now) || rank is < 1 or > GrowthInvestment.Limit) return false;
             tankRepairRank = rank;
             tankRepair = SupportEffectWindow.Start(now, tankSupport.repairDuration);
             return true;

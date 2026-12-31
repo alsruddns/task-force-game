@@ -217,6 +217,19 @@ namespace TaskForce.Rts
         internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target) =>
             CanCommitLogisticsSupply(target) && encounter.DeliverLogisticsSupplies(slot, target);
 
+        internal bool HasTankSupport => encounter?.TankSupportFor(squadMember) != null;
+
+        internal bool CanSummonTankSupport() => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.TankSupportRoleId) &&
+            !HasTankSupport && encounter.CanPlaceInstallation(this, transform.position);
+
+        internal bool SummonTankSupport() => CanSummonTankSupport() && encounter.CreateTankSupport(this, transform.position);
+
+        internal bool CanRepairTankSupport() => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.TankSupportRoleId) &&
+            encounter.TankSupportFor(squadMember)?.CanBeginTrainingTankRepair(Time.timeAsDouble) == true;
+
+        internal bool RepairTankSupport() => CanRepairTankSupport() &&
+            encounter.TankSupportFor(squadMember).BeginTrainingTankRepair(Time.timeAsDouble, ClassRank(GrowthSkill.E));
+
         internal bool CanPlaceSurveyFacility(Vector3 point) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
             encounter.CanPlaceSurveyFacility(this, point, Time.timeAsDouble);

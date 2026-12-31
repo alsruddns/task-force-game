@@ -19,6 +19,7 @@ namespace TaskForce.Rts
         internal const string MarksmanRoleId = "designated-marksman";
         internal const string SupplyScanRoleId = "uav-operator";
         internal const string ElectronicWarfareRoleId = "electronic-warfare-specialist";
+        internal const string TankSupportRoleId = "tank-crew";
 
         internal static IReadOnlyList<DevelopmentRole> Qa16Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
         {
@@ -233,6 +234,13 @@ namespace TaskForce.Rts
         public int repairDuration, repairCost, repairCooldown, b3RepairReduction;
         public int[] repair, protectionPercent;
         public string[] specializations;
+
+        internal int CooldownAtTrainingRank(GrowthSkill slot, int rank) => slot == GrowthSkill.W
+            ? summonCooldown - (rank >= 4 ? b4SummonReduction : 0)
+            : repairCooldown - (rank >= 3 ? b3RepairReduction : 0);
+
+        internal double ProtectionAtSkillRank(int rank) => rank is >= 1 and <= GrowthInvestment.Limit
+            ? protectionPercent[rank - 1] / 100d : 0;
 
         internal bool Valid => health > 0 && mana > 0 && manaRecovery >= 0 && defense >= 0 && criticalDefense is >= 0 and <= 100 &&
             summonCost >= 0 && summonCooldown > 0 && b2HealthRecovery >= 0 && b4SummonReduction >= 0 && b4SummonReduction <= summonCooldown &&

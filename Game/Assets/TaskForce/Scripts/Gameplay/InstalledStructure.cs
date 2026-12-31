@@ -22,7 +22,8 @@ namespace TaskForce.Rts
         internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
         internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire or InstallationKind.SurveyFacility;
         internal static bool FixedHealth(InstallationKind kind) =>
-            kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility || IsEngineerFacility(kind);
+            kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport ||
+            IsEngineerFacility(kind);
         internal void SetExpiry(double expiresAt) => ExpiresAt = expiresAt;
         internal void SetReveal(float radius, double expiresAt)
         {
@@ -30,7 +31,9 @@ namespace TaskForce.Rts
             ExpiresAt = expiresAt;
         }
         internal double Health => Math.Min(health, MaximumHealth);
-        internal double DamageReduction => Active ? encounter.InstallationDamageReductionAt(transform.position) : 0;
+        internal double DamageReduction => !Active ? 0 : tankSupport != null
+            ? tankSupport.ProtectionAtSkillRank(Owner.Progression.SkillRank(GrowthSkill.Q))
+            : encounter?.InstallationDamageReductionAt(transform.position) ?? 0;
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }
@@ -86,7 +89,7 @@ namespace TaskForce.Rts
 
         internal void Advance(float seconds)
         {
-            if (!Active || seconds <= 0 || Kind == InstallationKind.ReconRadar) return;
+            if (!Active || seconds <= 0 || Kind is InstallationKind.ReconRadar or InstallationKind.TrainingTankSupport) return;
             Heal(seconds);
             if (Kind == InstallationKind.OccupiedStation) AdvanceStation(seconds);
             else if (Kind == InstallationKind.Light && LightOn)

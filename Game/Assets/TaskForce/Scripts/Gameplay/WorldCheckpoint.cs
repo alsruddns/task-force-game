@@ -329,7 +329,9 @@ namespace TaskForce.Rts
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
-        internal bool Valid => kind != InstallationKind.TrainingTankSupport && ValidInstallation(TimerStateValid);
+        internal bool Valid => kind == InstallationKind.TrainingTankSupport
+            ? ValidTrainingTankSupport(ClassSkills.TankSupportRules, GrowthInvestment.Limit)
+            : ValidInstallation(TimerStateValid);
 
         internal bool ValidTrainingSignal(DevelopmentSignalRules rules) => kind == InstallationKind.ReconRadar &&
             !usesItem && item == null && baseMaximum == rules.health && maximum == rules.health &&
@@ -337,7 +339,7 @@ namespace TaskForce.Rts
             remaining <= rules.duration && ValidInstallation(timerValid: true);
 
         internal bool ValidTrainingTankSupport(DevelopmentTankSupportRules rules, int learnedRepairRank) =>
-            kind == InstallationKind.TrainingTankSupport && !usesItem && item == null && baseMaximum == rules.health &&
+            kind == InstallationKind.TrainingTankSupport && !usesItem && string.IsNullOrEmpty(item?.id) && baseMaximum == rules.health &&
             maximum == rules.health && CheckpointNumber.Time(tankRepairRemaining) && tankRepairRemaining <= rules.repairDuration &&
             (tankRepairRemaining > 0 ? tankRepairRank >= 1 && tankRepairRank <= learnedRepairRank : tankRepairRank == 0) &&
             ValidInstallation(TimerStateValid, rules.mana);

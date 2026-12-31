@@ -13,6 +13,132 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedTankSupportKeepsOwnerResourcesAndRecoveryAcrossContinue()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                string role = DevelopmentRoleCatalog.TankSupportRoleId;
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { role, role }, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                var owners = new[] { first, second };
+                for (int i = 0; i < owners.Length; i++)
+                {
+                    var member = owners[i];
+                    var pad = Map01Probe.CampfirePad + Vector3.right * (i * 8);
+                    Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(3000);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                    var actor = member.GetComponent<Combatant>();
+                    double mp = actor.Energy;
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                    var site = encounter.TankSupportFor(member);
+                    Assert.That(site, Is.Not.Null);
+                    Assert.That(site.Owner, Is.SameAs(member));
+                    Assert.That(site.Health, Is.EqualTo(2500));
+                    Assert.That(site.Energy, Is.EqualTo(300));
+                    Assert.That(actor.Energy, Is.EqualTo(mp - 80));
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Blocked));
+                    Assert.That(actor.Energy, Is.EqualTo(mp - 80));
+                    Assert.That(member.SkillOrders.Read(ClassSkills.TankSupportSummon, Time.timeAsDouble).Seconds, Is.Zero);
+                }
+                selection.SelectSingle(first, false);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(first, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 2; rank++)
+                {
+                    Assert.That(command.InvestSkill(first, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(command.InvestSkill(first, GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+                Assert.That(encounter.TankSupportFor(first).DamageReduction, Is.EqualTo(.1).Within(.001));
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var firstRecord = saved.entities.installations.Single(row => row.owner == first.UnitId);
+                firstRecord.health = 1000;
+                firstRecord.energy = 200;
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                first = command.SquadMembers[0];
+                var support = encounter.TankSupportFor(first);
+                Assert.That(support.EntityId.ToString("N"), Is.EqualTo(firstRecord.id));
+                Assert.That(support.Health, Is.EqualTo(1000));
+                Assert.That(support.Energy, Is.EqualTo(200));
+                command.GetComponent<UnitSelection>().SelectSingle(first, false);
+                var healer = first.GetComponent<Combatant>();
+                var beforeMp = healer.Energy;
+                Time.timeScale = 1;
+                command.GetComponent<RtsInputController>().PressSkill(GrowthSkill.E, false);
+                Assert.That(command.GetComponent<RtsInputController>().SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(healer.Energy, Is.EqualTo(beforeMp - 60));
+                Assert.That(first.SkillOrders.Read(ClassSkills.TankSupportRepair, Time.timeAsDouble).Seconds, Is.EqualTo(75).Within(.02));
+                Time.timeScale = 4;
+                yield return new WaitForSeconds(1.25f);
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var healing, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var healingRecord = healing.entities.installations.Single(row => row.owner == first.UnitId);
+                Assert.That(healingRecord.tankRepairRemaining, Is.InRange(3.3, 3.8));
+                Assert.That(healingRecord.tankRepairRank, Is.EqualTo(2));
+
+                var midRepair = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(healing));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(midRepair, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                first = command.SquadMembers[0];
+                second = command.SquadMembers[1];
+                support = encounter.TankSupportFor(first);
+                var other = encounter.TankSupportFor(second);
+                Assert.That(support.Health, Is.EqualTo(healingRecord.health));
+                Assert.That(support.Energy, Is.EqualTo(healingRecord.energy));
+                Assert.That(support.DamageReduction, Is.EqualTo(.1).Within(.001));
+                double now = Time.timeAsDouble;
+                Assert.That(support.TrainingTankRepairRemaining(now), Is.EqualTo(healingRecord.tankRepairRemaining).Within(.01));
+                float step = (float)healingRecord.tankRepairRemaining + .01f;
+                encounter.AdvanceInstallations(now + step, step);
+                Assert.That(support.TrainingTankRepairRemaining(now + step), Is.Zero);
+                Assert.That(support.Health, Is.EqualTo(healingRecord.health + 90 * healingRecord.tankRepairRemaining + 2 * step).Within(.1));
+                Assert.That(support.Energy, Is.EqualTo(healingRecord.energy + step).Within(.01));
+                Assert.That(other.Health, Is.EqualTo(2500));
+                Assert.That(other.Energy, Is.EqualTo(300));
+
+                support.Remove();
+                Assert.That(first.SkillOrders.Read(ClassSkills.TankSupportSummon, now).Seconds, Is.EqualTo(150).Within(.02));
+                Assert.That(second.SkillOrders.Read(ClassSkills.TankSupportSummon, now).Seconds, Is.Zero);
+                other.Remove();
+                Assert.That(second.SkillOrders.Read(ClassSkills.TankSupportSummon, now).Seconds, Is.EqualTo(180).Within(.02));
+                Assert.That(encounter.CaptureCheckpoint(out var removed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(removed.entities.installations, Is.Empty);
+                Assert.That(removed.squad.members[0].skills.Single(row => row.id == ClassSkills.TankSupportSummonId).remaining,
+                    Is.EqualTo(150).Within(.02));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedSupportCostsAndFacilityMapIdentitiesFollowTheLiveMatch()
         {
             float previousScale = Time.timeScale;

@@ -207,6 +207,9 @@ namespace TaskForce.Rts
             if (value.Kind == InstallationKind.ReconRadar)
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
+            if (value.Kind == InstallationKind.TrainingTankSupport)
+                installationStatus.text += "\n" + UiText.Get("InstallationTankSupportRepair",
+                    value.TrainingTankRepairRemaining(Time.timeAsDouble));
             if (value.Kind == InstallationKind.SurveyFacility)
                 installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),
                     value.MaximumHealth, System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)));
