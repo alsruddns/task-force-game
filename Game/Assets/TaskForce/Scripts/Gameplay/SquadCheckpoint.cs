@@ -113,8 +113,13 @@ namespace TaskForce.Rts
         public double magazineRemaining, attackRemaining, stealthRecovery, generalJumpRemaining;
         public InventoryCheckpoint inventory;
 
-        internal bool Valid => balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
-            !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) && MatchCoreRules.HasRole(role) && !string.IsNullOrWhiteSpace(label) &&
+        internal bool Valid => ValidForRuntimeRole(isolatedFixture: false);
+
+        internal bool ValidForRuntimeRole(bool isolatedFixture) =>
+            balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
+            !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) &&
+            (MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision == CurrentBalanceRevision &&
+                MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) && !string.IsNullOrWhiteSpace(label) &&
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&
             (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid && automaticPickup.Valid &&
             !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&

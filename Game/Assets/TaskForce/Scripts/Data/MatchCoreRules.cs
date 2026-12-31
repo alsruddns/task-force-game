@@ -84,6 +84,19 @@ namespace TaskForce.Rts
         internal static int RoleCount => Roles.Count;
         internal static bool HasRole(string id) => Roles.ContainsKey(id);
         internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
+
+        internal static RoleStats ForRuntimeRole(string roleId, bool isolatedFixture) =>
+            isolatedFixture && FindPreReleaseRole(roleId)?.ApprovedBaseStats is { } approved ? approved : ForRole(roleId);
+
+        internal static int EnergyShieldTrainingBonus(string roleId, int trainingRank) =>
+            roleId == EnergySpecialistId && trainingRank >= 2 ? 50 : 0;
+
+        internal static float RuntimeShieldCapacity(string roleId, int trainingRank, float armorShield) =>
+            armorShield + (roleId == ClassSkills.Riot && trainingRank >= 2 ? ClassSkills.GuardShieldBonus : 0) +
+                EnergyShieldTrainingBonus(roleId, trainingRank);
+
+        internal static int RuntimeTrainingEnergyCapacity(string roleId, int qRank, int trainingRank) =>
+            ClassSkills.TrainingEnergyCapacity(roleId, trainingRank) + RolePassiveStats(roleId, qRank, trainingRank).EnergyCapacity;
         internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Qa16Roles;
         internal static DevelopmentRole FindPreReleaseRole(string id) => DevelopmentRoleCatalog.Find(id);
         internal static decimal Reward(int grade) => DefeatXp[grade - 1];

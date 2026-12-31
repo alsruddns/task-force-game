@@ -12,6 +12,113 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator IsolatedMapRuntimeUsesApprovedRoleVitalsAndRestoresNormalMemberPayloads()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            var template = UnityEngine.Object.FindFirstObjectByType<SquadUnit>();
+            var point = template.transform.position;
+            var energyUnit = template.CreateDeploymentSlot("fixture-energy", point);
+            var bioUnit = template.CreateDeploymentSlot("fixture-bio", point);
+            var restoredUnit = template.CreateDeploymentSlot("fixture-restored", point);
+            var infiltrationUnit = template.CreateDeploymentSlot("fixture-infiltration", point);
+            try
+            {
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.AllowsIsolatedRoleFixtures, Is.True);
+                Assert.That(encounter.SquadCombatants[0].Maximum, Is.EqualTo(300));
+                Assert.That(encounter.SquadCombatants[0].CaptureSquadMember(1,
+                    command.FloorRules?.FloorAt(encounter.SquadCombatants[0].transform.position) ?? 1, Time.timeAsDouble).Valid, Is.True);
+                Assert.That(DevelopmentRoleCatalog.Roles.Count, Is.EqualTo(12));
+                Assert.That(MatchCoreRules.RoleCount, Is.EqualTo(9));
+                foreach (var design in DevelopmentRoleCatalog.Roles)
+                {
+                    Assert.That(MatchCoreRules.HasRole(design.Id), Is.False);
+                    var stats = MatchCoreRules.ForRuntimeRole(design.Id, isolatedFixture: true);
+                    Assert.That((stats.Health, stats.Energy, stats.MoveStat), Is.EqualTo(
+                        (design.ApprovedStats.Health.Value, design.ApprovedStats.Energy.Value, design.ApprovedStats.Move.Value)));
+                }
+
+                var energy = Initialize(energyUnit, MatchCoreRules.EnergySpecialistId);
+                Assert.That(energy.MaximumEnergy, Is.EqualTo(280));
+                Assert.That(energy.MaximumShield, Is.EqualTo(40));
+                Assert.That(energy.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(energy.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(energy.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(energy.MaximumShield, Is.EqualTo(90));
+                Assert.That(energy.Shield, Is.EqualTo(40));
+                Assert.That(energy.TrySpendEnergy(10), Is.True);
+                energy.Recover(2);
+                Assert.That(energy.Energy, Is.EqualTo(272));
+
+                var infiltration = Initialize(infiltrationUnit, MatchCoreRules.InfiltrationSpecialistId);
+                float initialSpeed = infiltrationUnit.Navigation.WalkSpeed;
+                Assert.That(infiltration.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(infiltrationUnit.Navigation.WalkSpeed, Is.EqualTo(
+                    initialSpeed + .05f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+
+                var bio = Initialize(bioUnit, MatchCoreRules.BioEnhancedOperativeId);
+                Assert.That(bio.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(bio.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(bio.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(bio.InvestAttribute(GrowthAttribute.Health, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(bio.InvestAttribute(GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(bio.MaximumEnergy, Is.EqualTo(300 + GrowthInvestment.VitalPerRank));
+                bio.SetExternalVitalModifiers(-10, 0);
+                bio.SetExternalVitalModifiers(0, 0);
+                double before = bio.CurrentHealth;
+                bio.Recover(2);
+                Assert.That(bio.CurrentHealth, Is.EqualTo(before + 2 * bio.RecoveryRate(GrowthAttribute.Health)).Within(.0001));
+
+                double now = Time.timeAsDouble;
+                var captured = bio.CaptureSquadMember(20, command.FloorRules?.FloorAt(bio.transform.position) ?? 1, now);
+                var payload = JsonUtility.FromJson<SquadMemberCheckpoint>(JsonUtility.ToJson(captured));
+                Assert.That(payload.Valid, Is.False, "The fixture role must stay outside normal checkpoint admission.");
+                payload.stamina -= 15;
+                payload.maximumEnergy++;
+                Assert.That(encounter.TryReadIsolatedSquadMember(payload, out _), Is.False);
+                payload.maximumEnergy--;
+                Assert.That(encounter.TryReadIsolatedSquadMember(payload, out var restored), Is.True);
+                var replacement = Initialize(restoredUnit, payload.role, restored.Progress, restored.Inventory);
+                Assert.That(replacement.RestoreSquadState(restored, now), Is.True);
+                Assert.That(replacement.CurrentHealth, Is.EqualTo(payload.health));
+                Assert.That(replacement.Energy, Is.EqualTo(payload.energy));
+                Assert.That(replacement.MaximumEnergy, Is.EqualTo(payload.maximumEnergy));
+                Assert.That(replacement.Shield, Is.EqualTo(payload.shield));
+                Assert.That(restoredUnit.Navigation.CheckpointStamina, Is.EqualTo(payload.stamina));
+                Assert.That(restoredUnit.Progression.SkillPoints, Is.EqualTo(bioUnit.Progression.SkillPoints));
+                Assert.That(restoredUnit.Progression.AttributePoints, Is.EqualTo(bioUnit.Progression.AttributePoints));
+                Assert.That(restoredUnit.Inventory.At(UnitInventory.ArmorSlot).InstanceId,
+                    Is.EqualTo(bioUnit.Inventory.At(UnitInventory.ArmorSlot).InstanceId));
+                Assert.That(restoredUnit.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+
+                Combatant Initialize(SquadUnit unit, string role, UnitProgression progress = null, UnitInventory inventory = null)
+                {
+                    unit.DeploymentMember = new SquadFormation.Member(20, role, role, Rank.Unspecified);
+                    unit.Progression = progress ?? MatchCoreRules.NewProgression();
+                    if (progress == null) unit.Progression.AwardExperience(100000);
+                    unit.Inventory = inventory ?? UnitInventory.CreateDevelopmentPack(role);
+                    if (inventory == null)
+                        Assert.That(unit.Inventory.TryEquip(new ItemInstance(
+                            InventoryCatalog.StartingArmor(command.EncyclopediaEquipment.Armor)), out _), Is.True);
+                    var actor = unit.gameObject.AddComponent<Combatant>();
+                    actor.Initialize(encounter, unit.Navigation, isolatedRoleFixture: true);
+                    unit.AutoGrowth = new AutoGrowth(null, unit.Progression, (skill, choice) => InvestmentResult.Inactive);
+                    return actor;
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(energyUnit.gameObject);
+                UnityEngine.Object.Destroy(bioUnit.gameObject);
+                UnityEngine.Object.Destroy(restoredUnit.gameObject);
+                UnityEngine.Object.Destroy(infiltrationUnit.gameObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LayeredMapMemberPreservesThirdFloorPose()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");

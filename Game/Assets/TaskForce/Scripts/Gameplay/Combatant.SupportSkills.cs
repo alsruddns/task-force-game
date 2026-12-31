@@ -31,8 +31,8 @@ namespace TaskForce.Rts
 
         private float ActiveFirepowerBonus => FirepowerSeconds(Time.timeAsDouble) > 0 ? firepowerBonus : 0;
         private bool EliteTraining => ClassSkills.HasEliteTraining(ClassRole, trainingRank);
-        private float TrainedShieldCapacity => (EquippedArmor?.Armor.Shield ?? 0) +
-            (ClassRole == ClassSkills.Riot && trainingRank >= 2 ? ClassSkills.GuardShieldBonus : 0);
+        private float TrainedShieldCapacity => MatchCoreRules.RuntimeShieldCapacity(ClassRole, trainingRank,
+            EquippedArmor?.Armor.Shield ?? 0);
 
         internal void ApplyFirepower(SkillRankData rank, double now)
         {

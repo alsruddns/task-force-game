@@ -82,7 +82,7 @@ namespace TaskForce.Rts
         internal double EnergyTrainingBonus => MatchCoreRules.RolePassiveStats(id, Q, Training).EnergyRecovery;
         internal float MovementTrainingBonus => MatchCoreRules.RolePassiveStats(id, Q, Training).Move;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + EnergyTrainingBonus;
-        internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;
+        internal int ShieldCapacityBonus => MatchCoreRules.EnergyShieldTrainingBonus(id, Training);
         internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
             MovementTrainingBonus;

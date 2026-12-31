@@ -16,7 +16,7 @@ namespace TaskForce.Rts
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (int)Passive(ItemEffect.VitalModule) +
                     (squadMember?.Inventory?.EnergyPackBonuses.Capacity ?? 0) +
-                    ClassSkills.TrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Training)) + RolePassives.EnergyCapacity, 0) : 0;
+                    MatchCoreRules.RuntimeTrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Q), ClassRank(GrowthSkill.Training)), 0) : 0;
         private UnitProgression progression;
         private int externalHealth, externalEnergy;
 
@@ -144,8 +144,14 @@ namespace TaskForce.Rts
         private bool CanInvest => Alive && progression != null &&
             encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
 
-        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank) =>
-            CanInvest ? progression.InvestSkill(skill, expectedRank) : InvestmentResult.Inactive;
+        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank)
+        {
+            if (!CanInvest) return InvestmentResult.Inactive;
+            var result = progression.InvestSkill(skill, expectedRank);
+            if (result == InvestmentResult.Applied && skill == GrowthSkill.Q && ClassRole == MatchCoreRules.InfiltrationSpecialistId)
+                navigation.SetWalkSpeed(WalkSpeed);
+            return result;
+        }
 
         internal InvestmentResult InvestAttribute(GrowthAttribute attribute, int expectedRank)
         {
@@ -233,8 +239,10 @@ namespace TaskForce.Rts
         private int obstacles;
 
         internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0, MonsterDefinition monster = null,
-            bool restoringAutomaticRecovery = false)
+            bool restoringAutomaticRecovery = false, bool isolatedRoleFixture = false)
         {
+            if (isolatedRoleFixture && !owner.AllowsIsolatedRoleFixtures)
+                throw new System.InvalidOperationException("Pre-release runtime fixtures require an isolated Editor match.");
             encounter = owner;
             obstacles = LayerMask.GetMask("Obstacle");
             navigation = movement;
@@ -245,7 +253,8 @@ namespace TaskForce.Rts
             StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
             creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
-            roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
+            roleStats = !Enemy && owner.CoreMatch
+                ? MatchCoreRules.ForRuntimeRole(squadMember.DeploymentMember?.RoleId, isolatedRoleFixture) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
             var deployment = squadMember?.DeploymentMember;
             traits = roleStats.HasValue

@@ -39,70 +39,92 @@ namespace TaskForce.Rts
                     (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor) ||
                     !KnownUnit(row.targetUnit) || row.DeferredOrders.Any(request => !KnownUnit(request.targetUnit)))
                     return false;
-                var progress = UnitProgression.FromCheckpoint(row.progress);
-                if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
-                    (row.sniperMode != SniperSpecialMode.Off && (row.role != ClassSkills.Sniper ||
-                        (progress?.SkillRank(GrowthSkill.E) ?? 0) == 0))) return false;
-                var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now);
-                var injuries = InjuryState.FromCheckpoint(row.injuries, now);
-                if (progress == null || traitRun == null || injuries == null ||
-                    row.spentAp.Skip((int)progress.Level).Any(value => value) ||
-                    row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
-                if (row.life != SquadLife.Active) traitRun.ClearLastStandBuff();
-                if (row.DeferredOrders.Any(request => request.skill == ClassSkills.ResurrectionId && request.stage >= 2 &&
-                    (request.stage != 2 || request.preparedRank > progress.SkillRank(GrowthSkill.R) ||
-                     !ClassSkills.Resurrection.TryGetRank(request.preparedRank, out var rank) ||
-                     request.remaining > rank.Preparation + .000001)))
-                    return false;
-                var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
-                    traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
-                if (inventory == null) return false;
-                var magazines = inventory.At(UnitInventory.PrimarySlot);
-                if (row.magazineAction != MagazineAction.None &&
-                    (magazines == null || magazines.InstanceId.ToString("N") != row.magazineItem || magazines.MagazineCapacity != row.magazineCapacity))
-                    return false;
-
-                var recharges = new Dictionary<string, SkillRecharge>(StringComparer.Ordinal);
-                foreach (var charge in row.skills)
-                {
-                    var skill = SkillCatalog.Assigned(row.role, charge?.id);
-                    if (skill?.Implemented != true || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
-                    var recharge = SkillRecharge.FromCheckpoint(charge, now);
-                    int max = traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges;
-                    if (recharge == null || recharge.Maximum > max ||
-                        (charge.useLockRemaining > 0 && (skill.UseLock == 0 || charge.useLockRemaining > skill.UseLock + 1e-9)) ||
-                        !recharges.TryAdd(skill.Id, recharge)) return false;
-                }
-                var stats = MatchCoreRules.ForRole(row.role);
-                // Validate 08C saves against the original baseline before applying the current caps.
-                var previous = row.balanceRevision == 0 ? row.role switch
-                {
-                    ClassSkills.Medic => (Health: 0, Energy: 50),
-                    ClassSkills.Engineer => (Health: 0, Energy: -30),
-                    "javelin" => (Health: 30, Energy: -70),
-                    _ => (Health: 0, Energy: 0)
-                } : default;
-                float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
-                long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
-                    row.externalHealth + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
-                long mp = (long)stats.Energy + progress.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
-                    row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
-                if (row.balanceRevision >= 2)
-                    mp += ClassSkills.TrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Training));
-                if (row.balanceRevision >= 3) mp += inventory.EnergyPackBonuses.Capacity;
-                double shield = (inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
-                    (row.role == ClassSkills.Riot && progress.SkillRank(GrowthSkill.Training) >= 2 ? ClassSkills.GuardShieldBonus : 0);
-                if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||
-                    row.maximumEnergy != Math.Clamp(mp + previous.Energy, 0, int.MaxValue) ||
-                    row.maximumShield != shield) return false;
-
-                members.Add(new RestoredSquadMember(row, inventory, progress, traitRun, CombatShield.FromCheckpoint(row, now),
-                    injuries, InfectionState.FromCheckpoint(row, now), recharges));
+                if (!TryReadSquadMember(row, resolve, ids, now, isolatedFixture: false, out var member)) return false;
+                members.Add(member);
             }
             restored = members.AsReadOnly();
             return true;
 
             bool KnownUnit(string id) => string.IsNullOrEmpty(id) || saved.members.Any(member => member.unitId == id);
+        }
+
+        internal bool TryReadIsolatedSquadMember(SquadMemberCheckpoint row, out RestoredSquadMember member)
+        {
+            member = null;
+            if (!AllowsIsolatedRoleFixtures || row?.ValidForRuntimeRole(isolatedFixture: true) != true ||
+                !string.IsNullOrEmpty(row.targetUnit) || row.worldTarget || row.DeferredOrders.Length != 0 ||
+                !supportMap.Bounds.Contains(MapRoute.Flat(row.position)) ||
+                (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor)) return false;
+
+            return TryReadSquadMember(row, CheckpointItemLookup(), new HashSet<Guid>(), Time.timeAsDouble,
+                isolatedFixture: true, out member);
+        }
+
+        private static bool TryReadSquadMember(SquadMemberCheckpoint row, Func<string, ItemDefinition> resolve,
+            HashSet<Guid> ids, double now, bool isolatedFixture, out RestoredSquadMember member)
+        {
+            member = null;
+            var progress = UnitProgression.FromCheckpoint(row.progress);
+            if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
+                (row.sniperMode != SniperSpecialMode.Off && (row.role != ClassSkills.Sniper ||
+                    (progress?.SkillRank(GrowthSkill.E) ?? 0) == 0))) return false;
+            var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now);
+            var injuries = InjuryState.FromCheckpoint(row.injuries, now);
+            if (progress == null || traitRun == null || injuries == null ||
+                row.spentAp.Skip((int)progress.Level).Any(value => value) ||
+                row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
+            if (row.life != SquadLife.Active) traitRun.ClearLastStandBuff();
+            if (row.DeferredOrders.Any(request => request.skill == ClassSkills.ResurrectionId && request.stage >= 2 &&
+                (request.stage != 2 || request.preparedRank > progress.SkillRank(GrowthSkill.R) ||
+                 !ClassSkills.Resurrection.TryGetRank(request.preparedRank, out var rank) ||
+                 request.remaining > rank.Preparation + .000001)))
+                return false;
+            var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
+                traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
+            if (inventory == null) return false;
+            var magazines = inventory.At(UnitInventory.PrimarySlot);
+            if (row.magazineAction != MagazineAction.None &&
+                (magazines == null || magazines.InstanceId.ToString("N") != row.magazineItem || magazines.MagazineCapacity != row.magazineCapacity))
+                return false;
+
+            var recharges = new Dictionary<string, SkillRecharge>(StringComparer.Ordinal);
+            foreach (var charge in row.skills)
+            {
+                var skill = SkillCatalog.Assigned(row.role, charge?.id);
+                if (skill?.Implemented != true || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
+                var recharge = SkillRecharge.FromCheckpoint(charge, now);
+                int max = traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges;
+                if (recharge == null || recharge.Maximum > max ||
+                    (charge.useLockRemaining > 0 && (skill.UseLock == 0 || charge.useLockRemaining > skill.UseLock + 1e-9)) ||
+                    !recharges.TryAdd(skill.Id, recharge)) return false;
+            }
+            var stats = MatchCoreRules.ForRuntimeRole(row.role, isolatedFixture);
+            // Validate 08C saves against the original baseline before applying the current caps.
+            var previous = row.balanceRevision == 0 ? row.role switch
+            {
+                ClassSkills.Medic => (Health: 0, Energy: 50),
+                ClassSkills.Engineer => (Health: 0, Energy: -30),
+                "javelin" => (Health: 30, Energy: -70),
+                _ => (Health: 0, Energy: 0)
+            } : default;
+            float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
+            long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
+                row.externalHealth + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
+            long mp = (long)stats.Energy + progress.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
+                row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
+            if (row.balanceRevision >= 2)
+                mp += MatchCoreRules.RuntimeTrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Q),
+                    progress.SkillRank(GrowthSkill.Training));
+            if (row.balanceRevision >= 3) mp += inventory.EnergyPackBonuses.Capacity;
+            double shield = MatchCoreRules.RuntimeShieldCapacity(row.role, progress.SkillRank(GrowthSkill.Training),
+                inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0);
+            if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||
+                row.maximumEnergy != Math.Clamp(mp + previous.Energy, 0, int.MaxValue) ||
+                row.maximumShield != shield) return false;
+
+            member = new RestoredSquadMember(row, inventory, progress, traitRun, CombatShield.FromCheckpoint(row, now),
+                injuries, InfectionState.FromCheckpoint(row, now), recharges);
+            return true;
         }
 
         private Func<string, ItemDefinition> CheckpointItemLookup()
