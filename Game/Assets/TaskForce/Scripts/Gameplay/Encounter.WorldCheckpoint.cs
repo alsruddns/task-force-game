@@ -118,7 +118,7 @@ namespace TaskForce.Rts
                 if (supply.source == SupplySource.InitialSuppliesQa && initialRecipients == 0) return false;
                 if (supply.source == SupplySource.ScheduledFarmQa)
                 {
-                    if (result.ScheduledLoot == null || !ValidScheduledGroundBundle(supply)) return false;
+                    if (result.ScheduledLoot == null || !ValidScheduledGroundBundle(supply, result.ScheduledLoot)) return false;
                     string id = supply.items[0].definition;
                     survivingScheduled.TryGetValue(id, out int remaining);
                     if (supply.items.Length > result.ScheduledLoot.SuccessfulItems(id) - remaining) return false;

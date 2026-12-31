@@ -24,6 +24,8 @@ namespace TaskForce.Rts
             Weight = weight;
             Quantity = quantity;
         }
+
+        internal LootCandidate WithQuantity(int quantity) => new(Id, Group, Tier, IsGenerator, Weight, quantity, IsArmor);
     }
 
     internal readonly struct LootSlot
@@ -67,6 +69,7 @@ namespace TaskForce.Rts
         public bool splitEquipment, occupiedSeatQa;
         public RandomCheckpoint choice;
         [System.Runtime.Serialization.OptionalField] public FarmTierPolicy tierPolicy;
+        [System.Runtime.Serialization.OptionalField] public SupplyBundleQuantities.Entry[] bundleQuantities;
         public ItemSuccess[] tierThree, successful, deliveredTierThree;
         public LootGroupTally[] groups;
 
@@ -75,6 +78,7 @@ namespace TaskForce.Rts
             version == 0 && cycles == 0 && regions == 0 && minimumPerRegion == 0 &&
             fixedGenerators == 0 && randomGenerators == 0 && !splitEquipment && !occupiedSeatQa &&
             choice.seed == 0 && choice.draws == 0 && tierPolicy.Equals(default(FarmTierPolicy)) &&
+            (bundleQuantities == null || bundleQuantities.Length == 0) &&
             (tierThree == null || tierThree.Length == 0) && (successful == null || successful.Length == 0) &&
             (deliveredTierThree == null || deliveredTierThree.Length == 0) && (groups == null || groups.Length == 0);
     }
@@ -90,6 +94,7 @@ namespace TaskForce.Rts
         private readonly int regions, minimumPerRegion, fixedGenerators;
         private readonly bool splitEquipment;
         private readonly LootCandidate[][] candidates;
+        private readonly SupplyBundleQuantities bundleQuantities;
         private readonly LootGroupTally[] groups = new LootGroupTally[GroupCount];
         private readonly Dictionary<string, int> tierThree = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> deliveredTierThree = new(StringComparer.Ordinal);
@@ -101,6 +106,7 @@ namespace TaskForce.Rts
         internal long NextSeconds => (long)Cycles * IntervalSeconds;
         internal int GeneratorCount => fixedGenerators + randomGenerators;
         internal LootGroupTally Tally(LootGroup group) => groups[(int)group];
+        internal int BundleQuantity(string id) => bundleQuantities.Get(id);
         internal int SuccessfulItems(string id) => successful.TryGetValue(id, out int count) ? count : 0;
         internal int SuccessfulTierThree(string id) => tierThree.TryGetValue(id, out int count) ? count : 0;
         internal int CombinedTierThree(string id) => SuccessfulTierThree(id) + deliveredTierThree.GetValueOrDefault(id);
@@ -145,6 +151,7 @@ namespace TaskForce.Rts
                     (entry.IsGenerator && (entry.Group != LootGroup.Installation || entry.Quantity != 1)))
                     throw new ArgumentException("Invalid or duplicate scheduled loot candidate.", nameof(catalog));
             }
+            bundleQuantities = new SupplyBundleQuantities(entries.Select(entry => (entry.Id, entry.Quantity)));
             candidates = new LootCandidate[GroupCount * 4][];
             for (int index = 0; index < candidates.Length; index++)
                 candidates[index] = entries.Where(entry => CandidateIndex(entry.Group, entry.Tier) == index).ToArray();
@@ -263,7 +270,7 @@ namespace TaskForce.Rts
             {
                 version = Version, cycles = Cycles, regions = regions, minimumPerRegion = minimumPerRegion,
                 fixedGenerators = fixedGenerators, randomGenerators = randomGenerators, choice = random.Snapshot,
-                splitEquipment = splitEquipment, tierPolicy = TierPolicy,
+                splitEquipment = splitEquipment, tierPolicy = TierPolicy, bundleQuantities = bundleQuantities.Capture(),
                 tierThree = tierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 successful = successful.OrderBy(entry => entry.Key, StringComparer.Ordinal)
@@ -299,6 +306,11 @@ namespace TaskForce.Rts
             if (saved.randomGenerators > saved.groups[(int)LootGroup.Installation].succeeded) return null;
 
             var entries = catalog.ToArray();
+            var quantities = new SupplyBundleQuantities(entries.Select(entry => (entry.Id, entry.Quantity)))
+                .Restore(saved.bundleQuantities);
+            if (quantities == null) return null;
+            entries = entries.Select(entry => entry.WithQuantity(quantities.Get(entry.Id))).ToArray();
+            if (entries.Any(entry => entry.IsGenerator && entry.Quantity != 1)) return null;
             var result = new ScheduledLootSession(entries, saved.regions, saved.minimumPerRegion, saved.choice.seed,
                 saved.fixedGenerators, saved.splitEquipment, tiers);
             long recordedTierThree = 0;

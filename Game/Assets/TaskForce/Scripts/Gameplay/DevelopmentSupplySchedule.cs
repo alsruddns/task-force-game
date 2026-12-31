@@ -12,23 +12,25 @@ namespace TaskForce.Rts
         private const int SeedSalt = 0x51a601;
         private const int LegacyGearCatalog = 0, SupportGearCatalog = 1;
         // Keep the original basic tickets so disallowed results are skipped without rerolling.
-        private static readonly LootCandidate[] CommonCatalog = FarmPolicy.ApprovedBasicSupplies
+        private static IEnumerable<LootCandidate> ReadCommonCatalog() => FarmPolicy.ApprovedBasicSupplies
             .Select(row => new LootCandidate(row.id, LootGroup.Basic, weight: row.weight, quantity: row.quantity))
             .Concat(FarmPolicy.ApprovedSpecialSupplies
                 .Select(row => new LootCandidate(row.id, LootGroup.Special, weight: row.weight, quantity: row.quantity)))
             .Concat(FarmPolicy.ApprovedArmors.Where(row => IsTrainingArmor(row.Id)))
-            .Concat(FarmPolicy.ApprovedInstallationLoot)
-            .ToArray();
-        private static readonly LootCandidate[] LegacyCatalog = WithOtherGear(EquipmentContent.ApprovedOtherGear
-            .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical"));
-        private static readonly LootCandidate[] SupportCatalog = WithOtherGear(
-            EquipmentContent.OtherGearPool(FarmOtherGearVersion.NightVision).Where(UnitCommand.DevelopmentFixedItem));
+            .Concat(FarmPolicy.ApprovedInstallationLoot);
 
-        private static LootCandidate[] WithOtherGear(IEnumerable<ItemDefinition> gear) => CommonCatalog
-            .Concat(gear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level))).ToArray();
+        private static IEnumerable<ItemDefinition> LegacyGear() => EquipmentContent.ApprovedOtherGear
+            .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical");
+
+        private static IEnumerable<LootCandidate> ReadCatalog(int gearCatalog)
+        {
+            var gear = gearCatalog == LegacyGearCatalog
+                ? LegacyGear()
+                : EquipmentContent.OtherGearPool(FarmOtherGearVersion.NightVision).Where(UnitCommand.DevelopmentFixedItem);
+            return ReadCommonCatalog().Concat(gear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)));
+        }
 
         private readonly int gearCatalog;
-        private LootCandidate[] Candidates => gearCatalog == LegacyGearCatalog ? LegacyCatalog : SupportCatalog;
 
         private readonly ScheduledLootSession rolls;
         private readonly Map01Layout map;
@@ -72,16 +74,16 @@ namespace TaskForce.Rts
             if (CatalogSupplyRecord(id) is { } record) return record.Level;
             foreach (var part in EquipmentContent.ApprovedParts)
                 if (part.Id == id) return part.Level;
-            foreach (var candidate in CommonCatalog)
-                if (candidate.Id == id && candidate.IsArmor) return candidate.Tier;
+            foreach (var candidate in FarmPolicy.ApprovedArmors)
+                if (candidate.Id == id && IsTrainingArmor(id)) return candidate.Tier;
             return 0;
         }
 
         // Old QA16 saves can contain these items from the former R delivery pool.
         internal static bool IsLegacyGearRequestItem(string id, double elapsed, FarmTierPolicy? tiers = null) =>
             (id is "gear.backpack" or "gear.energy") &&
-            LegacyCatalog.Any(candidate => candidate.Id == id && candidate.Group == LootGroup.OtherEquipment &&
-                candidate.Tier <= (tiers ?? FarmTierPolicy.Default).MaximumTierAt(elapsed));
+            LegacyGear().Any(candidate => candidate.Id == id &&
+                candidate.Level <= (tiers ?? FarmTierPolicy.Default).MaximumTierAt(elapsed));
 
         internal static bool IsGearRequestGroup(DevelopmentGearGroup group) =>
             group is DevelopmentGearGroup.Armor or DevelopmentGearGroup.Parts or DevelopmentGearGroup.CatalogRecords;
@@ -118,7 +120,7 @@ namespace TaskForce.Rts
         internal static DevelopmentSupplySchedule Start(Map01Layout map, Vector3[] stations, DevelopmentEnvironment environment,
             Func<string, ItemDefinition> resolve, float pickupDistance)
         {
-            var rolls = new ScheduledLootSession(SupportCatalog, map.regions.Length, map.farming.minimumPerRegion,
+            var rolls = new ScheduledLootSession(ReadCatalog(SupportGearCatalog), map.regions.Length, map.farming.minimumPerRegion,
                 Seed(environment), splitEquipment: true, tierPolicy: map.farming.TierPolicy);
             // Fixed supplies already populate at time zero. The first scheduled delivery is at 210 seconds.
             rolls.Advance(0, (_, _) => FarmPlacement.Unsupported);
@@ -172,8 +174,8 @@ namespace TaskForce.Rts
             if (saved.storage != SupplyStorage.Loose ||
                 saved.items.Length > rolls.SuccessfulItems(definition.Id) - alreadyCounted) return false;
 
-            return Candidates.Any(candidate => candidate.Id == definition.Id &&
-                saved.MatchesGeneratedBundleSize(SupplyCrate.BundleUnits(definition, candidate.Quantity)));
+            int quantity = rolls.BundleQuantity(definition.Id);
+            return quantity > 0 && saved.MatchesGeneratedBundleSize(quantity);
         }
 
         private bool IsStation(Vector3 point) => Array.IndexOf(stations, point) >= 0;
@@ -191,8 +193,7 @@ namespace TaskForce.Rts
                 !state.splitEquipment || state.occupiedSeatQa || state.fixedGenerators != 0 ||
                 state.cycles != 1 + (long)(environment.Elapsed / ScheduledLootSession.IntervalSeconds))
                 return null;
-            var catalog = saved.GearCatalog == LegacyGearCatalog ? LegacyCatalog : SupportCatalog;
-            var rolls = ScheduledLootSession.Restore(state, catalog, id =>
+            var rolls = ScheduledLootSession.Restore(state, ReadCatalog(saved.GearCatalog), id =>
                 environment.Elapsed >= tiers.levelThreeAt && RequestTier(id) == 3);
             if (rolls == null || state.successful.Any(row => !Allows(resolve(row.id)))) return null;
             return new DevelopmentSupplySchedule(rolls, map, (Vector3[])stations.Clone(), resolve, pickupDistance, saved.GearCatalog);

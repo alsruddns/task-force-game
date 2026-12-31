@@ -18,11 +18,11 @@ namespace TaskForce.Rts
             internal readonly string Group, Category;
             internal readonly int Quantity, Region, Seconds, Level;
 
-            internal Roll(string group, FarmPolicy.Entry entry, int region, int seconds, int level)
+            internal Roll(string group, FarmPolicy.Entry entry, int region, int seconds, int level, int? quantity = null)
             {
                 Group = group;
                 Category = entry.id;
-                Quantity = entry.quantity;
+                Quantity = quantity ?? entry.quantity;
                 Region = region;
                 Seconds = seconds;
                 Level = level;
@@ -47,6 +47,7 @@ namespace TaskForce.Rts
         private const int ApprovedArmorWeight = 40;
 
         private readonly FarmPolicy policy;
+        private SupplyBundleQuantities bundleQuantities;
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
@@ -162,6 +163,12 @@ namespace TaskForce.Rts
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
+            bundleQuantities = new SupplyBundleQuantities(FarmPolicy.ApprovedBasicSupplies
+                .Concat(FarmPolicy.ApprovedSpecialSupplies).Select(entry => (entry.id, entry.quantity))
+                .Concat(FarmPolicy.ApprovedInstallationLoot.Select(entry => (entry.Id, entry.Quantity)))
+                .Concat(policy.consumables.Select(entry => ("legacy/" + entry.id, entry.quantity)))
+                .Concat(policy.extraGroups.SelectMany(group => group.entries.Select(entry =>
+                    (GroupQuantityId(group.id, entry.id), entry.quantity)))));
             TierPolicy = policy.TierPolicy;
             this.regions = regions;
             this.approvedBasicSupply = approvedBasicSupply;
@@ -178,7 +185,8 @@ namespace TaskForce.Rts
 
         internal FarmCheckpoint Capture(CheckpointRandom positions) => new()
         {
-            tierPolicy = TierPolicy, cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
+            tierPolicy = TierPolicy, bundleQuantities = bundleQuantities.Capture(),
+            cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
             missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
             installationVersion = (int)this.installationVersion, installationPlaced = InstallationPlaced,
@@ -208,6 +216,8 @@ namespace TaskForce.Rts
             if (saved?.Valid != true || !saved.tierPolicy.TryRestore(out var tiers)) return null;
             var restored = (FarmSession)MemberwiseClone();
             restored.TierPolicy = tiers;
+            restored.bundleQuantities = bundleQuantities.Restore(saved.bundleQuantities);
+            if (restored.bundleQuantities == null || restored.bundleQuantities.Get("generator") != 1) return null;
             var ledger = saved.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
             if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
@@ -375,6 +385,8 @@ namespace TaskForce.Rts
                 (long)(cycles - early) * SlotCount(group, TierPolicy.levelThreeAt);
         }
 
+        private static string GroupQuantityId(string group, string id) => "group/" + group.Length + ":" + group + id;
+
         internal bool Advance(double elapsed, Func<Roll, int, Random, Candidate?> resolve,
             Func<Roll, Candidate, FarmPlacement> place, Func<int, int> placeSupport = null)
         {
@@ -392,8 +404,12 @@ namespace TaskForce.Rts
                 GuaranteedRolls += guaranteed;
                 int regional = regions * policy.minimumPerRegion;
                 for (int i = 0; i < guaranteed; i++)
-                    Generate(new Roll("consumables", Pick(supplies),
-                        i < regional ? i / policy.minimumPerRegion : -1, seconds, level), resolve, place);
+                {
+                    var entry = Pick(supplies);
+                    int quantity = bundleQuantities.Get(approvedBasicSupply ? entry.id : "legacy/" + entry.id);
+                    Generate(new Roll("consumables", entry,
+                        i < regional ? i / policy.minimumPerRegion : -1, seconds, level, quantity), resolve, place);
+                }
                 foreach (var group in policy.extraGroups)
                 {
                     if (HasApprovedInstallations && group.id == "deployables") continue;
@@ -404,7 +420,8 @@ namespace TaskForce.Rts
                         var entry = Pick(group.entries);
                         if ((HasApprovedOtherGear && entry.id == "passive-gear") ||
                             (HasApprovedEquipment && (entry.id is "primary" or "armor"))) continue;
-                        Generate(new Roll(group.id, entry, -1, seconds, level), resolve, place);
+                        var quantity = bundleQuantities.Get(GroupQuantityId(group.id, entry.id));
+                        Generate(new Roll(group.id, entry, -1, seconds, level, quantity), resolve, place);
                     }
                 }
                 if (HasApprovedInstallations) GenerateInstallations(seconds, level, resolve, place);
@@ -434,7 +451,7 @@ namespace TaskForce.Rts
                 if (candidate.IsGenerator && GeneratorCount >= policy.generatorLimit)
                     candidate = PickInstallation(FarmPolicy.InstallationRerolls, choices.Next(FarmPolicy.InstallationRerollWeight));
 
-                var entry = new FarmPolicy.Entry(candidate.Id, candidate.Weight, candidate.Quantity);
+                var entry = new FarmPolicy.Entry(candidate.Id, candidate.Weight, bundleQuantities.Get(candidate.Id));
                 Generate(new Roll("installation", entry, -1, seconds, level), resolve, place);
             }
         }
@@ -490,7 +507,7 @@ namespace TaskForce.Rts
                     RecordLoot(LootGroup.Special, FarmPlacement.Unsupported);
                     continue;
                 }
-                var roll = new Roll("special-supplies", entry, -1, seconds, item.Level);
+                var roll = new Roll("special-supplies", entry, -1, seconds, item.Level, bundleQuantities.Get(entry.id));
                 PlaceResolved(roll, new Candidate(item, item.Level), place);
             }
         }

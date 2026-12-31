@@ -18,6 +18,7 @@ namespace TaskForce.Rts
         private ItemInstance treatment;
         private ItemInstance equipment;
         private ItemInstance[] items;
+        private int generatedQuantity, initialBoxCount;
         internal System.Guid EntityId { get; private set; } = System.Guid.NewGuid();
         internal SupplySource Source { get; }
         internal float PickupDistance { get; }
@@ -57,6 +58,7 @@ namespace TaskForce.Rts
             foreach (var box in items)
                 while (box.BoxCount < count)
                     box.PutMagazine(new ItemInstance(ItemDefinition.Magazine));
+            initialBoxCount = items[0].BoxCount;
         }
 
         internal bool ContainsInfectionCure => treatment?.Definition.Kind == ItemKind.InfectionCure;
@@ -66,7 +68,11 @@ namespace TaskForce.Rts
         {
             Position = position;
             var definition = ItemDefinition.ForSupply(item);
-            if (definition != null) treatment = new ItemInstance(definition);
+            if (definition != null)
+            {
+                treatment = new ItemInstance(definition);
+                generatedQuantity = 1;
+            }
             PickupDistance = pickupDistance;
         }
 
@@ -74,6 +80,7 @@ namespace TaskForce.Rts
         {
             Position = position;
             this.equipment = equipment;
+            generatedQuantity = 1;
             PickupDistance = pickupDistance;
             Source = source;
         }
@@ -82,6 +89,7 @@ namespace TaskForce.Rts
         {
             Position = position;
             this.items = items;
+            generatedQuantity = items?.Length ?? 0;
             PickupDistance = pickupDistance;
             Source = source;
         }

@@ -123,6 +123,7 @@ namespace TaskForce.Rts
         internal SupplyCheckpoint CaptureSupply(double now, int floor) => new()
         {
             id = EntityId.ToString("N"), source = Source, floor = floor, revision = Revision, position = Position,
+            generatedQuantity = generatedQuantity, initialBoxCount = initialBoxCount,
             pickupDistance = PickupDistance, storage = equipment != null ? SupplyStorage.Equipment :
                 items != null ? SupplyStorage.Loose : SupplyStorage.Treatment,
             items = items != null ? items.Select(item => item.CaptureItem(now)).ToArray() :
@@ -139,6 +140,12 @@ namespace TaskForce.Rts
             };
             crate.EntityId = Guid.ParseExact(saved.id, "N");
             crate.Revision = saved.revision;
+            // Legacy partial bundles cannot recover their starting count from a revision alone.
+            crate.generatedQuantity = saved.generatedQuantity > 0 ? saved.generatedQuantity :
+                saved.revision == 0 ? items.Length : 0;
+            crate.initialBoxCount = saved.initialBoxCount > 0 ? saved.initialBoxCount :
+                saved.source == SupplySource.InitialSuppliesQa && items[0].Definition.Kind == ItemKind.MagazineBox
+                    ? items[0].BoxCount : 0;
             return crate;
         }
 

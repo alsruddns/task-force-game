@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private const string ReservedInstallation = EquipmentContent.OccupiedStationId;
-        private static readonly LootCandidate[] ApprovedBasicAndInstallationLoot = FarmPolicy.ApprovedBasicSupplies
+        private static LootCandidate[] ReadBasicAndInstallationLoot() => FarmPolicy.ApprovedBasicSupplies
             .Select(entry => new LootCandidate(entry.id, LootGroup.Basic, weight: entry.weight, quantity: entry.quantity))
             .Concat(FarmPolicy.ApprovedInstallationLoot).ToArray();
 
@@ -30,11 +30,12 @@ namespace TaskForce.Rts
         private void PrepareScheduledLoot(FarmPolicy policy, bool gearQa)
         {
             scheduledGearQa = gearQa;
-            scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot
+            var basic = ReadBasicAndInstallationLoot();
+            scheduledCatalog = gearQa ? basic
                 .Concat(EquipmentContent.ApprovedOtherGear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
                 .Concat(FarmPolicy.ApprovedArmors.Where(item => item.Id != InventoryCatalog.ShockGuardId))
                 .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
-                    .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : ApprovedBasicAndInstallationLoot;
+                    .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : basic;
             var resolve = CheckpointItemLookup();
             foreach (var candidate in scheduledCatalog)
             {
@@ -82,15 +83,15 @@ namespace TaskForce.Rts
             return restored;
         }
 
-        private bool ValidScheduledGroundBundle(SupplyCheckpoint row)
+        private bool ValidScheduledGroundBundle(SupplyCheckpoint row, ScheduledLootSession session)
         {
             string id = row.items[0].definition;
             if (!scheduledDefinitions.ContainsKey(id)) return false;
             foreach (var entry in scheduledCatalog)
                 if (entry.Id == id)
                     return entry.IsArmor
-                        ? row.items.Length == entry.Quantity && row.storage == SupplyStorage.Equipment
-                        : row.storage == SupplyStorage.Loose && row.MatchesGeneratedBundleSize(entry.Quantity);
+                        ? row.items.Length == session.BundleQuantity(id) && row.storage == SupplyStorage.Equipment
+                        : row.storage == SupplyStorage.Loose && row.MatchesGeneratedBundleSize(session.BundleQuantity(id));
             return false;
         }
     }

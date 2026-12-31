@@ -35,8 +35,10 @@ namespace TaskForce.Rts
             string id = items[0].Definition.Id;
             foreach (var (candidate, quantityIndex) in InitialSupplyItems)
                 if (candidate == id)
-                    return crate.MatchesGeneratedBundleSize(InitialSupplyQuantity(quantityIndex)) &&
-                        (id != "ammo.box" || System.Linq.Enumerable.All(items, item => item.BoxCount == InitialSupplyBoxCount));
+                    return crate.MatchesGeneratedBundleSize(crate.generatedQuantity > 0
+                        ? crate.generatedQuantity : InitialSupplyQuantity(quantityIndex)) &&
+                        (id != "ammo.box" || System.Linq.Enumerable.All(items, item => item.BoxCount ==
+                            (crate.initialBoxCount > 0 ? crate.initialBoxCount : InitialSupplyBoxCount)));
             return false;
         }
 

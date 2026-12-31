@@ -13,6 +13,116 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentFileCheckpointTests
     {
         [UnityTest]
+        public IEnumerator ChangedSupplyQuantitiesKeepSavedBundleHistory()
+        {
+            var farmTreatment = FarmPolicy.ApprovedBasicSupplies.Single(entry => entry.id == "treatment");
+            var initial = ApprovedCommonTraits.Find(CommonTrait.InitialSupplies).values;
+            const int initialTreatmentIndex = 2, initialBoxIndex = 1;
+            int approvedFarm = farmTreatment.quantity;
+            float approvedInitial = initial[initialTreatmentIndex], approvedBox = initial[initialBoxIndex];
+            var folder = Path.Combine(Path.GetTempPath(), "tf-supply-quantity-" + System.Guid.NewGuid().ToString("N"));
+            var store = new DevelopmentTrainingStore(folder);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                farmTreatment.quantity = 3;
+                initial[initialTreatmentIndex] = 2;
+                var farm = new FarmSession(new FarmPolicy(), 1, 31, approvedBasicSupply: true);
+                var farmSaved = farm.Capture(new CheckpointRandom(17));
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(member, 0, CommonTrait.InitialSupplies), Is.True);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var dropped = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+                Assert.That(member.Inventory.TryStore(dropped), Is.True);
+                Assert.That(command.DropDevelopmentItem(0, 1, dropped.InstanceId), Is.True);
+                panel.Roster.Advance(630);
+                var scheduled = panel.Roster.ScheduledSupplies.First(crate => crate.MarkerItem.Definition.Id == "treatment");
+                Assert.That(scheduled.ItemCount, Is.EqualTo(3));
+                var reward = panel.Roster.TrainingSupplies.Single(crate => crate.MarkerItem.Definition.Id == "treatment");
+                var item = reward.MarkerItem;
+                for (int i = 0; i < member.Inventory.Capacity * item.Definition.StackLimit - 1; i++)
+                    Assert.That(member.Inventory.TryStore(new ItemInstance(item.Definition)), Is.True);
+                Assert.That(reward.TakeLoose(member.Inventory, allowPartial: true), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(reward.ItemCount, Is.EqualTo(1));
+                var remainingItem = reward.MarkerItem;
+                var saved = command.CaptureDevelopmentCheckpoint();
+                var legacy = DevelopmentTrainingStore.Decode(DevelopmentTrainingStore.Encode(saved));
+                legacy.SupplySchedule.Rolls.bundleQuantities = null;
+                foreach (var row in legacy.Supplies.Concat(legacy.ScheduledSupplies).Concat(legacy.DroppedGear))
+                {
+                    row.generatedQuantity = 0;
+                    row.initialBoxCount = 0;
+                }
+                Assert.That(command.CanResumeDevelopmentCheckpoint(legacy), Is.True);
+                string file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                Assert.That(store.Import(file).Supplies.Single(row => row.id == reward.EntityId.ToString("N")).generatedQuantity,
+                    Is.EqualTo(2));
+
+                farmTreatment.quantity = 1;
+                initial[initialTreatmentIndex] = 1;
+                initial[initialBoxIndex] = 14;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(legacy), Is.False, "A legacy quantity cannot be inferred after tuning.");
+                var malformed = store.Import(file);
+                malformed.Supplies.Single(row => row.id == reward.EntityId.ToString("N")).generatedQuantity = 1;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(malformed), Is.False);
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+
+                var restored = panel.Roster.TrainingSupplies.Single(crate => crate.EntityId == reward.EntityId);
+                Assert.That(restored.Revision, Is.EqualTo(reward.Revision));
+                Assert.That(restored.MarkerItem.InstanceId, Is.EqualTo(remainingItem.InstanceId));
+                var inventory = panel.Roster.Selected.Inventory;
+                var owned = Enumerable.Range(0, inventory.Capacity).SelectMany(inventory.ItemsAt)
+                    .Single(entry => entry.InstanceId == item.InstanceId);
+                Assert.That(owned.Owner, Is.SameAs(inventory));
+                Assert.That(panel.Roster.TrainingSupplies.Single(crate => crate.MarkerItem.Definition.Id == "ammo.box")
+                    .MarkerItem.BoxCount, Is.EqualTo(approvedBox));
+                Assert.That(panel.Roster.ScheduledSupplies.Single(crate => crate.EntityId == scheduled.EntityId)
+                    .MarkerItem.InstanceId, Is.EqualTo(scheduled.MarkerItem.InstanceId));
+                Assert.That(panel.Roster.DroppedGear.Any(crate => crate.MarkerItem.InstanceId == dropped.InstanceId), Is.True);
+                var existing = panel.Roster.ScheduledSupplies.Select(crate => crate.EntityId).ToHashSet();
+                panel.Roster.Advance(630);
+                var newTreatment = panel.Roster.ScheduledSupplies.Where(crate => !existing.Contains(crate.EntityId) &&
+                    crate.MarkerItem.Definition.Id == "treatment").ToArray();
+                Assert.That(newTreatment, Is.Not.Empty);
+                Assert.That(newTreatment.All(crate => crate.ItemCount == 3), Is.True);
+
+                var restoredFarm = new FarmSession(new FarmPolicy(), 1, 31, approvedBasicSupply: true).RestorePreview(farmSaved);
+                Assert.That(restoredFarm, Is.Not.Null);
+                Assert.That(TreatmentQuantities(restoredFarm), Is.All.EqualTo(3));
+                Assert.That(TreatmentQuantities(new FarmSession(new FarmPolicy(), 1, 31, approvedBasicSupply: true)),
+                    Is.All.EqualTo(1));
+            }
+            finally
+            {
+                farmTreatment.quantity = approvedFarm;
+                initial[initialTreatmentIndex] = approvedInitial;
+                initial[initialBoxIndex] = approvedBox;
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int[] TreatmentQuantities(FarmSession farm)
+            {
+                var observed = new System.Collections.Generic.List<int>();
+                farm.Advance(0, (roll, _, _) =>
+                {
+                    if (roll.Category == "treatment") observed.Add(roll.Quantity);
+                    return null;
+                }, (_, _) => FarmPlacement.Unsupported);
+                Assert.That(observed, Is.Not.Empty);
+                return observed.ToArray();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FileResumeChecksActualSupplyFloorsBeforeReplacingTheLiveRoster()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");

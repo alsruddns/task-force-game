@@ -311,11 +311,47 @@ namespace TaskForce.Rts
                 string.IsNullOrEmpty(region));
     }
 
+    internal sealed class SupplyBundleQuantities
+    {
+        [Serializable]
+        internal struct Entry
+        {
+            public string id;
+            public int quantity;
+        }
+
+        private readonly Dictionary<string, int> values;
+
+        internal SupplyBundleQuantities(IEnumerable<(string Id, int Quantity)> entries) =>
+            values = entries.ToDictionary(entry => entry.Id, entry => entry.Quantity, StringComparer.Ordinal);
+
+        private SupplyBundleQuantities(Dictionary<string, int> values) => this.values = values;
+
+        internal int Get(string id) => values.GetValueOrDefault(id);
+
+        internal Entry[] Capture() => values.OrderBy(row => row.Key, StringComparer.Ordinal)
+            .Select(row => new Entry { id = row.Key, quantity = row.Value }).ToArray();
+
+        internal SupplyBundleQuantities Restore(Entry[] saved)
+        {
+            // A missing snapshot keeps the legacy policy and its existing validation.
+            if (saved == null || saved.Length == 0) return this;
+            if (saved.Length != values.Count) return null;
+            var restored = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var entry in saved)
+                if (string.IsNullOrEmpty(entry.id) || !values.TryGetValue(entry.id, out int configured) ||
+                    entry.quantity < 1 || entry.quantity > Math.Max(100, configured) ||
+                    !restored.TryAdd(entry.id, entry.quantity)) return null;
+            return new SupplyBundleQuantities(restored);
+        }
+    }
+
     [Serializable]
     internal sealed class SupplyCheckpoint
     {
         public string id;
         public int floor, revision;
+        [System.Runtime.Serialization.OptionalField] public int generatedQuantity, initialBoxCount;
         public Vector3 position;
         public float pickupDistance;
         public SupplySource source;
@@ -324,11 +360,16 @@ namespace TaskForce.Rts
         internal bool Valid => floor > 0 && revision >= 0 && CheckpointNumber.Vector(position) &&
             float.IsFinite(pickupDistance) && pickupDistance > 0 &&
             Enum.IsDefined(typeof(SupplySource), source) && Enum.IsDefined(typeof(SupplyStorage), storage) &&
-            items is { Length: > 0 } && (storage == SupplyStorage.Loose || items.Length == 1);
+            items is { Length: > 0 } && generatedQuantity >= 0 &&
+            (storage == SupplyStorage.Loose ? generatedQuantity == 0 || MatchesGeneratedBundleSize(generatedQuantity) :
+                items.Length == 1 && generatedQuantity <= 1) &&
+            initialBoxCount is >= 0 and <= UnitInventory.BoxCapacity &&
+            (initialBoxCount == 0 || source == SupplySource.InitialSuppliesQa && storage == SupplyStorage.Loose &&
+                items.All(item => item?.definition == "ammo.box"));
 
-        // Each revision of a surviving generated bundle represents at least one collected item.
-        internal bool MatchesGeneratedBundleSize(int quantity) => revision == 0
-            ? items.Length == quantity : items.Length + (long)revision <= quantity;
+        // Each revision of a surviving loose bundle represents at least one collected item.
+        internal bool MatchesGeneratedBundleSize(int quantity) => (generatedQuantity == 0 || generatedQuantity == quantity) &&
+            (revision == 0 ? items.Length == quantity : items.Length + (long)revision <= quantity);
     }
 
     [Serializable]
@@ -458,6 +499,7 @@ namespace TaskForce.Rts
     internal sealed class FarmCheckpoint
     {
         public FarmTierPolicy tierPolicy;
+        public SupplyBundleQuantities.Entry[] bundleQuantities;
         public int cycles, next, levelThree, generators, guaranteed, spawned, consumables, missing, unplaced;
         public int basicSupplyVersion, installationVersion, installationPlaced, installationSkippedReserved;
         public int otherEquipmentVersion, otherEquipmentPlaced;
