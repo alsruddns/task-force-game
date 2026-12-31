@@ -15,6 +15,49 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SilenceAuraBadgeTracksOnlyTheReceivedRestrictionAndHasKoreanHelp()
+        {
+            var badge = ReceivedAuraIcons.Badges.Single(row => row.Effect == ReceivedAura.Silence);
+            Assert.That(badge.Badge, Is.EqualTo("[SIL]"));
+            Assert.That(UiText.Format(badge.LabelKey, korean: true),
+                Does.Contain("새 액티브 스킬").And.Contain("이미 시작한 회복·지원은 완료"));
+            Assert.That(ReceivedAuraIcons.Read(default, 0, silenced: false), Is.EqualTo(ReceivedAura.None));
+            Assert.That(ReceivedAuraIcons.Read(default, .10f, silenced: true),
+                Is.EqualTo(ReceivedAura.Cooldown | ReceivedAura.Silence));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var member = Add(panel, DevelopmentRoleCatalog.LogisticsRoleId);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var unit = command.DevelopmentTrainingUnits.Single();
+                var point = unit.transform.position;
+                Assert.That(Read(), Is.False);
+                // Neutral training source, with no NPC or skill execution.
+                command.TrainingEnvironment.SetSilenceMarker(point + Vector3.right * 151);
+                Assert.That(Read(), Is.False);
+                command.TrainingEnvironment.SetSilenceMarker(point);
+                Assert.That(Read(), Is.True);
+                command.TrainingEnvironment.SetSilenceMarker(null);
+                Assert.That(Read(), Is.False);
+
+                bool Read() => (ReceivedAuraIcons.ReadTraining(panel.Roster, member, unit) & ReceivedAura.Silence) != 0;
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NeutralMarkerBlocksNewCastsAndRestoresWhileExistingWorkFinishes()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

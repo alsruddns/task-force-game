@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus, combatStats, trainingTooltip;
+        private Text traitStatus, combatStats, trainingTooltip, silenceAuraBadge;
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
@@ -42,6 +42,7 @@ namespace TaskForce.Rts
                 badge.raycastTarget = false;
                 badge.gameObject.SetActive(false);
                 receivedAuraBadges[i] = badge;
+                if (icon.Effect == ReceivedAura.Silence) silenceAuraBadge = badge;
             }
             CreateCompanionWorkPanel();
             for (int i = 0; i < skillSlots.Length; i++)
@@ -129,14 +130,24 @@ namespace TaskForce.Rts
             }
         }
 
+        private bool SilenceAuraHovered()
+        {
+            if (silenceAuraBadge == null || !silenceAuraBadge.isActiveAndEnabled || Mouse.current == null) return false;
+            var canvas = GameplayCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            return RectTransformUtility.RectangleContainsScreenPoint(silenceAuraBadge.rectTransform,
+                Mouse.current.position.ReadValue(), camera);
+        }
+
         private void RefreshCombatStats(Combatant actor, double now)
         {
             var profile = actor.AttackProfile;
             combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
                 Math.Clamp(profile.Accuracy, 0, 1), Math.Clamp(profile.CriticalChance, 0, 1), profile.CriticalMultiplier);
-            var slot = input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
+            bool showSilence = SilenceAuraHovered();
+            var slot = showSilence ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
-            string details = null;
+            string details = showSilence ? UiText.Get("ReceivedAuraSilence") : null;
             bool expandedDetails = false;
             int silenceLine = 0;
             if (definition?.IsMarksmanship == true)

@@ -746,6 +746,8 @@ namespace TaskForce.Rts
             ["ReceivedAuraCooldown"] = ("Receiving cooldown aura", "재사용 대기시간 오라 수신 중"),
             ["ReceivedAuraStamina"] = ("Receiving stamina recovery aura", "스태미나 회복 오라 수신 중"),
             ["ReceivedAuraDefense"] = ("Receiving defense aura", "방어 오라 수신 중"),
+            ["ReceivedAuraSilence"] = ("Silence: new active skills are restricted. Recovery and support already in progress can finish.",
+                "침묵 오라 수신 중 · 새 액티브 스킬 사용이 제한됩니다. 이미 시작한 회복·지원은 완료할 수 있습니다."),
             ["PreReleaseLeaderAuraTraining"] = ("Leader aura ({0} m) · {1} · active in QA16", "대장 오라 ({0}m) · {1} · QA16 적용"),
             ["PreReleaseLeaderAuraReference"] = ("Leader aura ({0} m) · {1} · reference only", "대장 오라 ({0}m) · {1} · 표시 전용"),
             ["LeaderAuraEffect.MagazineCapacity"] = ("Magazine capacity +{0:0}", "탄창 용량 +{0:0}"),
