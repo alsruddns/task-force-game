@@ -23,7 +23,14 @@ namespace TaskForce.Rts
                 return false;
             foreach (var unit in trainingUnits)
                 unit.IsLeader = unit.DeploymentMember == trainingRoster.Formation.Leader;
+            RefreshDevelopmentNavigationStats();
             return true;
+        }
+
+        private void RefreshDevelopmentNavigationStats()
+        {
+            foreach (var unit in trainingUnits)
+                trainingRoster.StateFor(unit.DeploymentMember).ApplyNavigationStats();
         }
 
         private LeaderAura ReadDevelopmentLeaderAura(SquadUnit recipient)

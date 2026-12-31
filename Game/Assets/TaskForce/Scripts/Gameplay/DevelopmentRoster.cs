@@ -292,7 +292,7 @@ namespace TaskForce.Rts
             ApplyNavigationStats();
         }
 
-        private void ApplyNavigationStats()
+        internal void ApplyNavigationStats()
         {
             if (navigation == null) return;
             navigation.SetDevelopmentActionLocked(DevelopmentActionLocked);

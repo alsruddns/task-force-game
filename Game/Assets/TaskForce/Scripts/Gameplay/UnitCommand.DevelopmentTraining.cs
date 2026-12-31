@@ -172,6 +172,7 @@ namespace TaskForce.Rts
                 trainingUnits.Add(unit);
             }
 
+            RefreshDevelopmentNavigationStats();
             selection.SelectionChanged += SyncDevelopmentSelection;
             SelectDevelopmentMember(roster.Selected?.Member ?? roster.Formation.Leader);
             InitializeDevelopmentMap();

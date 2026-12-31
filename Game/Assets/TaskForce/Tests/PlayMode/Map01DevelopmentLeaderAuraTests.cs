@@ -13,6 +13,104 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentLeaderAuraTests
     {
         [UnityTest]
+        public IEnumerator PausedRestoreSynchronizesNavigationWithLeaderAndSavedConsumables()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var mobilityLeader = Add(MatchCoreRules.InfiltrationSpecialistId);
+                var energyLeader = Add(MatchCoreRules.EnergySpecialistId);
+                var recipient = Add(DevelopmentRoleCatalog.LogisticsRoleId);
+                int mobilityId = mobilityLeader.Member.Id, energyId = energyLeader.Member.Id, recipientId = recipient.Member.Id;
+                Assert.That(panel.TryStartTraining(), Is.True);
+                Vector3 point = Unit(recipientId).transform.position;
+                foreach (var unit in command.DevelopmentTrainingUnits)
+                    Assert.That(unit.Navigation.Agent.Warp(point), Is.True);
+
+                Use("health-up");
+                var boost = Use("mobility-up");
+                Assert.That(recipient.ExerciseRecovery(), Is.True);
+                recipient.ReceiveEnvironmentEnergy(-20);
+                double savedHealth = recipient.Health, savedEnergy = recipient.Energy;
+                int savedMaximum = recipient.MaximumHealth;
+                double healthTime = recipient.HealthEnhancementRemaining, moveTime = recipient.MobilityEnhancementRemaining;
+                float withAura = recipient.Move;
+                Assert.That(moveTime, Is.EqualTo(boost.Duration).Within(.001));
+                command.SelectDevelopmentSquad();
+                int[] selected = command.DevelopmentSelectedUnits.Select(unit => unit.DeploymentMember.Id).ToArray();
+                int inspected = panel.Roster.Selected.Member.Id;
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.DevelopmentTrainingPaused, Is.True);
+                Assert.That(panel.Roster.Formation.Leader.Id, Is.EqualTo(mobilityId));
+                Assert.That(command.DevelopmentSelectedUnits.Select(unit => unit.DeploymentMember.Id), Is.EqualTo(selected));
+                Assert.That(panel.Roster.Selected.Member.Id, Is.EqualTo(inspected));
+                var resumed = panel.Roster.StateFor(Unit(recipientId).DeploymentMember);
+                Assert.That(resumed.Health, Is.EqualTo(savedHealth));
+                Assert.That(resumed.Energy, Is.EqualTo(savedEnergy));
+                Assert.That(resumed.MaximumHealth, Is.EqualTo(savedMaximum));
+                Assert.That(resumed.HealthEnhancementRemaining, Is.EqualTo(healthTime));
+                Assert.That(resumed.MobilityEnhancementRemaining, Is.EqualTo(moveTime));
+                Assert.That(resumed.Inventory.Count("health-up") + resumed.Inventory.Count("mobility-up"), Is.Zero);
+                Assert.That(resumed.Move, Is.EqualTo(withAura).Within(.001));
+                AssertNavigation();
+
+                command.SetDevelopmentTrainingPaused(false);
+                command.SelectDevelopmentMember(Unit(energyId).DeploymentMember);
+                Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                Assert.That(resumed.Move, Is.LessThan(withAura));
+                AssertNavigation();
+                double healthRate = resumed.HealthRecovery.Value, energyRate = resumed.EnergyRecovery.Value;
+                resumed.Advance(1);
+                Assert.That(resumed.Health, Is.EqualTo(savedHealth + healthRate).Within(.001));
+                Assert.That(resumed.Energy, Is.EqualTo(savedEnergy + energyRate).Within(.001));
+                Assert.That(resumed.MobilityEnhancementRemaining, Is.EqualTo(moveTime - 1).Within(.001));
+
+                command.SelectDevelopmentMember(Unit(mobilityId).DeploymentMember);
+                Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                Assert.That(resumed.Move, Is.EqualTo(withAura).Within(.001));
+                AssertNavigation();
+
+                DevelopmentRosterMember Add(string role)
+                {
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                    return panel.Roster.Selected;
+                }
+
+                ItemDefinition Use(string id)
+                {
+                    var definition = InventoryCatalog.FindPickup(id);
+                    var item = new ItemInstance(definition);
+                    Assert.That(recipient.Inventory.TryStore(item), Is.True);
+                    int slot = Enumerable.Range(0, recipient.Inventory.Capacity)
+                        .Single(index => recipient.Inventory.At(index) == item);
+                    Assert.That(command.UseDevelopmentItem(slot), Is.EqualTo(SupplyActionResult.Treating));
+                    panel.Roster.Advance(definition.UseTime);
+                    return definition;
+                }
+
+                SquadUnit Unit(int id) => command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember.Id == id);
+
+                void AssertNavigation() => Assert.That(Unit(recipientId).Navigation.WalkSpeed,
+                    Is.EqualTo(resumed.Move * Map01Layout.MetersPerSecondPerStat).Within(.001));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AuraIconsShowLiveGrantsOnceAndClearWhenTheirSourceStops()
         {
             var radio = LeaderAura.ForRole(ClassSkills.Radio);

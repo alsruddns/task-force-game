@@ -80,6 +80,9 @@ namespace TaskForce.Rts
                 else if (row.PracticeInactive) unit.gameObject.SetActive(false);
             }
 
+            // Recompute proximity-dependent stats from the restored poses before replaying movement.
+            RefreshDevelopmentNavigationStats();
+
             for (int i = 0; i < trainingUnits.Count; i++)
             {
                 var movement = trainingUnits[i].Navigation;
