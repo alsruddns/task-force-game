@@ -50,7 +50,7 @@ namespace TaskForce.Rts
             bool showWave = !command.HasMapSettlement && wave.HasValue && command.Display.Shows(HudDisplay.WaveRadio) &&
                 !regionalWarning && !(showWeather && message.Kind == WeatherCycle.RadioMessageKind.Current);
             var subtitle = RefreshMissionSubtitle(encounter, showWave || showWeather || regionalWarning);
-            dialogueLabel.gameObject.SetActive(subtitle.HasValue);
+            dialogueLabel.gameObject.SetActive(subtitle.HasValue && !command.HasMapSettlement);
             if (subtitle is { } caption)
             {
                 string role = caption.Important ? UiText.Get("DialogueLeader") : UiText.Role(caption.RoleId, caption.RoleLabel);
@@ -60,7 +60,7 @@ namespace TaskForce.Rts
             }
             bool help = RefreshContextHelp(encounter, showWave || showWeather || regionalWarning || subtitle.HasValue ||
                 (command.HasMapSettlement && !detailsOpen));
-            bool visible = showWave || showWeather || subtitle.HasValue || help;
+            bool visible = showWave || showWeather || (subtitle.HasValue && !command.HasMapSettlement) || help;
             float height = help ? HelpPanelHeight : RadioPanelHeight;
             waveRadioLabel.gameObject.SetActive(showWave);
             weatherRadioLabel.gameObject.SetActive(showWeather && !showWave);

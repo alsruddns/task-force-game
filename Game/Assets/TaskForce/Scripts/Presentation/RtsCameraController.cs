@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         private int terrainMask, cameraObstacleMask;
         private float targetPitch;
         private float targetZoom;
+        internal SquadUnit FollowedUnit { get; private set; }
         private RtsPrototypeSettings.CameraConfiguration Configuration => settings.CameraSettings;
 
         private void Awake()
@@ -35,7 +36,13 @@ namespace TaskForce.Rts
 
         public void ResetCamera()
         {
+            FollowedUnit = null;
             Focus = ClampFocus(Configuration.initialFocus);
+            ResetViewAngleAndZoom();
+        }
+
+        internal void ResetViewAngleAndZoom()
+        {
             Pitch = targetPitch = Configuration.pitch;
             Yaw = Configuration.yaw;
             targetZoom = Configuration.initialZoom;
@@ -46,7 +53,31 @@ namespace TaskForce.Rts
 
         internal void FocusMapPoint(Vector3 point)
         {
-            Focus = ClampFocus(new Vector2(point.x, point.z));
+            FollowedUnit = null;
+            UpdateFocus(point);
+        }
+
+        internal void FocusSelectedUnit(SquadUnit unit)
+        {
+            if (FollowedUnit != null) FollowedUnit = unit;
+            UpdateFocus(unit.transform.position);
+        }
+
+        internal void ToggleFollow(SquadUnit unit)
+        {
+            if (FollowedUnit != null) FollowedUnit = null;
+            else if (displaySource?.CanCameraFocusUnit(unit) == true)
+            {
+                FollowedUnit = unit;
+                UpdateFocus(unit.transform.position);
+            }
+        }
+
+        private void UpdateFocus(Vector3 point)
+        {
+            Vector2 next = ClampFocus(new Vector2(point.x, point.z));
+            if (Focus == next) return;
+            Focus = next;
             ApplyPose();
         }
 
@@ -73,6 +104,7 @@ namespace TaskForce.Rts
             if (input.sqrMagnitude <= 0f || deltaTime <= 0f)
                 return;
 
+            FollowedUnit = null;
             input = Vector2.ClampMagnitude(input, 1f);
             Quaternion yaw = Quaternion.Euler(0f, Yaw, 0f);
             Vector3 direction = yaw * new Vector3(input.x, 0f, input.y);
@@ -83,6 +115,7 @@ namespace TaskForce.Rts
         public void Tilt(float wheelDelta)
         {
             if (Mathf.Approximately(wheelDelta, 0f)) return;
+            FollowedUnit = null;
             targetPitch = Mathf.Clamp(targetPitch + Mathf.Sign(wheelDelta) * Configuration.tiltStep * Options.TiltMultiplier,
                 Configuration.minPitch, Configuration.maxPitch);
         }
@@ -90,6 +123,7 @@ namespace TaskForce.Rts
         internal void RotateWithKeys(int pitch, int yaw, float deltaTime)
         {
             if ((pitch == 0 && yaw == 0) || deltaTime <= 0f) return;
+            FollowedUnit = null;
             float degrees = Configuration.tiltSpeed * Options.TiltMultiplier * deltaTime;
             targetPitch = Mathf.Clamp(targetPitch + pitch * degrees, Configuration.minPitch, Configuration.maxPitch);
             if (yaw == 0) return;
@@ -99,11 +133,18 @@ namespace TaskForce.Rts
 
         public void Zoom(int direction)
         {
+            FollowedUnit = null;
             targetZoom = Mathf.Clamp(targetZoom - direction * Configuration.zoomStep * Options.ZoomMultiplier,
                 Configuration.minZoom, Configuration.maxZoom);
         }
 
-        private void LateUpdate() => StepPose(Time.unscaledDeltaTime);
+        private void LateUpdate()
+        {
+            if (displaySource?.CanCameraFocusUnit(FollowedUnit) == true)
+                UpdateFocus(FollowedUnit.transform.position);
+            else FollowedUnit = null;
+            StepPose(Time.unscaledDeltaTime);
+        }
 
         internal void StepPose(float deltaTime)
         {

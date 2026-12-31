@@ -13,7 +13,7 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MissionDialogueTests
     {
         [UnityTest]
-        public IEnumerator MissionEventsUseExistingHudAndDoNotReplayOnPlayerContinue()
+        public IEnumerator MissionEventsStayReadableWithoutHudAndDoNotReplayOnPlayerContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Dialogue-" + Guid.NewGuid().ToString("N"));
             UnitCommand command = null;
@@ -41,14 +41,16 @@ namespace TaskForce.Rts.Tests
                 command.Display.Toggle(HudDisplay.Radio);
                 yield return null;
                 yield return null;
-                Assert.That(Map01Probe.HasCaption("DialogueStart"), Is.True);
+                Assert.That(encounter.Subtitles.Advance(Time.timeAsDouble, false, true, true)?.Key, Is.EqualTo("DialogueStart"));
+                Assert.That(GameObject.Find("Mission Subtitle"), Is.Null);
 
                 var ally = command.SquadMembers[1].GetComponent<Combatant>();
                 Assert.That(ally.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
                 encounter.Subtitles.Advance(Time.timeAsDouble + 4.1, false, true, true);
                 yield return null;
                 yield return null;
-                Assert.That(Map01Probe.HasCaption("DialogueAllyCritical"), Is.True);
+                Assert.That(encounter.Subtitles.Advance(Time.timeAsDouble, false, true, true)?.Key, Is.EqualTo("DialogueAllyCritical"));
+                Assert.That(GameObject.Find("Mission Subtitle"), Is.Null);
                 Assert.That(ally.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.False);
 
                 var site = encounter.SideObjectives.Sites[0];
@@ -60,7 +62,8 @@ namespace TaskForce.Rts.Tests
                 encounter.Subtitles.Advance(Time.timeAsDouble + 4.1, false, true, true);
                 yield return null;
                 yield return null;
-                Assert.That(Map01Probe.HasCaption("DialogueObjective"), Is.True);
+                Assert.That(encounter.Subtitles.Advance(Time.timeAsDouble, false, true, true)?.Key, Is.EqualTo("DialogueObjective"));
+                Assert.That(GameObject.Find("Mission Subtitle"), Is.Null);
 
                 string runId = encounter.RunId;
                 Click("Pause Match");

@@ -103,6 +103,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RenderCompactMatchInformationAndCycleFocus()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfCompactMatchCapture");
+            if (option < 0) Assert.Ignore("Run with -tfCompactMatchCapture and a fresh output directory.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            string directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory) && !Directory.Exists(directory), Is.True);
+            Directory.CreateDirectory(directory);
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = StartCaptureMatch(2);
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var camera = input.CameraController;
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                var start = first.transform.position;
+                selection.Clear();
+                input.CycleAndFocusSquadMember();
+                Assert.That(selection.Selected, Is.EqualTo(new[] { first }));
+                input.CycleAndFocusSquadMember();
+                Assert.That(selection.Selected, Is.EqualTo(new[] { second }));
+                input.CycleAndFocusSquadMember();
+                Assert.That(selection.Selected, Is.EqualTo(new[] { first }));
+                second.enabled = false;
+                try
+                {
+                    input.CycleAndFocusSquadMember();
+                    Assert.That(selection.Selected, Is.EqualTo(new[] { first }));
+                }
+                finally { second.enabled = true; }
+                Assert.That(first.transform.position, Is.EqualTo(start));
+                Assert.That(camera.Focus, Is.EqualTo(MapRoute.Flat(start)));
+
+                camera.ToggleFollow(first);
+                Assert.That(camera.FollowedUnit, Is.SameAs(first));
+                camera.ToggleFollow(first);
+                Assert.That(camera.FollowedUnit, Is.Null);
+                camera.ToggleFollow(first);
+                camera.Pan(Vector2.right, .05f);
+                Assert.That(camera.FollowedUnit, Is.Null);
+                var focus = camera.Focus;
+                camera.Zoom(1);
+                camera.StepPose(1f);
+                camera.ResetViewAngleAndZoom();
+                Assert.That(camera.Focus, Is.EqualTo(focus));
+                input.CycleAndFocusSquadMember();
+
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(GameObject.Find("Evacuation Timing"), Is.Null);
+                Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
+                Assert.That(GameObject.Find("Mission Subtitle"), Is.Null);
+                Assert.That(GameObject.Find("Wind Update Timing"), Is.Null);
+                Assert.That(GameObject.Find("Select group 1"), Is.Null);
+                Assert.That(GameObject.Find("Manage control groups"), Is.Null);
+                var summary = GameObject.Find("World Weather Panel").GetComponent<RectTransform>();
+                var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                Assert.That(summary.parent, Is.SameAs(map));
+                Assert.That(GameObject.Find("Match elapsed").GetComponent<Text>().text, Does.Match(@"^\d{2}:\d{2}$"));
+                foreach (var size in new[] { new Vector2Int(1280, 720), new(1920, 1080) })
+                {
+                    CaptureCameraFrame(directory, $"task-force-compact-match-{size.y}p", size, command,
+                        camera, second, false, new[] { "World Weather Panel", "World Clock Panel", "Map01 Minimap" },
+                        new List<string>(), new List<string>(), view =>
+                        {
+                            var box = ScreenBounds(summary, view);
+                            var minimap = ScreenBounds(map, view);
+                            var cards = ScreenBounds(GameObject.Find("Squad Roster HUD").GetComponent<RectTransform>(), view);
+                            Assert.That(box.yMin, Is.GreaterThan(minimap.yMax));
+                            Assert.That(box.xMin, Is.EqualTo(minimap.xMin).Within(1f));
+                            Assert.That(box.Overlaps(cards), Is.False);
+                        });
+                }
+                var rescue = command.ActiveEncounter.Evacuation;
+                rescue.Advance(2700 - rescue.Elapsed);
+                yield return null;
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+                Assert.That(GameObject.Find("Evacuation Timing"), Is.Null);
+            }
+            finally { UiText.SetLanguage(language, persist: false); }
+        }
+
+        [UnityTest]
         public IEnumerator RenderCommandStatusInsideRightDock()
         {
             var args = Environment.GetCommandLineArgs();
@@ -359,7 +449,7 @@ namespace TaskForce.Rts.Tests
                         {
                             if (baseline && size.x == 1280) continue;
                             var name = $"{count}-{size.x}-{(emphasis ? "emphasis" : "default")}";
-                            var panels = new[] { "Map01 Evacuation", "Map01 Minimap",
+                            var panels = new[] { "World Weather Panel", "Map01 Minimap",
                                 "Minimap caption", "Squad Roster HUD", "Combat Inventory Dock", "Installation panel" };
                             CaptureCameraFrame(directory, name, size, command, camera, lead, false, panels, measures, rows,
                                 view => AssertInstallationHud(view, input, size, panels, baseline));
@@ -368,14 +458,14 @@ namespace TaskForce.Rts.Tests
                     if (baseline) continue;
                     Click("Open allied supplies");
                     yield return null;
-                    var suppliesPanels = new[] { "Map01 Evacuation", "Map01 Minimap",
+                    var suppliesPanels = new[] { "World Weather Panel", "Map01 Minimap",
                         "Squad Roster HUD", "Combat Inventory Dock", "Installation panel", "Allied supplies panel" };
                     CaptureCameraFrame(directory, $"{count}-1920-supplies", new Vector2Int(1920, 1080), command, camera,
                         lead, false, suppliesPanels, measures, rows, view =>
                         {
                             var detail = ScreenBounds(GameObject.Find("Installation panel").GetComponent<RectTransform>(), view);
                             var supplies = ScreenBounds(GameObject.Find("Allied supplies panel").GetComponent<RectTransform>(), view);
-                            var rescue = ScreenBounds(GameObject.Find("Map01 Evacuation").GetComponent<RectTransform>(), view);
+                            var rescue = ScreenBounds(GameObject.Find("World Weather Panel").GetComponent<RectTransform>(), view);
                             Assert.That(supplies.Overlaps(detail) || supplies.Overlaps(rescue), Is.False);
                             Assert.That(input.AllowsSupplyPreview(supplies.center), Is.False);
                         });
@@ -395,7 +485,7 @@ namespace TaskForce.Rts.Tests
             Vector2Int size, string[] panels, bool baseline)
         {
             var detail = Bounds("Installation panel");
-            Assert.That(detail.Overlaps(Bounds("Map01 Evacuation")), Is.EqualTo(baseline));
+            if (!baseline) Assert.That(detail.Overlaps(Bounds("World Weather Panel")), Is.False);
             if (GameObject.Find("Weather Radio Panel") != null)
                 Assert.That(detail.Overlaps(Bounds("Weather Radio Panel")), Is.EqualTo(baseline));
             if (baseline) return;
@@ -647,12 +737,12 @@ namespace TaskForce.Rts.Tests
                 Assert.That(GameObject.Find("Regional Weather Extent"), Is.Null);
                 Assert.That(GameObject.Find("Open Map Notes"), Is.Not.Null);
                 Assert.That(encounter.MapNotes.Entries.Single().id, Is.EqualTo(noteId));
-                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Not.Null);
+                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Null);
                 Assert.That(GameObject.Find("Regional Weather Alert").GetComponent<Text>().text, Is.EqualTo(notice));
                 Click("Display Minimap");
                 yield return null;
                 Assert.That(GameObject.Find("Map01 Minimap"), Is.Null);
-                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Not.Null);
+                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Null);
                 Assert.That(GameObject.Find("Regional Weather Alert").GetComponent<Text>().text, Is.EqualTo(notice));
 
                 foreach (string control in controls) Click(control);

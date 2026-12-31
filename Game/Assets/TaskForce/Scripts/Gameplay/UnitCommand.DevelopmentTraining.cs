@@ -62,6 +62,10 @@ namespace TaskForce.Rts
             developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
         internal IReadOnlyList<SquadUnit> DevelopmentSelectedUnits => selection.Selected;
+
+        internal bool CanCameraFocusUnit(SquadUnit unit) => unit != null && unit.isActiveAndEnabled && !unit.HasExtracted &&
+            (DevelopmentMode ? trainingRoster?.StateFor(unit.DeploymentMember) is { Health: > 0, PracticeInactive: false }
+                : unit.TryGetComponent<Combatant>(out var member) && member.Alive);
         private static readonly ExperienceSharing DevelopmentExperienceSharing = new(MatchCoreRules.SharingRadius);
 
         internal List<UnitProgression> DevelopmentExperienceRecipients()

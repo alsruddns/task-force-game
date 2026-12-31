@@ -163,22 +163,18 @@ namespace TaskForce.Rts
         private void DrawTrainingEnvironmentPlacement()
         {
             var environment = command.TrainingEnvironment;
-            float width = Mathf.Min(320, Screen.width * .32f);
             GUI.Box(new Rect(Screen.width * .5f - 95, 12, 190, 29), PrototypeHud.DockClockText(environment.World, korean));
-            var weather = environment.Weather.Active;
-            int remaining = (int)Math.Ceiling(environment.Weather.ToNextRoll);
-            string status = weather.Kind == WeatherKind.None
-                ? UiText.Get("WeatherWaiting", remaining / 60, remaining % 60)
-                : PrototypeHud.FormatActiveWeatherStatus(weather, korean);
-            GUI.Box(new Rect(Screen.width - width - 12, 12, width, 125), GUIContent.none);
-            GUI.Label(new Rect(Screen.width - width, 18, width - 24, 58), status);
-            GUI.Label(new Rect(Screen.width - width, 75, width - 24, 24),
-                PrototypeHud.FormatWindStatus(environment.Wind, korean));
-            GUI.Label(new Rect(Screen.width - width, 97, width - 24, 36),
-                PrototypeHud.FormatWindCountdown(environment.Wind, (int)Math.Ceiling(environment.WindRemaining), korean));
-            string notice = FormatTrainingWeatherNotice(environment, korean);
-            if (notice != null)
-                GUI.Label(new Rect(12, 14, Mathf.Min(300, Screen.width * .29f), 50), notice);
+            Rect map = DevelopmentMapScreenRect;
+            float scale = TrainingDockScale;
+            var summary = new Rect(map.xMin, Screen.height - map.yMax - 86 * scale, 194 * scale, 61 * scale);
+            GUI.Box(summary, GUIContent.none);
+            float row = 20 * scale;
+            GUI.Label(new Rect(summary.x + 8, summary.y, summary.width - 16, row),
+                PrototypeHud.FormatMatchElapsed((int)environment.Elapsed));
+            GUI.Label(new Rect(summary.x + 8, summary.y + row, summary.width - 16, row),
+                PrototypeHud.CompactWeatherName(environment.Weather.Active, korean));
+            GUI.Label(new Rect(summary.x + 8, summary.y + 2 * row, summary.width - 16, row),
+                PrototypeHud.CompactWindStatus(environment.Wind, korean));
         }
 
         private void DrawTrainingEnvironment()
@@ -194,19 +190,8 @@ namespace TaskForce.Rts
             string time = PrototypeHud.FormatWorldTime(environment.World, korean);
             GUILayout.Label($"{time} · {Local("시야", "Sight")} {command.DevelopmentExplorationRange:0.#}m");
 
-            GUILayout.Label(FormatTrainingElapsed(environment.Elapsed, korean));
             string notice = FormatTrainingWeatherNotice(environment, korean);
-            if (notice != null) GUILayout.Label(notice);
-
-            var active = environment.Weather.Active;
-            int nextWeather = (int)Math.Ceiling(environment.Weather.ToNextRoll);
-            if (active.Kind != WeatherKind.None)
-                GUILayout.Label(PrototypeHud.FormatActiveWeatherStatus(active, korean));
-            GUILayout.Label(UiText.Get("WeatherWaiting", nextWeather / 60, nextWeather % 60));
-
-            var wind = environment.Wind;
-            GUILayout.Label(PrototypeHud.FormatWindStatus(wind, korean));
-            GUILayout.Label(PrototypeHud.FormatWindCountdown(wind, (int)Math.Ceiling(environment.WindRemaining), korean));
+            if (notice != null && environment.Weather.Radio.Kind == WeatherCycle.RadioMessageKind.Forecast) GUILayout.Label(notice);
             string key = command.Display.Shortcuts.KeyLabel(ShortcutAction.Pause);
             string pause = command.DevelopmentTrainingPaused ? Local("훈련 재개", "Resume training") : Local("훈련 일시정지", "Pause training");
             if (GUILayout.Button($"{pause} ({key})")) command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);

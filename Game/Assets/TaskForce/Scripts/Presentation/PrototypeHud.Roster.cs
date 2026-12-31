@@ -52,6 +52,7 @@ namespace TaskForce.Rts
             FitGroupLabel(rosterToggleText, 79);
             FitGroupLabel(rosterAllText, 60);
             FitGroupLabel(openGroupsLabel, 65);
+            manage.gameObject.SetActive(false);
 
             rosterGroupLabels = new Text[ShortcutBindings.GroupCount];
             displayedGroupCounts = new int[rosterGroupLabels.Length];
@@ -61,6 +62,7 @@ namespace TaskForce.Rts
                 var group = CreateHudButton(rosterPanel, $"Select group {(index + 1) % 10}", 2,
                     out rosterGroupLabels[index], 212 + index * 30, 29);
                 FitGroupLabel(rosterGroupLabels[index], 29);
+                group.gameObject.SetActive(false);
                 rosterGroupLabels[index].text = ((index + 1) % 10).ToString();
                 group.onClick.AddListener(() =>
                 {
@@ -276,7 +278,7 @@ namespace TaskForce.Rts
             if (displayedNames[index] != name)
             {
                 displayedNames[index] = name;
-                rosterNames[index].text = name.IsLeader ? "★ " + name.Name : name.Name;
+                rosterNames[index].text = $"{index + 1} {(name.IsLeader ? "★ " : "")}{name.Name}";
             }
 
             string key = unit.HasExtracted ? "RosterExtracted" : actor?.Alive != true ? "RosterDead"

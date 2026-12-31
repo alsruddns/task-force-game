@@ -120,7 +120,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
             Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
-            Assert.That(GameObject.Find("Evacuation Timing"), Is.Not.Null);
+            Assert.That(GameObject.Find("Evacuation Timing"), Is.Null);
             Assert.That(GameObject.Find("Survival Wave Timer"), Is.Null);
             Assert.That(GameObject.Find("Current monster counts"), Is.Not.Null);
         }
@@ -1081,10 +1081,16 @@ namespace TaskForce.Rts.Tests
 
         private static void AssertRescueRoster(int boarded, int waiting, int approaching, string boardedIds = null)
         {
-            string firstLine = boardedIds == null ? UiText.Get("EvacuationBoardedCount", boarded)
-                : UiText.Get("EvacuationBoardedWithIds", boarded, boardedIds);
-            string expected = firstLine + "\n" + UiText.Get("EvacuationLivingUnboarded", waiting, approaching);
-            Assert.That(GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>().text, Is.EqualTo(expected));
+            var encounter = Object.FindFirstObjectByType<UnitCommand>().ActiveEncounter;
+            var units = encounter.SquadCombatants.Select(actor => actor.InstallationOwner).ToArray();
+            var extracted = units.Where(unit => unit.HasExtracted).ToArray();
+            var unboarded = units.Where(unit => !unit.HasExtracted && unit.GetComponent<Combatant>().Alive).ToArray();
+            Assert.That(extracted.Length, Is.EqualTo(boarded));
+            Assert.That(unboarded.Count(unit => unit.SkillOrders?.IsApproachingRescue == true), Is.EqualTo(approaching));
+            Assert.That(unboarded.Length - approaching, Is.EqualTo(waiting));
+            if (boardedIds != null)
+                Assert.That(string.Join(", ", extracted.Select(unit => "#" + unit.DeploymentMember.Id)), Is.EqualTo(boardedIds));
+            Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
         }
 
         [UnityTest]
@@ -1627,7 +1633,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers[0].AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.None));
             selection = command.GetComponent<UnitSelection>();
             selection.Clear();
-            Click("Select group 1");
+            selection.SelectGroup(0);
             Assert.That(selection.Selected.Select(unit => unit.UnitId), Is.EqualTo(ids));
             Assert.That(Map01Probe.ClearDifficultyProbe(command.ActiveEncounter), Is.True);
             Assert.That(command.ActiveEncounter.Settlement.match.members.Select(member => member.unitId), Is.EqualTo(ids));
@@ -9262,7 +9268,7 @@ namespace TaskForce.Rts.Tests
 
             var width = Ring(0).widthMultiplier;
             Assert.That(width, Is.GreaterThan(0));
-            var timing = GameObject.Find("Evacuation Timing").GetComponent<Text>();
+            var timing = GameObject.Find("Weather Status").GetComponent<Text>();
             var defaultTextColor = timing.color;
             var outline = timing.GetComponent<Outline>();
             Assert.That(outline.enabled, Is.False);
@@ -9325,7 +9331,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(selection.Selected.Select(member => member.UnitId), Is.EquivalentTo(squadIds));
             AssertShapes(command.ActiveSkillUnit == command.SquadMembers[0] ? 1 : 2);
-            timing = GameObject.Find("Evacuation Timing").GetComponent<Text>();
+            timing = GameObject.Find("Weather Status").GetComponent<Text>();
             Assert.That(timing.GetComponent<Outline>().enabled, Is.True);
 
             OpenSettings();
@@ -9401,7 +9407,10 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(first, false);
             selection.SetGroup(9);
             selection.SelectSquad();
-            Click("Manage control groups");
+            var manager = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Single(button => button.name == "Manage control groups");
+            Assert.That(manager.gameObject.activeInHierarchy, Is.False);
+            manager.onClick.Invoke();
             Click("Assign control group");
             Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, count, count)));
             Assert.That(GroupMember(1), Does.Contain("1. Same name"));
@@ -9475,9 +9484,12 @@ namespace TaskForce.Rts.Tests
             Assert.That(saved.squad.groups[0].members, Is.EqualTo(new[] { firstId }));
             selection = command.GetComponent<UnitSelection>();
             selection.Clear();
-            Click("Select group 1");
+            selection.SelectGroup(0);
             Assert.That(selection.Selected.Single().UnitId, Is.EqualTo(firstId));
-            Click("Manage control groups");
+            manager = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Single(button => button.name == "Manage control groups");
+            Assert.That(manager.gameObject.activeInHierarchy, Is.False);
+            manager.onClick.Invoke();
             Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, 1, 1)));
             Click("Inspect group 0");
             Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 0, 0, 0)));
@@ -9568,7 +9580,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(Marker(1).rectTransform.sizeDelta.x, Is.EqualTo(4f));
             Assert.That(Marker(2).rectTransform.sizeDelta.x, Is.EqualTo(4f));
-            Click("Select group 1");
+            selection.SelectGroup(0);
             yield return null;
             AssertMarkers(command.ActiveSkillUnit == command.SquadMembers[0] ? 1 : 2,
                 command.ActiveSkillUnit == command.SquadMembers[0] ? 2 : 1, 3);
@@ -13048,13 +13060,11 @@ namespace TaskForce.Rts.Tests
             void AssertWindCountdown(int? seconds)
             {
                 var wind = encounter.Wind.Value;
-                string timing = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
-                    UiText.Get("WindNoChangeBeforeClose");
-                string walking = wind.HeadwindWalkPenalty > 0
-                    ? UiText.Get("WindWalkPenalty", UiText.Get("Wind" + wind.direction), wind.HeadwindWalkPenalty)
-                    : UiText.Get("WindWalkUnchanged");
-                var label = GameObject.Find("Wind Update Timing").GetComponent<Text>();
-                Assert.That(label.text, Is.EqualTo(timing + " · " + walking));
+                int? remaining = encounter.WindSecondsUntilChange is double value ? (int)System.Math.Ceiling(value) : null;
+                Assert.That(remaining, Is.EqualTo(seconds));
+                Assert.That(GameObject.Find("Wind Update Timing"), Is.Null);
+                var label = GameObject.Find("Wind Status").GetComponent<Text>();
+                Assert.That(label.text, Is.EqualTo(PrototypeHud.CompactWindStatus(wind, UiText.IsKorean)));
                 Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + .5f));
             }
         }

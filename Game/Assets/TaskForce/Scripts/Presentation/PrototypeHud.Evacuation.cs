@@ -83,9 +83,10 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             var evacuation = encounter?.Evacuation;
             bool inProgress = evacuation != null && evacuation.Result == null;
-            if (evacuationPanel.gameObject.activeSelf != inProgress)
+            bool showBoarding = inProgress && (!command.HasMapSettlement || evacuation.CanBoard);
+            if (evacuationPanel.gameObject.activeSelf != showBoarding)
             {
-                evacuationPanel.gameObject.SetActive(inProgress);
+                evacuationPanel.gameObject.SetActive(showBoarding);
                 RefreshRadioLayout();
             }
 
@@ -119,7 +120,15 @@ namespace TaskForce.Rts
                 evacuationResultRoster.text = rows.ToString().TrimEnd();
                 return;
             }
-            if (!inProgress) return;
+            if (!showBoarding) return;
+            if (command.HasMapSettlement)
+            {
+                evacuationRoster.gameObject.SetActive(false);
+                evacuationLocateButton.gameObject.SetActive(evacuation.VisibleSite.HasValue);
+                evacuationLocate.text = UiText.Get("EvacuationLocate");
+                evacuationTime.text = UiText.Get("EvacuationBoardPrompt");
+                return;
+            }
 
             int seconds = (int)Math.Ceiling(evacuation.SecondsLeft);
             int extracted = 0;

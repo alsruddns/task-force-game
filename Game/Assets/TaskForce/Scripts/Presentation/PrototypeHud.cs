@@ -75,6 +75,8 @@ namespace TaskForce.Rts
         private SquadUnit inspectedUnit;
         private const int WindRowHeight = 42;
         private Text worldTimeLabel, weatherLabel, windLabel, windCountdown;
+        private Text matchElapsedLabel;
+        private int shownMatchSeconds = -1;
         private (bool Korean, WindDirection Direction, int Speed, int? Seconds)? shownWind;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, bool Permanent, int Minute)? shownWorldTime;
@@ -110,6 +112,21 @@ namespace TaskForce.Rts
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap(canvas);
+                if (disasterMap != null)
+                {
+                    weatherPanel.SetParent(disasterMap, false);
+                    weatherPanel.anchorMin = weatherPanel.anchorMax = Vector2.up;
+                    weatherPanel.pivot = Vector2.zero;
+                    weatherPanel.anchoredPosition = new Vector2(0, 24);
+                    weatherPanel.sizeDelta = new Vector2(194, 60);
+                    matchElapsedLabel = CreateLabel("Match elapsed", weatherPanel, 8, 1, 178);
+                    PositionTop(weatherLabel.rectTransform, 8, 21, 178, 20);
+                    PositionTop(windLabel.rectTransform, 8, 40, 178, 20);
+                    windLabel.resizeTextForBestFit = true;
+                    windLabel.resizeTextMinSize = 10;
+                    windLabel.resizeTextMaxSize = 14;
+                    windCountdown.gameObject.SetActive(false);
+                }
                 CreateWeatherRadioPanel();
                 CreateEvacuationPanel(canvas);
             }
@@ -859,10 +876,24 @@ namespace TaskForce.Rts
             var weather = command.ActiveEncounter?.Weather;
             if (weatherLabel == null || weather == null) return;
             var active = weather.Active;
+            if (matchElapsedLabel != null)
+            {
+                int elapsed = (int)command.ActiveEncounter.StatisticsTime;
+                if (shownMatchSeconds != elapsed)
+                {
+                    shownMatchSeconds = elapsed;
+                    matchElapsedLabel.text = FormatMatchElapsed(elapsed);
+                }
+            }
             var seconds = (int)System.Math.Ceiling(active.Kind == WeatherKind.None ? weather.ToNextRoll : active.Remaining);
-            var stamp = (UiText.IsKorean, active.Kind, active.Level, active.RegionId, seconds);
+            var stamp = (UiText.IsKorean, active.Kind, active.Level, active.RegionId, matchElapsedLabel != null ? 0 : seconds);
             if (shownWeather == stamp) return;
             shownWeather = stamp;
+            if (matchElapsedLabel != null)
+            {
+                weatherLabel.text = CompactWeatherName(active, UiText.IsKorean);
+                return;
+            }
             if (active.Kind == WeatherKind.None)
             {
                 weatherLabel.text = UiText.Get("WeatherWaiting", seconds / 60, seconds % 60);
@@ -888,12 +919,20 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             if (windLabel == null || encounter?.Wind is not WindState wind) return;
             int? seconds = encounter.WindSecondsUntilChange is double remaining ? (int)System.Math.Ceiling(remaining) : null;
-            var stamp = (UiText.IsKorean, wind.direction, wind.speed, seconds);
+            var stamp = (UiText.IsKorean, wind.direction, wind.speed, matchElapsedLabel != null ? null : seconds);
             if (shownWind == stamp) return;
             shownWind = stamp;
-            windLabel.text = FormatWindStatus(wind, UiText.IsKorean);
-            windCountdown.text = FormatWindCountdown(wind, seconds, UiText.IsKorean);
+            windLabel.text = matchElapsedLabel != null ? CompactWindStatus(wind, UiText.IsKorean) : FormatWindStatus(wind, UiText.IsKorean);
+            if (matchElapsedLabel == null) windCountdown.text = FormatWindCountdown(wind, seconds, UiText.IsKorean);
         }
+
+        internal static string FormatMatchElapsed(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
+
+        internal static string CompactWeatherName(WeatherCycle.WeatherEvent active, bool korean) =>
+            UiText.Format(active.Kind == WeatherKind.None ? "WeatherClear" : "Weather" + active.Kind, korean);
+
+        internal static string CompactWindStatus(WindState wind, bool korean) => UiText.Format("CompactWindStatus", korean,
+            UiText.Format("Wind" + wind.direction, korean), wind.speed, UiText.Format("Wind" + wind.Tier, korean));
 
         internal static string FormatWindStatus(WindState wind, bool korean) =>
             UiText.Format("WindStatus", korean, UiText.Format("Wind" + wind.direction, korean), wind.speed,

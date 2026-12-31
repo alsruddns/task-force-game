@@ -263,6 +263,7 @@ namespace TaskForce.Rts
             }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overUi = command.DevelopmentPointerOverPanel(position);
+            if (ReadCameraSelectionKeys(keys, !overUi && command.DevelopmentMapOrdersAvailable)) return;
             if (ReadGroupShortcuts(keys, Application.isFocused, overUi, null, Time.unscaledTimeAsDouble)) return;
             if (!overUi && command.DevelopmentMapOrdersAvailable && Pressed(keys, ShortcutAction.CycleUnit))
             {
@@ -426,6 +427,8 @@ namespace TaskForce.Rts
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
             bool overUi = IsOverUi(position);
+            if (ReadCameraSelectionKeys(keys, command.HasMapSettlement && !overUi && focus == null &&
+                cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true)) return;
             if (!overUi && focus == null)
             {
                 cameraController.Tilt(tilt.ReadValue<float>());
@@ -837,6 +840,39 @@ namespace TaskForce.Rts
         {
             Key key = command.Display.Shortcuts[action];
             return keyboard != null && key != Key.None && keyboard[key].isPressed;
+        }
+
+        private bool ReadCameraSelectionKeys(Keyboard keyboard, bool available)
+        {
+            if (keyboard == null || !available || !Application.isFocused) return false;
+            if (keyboard.insertKey.wasPressedThisFrame)
+                cameraController.ToggleFollow(selection.Selected.Count > 0 ? selection.Selected[0] : null);
+            else if (keyboard.pageUpKey.wasPressedThisFrame)
+                cameraController.ResetViewAngleAndZoom();
+            else if (keyboard.spaceKey.wasPressedThisFrame)
+            {
+                CancelGesture();
+                CycleAndFocusSquadMember();
+            }
+            else return false;
+            return true;
+        }
+
+        internal void CycleAndFocusSquadMember()
+        {
+            var roster = command.DevelopmentMode ? command.DevelopmentTrainingUnits : command.SquadMembers;
+            var active = selection.Selected.Count > 0 ? selection.Selected[0] : null;
+            int start = -1;
+            for (int i = 0; active != null && i < roster.Count; i++)
+                if (roster[i] == active) { start = i; break; }
+            for (int offset = 1; offset <= roster.Count; offset++)
+            {
+                var next = roster[(start + offset) % roster.Count];
+                if (!command.CanCameraFocusUnit(next)) continue;
+                selection.SelectSingle(next, false);
+                cameraController.FocusSelectedUnit(next);
+                return;
+            }
         }
 
         private void ReadCameraMotion(Keyboard keyboard, Vector2 position, Selectable focus, bool overUi)

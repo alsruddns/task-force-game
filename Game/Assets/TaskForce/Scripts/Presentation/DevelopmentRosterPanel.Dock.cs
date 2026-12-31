@@ -61,7 +61,10 @@ namespace TaskForce.Rts
             }
 
             GUI.Box(new Rect(219, 572, 57, 57), "◯ " + PrototypeHud.DockPortraitText(member.Member.Name));
-            GUI.Label(new Rect(286, 550, 170, 25), member.Member.Name);
+            int number = 0;
+            for (int index = 0; index < roster.Formation.Members.Count; index++)
+                if (roster.Formation.Members[index] == member.Member) { number = index + 1; break; }
+            GUI.Label(new Rect(286, 550, 170, 25), $"{number} {member.Member.Name}");
             GUI.Label(new Rect(286, 578, 270, 24), UiText.Get("HudDockVitals",
                 member.Health, member.MaximumHealth, member.Energy, member.MaximumEnergy));
             double defense = member.Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Defense ?? 0;

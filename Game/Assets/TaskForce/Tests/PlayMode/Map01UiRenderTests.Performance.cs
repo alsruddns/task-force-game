@@ -62,7 +62,7 @@ namespace TaskForce.Rts.Tests
                     yield return Sample(name, size, command, camera.ViewCamera);
                     Assert.That(command.ActiveEncounter.Actors.All(actor => actor == null || !actor.Enemy), Is.True);
                     CaptureCameraFrame(directory, name, size, command, camera, command.SquadMembers[0], false,
-                        new[] { "Map01 Minimap", "Squad Roster HUD", "Map01 Evacuation", "Combat Inventory Dock" }, cameraMetrics, layout);
+                        new[] { "Map01 Minimap", "Squad Roster HUD", "World Weather Panel", "Combat Inventory Dock" }, cameraMetrics, layout);
                 }
             }
             File.WriteAllLines(Path.Combine(directory, "summary.tsv"), summary);

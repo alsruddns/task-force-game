@@ -75,15 +75,7 @@ namespace TaskForce.Rts
                 return true;
             }
 
-            string phase = rescue.Phase switch
-            {
-                EvacuationPhase.Hidden => Local("구조선 위치 공개까지", "Rescue site reveal in"),
-                EvacuationPhase.Incoming => Local("구조선 도착까지", "Rescue arrival in"),
-                _ => Local("구조선 출항까지", "Boarding closes in")
-            };
-            GUILayout.Label($"{phase} {UiText.MinutesSeconds((int)Math.Ceiling(rescue.SecondsLeft))}");
-            if (rescue.VisibleSite is not Vector3 site) return false;
-            GUILayout.Label($"{rescue.VisibleSiteId} · {Local("탑승", "Boarded")} {expedition.BoardedCount}/{roster.Formation.Members.Count}");
+            if (!rescue.CanBoard || rescue.VisibleSite is not Vector3 site) return false;
             if (GUILayout.Button(Local("구조선 위치 보기", "Focus rescue site")))
                 FindFirstObjectByType<RtsCameraController>()?.FocusMapPoint(site);
             GUI.enabled = rescue.CanBoard && !command.DevelopmentTrainingPaused;
