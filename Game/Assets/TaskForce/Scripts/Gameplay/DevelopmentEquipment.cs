@@ -17,6 +17,7 @@ namespace TaskForce.Rts
     {
         private static readonly ItemDefinition MedicalKit = InventoryCatalog.FindPickup("gear.medical");
         private SupportEffectWindow medicalWindow;
+        private RecoveryTuning medicalRecoveryTuning;
         private CombatShield armorShield;
         private bool startingArmorPending = true;
 
@@ -146,7 +147,8 @@ namespace TaskForce.Rts
             if (!CanExerciseRecovery || Health <= 0 || MedicalRemaining > 0 || clock < item.ReuseReadyAt)
                 return SupplyActionResult.ItemUnavailable;
             navigation?.Stop();
-            medicalWindow = SupportEffectWindow.Start(clock, item.Definition.Duration);
+            medicalRecoveryTuning = new RecoveryTuning(item.Definition.Duration, item.Definition.Magnitude);
+            medicalWindow = SupportEffectWindow.Start(clock, medicalRecoveryTuning.duration);
             item.ReuseReadyAt = clock + item.Definition.Cooldown;
             return SupplyActionResult.ItemApplied;
         }

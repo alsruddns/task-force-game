@@ -746,7 +746,7 @@ namespace TaskForce.Rts
                     health = System.Math.Min(Maximum, health + seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health) +
                         MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
-                    ClassSkills.BioRecoveryDuration, bioRecoveryRate));
+                    bioRecoveryDuration, bioRecoveryRate));
                 double energyRecovery = RecoveryRate(GrowthAttribute.Energy, now);
                 double energySpent = 0;
                 if (BioProtectionActive)

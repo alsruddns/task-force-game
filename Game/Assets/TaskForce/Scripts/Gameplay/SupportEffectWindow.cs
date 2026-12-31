@@ -81,6 +81,23 @@ namespace TaskForce.Rts
     }
 
     // The caller owns the game clock, effect magnitude, and activation rules.
+    [System.Serializable]
+    internal struct RecoveryTuning
+    {
+        public double duration, rate;
+
+        internal RecoveryTuning(double duration, double rate)
+        {
+            this.duration = duration;
+            this.rate = rate;
+        }
+
+        internal bool Present => duration != 0 || rate != 0;
+        internal bool ValidFor(double remaining) => CheckpointNumber.Time(duration) &&
+            CheckpointNumber.Time(rate) && duration > 0 && rate > 0 &&
+            CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001;
+    }
+
     internal readonly struct SupportEffectWindow
     {
         internal double ExpiresAt { get; }

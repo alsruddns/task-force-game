@@ -176,6 +176,11 @@ namespace TaskForce.Rts
             {
                 MaximumEnergy = saved.resources.energyCapacity;
                 tankManaRecovery = saved.resources.manaRecovery;
+                if (saved.resources.HasRecovery)
+                {
+                    if (Kind == InstallationKind.Generator) generatorTransferPerSecond = saved.resources.recoveryRate;
+                    else RecoveryArea = (saved.resources.recoveryRadius, saved.resources.recoveryRate);
+                }
             }
             Energy = saved.energy;
             SetLightState(saved.lightOn);
@@ -188,10 +193,15 @@ namespace TaskForce.Rts
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
             energy = Energy, lightOn = LightOn, recoveryPlanned = RecoveryPlanned, usesItem = Item != null, item = Item?.CaptureItem(now),
             resources = InstallationResourceCheckpoint.Supports(Kind)
-                ? new InstallationResourceCheckpoint(BaseMaximumHealth, MaximumEnergy, lifetime, tankManaRecovery) : default,
+                ? new InstallationResourceCheckpoint(BaseMaximumHealth, MaximumEnergy, lifetime, tankManaRecovery)
+                {
+                    recoveryRadius = RecoveryArea.Radius,
+                    recoveryRate = Kind == InstallationKind.Generator ? generatorTransferPerSecond : RecoveryArea.Rate
+                } : default,
             storage = Storage?.CaptureInventory(now).slots,
             tankRepairRemaining = TrainingTankRepairRemaining(now),
             tankRepairRank = TrainingTankRepairRemaining(now) > 0 ? tankRepairRank : 0,
+            tankRecovery = TrainingTankRepairRemaining(now) > 0 ? tankRepairTuning : default,
             revealRadius = RevealRadius, remaining = Timed ?
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,
             occupant = Occupant?.CanReceiveMatchEffects == true ? Occupant.InstallationOwner.UnitId : null,

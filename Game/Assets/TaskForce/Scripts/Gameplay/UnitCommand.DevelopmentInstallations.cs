@@ -235,7 +235,7 @@ namespace TaskForce.Rts
                 roster.RemoveInstallationCharging(value);
                 if (tankRules != null) ownerState.ReleaseTrainingTankSupport(value);
                 OnDevelopmentInstallationRemoved(roster, value);
-            }, storage, roster.FacilityRetrieval);
+            }, storage, roster.FacilityRetrieval, mapPreview);
             if (signal) site.SetReveal(restored?.revealRadius ?? signalRadius, expiresAt);
             else site.SetExpiry(expiresAt, restored?.resources.Present == true ? restored.resources.lifetime :
                 kind == InstallationKind.Campfire ? EquipmentContent.CampfireLifetime : 0);
@@ -267,11 +267,10 @@ namespace TaskForce.Rts
 
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point)
         {
-            var (radius, rate) = FacilityRecoverySettings.Read(Environment?.Map, kind);
+            float strongest = 0;
             foreach (var site in Installations)
-                if (site.Kind == kind && site.Active && (site.transform.position - point).sqrMagnitude <= radius * radius)
-                    return rate;
-            return 0;
+                strongest = Mathf.Max(strongest, site.RecoveryRateAt(kind, point, Clock));
+            return strongest;
         }
     }
 

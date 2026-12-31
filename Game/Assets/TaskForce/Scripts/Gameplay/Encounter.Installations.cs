@@ -374,7 +374,7 @@ namespace TaskForce.Rts
                     if (radar) reconRadar.Remove(value.EntityId);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;
-                }, storage);
+                }, storage, recoveryMap: supportMap);
             installations.Add(built);
             if (campfire || surveyFacility)
             {
@@ -605,13 +605,10 @@ namespace TaskForce.Rts
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now)
         {
             if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return 0;
-            var (radius, rate) = FacilityRecoverySettings.Read(supportMap, kind);
-            if (rate == 0) return 0;
+            float strongest = 0;
             foreach (var value in installations)
-                if (value.Kind == kind && value.Active && value.ExpiresAt > now &&
-                    (value.transform.position - point).sqrMagnitude <= radius * radius)
-                    return rate;
-            return 0;
+                strongest = Mathf.Max(strongest, value.RecoveryRateAt(kind, point, now));
+            return strongest;
         }
 
         private static bool ExplorationLightCovers(Vector3 point, List<InstalledStructure> lights)

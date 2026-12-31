@@ -86,6 +86,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] internal int RevivalRank;
         [System.Runtime.Serialization.OptionalField] internal double RevivalCooldown, RevivalRemaining;
         internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining, MedicalRemaining;
+        [System.Runtime.Serialization.OptionalField] internal RecoveryTuning MedicalRecoveryTuning;
         internal double GeneralJumpRemaining, ActionLockRemaining;
         internal InjuryCheckpoint[] Injuries;
         [System.Runtime.Serialization.OptionalField] internal ClassifiedHealthLoss[] HealthLossByType;
@@ -339,6 +340,7 @@ namespace TaskForce.Rts
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
             HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             MedicalRemaining = MedicalRemaining,
+            MedicalRecoveryTuning = MedicalRemaining > 0 ? medicalRecoveryTuning : default,
             GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
             Injuries = developmentInjuries.CaptureInjuries(clock), HealthLossByType = classifiedHealthLoss?.ToArray(),
             Position = movement.transform.position, Destination = movement.Destination, QueuedMoves = QueuedMoves.ToArray(),
@@ -358,7 +360,9 @@ namespace TaskForce.Rts
                 return null;
             if (!CheckpointNumber.Time(row.HealthEnhancementRemaining) || row.HealthEnhancementRemaining > HealthEnhancer.Duration ||
                 !CheckpointNumber.Time(row.MobilityEnhancementRemaining) || row.MobilityEnhancementRemaining > MobilityEnhancer.Duration ||
-                !CheckpointNumber.Time(row.MedicalRemaining) || row.MedicalRemaining > MedicalKit.Duration ||
+                !CheckpointNumber.Time(row.MedicalRemaining) ||
+                (row.MedicalRecoveryTuning.Present ? !row.MedicalRecoveryTuning.ValidFor(row.MedicalRemaining) :
+                    row.MedicalRemaining > MedicalKit.Duration) ||
                 (design == null && (row.MedicalRemaining > 0 ||
                     (row.HealthEnhancementRemaining > 0 && row.LegacySupport == null)))) return null;
             int healthBonus = row.HealthEnhancementRemaining > 0 ? (int)HealthEnhancer.Magnitude : 0;
@@ -366,6 +370,8 @@ namespace TaskForce.Rts
             {
                 healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining,
                 medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining),
+                medicalRecoveryTuning = row.MedicalRecoveryTuning.Present ? row.MedicalRecoveryTuning :
+                    new RecoveryTuning(MedicalKit.Duration, MedicalKit.Magnitude),
                 classifiedHealthLoss = row.HealthLossByType?.ToList()
             };
             if (!state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;

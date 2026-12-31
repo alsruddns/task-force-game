@@ -39,7 +39,7 @@ namespace TaskForce.Rts
             DevelopmentLeaderAura.EnergyRecovery;
         internal double? HealthRecovery => CanExerciseRecovery || UsesBasicResources
             ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? (UsesBasicResources ? LegacyHealthRecovery : MatchCoreRules.RecoveryPerSecond)) +
-                (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0) + DevelopmentMedicRecovery.Rate + DevelopmentLeaderAura.HealthRecovery
+                (MedicalRemaining > 0 ? medicalRecoveryTuning.rate : 0) + DevelopmentMedicRecovery.Rate + DevelopmentLeaderAura.HealthRecovery
             : null;
         internal int FocusRange => support?.RangeBonus ?? 0;
         internal float FocusActionRate => support?.ActionRateBonus ?? 0;

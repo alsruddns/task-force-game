@@ -309,7 +309,7 @@ namespace TaskForce.Rts
 
         private void AdvanceResources(double seconds, double uavRecovery)
         {
-            double medicalRecovery = medicalWindow.RecoveryDuring(clock, clock + seconds, MedicalKit.Duration, MedicalKit.Magnitude);
+            double medicalRecovery = medicalWindow.RecoveryDuring(clock, clock + seconds, medicalRecoveryTuning.duration, medicalRecoveryTuning.rate);
             var aura = DevelopmentLeaderAura;
             double supportRecovery = MedicRecoveryThrough(seconds) + LastStandRecovery(seconds) +
                 (aura.HealthRecovery + DevelopmentTraitValue(CommonTrait.SteelHeart, 2)) * seconds;

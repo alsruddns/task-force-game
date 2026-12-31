@@ -98,7 +98,7 @@ namespace TaskForce.Rts
         public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
         public int externalHealth, externalEnergy;
         public float stamina, staminaCapacity;
-        public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining;
+        public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public bool bioProtection;
         public ProgressCheckpoint progress;
         public GrowthPlan plan;
@@ -235,8 +235,10 @@ namespace TaskForce.Rts
         public string id;
         public double remaining;
         public float magnitude, secondary;
+        public double recoveryDuration;
         internal bool Valid => !string.IsNullOrEmpty(id) && CheckpointNumber.Time(remaining) &&
             float.IsFinite(magnitude) && float.IsFinite(secondary) &&
+            (recoveryDuration == 0 || (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining))) &&
             (id != Combatant.TitanSlowEffectId || (magnitude == Map01MonsterDesignCatalog.TitanSlowPenalty &&
                 remaining > 0 && remaining <= Map01MonsterDesignCatalog.TitanSlowDuration + .000001 && secondary == 0));
     }

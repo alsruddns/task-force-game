@@ -25,6 +25,14 @@ namespace TaskForce.Rts
         public Rule restSite = new(10, 3);
         public Rule fieldInfirmary = new(20, 2);
         public Rule campfire = new(100, 1.5f);
+        [Min(.01f)] public float generatorTransferPerSecond = 10;
+
+        internal static float GeneratorRate(Map01Layout map) =>
+            map?.facilityRecovery?.generatorTransferPerSecond is float rate && float.IsFinite(rate) && rate > 0
+                ? rate : Defaults.generatorTransferPerSecond;
+
+        internal static bool HasAreaRecovery(InstallationKind kind) =>
+            kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.Campfire;
 
         private static readonly FacilityRecoverySettings Defaults = new();
 

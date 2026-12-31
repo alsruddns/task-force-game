@@ -120,7 +120,7 @@ namespace TaskForce.Rts
                     return new WorldRangePreview(point, 0, point, site.RevealRadius);
                 if (site.Kind is InstallationKind.Generator or InstallationKind.SupplyStorage)
                     return new WorldRangePreview(point, UnitInventory.TransferDistance, null, 0, "RangePreviewInteraction");
-                var (radius, _) = FacilityRecoverySettings.Read(mapPreview, site.Kind);
+                float radius = site.RecoveryArea.Radius;
                 if (radius > 0 && (site.Kind != InstallationKind.Campfire || TrainingEnvironment.Weather.ActiveKind == WeatherKind.Snow))
                     return new WorldRangePreview(point, 0, point, radius);
                 return null;

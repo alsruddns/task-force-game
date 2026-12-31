@@ -206,7 +206,7 @@ namespace TaskForce.Rts
             }
             if (value.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
             {
-                var (radius, rate) = FacilityRecoverySettings.Read(command.MinimapLayout, value.Kind);
+                var (radius, rate) = value.RecoveryArea;
                 installationStatus.text = UiText.Get("InstallationRecoveryHud", UiText.Get("Installation" + value.Kind),
                     Mathf.CeilToInt((float)value.Health), value.MaximumHealth) + "\n" +
                     UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);

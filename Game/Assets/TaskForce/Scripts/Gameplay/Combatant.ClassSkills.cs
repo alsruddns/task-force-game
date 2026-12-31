@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
-        private double plasmaShield, bioRecoveryRate;
+        private double plasmaShield, bioRecoveryRate, bioRecoveryDuration;
         internal bool BioProtectionActive { get; private set; }
 
         internal bool CanToggleBioProtection => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
@@ -54,8 +54,9 @@ namespace TaskForce.Rts
         internal void ApplyBioRegeneration(SkillRankData rank, double now)
         {
             if (!CanStartBioRegeneration) return;
-            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= 3) / rank.Duration;
-            bioRecoveryWindow = SupportEffectWindow.Start(now, rank.Duration);
+            bioRecoveryDuration = rank.Duration;
+            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= 3) / bioRecoveryDuration;
+            bioRecoveryWindow = SupportEffectWindow.Start(now, bioRecoveryDuration);
         }
 
         private double PlasmaShieldAt(double now) => plasmaWindow.IsActive(now) ? plasmaShield : 0;
@@ -63,7 +64,7 @@ namespace TaskForce.Rts
         private void ClearIsolatedVitalEffects()
         {
             BioProtectionActive = false;
-            plasmaShield = bioRecoveryRate = 0;
+            plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
             plasmaWindow = bioRecoveryWindow = default;
         }
 
@@ -82,9 +83,12 @@ namespace TaskForce.Rts
                     saved.plasmaRemaining <= 0 || saved.plasmaRemaining > rank.Duration ||
                     saved.plasmaShield > rank.ShieldCapacity) return false;
             }
-            if (saved.bioRecoveryRemaining == 0) return saved.bioRecoveryRate == 0;
+            if (saved.bioRecoveryRemaining == 0) return saved.bioRecoveryRate == 0 && saved.bioRecoveryDuration == 0;
             if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.BioEnhancedOperativeId ||
-                saved.bioRecoveryRemaining > ClassSkills.BioRecoveryDuration) return false;
+                progress.SkillRank(GrowthSkill.W) < 1) return false;
+            if (saved.bioRecoveryDuration != 0)
+                return new RecoveryTuning(saved.bioRecoveryDuration, saved.bioRecoveryRate).ValidFor(saved.bioRecoveryRemaining);
+            if (saved.bioRecoveryRemaining > ClassSkills.BioRecoveryDuration) return false;
             for (int level = 1; level <= progress.SkillRank(GrowthSkill.W); level++)
             {
                 if (!ClassSkills.BioRegeneration.TryGetRank(level, out var rank)) continue;

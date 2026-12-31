@@ -32,7 +32,9 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
                 bioRecoveryRate = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0,
-                bioRecoveryRemaining = bioRecoveryWindow.Remaining(now), bioProtection = BioProtectionActive,
+                bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
+                bioRecoveryDuration = bioRecoveryWindow.IsActive(now) ? bioRecoveryDuration : 0,
+                bioProtection = BioProtectionActive,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
@@ -78,6 +80,7 @@ namespace TaskForce.Rts
             plasmaShield = saved.plasmaShield;
             plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);
             bioRecoveryRate = saved.bioRecoveryRate;
+            bioRecoveryDuration = saved.bioRecoveryDuration == 0 ? ClassSkills.BioRecoveryDuration : saved.bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
             BioProtectionActive = saved.bioProtection;
             shield = restored.Shield;
@@ -127,15 +130,19 @@ namespace TaskForce.Rts
                         if (!effect.id.StartsWith("item:", StringComparison.Ordinal) ||
                             !Enum.TryParse<ItemEffect>(effect.id.Substring(5), out var item) ||
                             item is not (ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard or ItemEffect.Medical)) return false;
+                        double duration = effect.recoveryDuration;
                         if (item == ItemEffect.Medical)
                         {
                             var kit = EquipmentContent.Find("gear.medical");
-                            if (effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001 || effect.secondary != 0)
+                            if (effect.secondary != 0 || (duration == 0
+                                    ? effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001
+                                    : !new RecoveryTuning(duration, effect.magnitude).ValidFor(effect.remaining)))
                                 return false;
+                            if (duration == 0) duration = kit.Duration;
                         }
                         // Older saves could capture an expired enhancement before the frame had removed it.
                         if (item is not (ItemEffect.HealthUp or ItemEffect.Mobility) || effect.remaining > 0)
-                            itemBuffs.Add(item, (until, effect.magnitude));
+                            itemBuffs.Add(item, (until, effect.magnitude, duration));
                         break;
                 }
             }
@@ -166,9 +173,11 @@ namespace TaskForce.Rts
                     Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
             foreach (var entry in itemBuffs)
             {
-                if ((entry.Key is ItemEffect.HealthUp or ItemEffect.Mobility) && entry.Value.Until <= now) continue;
+                if ((entry.Key is ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Medical) && entry.Value.Until <= now)
+                    continue;
                 result.Add(new TimedSquadEffect { id = "item:" + entry.Key,
-                    remaining = CheckpointNumber.Remaining(entry.Value.Until, now), magnitude = entry.Value.Value });
+                    remaining = CheckpointNumber.Remaining(entry.Value.Until, now), magnitude = entry.Value.Value,
+                    recoveryDuration = entry.Key == ItemEffect.Medical ? entry.Value.Duration : 0 });
             }
             return result.ToArray();
 

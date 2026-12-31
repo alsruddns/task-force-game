@@ -25,6 +25,8 @@ namespace TaskForce.Rts
             kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport ||
             IsEngineerFacility(kind);
         private double lifetime;
+        internal (float Radius, float Rate) RecoveryArea { get; private set; }
+        private float generatorTransferPerSecond;
         internal void SetExpiry(double expiresAt, double? lifetime = null)
         {
             ExpiresAt = expiresAt;
@@ -70,10 +72,13 @@ namespace TaskForce.Rts
         private Action<InstalledStructure> remove;
 
         internal void Initialize(Encounter encounter, InstallationKind kind, SquadUnit owner, ItemInstance item, double maximumHealth,
-            Action<InstalledStructure> remove, UnitInventory storage = null, FacilityRetrievalPolicy? retrieval = null)
+            Action<InstalledStructure> remove, UnitInventory storage = null, FacilityRetrievalPolicy? retrieval = null,
+            Map01Layout recoveryMap = null)
         {
             this.encounter = encounter;
             Kind = kind;
+            RecoveryArea = FacilityRecoverySettings.Read(recoveryMap, kind);
+            generatorTransferPerSecond = kind == InstallationKind.Generator ? FacilityRecoverySettings.GeneratorRate(recoveryMap) : 0;
             RetrievalPolicy = (retrieval ?? encounter?.FacilityRetrieval ?? FacilityRetrievalPolicy.Default).For(kind);
             DestinationTypeId = kind.ToString();
             Owner = owner;
@@ -114,7 +119,15 @@ namespace TaskForce.Rts
                 Energy + (IsEngineerFacility(Kind) ? ClassSkills.EngineerFacilityIdleRecovery : 1.5) * seconds);
         }
 
-        internal double GeneratorChargeShare(float seconds, int recipients) => Math.Min(Energy, 10 * seconds) / recipients;
+        internal double GeneratorChargeShare(float seconds, int recipients) =>
+            Math.Min(Energy, generatorTransferPerSecond * seconds) / recipients;
+
+        internal float RecoveryRateAt(InstallationKind kind, Vector3 point, double now)
+        {
+            var (radius, rate) = RecoveryArea;
+            return Kind == kind && Active && ExpiresAt > now &&
+                (transform.position - point).sqrMagnitude <= radius * radius ? rate : 0;
+        }
 
         internal double TransferEnergy(double amount)
         {

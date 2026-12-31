@@ -64,6 +64,7 @@ namespace TaskForce.Rts
     {
         private DevelopmentTankSupportRules tankSupport;
         private SupportEffectWindow tankRepair;
+        private RecoveryTuning tankRepairTuning;
         private int tankRepairRank;
         private double tankManaRecovery;
 
@@ -76,7 +77,12 @@ namespace TaskForce.Rts
             if (saved == null) return;
             tankRepairRank = saved.tankRepairRank;
             tankRepair = SupportEffectWindow.Restore(now, saved.tankRepairRemaining);
+            if (tankRepairRank > 0)
+                tankRepairTuning = saved.tankRecovery.Present ? saved.tankRecovery : TankRecoveryFor(tankRepairRank);
         }
+
+        private RecoveryTuning TankRecoveryFor(int rank) =>
+            new(tankSupport.repairDuration, (double)tankSupport.repair[rank - 1] / tankSupport.repairDuration);
 
         internal double TrainingTankRepairRemaining(double now) => tankRepair.Remaining(now);
 
@@ -87,7 +93,8 @@ namespace TaskForce.Rts
         {
             if (!CanBeginTrainingTankRepair(now) || rank is < 1 or > GrowthInvestment.Limit) return false;
             tankRepairRank = rank;
-            tankRepair = SupportEffectWindow.Start(now, tankSupport.repairDuration);
+            tankRepairTuning = TankRecoveryFor(rank);
+            tankRepair = SupportEffectWindow.Start(now, tankRepairTuning.duration);
             return true;
         }
 
@@ -97,8 +104,7 @@ namespace TaskForce.Rts
             double recovery = trainingRank >= 2 ? tankSupport.b2HealthRecovery * seconds : 0;
             if (tankRepairRank > 0)
             {
-                recovery += tankRepair.RecoveryDuring(now, now + seconds, tankSupport.repairDuration,
-                    (double)tankSupport.repair[tankRepairRank - 1] / tankSupport.repairDuration);
+                recovery += tankRepair.RecoveryDuring(now, now + seconds, tankRepairTuning.duration, tankRepairTuning.rate);
                 if (!tankRepair.IsActive(now + seconds)) tankRepairRank = 0;
             }
             if (recovery > 0) Heal(recovery);

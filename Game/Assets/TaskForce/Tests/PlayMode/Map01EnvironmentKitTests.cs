@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -135,6 +136,117 @@ namespace TaskForce.Rts.Tests
                 Time.timeScale = scale;
                 if (command?.PlayerSaves?.List(MatchSaveType.Manual, out var slots) == CheckpointStatus.Ok)
                     foreach (var slot in slots) command.PlayerSaves.Delete(MatchSaveType.Manual, slot.Id);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueUsesExistingRecoveryRatesAfterBalanceChanges()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RecoveryTuning-" + Guid.NewGuid().ToString("N"));
+            var kit = EquipmentContent.Find("gear.medical");
+            float kitRate = kit.Magnitude, kitDuration = kit.Duration;
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var magnitudeField = typeof(ItemDefinition).GetField("<Magnitude>k__BackingField", fields);
+            var durationField = typeof(ItemDefinition).GetField("<Duration>k__BackingField", fields);
+            var layoutField = typeof(UnitCommand).GetField("mapPreview", fields);
+            var profile = new TraitProfile();
+            float priorScale = Time.timeScale;
+            Map01Layout initial = null, updated = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                initial = Object.Instantiate((Map01Layout)layoutField.GetValue(command));
+                initial.facilityRecovery.campfire = new FacilityRecoverySettings.Rule(60, 1.5f);
+                layoutField.SetValue(command, initial);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Snow), Is.True);
+                var pad = Map01Probe.CampfirePad;
+                var fire = Map01Probe.PlaceCampfireFixture(command, pad);
+                Assert.That(fire, Is.Not.Null);
+                var slotItem = new ItemInstance(kit);
+                var member = command.SquadMembers[0];
+                Assert.That(member.Inventory.TryStore(slotItem), Is.True);
+                var actor = member.GetComponent<Combatant>();
+                Assert.That(actor.TryUseReusableContent(slotItem, Time.timeAsDouble), Is.True);
+                Time.timeScale = 0;
+
+                Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                var site = saved.entities.installations.Single();
+                var savedEffect = saved.squad.members[0].effects.Single(value => value.id == "item:Medical");
+                Assert.That((site.resources.recoveryRadius, site.resources.recoveryRate), Is.EqualTo((60f, 1.5f)));
+                Assert.That((savedEffect.recoveryDuration, savedEffect.magnitude), Is.EqualTo(((double)kitDuration, kitRate)));
+                site.resources.recoveryRate = -1;
+                Assert.That(site.Valid, Is.False);
+                site.resources.recoveryRate = 1.5f;
+                var invalid = savedEffect;
+                invalid.recoveryDuration = invalid.remaining / 2;
+                Assert.That(invalid.Valid, Is.False);
+
+                initial.facilityRecovery.campfire = new FacilityRecoverySettings.Rule(30, 4);
+                magnitudeField.SetValue(kit, 5f);
+                durationField.SetValue(kit, 10f);
+                Assert.That(encounter.CampfireRecoveryAt(pad + Vector3.right * 45, Time.timeAsDouble), Is.EqualTo(1.5));
+                saved.kind = MapMatchCheckpoint.PlayerKind;
+                saved.slotName = "Active recovery";
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                updated = Object.Instantiate((Map01Layout)layoutField.GetValue(command));
+                updated.facilityRecovery.campfire = new FacilityRecoverySettings.Rule(30, 4);
+                layoutField.SetValue(command, updated);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                Click("Continue Slot 0");
+                Time.timeScale = 0;
+                var resumed = command.ActiveEncounter;
+                Assert.That(resumed.RunId, Is.EqualTo(saved.runId));
+                var restored = resumed.Installations.Single();
+                Assert.That((restored.EntityId.ToString("N"), restored.Owner.UnitId), Is.EqualTo((site.id, site.owner)));
+                Assert.That(restored.ExpiresAt - Time.timeAsDouble, Is.EqualTo(site.remaining).Within(.01));
+                Assert.That(resumed.CampfireRecoveryAt(pad + Vector3.right * 45, Time.timeAsDouble), Is.EqualTo(1.5));
+                actor = command.SquadMembers[0].GetComponent<Combatant>();
+                var recovery = actor.ReadItemEffect(ItemEffect.Medical, Time.timeAsDouble);
+                Assert.That(recovery.Bonus, Is.EqualTo(kitRate));
+                Assert.That(recovery.Remaining, Is.EqualTo(savedEffect.remaining).Within(.01));
+                Assert.That(resumed.CaptureCheckpoint(out var roundTrip), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(roundTrip.squad.members[0].effects.Single(value => value.id == "item:Medical").recoveryDuration,
+                    Is.EqualTo(kitDuration));
+
+                var newActor = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(newActor.TryUseReusableContent(new ItemInstance(kit), Time.timeAsDouble), Is.True);
+                Assert.That(newActor.ReadItemEffect(ItemEffect.Medical, Time.timeAsDouble), Is.EqualTo((5f, 10d)));
+                restored.Remove();
+                Time.timeScale = 1;
+                yield return null;
+                var fresh = Map01Probe.PlaceCampfireFixture(command, pad);
+                Assert.That(fresh, Is.Not.Null);
+                Assert.That(fresh.RecoveryArea, Is.EqualTo((30f, 4f)));
+                Assert.That(resumed.CampfireRecoveryAt(pad + Vector3.right * 45, Time.timeAsDouble), Is.Zero);
+            }
+            finally
+            {
+                magnitudeField.SetValue(kit, kitRate);
+                durationField.SetValue(kit, kitDuration);
+                if (initial != null) Object.Destroy(initial);
+                if (updated != null) Object.Destroy(updated);
+                Time.timeScale = priorScale;
+                string manual = Path.Combine(folder, "Manual");
+                if (Directory.Exists(manual))
+                {
+                    foreach (string file in Directory.GetFiles(manual)) File.Delete(file);
+                    Directory.Delete(manual);
+                }
+                if (Directory.Exists(folder)) Directory.Delete(folder);
             }
         }
 

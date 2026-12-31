@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private const double TemporaryShieldAmount = 300, TemporaryShieldDuration = 3, TemporaryShieldCooldown = 60;
-        private readonly Dictionary<ItemEffect, (double Until, float Value)> itemBuffs = new();
+        private readonly Dictionary<ItemEffect, (double Until, float Value, double Duration)> itemBuffs = new();
         private ItemInstance PrimaryItem => squadMember?.Inventory?.At(UnitInventory.PrimarySlot);
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
         internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
@@ -93,7 +93,7 @@ namespace TaskForce.Rts
         {
             if (!itemBuffs.TryGetValue(ItemEffect.Medical, out var buff)) return 0;
             return new SupportEffectWindow(buff.Until)
-                .RecoveryDuring(start, end, EquipmentContent.MedicalKitDuration, buff.Value);
+                .RecoveryDuring(start, end, buff.Duration, buff.Value);
         }
 
         internal (float Bonus, double Remaining) ReadItemEffect(ItemEffect effect, double now) =>
@@ -110,7 +110,7 @@ namespace TaskForce.Rts
         internal bool TryUseReusableContent(ItemInstance item, double now)
         {
             if (!CanReuseContent(item, now)) return false;
-            itemBuffs[ItemEffect.Medical] = (now + item.Definition.Duration, item.Definition.Magnitude);
+            itemBuffs[ItemEffect.Medical] = (now + item.Definition.Duration, item.Definition.Magnitude, item.Definition.Duration);
             item.ReuseReadyAt = now + item.Definition.Cooldown;
             return true;
         }
@@ -142,7 +142,7 @@ namespace TaskForce.Rts
                     navigation.RestoreStamina(item.Magnitude);
                     break;
                 default:
-                    itemBuffs[item.Effect] = (now + item.Duration, item.Magnitude);
+                    itemBuffs[item.Effect] = (now + item.Duration, item.Magnitude, 0);
                     break;
             }
             RefreshInventoryWalkSpeed();

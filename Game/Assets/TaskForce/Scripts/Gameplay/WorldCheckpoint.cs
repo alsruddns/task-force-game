@@ -418,6 +418,9 @@ namespace TaskForce.Rts
         public int version;
         public long baseHealthBits;
         public double energyCapacity, lifetime, manaRecovery;
+        [System.Runtime.Serialization.OptionalField] public float recoveryRadius, recoveryRate;
+
+        internal bool HasRecovery => recoveryRadius != 0 || recoveryRate != 0;
 
         internal InstallationResourceCheckpoint(double baseHealth, double energyCapacity, double lifetime, double manaRecovery)
         {
@@ -426,6 +429,7 @@ namespace TaskForce.Rts
             this.energyCapacity = energyCapacity;
             this.lifetime = lifetime;
             this.manaRecovery = manaRecovery;
+            recoveryRadius = recoveryRate = 0;
         }
 
         internal bool Present => version != 0 || baseHealthBits != 0 || energyCapacity != 0 || lifetime != 0 || manaRecovery != 0;
@@ -437,6 +441,9 @@ namespace TaskForce.Rts
         internal bool Valid(InstallationKind kind, double baseMaximum) =>
             version == 1 && Supports(kind) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
             baseHealthBits == BitConverter.DoubleToInt64Bits(baseMaximum) &&
+            (!HasRecovery || (float.IsFinite(recoveryRate) && recoveryRate > 0 &&
+                (kind == InstallationKind.Generator ? recoveryRadius == 0 :
+                    FacilityRecoverySettings.HasAreaRecovery(kind) && float.IsFinite(recoveryRadius) && recoveryRadius > 0))) &&
             CheckpointNumber.Time(energyCapacity) && CheckpointNumber.Time(lifetime) &&
             (kind is InstallationKind.Campfire or InstallationKind.SurveyFacility ? lifetime > 0 : lifetime == 0) &&
             (kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.TrainingTankSupport
@@ -458,6 +465,7 @@ namespace TaskForce.Rts
         public float revealRadius;
         [System.Runtime.Serialization.OptionalField] public int tankRepairRank;
         [System.Runtime.Serialization.OptionalField] public double tankRepairRemaining;
+        [System.Runtime.Serialization.OptionalField] public RecoveryTuning tankRecovery;
         public bool lightOn, usesItem, stationRunning, recoveryPlanned;
         public ItemCheckpoint item;
         public string[] charging;
@@ -473,13 +481,16 @@ namespace TaskForce.Rts
 
         internal bool ValidTrainingTankSupport(DevelopmentTankSupportRules rules, int learnedRepairRank) =>
             kind == InstallationKind.TrainingTankSupport && !usesItem && string.IsNullOrEmpty(item?.id) &&
-            (resources.Present ? maximum == baseMaximum : baseMaximum == rules.health && maximum == rules.health) && CheckpointNumber.Time(tankRepairRemaining) && tankRepairRemaining <= rules.repairDuration &&
+            (resources.Present ? maximum == baseMaximum : baseMaximum == rules.health && maximum == rules.health) &&
+            CheckpointNumber.Time(tankRepairRemaining) &&
+            (tankRecovery.Present ? tankRecovery.ValidFor(tankRepairRemaining) : tankRepairRemaining <= rules.repairDuration) &&
             (tankRepairRemaining > 0 ? tankRepairRank >= 1 && tankRepairRank <= learnedRepairRank : tankRepairRank == 0) &&
             ValidInstallation(TimerStateValid, rules.mana);
 
         private bool ValidInstallation(bool timerValid, int? tankMana = null) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
-            (!resources.Present || resources.Valid(kind, baseMaximum)) && HealthStateValid &&
+            (!resources.Present || resources.Valid(kind, baseMaximum)) &&
+            (!tankRecovery.Present || kind == InstallationKind.TrainingTankSupport) && HealthStateValid &&
             CheckpointNumber.Time(energy) &&
             energy <= (resources.Present ? resources.energyCapacity : tankMana ?? InstalledStructure.EnergyCapacity(kind)) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
