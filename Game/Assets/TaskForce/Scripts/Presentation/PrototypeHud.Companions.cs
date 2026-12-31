@@ -56,7 +56,10 @@ namespace TaskForce.Rts
             bool hasCompanions = input.HasSupportCompanions;
             companionWorkToggle.gameObject.SetActive(hasCompanions && !input.ChoosingEngineerCompanion);
             companionWorkToggleLabel.text = UiText.Get("CompanionWork");
-            PositionTop(skillStatus.rectTransform, 125, 8, hasCompanions ? 197 : 315, 32);
+            if (matchInventoryDock != null)
+                PositionTop(skillStatus.rectTransform, 10, 104, 314, companionWorkToggle.gameObject.activeSelf ? 28 : 50);
+            else
+                PositionTop(skillStatus.rectTransform, 125, 8, hasCompanions ? 197 : 315, 32);
 
             var repair = input.SelectedRepairCompanion;
             var cargo = input.SelectedCargoCompanion;

@@ -103,6 +103,49 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RenderCommandStatusInsideRightDock()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfCommandStatusCapture");
+            if (option < 0) Assert.Ignore("Run with -tfCommandStatusCapture and a fresh output directory.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            string directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory) && !Directory.Exists(directory), Is.True);
+            Directory.CreateDirectory(directory);
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = StartCaptureMatch(1);
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return new WaitForSecondsRealtime(.2f);
+
+                var size = new Vector2Int(1920, 1080);
+                var input = command.GetComponent<RtsInputController>();
+                CaptureCameraFrame(directory, "task-force-command-status-1080p", size, command,
+                    input.CameraController, unit, false, new[] { "Skills Panel" }, new List<string>(), new List<string>(), view =>
+                    {
+                        var status = GameObject.Find("Skill Status").GetComponent<Text>();
+                        Assert.That(status.text, Is.Not.Empty);
+                        var dock = GameObject.Find("Skills Panel").GetComponent<RectTransform>();
+                        var box = ScreenBounds(status.rectTransform, view);
+                        var bounds = ScreenBounds(dock, view);
+                        var tabs = ScreenBounds(GameObject.Find("Command Traits tab").GetComponent<RectTransform>(), view);
+                        Assert.That(box.xMin, Is.GreaterThan(bounds.xMin));
+                        Assert.That(box.xMax, Is.LessThan(bounds.xMax));
+                        Assert.That(box.yMax, Is.LessThan(tabs.yMin));
+                        Assert.That(status.preferredHeight, Is.LessThanOrEqualTo(status.rectTransform.rect.height));
+                    });
+            }
+            finally { UiText.SetLanguage(language, persist: false); }
+        }
+
+        [UnityTest]
         public IEnumerator RenderMap01CameraAndHudToTextures()
         {
             var args = Environment.GetCommandLineArgs();
