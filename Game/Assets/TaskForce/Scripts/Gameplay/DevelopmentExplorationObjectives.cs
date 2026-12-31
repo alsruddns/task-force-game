@@ -25,8 +25,8 @@ namespace TaskForce.Rts
         internal bool DevelopmentObjectiveVisible(SurvivalObjectives.Site site) =>
             site != null && DevelopmentExplorationObjectives.Contains(site) &&
             site.Available(TrainingEnvironment.Elapsed) &&
-            (DevelopmentSupplyFloors == null || site.Floor <= DevelopmentSupplyFloors.DisplayedFloor) &&
-            CanExploreDevelopmentMapPoint(site.Point);
+            CanExploreDevelopmentMapPoint(site.Point) &&
+            (DevelopmentSupplyFloors == null || DevelopmentSupplyFloors.IsExplorationFloorDisplayed(site.Point, site.Floor));
 
         internal bool CanRecordDevelopmentObjective(SurvivalObjectives.Site site)
         {

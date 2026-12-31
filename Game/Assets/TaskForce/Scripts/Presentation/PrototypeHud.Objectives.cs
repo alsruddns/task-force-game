@@ -38,8 +38,9 @@ namespace TaskForce.Rts
                     var encounter = command.ActiveEncounter;
                     if (!command.AcceptsWorldInput || encounter == null ||
                         site?.Available(encounter.StatisticsTime) != true) return;
-                    if (command.InteractWithObjective(site)) RefreshSideObjectiveHud();
-                    else if (TryObjectiveMapFocus(command.MinimapLayout, site, encounter.ObjectiveVisible(site), out var point))
+                    bool visible = encounter.ObjectiveVisible(site);
+                    if (visible && command.InteractWithObjective(site)) RefreshSideObjectiveHud();
+                    else if (TryObjectiveMapFocus(command.MinimapLayout, site, visible, out var point))
                         cameraController.FocusMapPoint(point);
                 });
             }
@@ -107,7 +108,7 @@ namespace TaskForce.Rts
 
                 var activeUnit = command.ActiveSkillUnit;
                 bool approaching = activeUnit?.SkillOrders?.CurrentObjectiveId == site.Id;
-                bool reachable = encounter.CanInteractWithObjective(activeUnit, site);
+                bool reachable = visible && encounter.CanInteractWithObjective(activeUnit, site);
                 string status = UiText.Get(site.Completed
                     ? site.Id == SurvivalObjectiveRules.Research ? "ObjectiveResearchDone" : "ObjectiveCompleted"
                     : approaching ? "ObjectiveApproaching" : reachable ? "ObjectiveInteract" :

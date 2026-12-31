@@ -83,11 +83,17 @@ namespace TaskForce.Rts
             return found;
         }
 
-        internal Vector3 DisplayedExplorationPoint(Vector3 point)
+        internal Vector3 DisplayedExplorationPoint(Vector3 point) =>
+            TryDisplayedExplorationSurface(point, out var hit) ? hit.point : point;
+
+        internal bool IsExplorationFloorDisplayed(Vector3 point, int floor) =>
+            floor <= DisplayedFloor && TryDisplayedExplorationSurface(point, out var hit) && SurfaceFloor(hit) == floor;
+
+        private bool TryDisplayedExplorationSurface(Vector3 point, out RaycastHit hit)
         {
             float height = layout.floorHeight * (DisplayedFloor + 1);
             var ray = new Ray(point + Vector3.up * height, Vector3.down);
-            return Pick(ray, height + layout.floorHeight, groundMask, out var hit) ? hit.point : point;
+            return Pick(ray, height + layout.floorHeight, groundMask, out hit);
         }
 
         internal int FloorAt(Vector3 point) =>

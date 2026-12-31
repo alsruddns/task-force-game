@@ -1398,6 +1398,79 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CoveredResearchMarkerUsesTheDisplayedSurfaceAfterContinue()
+        {
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.Display = GameDisplayOptions.Open("taskforce.test.objective-surface", persist: false, migrateRoster: false);
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            encounter.Evacuation.Advance(research.AvailableAt - encounter.StatisticsTime);
+            Assert.That(encounter.ObjectiveVisible(research), Is.False);
+            Assert.That(Map01Probe.ApproachObjective(command, research), Is.True);
+            CoverWithUpperFloor(research.Point);
+            yield return null;
+
+            Assert.That(encounter.PlacementFloors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(encounter.ObjectiveVisible(research), Is.True);
+            Assert.That(VisibleMarkers(), Is.EqualTo(1));
+            var camera = command.GetComponent<RtsInputController>().CameraController;
+            camera.FocusMapPoint(research.Point);
+            Vector2 pointer = camera.ViewCamera.WorldToScreenPoint(research.Point + Vector3.up);
+            Assert.That(encounter.PickObjective(camera.ViewCamera, pointer), Is.SameAs(research));
+
+            encounter.PlacementFloors.CycleFloor();
+            encounter.PlacementFloors.CycleFloor();
+            yield return null;
+            Assert.That(encounter.PlacementFloors.DisplayedFloor, Is.EqualTo(2));
+            Assert.That(VisibleMarkers(), Is.Zero);
+            Assert.That(encounter.PickObjective(camera.ViewCamera, pointer), Is.Null);
+            Assert.That(encounter.CanInteractWithObjective(command.ActiveSkillUnit, research), Is.True);
+            Click("Side objective 2");
+            Assert.That(research.Completed, Is.False, "The summary card cannot complete a covered objective.");
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+
+            Vector3 researchPoint = research.Point;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.Display = GameDisplayOptions.Open("taskforce.test.objective-surface", persist: false, migrateRoster: false);
+            CoverWithUpperFloor(researchPoint);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            Assert.That(research.Point, Is.EqualTo(researchPoint));
+            yield return null;
+            yield return null;
+            Assert.That(encounter.PlacementFloors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(VisibleMarkers(), Is.EqualTo(1));
+            Click("Side objective 2");
+            Assert.That(research.Completed, Is.True);
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { SurvivalObjectiveRules.Research }));
+            Assert.That(command.InteractWithObjective(research), Is.False);
+            Assert.That(VisibleMarkers(), Is.Zero);
+
+            static int VisibleMarkers() => GameObject.Find("Map01 Minimap").transform.Cast<Transform>()
+                .Count(marker => marker.name == "Side objective marker" && marker.gameObject.activeInHierarchy);
+
+            static void CoverWithUpperFloor(Vector3 point)
+            {
+                var upperFloor = new GameObject("Objective floor fixture") { layer = LayerMask.NameToLayer("Ground") };
+                upperFloor.transform.position = point + Vector3.up * 4.9f;
+                upperFloor.AddComponent<BoxCollider>().size = new Vector3(6, .2f, 6);
+                var surface = upperFloor.AddComponent<MapFloorSurface>();
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", surface);
+                Physics.SyncTransforms();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SoloResultKeepsCompletedAndUnfinishedObjectivesAfterContinue() => ObjectiveResultAfterContinue(1);
 
         [UnityTest]
