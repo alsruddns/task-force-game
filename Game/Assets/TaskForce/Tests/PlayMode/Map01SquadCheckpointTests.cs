@@ -13,6 +13,86 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator MinimapUsesLiveGroundSightAndReplacesRemovedSupplyMarkers()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var unit = command.SquadMembers[0];
+            var bounds = command.MinimapLayout.Bounds;
+            var image = GameObject.Find("Minimap exploration shade").GetComponent<RawImage>();
+            var texture = (Texture2D)image.texture;
+            var cameraObject = new GameObject("Isolated marker projection", typeof(Camera));
+            float previousScale = Time.timeScale;
+            try
+            {
+                Assert.That(image.raycastTarget, Is.False);
+                Assert.That(texture.filterMode, Is.EqualTo(FilterMode.Point));
+                Time.timeScale = 0;
+                yield return new WaitForSecondsRealtime(.65f);
+
+                int size = texture.width;
+                var pixels = texture.GetPixels32();
+                var visible = new bool[pixels.Length];
+                int shadedIndex = -1, litCount = 0;
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    var point = Encounter.GroundExplorationSamplePoint(bounds, size, i % size, i / size);
+                    visible[i] = encounter.CanExploreMapPoint(point);
+                    Assert.That(pixels[i].a == 0, Is.EqualTo(visible[i]), $"Ground sample {i}");
+                    if (visible[i]) litCount++;
+                    else if (shadedIndex < 0) shadedIndex = i;
+                }
+                Assert.That(litCount, Is.GreaterThan(0));
+                Assert.That(shadedIndex, Is.GreaterThanOrEqualTo(0));
+
+                double now = Time.timeAsDouble;
+                var pointToReveal = Encounter.GroundExplorationSamplePoint(bounds, size, shadedIndex % size, shadedIndex / size);
+                encounter.FlareVision.Add(new FlareVision.RevealArea(pointToReveal, 8, now + 1, planar: true));
+                yield return new WaitForSecondsRealtime(.65f);
+                Assert.That(texture.GetPixels32()[shadedIndex].a, Is.Zero);
+                encounter.FlareVision.RemoveExpired(now + 1);
+                yield return new WaitForSecondsRealtime(.65f);
+                Assert.That(texture.GetPixels32()[shadedIndex].a, Is.GreaterThan(0));
+
+                Time.timeScale = previousScale;
+                var testCamera = cameraObject.GetComponent<Camera>();
+                testCamera.enabled = false;
+                testCamera.orthographic = true;
+                testCamera.orthographicSize = 50;
+                testCamera.transform.SetPositionAndRotation(unit.transform.position + Vector3.up * 35,
+                    Quaternion.Euler(90, 0, 0));
+                var layout = new SupplyMarkers.Layout();
+                var energy = InventoryCatalog.FindPickup("energy");
+                var first = new ItemInstance(energy);
+                Assert.That(unit.Inventory.TryStore(first), Is.True);
+                Assert.That(encounter.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var removed = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == first.InstanceId);
+                Assert.That(layout.Refresh(testCamera, encounter.SupplyCrates, Screen.width, Screen.height,
+                    encounter.SupplyMarkerRemovalRevision), Is.True);
+                Assert.That(layout.Candidates.Any(candidate => candidate.Crate == removed), Is.True);
+                int originalCount = encounter.SupplyCrates.Count;
+                Assert.That(encounter.TakeTargetedSupply(unit, removed, removed.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(encounter.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var replacement = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == first.InstanceId);
+                Assert.That(encounter.SupplyCrates.Count, Is.EqualTo(originalCount));
+                Assert.That(layout.Refresh(testCamera, encounter.SupplyCrates, Screen.width, Screen.height,
+                    encounter.SupplyMarkerRemovalRevision), Is.True);
+                Assert.That(layout.Candidates.Any(candidate => candidate.Crate == removed), Is.False);
+                Assert.That(layout.Candidates.Any(candidate => candidate.Crate == replacement), Is.True);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnityEngine.Object.Destroy(cameraObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PresentedMonsterManaFollowsEachWorldIdentityAcrossPauseRecycleAndResume()
         {
             const string scene = "Map01";

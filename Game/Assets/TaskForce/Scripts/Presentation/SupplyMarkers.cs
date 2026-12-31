@@ -12,13 +12,13 @@ namespace TaskForce.Rts
 
         internal static (int Pickups, SupplyCrate Hovered) Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Layout layout,
             Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false, Vector2? pointer = null,
-            SupplyCrate selected = null)
+            SupplyCrate selected = null, int removalRevision = 0)
         {
             int pickups = 0;
             SupplyCrate hovered = null;
             float nearest = float.PositiveInfinity;
             int screenHeight = Screen.height;
-            layout.Refresh(camera, crates, Screen.width, screenHeight);
+            layout.Refresh(camera, crates, Screen.width, screenHeight, removalRevision);
             Color previous = GUI.color;
             var candidates = layout.Candidates;
             for (int i = 0; i < candidates.Count; i++)
@@ -154,21 +154,23 @@ namespace TaskForce.Rts
             return true;
         }
 
-        // Ground positions are immutable and each encounter only appends crates.
-        // Visibility, labels and consumed crates are evaluated separately on every use.
+        // Projection is cached independently of visibility and per-crate contents.
+        // A removal can be followed by a replacement before the next draw with the same list count.
         internal sealed class Layout
         {
             private readonly List<(SupplyCrate Crate, Vector2 Point)> candidates = new();
             private IReadOnlyList<SupplyCrate> source;
-            private int count;
+            private int count, lastRemovalRevision;
             private DrawProjection previous;
 
             internal IReadOnlyList<(SupplyCrate Crate, Vector2 Point)> Candidates => candidates;
 
-            internal bool Refresh(Camera camera, IReadOnlyList<SupplyCrate> crates, int width, int height)
+            internal bool Refresh(Camera camera, IReadOnlyList<SupplyCrate> crates, int width, int height, int removalRevision = 0)
             {
                 var projection = new DrawProjection(camera, width, height);
-                if (source == crates && count == crates.Count && projection.Matches(previous)) return false;
+                if (source == crates && count == crates.Count && lastRemovalRevision == removalRevision &&
+                    projection.Matches(previous)) return false;
+                lastRemovalRevision = removalRevision;
                 source = crates;
                 count = crates.Count;
                 previous = projection;

@@ -37,6 +37,7 @@ namespace TaskForce.Rts
         private readonly List<SupplyCrate> supplyCrates = new();
         private readonly SupplyMarkers.Layout supplyMarkerLayout = new();
         internal IReadOnlyList<SupplyCrate> SupplyCrates => supplyCrates;
+        internal int SupplyMarkerRemovalRevision { get; private set; }
 
         internal bool StartWaveDemo(WaveSettings settings, SurvivalSettings survival = null, bool useDemoTime = false)
         {
@@ -242,6 +243,41 @@ namespace TaskForce.Rts
         internal bool CanExploreMapPoint(Vector3 point) => InstallationLightCovers(point) ||
             squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
 
+        private readonly List<SquadVision.ObserverSight> explorationObservers = new();
+        private readonly List<FlareVision.RevealArea> explorationReveals = new();
+        private readonly List<InstalledStructure> explorationLights = new();
+
+        internal void SampleGroundExploration(Rect bounds, int size, bool[] samples, double now)
+        {
+            squadVision.CopyExplorationObservers(explorationObservers, Weather?.Sight ?? 0, WorldTime);
+            explorationReveals.Clear();
+            foreach (var area in FlareVision.Areas)
+                if (FlareVision.IsActive(area, now)) explorationReveals.Add(area);
+            explorationLights.Clear();
+            foreach (var value in installations)
+                if (value.Active && value.LightOn) explorationLights.Add(value);
+
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    var point = GroundExplorationSamplePoint(bounds, size, x, y);
+                    samples[y * size + x] = Revealed(point) ||
+                        squadVision.CanSeeExplorationSample(point, explorationObservers);
+                }
+
+            bool Revealed(Vector3 point)
+            {
+                foreach (var area in explorationReveals)
+                    if (area.Covers(point, now)) return true;
+                foreach (var light in explorationLights)
+                    if (light.Illuminates(point) && SameSupportFloor(light.transform.position, point)) return true;
+                return false;
+            }
+        }
+
+        internal static Vector3 GroundExplorationSamplePoint(Rect bounds, int size, int x, int y) =>
+            new(bounds.xMin + (x + .5f) / size * bounds.width, 0, bounds.yMin + (y + .5f) / size * bounds.height);
+
         internal void AddTestFlare(Vector3 point)
         {
             squadVision.AddFlare(point, Time.timeAsDouble);
@@ -368,7 +404,7 @@ namespace TaskForce.Rts
             var receiver = IsProductionSurvival && command?.AcceptsWorldInput == true ? command.ActiveSkillUnit : null;
             var (markers, hoveredSupply) = SupplyMarkers.Draw(view, supplyCrates, supplyMarkerLayout, SupplyVisibility,
                 CapturePickupMarkers, receiver != null && Application.isFocused ? pointer : null,
-                command?.GetComponent<RtsInputController>()?.SelectedGroundSupply);
+                command?.GetComponent<RtsInputController>()?.SelectedGroundSupply, SupplyMarkerRemovalRevision);
             if (CapturePickupMarkers)
             {
                 drawnPickupMarkers = markers;

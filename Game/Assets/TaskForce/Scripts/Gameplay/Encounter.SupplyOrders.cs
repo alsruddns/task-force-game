@@ -154,7 +154,7 @@ namespace TaskForce.Rts
             var result = alongRoute ? crate.TakeLoose(receiver.Inventory, RecordAcquisition, allowPartial: true) :
                 crate.Take(receiver.Inventory, receiver.GetComponent<Combatant>().Alive,
                     receiver.transform.position, RecordAcquisition, allowPartial: true);
-            if (crate.IsEmpty) supplyCrates.Remove(crate);
+            if (crate.IsEmpty && supplyCrates.Remove(crate)) SupplyMarkerRemovalRevision++;
             return result;
 
             void RecordAcquisition(ItemInstance item) => Statistics?.CountAcquisition(receiver, item);
