@@ -47,7 +47,7 @@ namespace TaskForce.Rts
                     new("폭발물 전문가"), new("임무 지속력") }),
             new("bio-enhanced-operative", "생체병기", "Bio-Enhanced Operative",
                 approved: (400, 250, 3.1f), suggested: default, approvedUnlockXp: 500,
-                startingItem: ("기본 유탄발사기", "Basic grenade launcher", null),
+                startingItem: ("기본 유탄발사기", "Basic grenade launcher", "primary.grenade-launcher-basic"),
                 skills: new[] { "변이 적응", "초재생", "변이 보호막", "변이 폭주" },
                 training: new DevelopmentTraining[] { new("신경 안정화"), new("변이 안정화"), new("재생 촉진"), new("변이 숙련") })
         });

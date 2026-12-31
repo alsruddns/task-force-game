@@ -7,7 +7,8 @@ namespace TaskForce.Rts
     internal enum EquipmentCatalogCategory
     {
         Automatic, Sniper, Shotgun, Machine, SemiAuto,
-        Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame
+        Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame,
+        GrenadeLauncher
     }
 
     internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay }
@@ -60,7 +61,7 @@ namespace TaskForce.Rts
             PartDesign = partDesign;
         }
 
-        internal bool IsPart => Category >= EquipmentCatalogCategory.Optic;
+        internal bool IsPart => Category >= EquipmentCatalogCategory.Optic && Category <= EquipmentCatalogCategory.AmmoFlame;
         internal IReadOnlyList<string> RoleIds => ApprovedEquipmentCatalog.RolesFor(Category);
 
         internal EquipmentCatalogCategory? PartSlot => Category switch
@@ -116,6 +117,9 @@ namespace TaskForce.Rts
             new("primary.kestrel", "Kestrel", "Kestrel", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             new("primary.warden", "Warden", "Warden", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             new("primary.solstice", "Solstice", "Solstice", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
+            // GDD v333 names the starter; ITEM_DESIGN v16 §3 identifies its LV1 basic form.
+            new("primary.grenade-launcher-basic", "Basic grenade launcher", "기본 유탄발사기", 1,
+                EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),

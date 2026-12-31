@@ -18,7 +18,7 @@ namespace TaskForce.Rts.Tests
                 ("advanced-weapons-specialist", "기본 에너지무기", null, false),
                 ("infiltration-specialist", "기본 경량소총", "primary.rifle-light", true),
                 ("demolition-specialist", "기본 소총", "primary.rifle", true),
-                ("bio-enhanced-operative", "기본 유탄발사기", null, false)
+                ("bio-enhanced-operative", "기본 유탄발사기", "primary.grenade-launcher-basic", false)
             };
             var settings = new FormationSettings
             {
@@ -46,6 +46,26 @@ namespace TaskForce.Rts.Tests
                 Assert.That(qa.Add(row.RoleId), Is.EqualTo(FormationIssue.None), row.RoleId);
                 Assert.That(qa.Selected.Inventory.At(UnitInventory.PrimarySlot), Is.Null, row.RoleId);
             }
+        }
+
+        [Test]
+        public void ItemDesign16BasicLauncherIsLv1MetadataWithoutSupplyActivation()
+        {
+            const string id = "primary.grenade-launcher-basic";
+            Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
+            Assert.That(entry.Tier, Is.EqualTo(1));
+            Assert.That(entry.Category, Is.EqualTo(EquipmentCatalogCategory.GrenadeLauncher));
+            Assert.That(entry.Status, Is.EqualTo(EquipmentCatalogStatus.Future));
+            Assert.That(entry.IsPart, Is.False);
+            Assert.That(entry.RoleIds, Is.Empty);
+            Assert.That(entry.DesignValues, Is.Null);
+            Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
+            Assert.That(InventoryCatalog.FindQaPreview(id), Is.Null);
+
+            var role = MatchCoreRules.FindPreReleaseRole("bio-enhanced-operative");
+            Assert.That(role.ApprovedStartingItem.CatalogId, Is.EqualTo(id));
+            Assert.That(UiText.PreReleaseStartingItem(role, korean: true),
+                Is.EqualTo($"시작 장비 {entry.Korean} ({id}) · 지급 미연결"));
         }
 
         [Test]
