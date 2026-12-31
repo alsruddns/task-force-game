@@ -83,6 +83,7 @@ namespace TaskForce.Rts
             public DevelopmentTrainingBonus trainingBonus;
             public DevelopmentSupplyScanRules supplyScan;
             public DevelopmentSignalRules signal;
+            public DevelopmentTankSupportRules tankSupport;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -103,6 +104,7 @@ namespace TaskForce.Rts
                     row.trainingBonus is { IsEmpty: false, Valid: false } ||
                     (row.supplyScan?.radius is { Length: > 0 } && !row.supplyScan.Valid) ||
                     (row.signal?.radius is { Length: > 0 } && !row.signal.Valid) ||
+                    (row.tankSupport?.repair is { Length: > 0 } && !row.tankSupport.Valid) ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
                     throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
@@ -113,7 +115,8 @@ namespace TaskForce.Rts
                     skills: row.skills, training: row.training.Select(name => new DevelopmentTraining(name)).ToArray(),
                     resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null,
                     supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null,
-                    signal: row.signal?.radius is { Length: > 0 } ? row.signal : null);
+                    signal: row.signal?.radius is { Length: > 0 } ? row.signal : null,
+                    tankSupport: row.tankSupport?.repair is { Length: > 0 } ? row.tankSupport : null);
             }
         }
 
@@ -204,19 +207,38 @@ namespace TaskForce.Rts
             speedPercent?.Length == GrowthInvestment.Limit && speedPercent.All(value => value >= 0);
     }
 
+    [Serializable]
+    internal sealed class DevelopmentTankSupportRules
+    {
+        public int health, mana, manaRecovery, defense, criticalDefense;
+        public int summonCost, summonCooldown, b2HealthRecovery, b4SummonReduction;
+        public int repairDuration, repairCost, repairCooldown, b3RepairReduction;
+        public int[] repair, protectionPercent;
+        public string[] specializations;
+
+        internal bool Valid => health > 0 && mana > 0 && manaRecovery >= 0 && defense >= 0 && criticalDefense is >= 0 and <= 100 &&
+            summonCost >= 0 && summonCooldown > 0 && b2HealthRecovery >= 0 && b4SummonReduction >= 0 && b4SummonReduction <= summonCooldown &&
+            repairDuration > 0 && repairCost >= 0 && repairCooldown > 0 && b3RepairReduction >= 0 && b3RepairReduction <= repairCooldown &&
+            repair?.Length == GrowthInvestment.Limit && repair.All(value => value > 0) &&
+            protectionPercent?.Length == GrowthInvestment.Limit && protectionPercent.All(value => value is >= 0 and <= 100) &&
+            specializations?.Length == GrowthInvestment.Limit && specializations.All(value => !string.IsNullOrWhiteSpace(value));
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
         internal DevelopmentTrainingBonus TrainingBonus { get; }
         // B1 is common. Only a connected consecutive rank can extend the investment path.
-        internal int Qa21TrainingRankLimit => Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
+        internal int Qa21TrainingRankLimit => TankSupport != null ? 4 : Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
         internal DevelopmentSupplyScanRules SupplyScan { get; }
         internal DevelopmentSignalRules Signal { get; }
+        internal DevelopmentTankSupportRules TankSupport { get; }
         internal bool SupportsQa21Slot(GrowthSkill slot) => slot switch
         {
-            GrowthSkill.Q or GrowthSkill.W => Signal != null,
-            GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null,
+            GrowthSkill.Q => Signal != null,
+            GrowthSkill.W => Signal != null || TankSupport != null,
+            GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null || TankSupport != null,
             GrowthSkill.Training => true,
             _ => false
         };
@@ -241,12 +263,14 @@ namespace TaskForce.Rts
             (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
             DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null,
-            DevelopmentSupplyScanRules supplyScan = null, DevelopmentSignalRules signal = null)
+            DevelopmentSupplyScanRules supplyScan = null, DevelopmentSignalRules signal = null,
+            DevelopmentTankSupportRules tankSupport = null)
         {
             Resources = resources;
             TrainingBonus = trainingBonus;
             SupplyScan = supplyScan;
             Signal = signal;
+            TankSupport = tankSupport;
             Id = id;
             Korean = korean;
             English = english;

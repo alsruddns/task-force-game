@@ -70,6 +70,8 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.TrainingSignal)
                 message = command.AimDevelopmentTrainingSignal() ? UiText.Get("Qa21TrainingSignalPlacement", member.Design.Signal.reach)
                     : SkillMessage(member.ReadSkill(slot.Value).Block is SkillResult.None ? SkillResult.Blocked : member.ReadSkill(slot.Value).Block);
+            else if (member.ReadSkill(slot.Value).Action is DevelopmentAction.TankSupportSummon or DevelopmentAction.TankSupportRepair)
+                message = SkillMessage(command.UseDevelopmentTankSupport(slot.Value));
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.ManaExercise)
                 message = SkillMessage(command.UseDevelopmentManaExercise());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
@@ -175,6 +177,15 @@ namespace TaskForce.Rts
                 if (status.Action == DevelopmentAction.TrainingSignal)
                     detail = UiText.Get("Qa21TrainingSignalTooltip", string.Join("/", member.Design.Signal.radius),
                         member.Design.Signal.duration, member.SignalCooldownDuration);
+                if (member.Design?.TankSupport is { } tank)
+                {
+                    if (slot == GrowthSkill.Q) detail = UiText.Get("Qa21TankProtectionPreview", string.Join("/", tank.protectionPercent));
+                    if (slot == GrowthSkill.W) detail = UiText.Get("Qa21TankSummonTooltip", tank.health, tank.mana, tank.manaRecovery,
+                        tank.defense, tank.criticalDefense, member.TankSupportCooldownDuration(slot));
+                    if (slot == GrowthSkill.E) detail = UiText.Get("Qa21TankRepairTooltip", string.Join("/", tank.repair),
+                        tank.repairDuration, member.TankSupportCooldownDuration(slot));
+                    if (slot == GrowthSkill.R && korean) detail = string.Join(" / ", tank.specializations);
+                }
                 if (status.Action == DevelopmentAction.ManaExercise)
                 {
                     var rules = member.Design.Signal.manaExercise;
@@ -406,6 +417,15 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawDevelopmentStatuses(member, eligible);
             DrawTrainingSupply(member);
+            if (member.TrainingTankSupport is { Active: true } tankSite)
+            {
+                GUILayout.Label(UiText.Get("Qa21TankSupportStatus", tankSite.Health, tankSite.MaximumHealth,
+                    tankSite.Energy, tankSite.MaximumEnergy, tankSite.TrainingTankRepairRemaining(roster.Clock)));
+                GUI.enabled = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;
+                if (GUILayout.Button(UiText.Get("Qa21TankSetRepairFixture"))) command.PrepareDevelopmentTankSupportFixture();
+                if (GUILayout.Button(UiText.Get("Qa21TankRemoveFixture"))) command.RemoveDevelopmentTankSupport();
+                GUI.enabled = true;
+            }
             if (member.Design?.Signal != null)
             {
                 GUI.enabled = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;

@@ -71,10 +71,16 @@ namespace TaskForce.Rts
             return seconds;
         }
 
-        private void AdvanceEnvironmentInstallations(double seconds)
+        private void AdvanceEnvironmentInstallations(double now, double seconds)
         {
             foreach (var site in Installations)
             {
+                if (site.Kind == InstallationKind.TrainingTankSupport)
+                {
+                    var owner = StateFor(site.Owner.DeploymentMember);
+                    site.AdvanceTrainingTankSupport(now, seconds, owner.Progression.SkillRank(GrowthSkill.Training));
+                    continue;
+                }
                 site.Advance((float)seconds);
                 if (site.Kind != InstallationKind.Generator || InstallationCharging.Count == 0) continue;
                 var users = InstallationCharging.Where(entry => entry.Value == site).Select(entry => states[entry.Key]).ToArray();

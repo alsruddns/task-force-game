@@ -74,6 +74,8 @@ namespace TaskForce.Rts.Tests
                                 ("electronic-warfare-specialist", GrowthSkill.Q) => DevelopmentAction.Passive,
                                 ("electronic-warfare-specialist", GrowthSkill.W) => DevelopmentAction.TrainingSignal,
                                 ("electronic-warfare-specialist", GrowthSkill.E) => DevelopmentAction.ManaExercise,
+                                ("tank-crew", GrowthSkill.W) => DevelopmentAction.TankSupportSummon,
+                                ("tank-crew", GrowthSkill.E) => DevelopmentAction.TankSupportRepair,
                                 _ => DevelopmentAction.Unavailable
                             }));
                 }

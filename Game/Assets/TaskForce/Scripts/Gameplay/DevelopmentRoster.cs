@@ -131,7 +131,7 @@ namespace TaskForce.Rts
                     state.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
                     state.ApplySupportInstallationRecovery(this, seconds, snow);
                 }
-                AdvanceEnvironmentInstallations(seconds);
+                AdvanceEnvironmentInstallations(now, seconds);
                 remaining -= seconds;
                 now += seconds;
             }

@@ -315,24 +315,33 @@ namespace TaskForce.Rts
         public double health, maximum, baseMaximum, energy, remaining;
         [SerializeField] private long healthBits, maximumBits, baseMaximumBits;
         public float revealRadius;
+        [System.Runtime.Serialization.OptionalField] public int tankRepairRank;
+        [System.Runtime.Serialization.OptionalField] public double tankRepairRemaining;
         public bool lightOn, usesItem, stationRunning, recoveryPlanned;
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
-        internal bool Valid => ValidInstallation(TimerStateValid);
+        internal bool Valid => kind != InstallationKind.TrainingTankSupport && ValidInstallation(TimerStateValid);
 
         internal bool ValidTrainingSignal(DevelopmentSignalRules rules) => kind == InstallationKind.ReconRadar &&
             !usesItem && item == null && baseMaximum == rules.health && maximum == rules.health &&
             rules.radius.Contains(revealRadius) && CheckpointNumber.Time(remaining) && remaining > 0 &&
             remaining <= rules.duration && ValidInstallation(timerValid: true);
 
-        private bool ValidInstallation(bool timerValid) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
+        internal bool ValidTrainingTankSupport(DevelopmentTankSupportRules rules, int learnedRepairRank) =>
+            kind == InstallationKind.TrainingTankSupport && !usesItem && item == null && baseMaximum == rules.health &&
+            maximum == rules.health && CheckpointNumber.Time(tankRepairRemaining) && tankRepairRemaining <= rules.repairDuration &&
+            (tankRepairRemaining > 0 ? tankRepairRank >= 1 && tankRepairRank <= learnedRepairRank : tankRepairRank == 0) &&
+            ValidInstallation(TimerStateValid, rules.mana);
+
+        private bool ValidInstallation(bool timerValid, int? tankMana = null) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
             HealthStateValid &&
-            CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
+            CheckpointNumber.Time(energy) && energy <= (tankMana ?? InstalledStructure.EnergyCapacity(kind)) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (InstalledStructure.IsEngineerFacility(kind) ? !usesItem && baseMaximum == ClassSkills.EngineerFacilityHealth &&
-                maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) &&
+                maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar ||
+                    (kind == InstallationKind.TrainingTankSupport && tankMana.HasValue)) &&
             charging != null &&
             timerValid && StorageStateValid && SeatStateValid &&
             (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&

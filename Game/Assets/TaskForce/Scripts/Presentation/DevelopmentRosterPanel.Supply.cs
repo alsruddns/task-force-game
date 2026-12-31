@@ -126,7 +126,7 @@ namespace TaskForce.Rts
             // A recovery command only starts work, so it cannot mutate the list during this draw.
             foreach (var site in command.DevelopmentInstallations)
             {
-                if (!eligible || !command.CanInteractDevelopmentInstallation(site)) continue;
+                if (!eligible || site.Kind == InstallationKind.TrainingTankSupport || !command.CanInteractDevelopmentInstallation(site)) continue;
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{UiText.Get(site.Item?.Definition.LabelKey ?? (site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey))} · HP {site.Health:0}/{site.MaximumHealth:0}");
                 if (command.DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer)

@@ -72,8 +72,9 @@ namespace TaskForce.Rts
                     command.IsDevelopmentMemberSelected(unit.DeploymentMember) ? "■" : "▪", null);
             }
             foreach (var site in command.DevelopmentInstallations)
-                if (site.Kind == InstallationKind.ReconRadar && site.Active)
-                    DrawDevelopmentMapMarker(map, bounds, site.transform.position, "○", null);
+                if (site.Active && site.Kind is InstallationKind.ReconRadar or InstallationKind.TrainingTankSupport)
+                    DrawDevelopmentMapMarker(map, bounds, site.transform.position,
+                        site.Kind == InstallationKind.ReconRadar ? "○" : "□", null);
             foreach (var marker in command.DevelopmentBioMarkers)
                 if (command.DevelopmentSignalShowsMarker(marker))
                     DrawDevelopmentMapMarker(map, bounds, marker.Point, "?", null);

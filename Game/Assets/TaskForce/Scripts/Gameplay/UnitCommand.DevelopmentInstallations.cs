@@ -202,12 +202,15 @@ namespace TaskForce.Rts
         }
 
         private bool CreateDevelopmentInstallation(SquadUnit owner, ItemInstance item, Vector3 point, float yaw,
-            InstallationCheckpoint restored = null, UnitInventory storage = null, double barricadeHealth = 0, float signalRadius = 0)
+            InstallationCheckpoint restored = null, UnitInventory storage = null, double barricadeHealth = 0, float signalRadius = 0,
+            bool tankSupport = false)
         {
             var floors = DevelopmentSupplyFloors;
             bool signal = signalRadius > 0 || restored?.kind == InstallationKind.ReconRadar;
-            var rules = signal ? trainingRoster.StateFor(owner.DeploymentMember).Design.Signal : null;
-            var kind = signal ? InstallationKind.ReconRadar : item?.Definition.Installation ?? InstallationKind.Barricade;
+            var ownerState = trainingRoster.StateFor(owner.DeploymentMember);
+            var rules = signal ? ownerState.Design.Signal : null;
+            var tankRules = tankSupport || restored?.kind == InstallationKind.TrainingTankSupport ? ownerState.Design.TankSupport : null;
+            var kind = tankRules != null ? InstallationKind.TrainingTankSupport : signal ? InstallationKind.ReconRadar : item?.Definition.Installation ?? InstallationKind.Barricade;
             bool barricade = kind == InstallationKind.Barricade;
             double expiresAt = kind == InstallationKind.Campfire
                 ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime)
@@ -215,23 +218,29 @@ namespace TaskForce.Rts
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
                 floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint,
                     barricade: barricade, yaw: yaw, restoring: barricade && restored != null,
-                    trainingLandSupport: signal || Encounter.IsLandSupportKit(kind)) != MapPlacementResult.Placed)
+                    trainingLandSupport: signal || tankRules != null || Encounter.IsLandSupportKit(kind)) != MapPlacementResult.Placed)
                 return false;
-            var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? (signal ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey)));
+            var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? (tankRules != null ? "Qa21TankSupportObject" : signal ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey)));
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
             if (barricade) AttachDevelopmentBarricadeBody(root, floors.PlacementWidth);
             var site = root.AddComponent<InstalledStructure>();
             var roster = trainingRoster;
-            site.Initialize(null, kind, owner, item, restored?.baseMaximum ?? (signal ? rules.health : item == null ? barricadeHealth : item.Definition.Magnitude), value =>
+            site.Initialize(null, kind, owner, item, restored?.baseMaximum ?? (tankRules != null ? tankRules.health : signal ? rules.health : item == null ? barricadeHealth : item.Definition.Magnitude), value =>
             {
                 floors.ReleasePlacement(footprint);
                 roster.Installations.Remove(value);
                 roster.RemoveInstallationCharging(value);
+                if (tankRules != null) ownerState.ReleaseTrainingTankSupport(value);
                 OnDevelopmentInstallationRemoved(roster, value);
             }, storage);
             if (signal) site.SetReveal(restored?.revealRadius ?? signalRadius, expiresAt);
             else site.SetExpiry(expiresAt);
+            if (tankRules != null)
+            {
+                site.InitializeTrainingTankSupport(tankRules, roster.Clock, restored);
+                ownerState.TrainingTankSupport = site;
+            }
             if (restored != null) site.RestoreInstallation(restored);
             roster.Installations.Add(site);
             return true;

@@ -67,6 +67,7 @@ namespace TaskForce.Rts
             var owners = new HashSet<int>();
             var barricadeCounts = new Dictionary<int, int>();
             var signals = new HashSet<int>();
+            var tanks = new HashSet<int>();
             for (int i = 0; i < saved.Installations.Length; i++)
             {
                 var row = saved.Installations[i];
@@ -81,6 +82,15 @@ namespace TaskForce.Rts
                     if (rules == null || learned == 0 || site.owner != row.Owner.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
                         !site.ValidTrainingSignal(rules) || !signals.Add(row.Owner) ||
                         !rules.radius.Take(learned).Contains(site.revealRadius)) return false;
+                    InstallationRestore[i] = (row, null, null);
+                    continue;
+                }
+                if (site.kind == InstallationKind.TrainingTankSupport)
+                {
+                    var rules = ownerState.Design?.TankSupport;
+                    if (rules == null || ownerState.Progression.SkillRank(GrowthSkill.W) == 0 || ownerState.TankSummonCooldown > 0 ||
+                        site.owner != row.Owner.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
+                        !site.ValidTrainingTankSupport(rules, ownerState.Progression.SkillRank(GrowthSkill.E)) || !tanks.Add(row.Owner)) return false;
                     InstallationRestore[i] = (row, null, null);
                     continue;
                 }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility, TrainingTankSupport }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace TaskForce.Rts
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }
-        internal double MaximumEnergy => EnergyCapacity(Kind);
+        internal double MaximumEnergy => tankSupport?.mana ?? EnergyCapacity(Kind);
         internal static bool IsEngineerFacility(InstallationKind kind) =>
             kind is InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
 
@@ -50,7 +50,7 @@ namespace TaskForce.Rts
         internal bool RecoveryPlanned { get; set; }
         internal static bool SupportsRecoveryPlanning(InstallationKind kind) => kind is InstallationKind.Light or
             InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
-        internal bool Recoverable => Active && !Timed && Occupant == null &&
+        internal bool Recoverable => Active && !Timed && Kind != InstallationKind.TrainingTankSupport && Occupant == null &&
             (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
         internal bool HasSupportRecoverySpace(UnitInventory inventory) =>
             Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or InstallationKind.Barricade) ||

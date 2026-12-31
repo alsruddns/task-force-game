@@ -169,6 +169,8 @@ namespace TaskForce.Rts
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
             energy = Energy, lightOn = LightOn, recoveryPlanned = RecoveryPlanned, usesItem = Item != null, item = Item?.CaptureItem(now),
             storage = Storage?.CaptureInventory(now).slots,
+            tankRepairRemaining = TrainingTankRepairRemaining(now),
+            tankRepairRank = TrainingTankRepairRemaining(now) > 0 ? tankRepairRank : 0,
             revealRadius = RevealRadius, remaining = Timed ?
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,
             occupant = Occupant?.CanReceiveMatchEffects == true ? Occupant.InstallationOwner.UnitId : null,

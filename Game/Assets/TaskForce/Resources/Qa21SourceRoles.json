@@ -77,6 +77,12 @@
       "id": "tank-crew",
       "ko": "전차병",
       "en": "Tank Crew",
+      "tankSupport": {
+        "health": 2500, "mana": 300, "manaRecovery": 1, "defense": 50, "criticalDefense": 20,
+        "summonCost": 80, "summonCooldown": 180, "b2HealthRecovery": 2, "b4SummonReduction": 30,
+        "repair": [300, 450, 600, 750], "repairDuration": 5, "repairCost": 60, "repairCooldown": 90, "b3RepairReduction": 15,
+        "protectionPercent": [5, 10, 15, 20], "specializations": ["기동 개량", "화력 증폭", "기갑 개량", "섬멸"]
+      },
       "skills": ["전차 전문훈련","전차 소환","긴급 정비","전차 전문화"],
       "training": ["자가 응급치료","자가 정비","정비 숙련","기갑 지원 숙련"],
       "health": 330,
