@@ -132,6 +132,9 @@ namespace TaskForce.Rts
             Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now) =>
             RestoreContainer(CreateCargoPack(), rows, resolve, ids, now);
 
+        private int CheckpointGeneralStackLimit(ItemDefinition definition) =>
+            Math.Max(GeneralStackLimit(definition), definition.CheckpointStackLimit);
+
         private static UnitInventory RestoreContainer(UnitInventory storage, InventorySlotCheckpoint[] rows,
             Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
         {
@@ -144,7 +147,7 @@ namespace TaskForce.Rts
                 {
                     var item = ItemInstance.FromCheckpoint(row, resolve, ids, now, storage.isCargo ? 50 : 0);
                     if (item == null || (!storage.isCargo && !CanStoreInContainer(item.Definition)) ||
-                        saved.Length > storage.GeneralStackLimit(item.Definition) ||
+                        saved.Length > storage.CheckpointGeneralStackLimit(item.Definition) ||
                         (storage.At(slot) is ItemInstance first && !first.Definition.SameDefinition(item.Definition))) return null;
                     storage.StoreAt(slot, item);
                 }
@@ -177,7 +180,7 @@ namespace TaskForce.Rts
                         slot == PrimarySlot ? definition.Kind != ItemKind.Primary :
                         slot == ArmorSlot ? definition.Kind != ItemKind.Armor :
                         (definition.Kind is ItemKind.Primary or ItemKind.Armor or ItemKind.Magazine) ||
-                        saved.Length > Math.Max(result.GeneralStackLimit(definition), definition.CheckpointStackLimit) ||
+                        saved.Length > result.CheckpointGeneralStackLimit(definition) ||
                         (result.At(slot) is ItemInstance first && !first.Definition.SameDefinition(definition))) return null;
                     result.StoreAt(slot, item);
                 }

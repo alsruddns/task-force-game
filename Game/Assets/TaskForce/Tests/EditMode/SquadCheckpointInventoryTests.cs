@@ -291,6 +291,34 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void SupplyStorageRestoresLegacyFlareStackWithoutRelaxingLiveLimits()
+        {
+            var legacyFlare = ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 0, stack: 5);
+            var storage = UnitInventory.CreateStorage();
+            for (int i = 0; i < 5; i++)
+                Assert.That(storage.TryStore(new ItemInstance(legacyFlare)), Is.True);
+
+            var rows = storage.CaptureInventory(20).slots;
+            var expectedIds = rows[0].items.Select(item => item.id).ToArray();
+            var restored = UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.ItemsAt(0).Select(item => item.InstanceId.ToString("N")), Is.EqualTo(expectedIds));
+            Assert.That(restored.ItemsAt(0).All(item => item.Owner == restored), Is.True);
+
+            var currentFlare = Find("flare");
+            Assert.That(restored.GeneralStackLimit(currentFlare), Is.EqualTo(3));
+            var extra = new ItemInstance(currentFlare);
+            Assert.That(restored.TryStore(extra), Is.True);
+            Assert.That(restored.At(1), Is.SameAs(extra));
+
+            rows[0].items = rows[0].items.Append(extra.CaptureItem(100)).ToArray();
+            Assert.That(UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100), Is.Null);
+            rows[0].items = rows[0].items.Take(5).ToArray();
+            rows[1].items = new[] { rows[0].items[0] };
+            Assert.That(UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100), Is.Null);
+        }
+
+        [Test]
         public void SupplyStorageRoundTripsOptionalCooldownWithSyntheticConsumable()
         {
             var definition = ItemDefinition.Active("fixture-energy", "ItemEnergy", ItemEffect.Energy, 5, stack: 2, cooldown: 60);
