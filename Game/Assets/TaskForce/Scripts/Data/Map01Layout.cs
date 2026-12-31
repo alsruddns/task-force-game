@@ -197,6 +197,7 @@ namespace TaskForce.Rts
         public ObjectivePoint[] objectivePoints = Array.Empty<ObjectivePoint>();
         public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
         public FarmPolicy farming = new();
+        public MatchExperienceSharingPolicy matchExperienceSharing = MatchExperienceSharingPolicy.Default;
         public FacilityRecoverySettings facilityRecovery = new();
         public FacilityRetrievalPolicy facilityRetrieval = FacilityRetrievalPolicy.Default;
         [Min(1)] public float farmingRegionRadius = 180;

@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
+        [System.Runtime.Serialization.OptionalField] internal MatchExperienceSharingPolicy ExperienceSharing;
         [System.Runtime.Serialization.OptionalField] internal FacilityRetrievalPolicy FacilityRetrieval;
         [System.Runtime.Serialization.OptionalField] internal bool ExpandedRoster;
         [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
@@ -93,6 +94,8 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRoster
     {
+        internal ExperienceSharing ExperienceSharing { get; set; }
+
         internal DevelopmentTrainingCheckpoint CaptureTraining(IReadOnlyList<SquadUnit> units,
             IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused,
             EnvironmentPartCheckpoint[] environmentParts, SquadGroupCheckpoint[] groups)
@@ -106,7 +109,7 @@ namespace TaskForce.Rts
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(units),
-                FacilityRetrieval = FacilityRetrieval,
+                FacilityRetrieval = FacilityRetrieval, ExperienceSharing = ExperienceSharing.Capture(),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
@@ -133,10 +136,12 @@ namespace TaskForce.Rts
 
             var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
-            if (exercise == null || environment == null || !saved.FacilityRetrieval.TryRestore(out var retrieval)) return null;
+            if (exercise == null || environment == null || !saved.ExperienceSharing.CanRestore ||
+                !saved.FacilityRetrieval.TryRestore(out var retrieval)) return null;
             var roster = new DevelopmentRoster(formation, stamina, expandedRoster)
             {
-                BurnExercise = exercise, Environment = environment, FacilityRetrieval = retrieval
+                BurnExercise = exercise, Environment = environment, FacilityRetrieval = retrieval,
+                ExperienceSharing = new ExperienceSharing(saved.ExperienceSharing.Restore())
             };
             roster.InitializeExplorationObjectives(map);
             if (!roster.ExplorationObjectives.TryRestore(saved.CompletedExplorationObjectives, environment.Elapsed)) return null;

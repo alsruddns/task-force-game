@@ -13,6 +13,102 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentSharedExperienceTests
     {
         [UnityTest]
+        public IEnumerator EditedSharingPolicyDrivesTrainingAwardAndPersistsInBothMatchPaths()
+        {
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            var field = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var tuned = MatchExperienceSharingPolicy.Default;
+            tuned.radius = 30;
+            tuned.percentages[1] = 72;
+            map.matchExperienceSharing = tuned;
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            field.SetValue(command, map);
+            var panel = command.OpenDevelopmentRoster();
+            var folder = Path.Combine(Path.GetTempPath(), "tf-qa16-xp-policy-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                foreach (string role in new[] { ClassSkills.Rifleman, ClassSkills.Medic, ClassSkills.Scout })
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var units = command.DevelopmentTrainingUnits.ToArray();
+                var center = units[0].transform.position;
+                Assert.That(units[1].Navigation.Agent.Warp(center), Is.True);
+                bool movedOutside = false;
+                foreach (var direction in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                {
+                    if (!units[2].Navigation.TrySpawnPosition(center + direction * 70, 10, out var far) ||
+                        !units[2].Navigation.Agent.Warp(far)) continue;
+                    movedOutside = true;
+                    break;
+                }
+                Assert.That(movedOutside, Is.True);
+                command.SelectDevelopmentMember(units[0].DeploymentMember);
+                Assert.That(command.DevelopmentExperienceRecipients().Count, Is.EqualTo(2));
+                Assert.That(panel.TryGrantTrainingExperience("200", shareWithSquad: true), Is.True);
+                Assert.That(units.Select(unit => unit.Progression.TotalEarnedExperience), Is.EqualTo(new[] { 144m, 144m, 0m }));
+                Assert.That(units[0].Progression.Level, Is.EqualTo(2));
+                Assert.That(units[0].Progression.AttributePoints, Is.EqualTo(2));
+                Assert.That(units[0].Progression.SkillPoints, Is.EqualTo(2));
+
+                var store = new DevelopmentTrainingStore(folder);
+                string file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                map.matchExperienceSharing = MatchExperienceSharingPolicy.Default;
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+                yield return null;
+                Assert.That(panel.Roster.ExperienceSharing.Radius, Is.EqualTo(30f));
+                Assert.That(panel.TryGrantTrainingExperience("25", shareWithSquad: true), Is.True);
+                Assert.That(command.DevelopmentTrainingUnits.Select(unit => unit.Progression.TotalEarnedExperience),
+                    Is.EqualTo(new[] { 162m, 162m, 0m }));
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchExperienceSharing = tuned;
+                field.SetValue(command, map);
+                var profile = new TraitProfile();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var world, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(world));
+                Assert.That(decoded.experienceSharing.radius, Is.EqualTo(30f));
+                Assert.That(decoded.experienceSharing.Multiplier(2), Is.EqualTo(.72m));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.matchExperienceSharing = MatchExperienceSharingPolicy.Default;
+                field.SetValue(command, map);
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(resumed.experienceSharing.radius, Is.EqualTo(30f));
+                Assert.That(resumed.experienceSharing.Multiplier(2), Is.EqualTo(.72m));
+                Assert.That(default(MatchExperienceSharingPolicy).Restore().Multiplier(8), Is.EqualTo(.65m));
+                Assert.That(new MatchExperienceSharingPolicy { radius = 30, percentages = new[] { 101 } }.CanRestore, Is.False);
+            }
+            finally
+            {
+                if (command != null) command.EndDevelopmentTraining();
+                if (panel != null) Object.Destroy(panel);
+                Object.Destroy(map);
+                if (Directory.Exists(folder))
+                {
+                    foreach (string file in Directory.GetFiles(folder)) File.Delete(file);
+                    Directory.Delete(folder);
+                }
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ManualSquadSharingUsesMatchEligibilityFractionalAwardsAndIndependentResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -6,18 +6,28 @@ namespace TaskForce.Rts
 {
     internal sealed class ExperienceSharing
     {
-        private readonly float radius;
+        private readonly MatchExperienceSharingPolicy policy;
+        internal float Radius => policy.radius;
+        internal MatchExperienceSharingPolicy Capture() => policy.Copy();
         private int nextRemainderRecipient;
 
-        internal ExperienceSharing(float radius)
+        internal ExperienceSharing(float radius) : this(WithRadius(radius)) { }
+
+        internal ExperienceSharing(MatchExperienceSharingPolicy policy)
         {
-            if (!float.IsFinite(radius) || radius <= 0)
-                throw new ArgumentOutOfRangeException(nameof(radius));
-            this.radius = radius;
+            if (!policy.Valid) throw new ArgumentOutOfRangeException(nameof(policy));
+            this.policy = policy.Copy();
+        }
+
+        private static MatchExperienceSharingPolicy WithRadius(float radius)
+        {
+            var policy = MatchExperienceSharingPolicy.Default;
+            policy.radius = radius;
+            return policy;
         }
 
         internal bool IsEligible(bool alive, Vector3 memberPosition, Vector3 defeatPosition, bool extracted = false) =>
-            alive && !extracted && (memberPosition - defeatPosition).sqrMagnitude <= radius * radius;
+            alive && !extracted && (memberPosition - defeatPosition).sqrMagnitude <= Radius * Radius;
 
         internal void DistributeMatch(decimal reward, IReadOnlyList<UnitProgression> recipients)
         {
@@ -27,12 +37,12 @@ namespace TaskForce.Rts
                 member.AwardExperience(amount);
         }
 
-        internal static decimal MatchAward(decimal reward, IReadOnlyList<UnitProgression> recipients)
+        internal decimal MatchAward(decimal reward, IReadOnlyList<UnitProgression> recipients)
         {
             int growing = 0;
             foreach (var member in recipients)
                 if (!member.AtMaximumLevel) growing++;
-            return reward * MatchCoreRules.Multiplier(growing);
+            return reward * policy.Multiplier(growing);
         }
 
         internal void Distribute(int total, IReadOnlyList<UnitProgression> recipients)

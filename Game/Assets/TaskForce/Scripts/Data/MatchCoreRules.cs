@@ -45,7 +45,7 @@ namespace TaskForce.Rts
                     return default;
             }
         }
-        internal const float SharingRadius = 300f;
+        internal const float SharingRadius = MatchExperienceSharingPolicy.DefaultRadius;
         internal const float GroundVision = 200f;
         internal const float NightGroundVision = 150f;
         internal const float MidnightExplorationVision = 100f;
@@ -65,7 +65,6 @@ namespace TaskForce.Rts
         };
 
         private static readonly decimal[] DefeatXp = { .5m, 4m, 12m, 30m };
-        private static readonly decimal[] Share = { 1m, .95m, .90m, .85m, .80m, .75m, .70m, .65m };
         private static readonly int[] Costs =
         {
             100, 150, 200, 250, 300, 350, 450, 550, 650, 800,
@@ -100,7 +99,6 @@ namespace TaskForce.Rts
         internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Qa16Roles;
         internal static DevelopmentRole FindPreReleaseRole(string id) => DevelopmentRoleCatalog.Find(id);
         internal static decimal Reward(int grade) => DefeatXp[grade - 1];
-        internal static decimal Multiplier(int growing) => Share[Math.Clamp(growing - 1, 0, Share.Length - 1)];
         internal static UnitProgression NewProgression() => new(Curve);
 
         internal static VisionSettings ForMapVision(VisionSettings original) => new()

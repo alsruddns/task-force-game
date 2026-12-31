@@ -35,6 +35,9 @@ namespace TaskForce.Rts.Editor
                 return errors;
             }
 
+            if (!data.matchExperienceSharing.Valid)
+                errors.Add("Match XP sharing needs a positive finite radius and eight percentage values between 1 and 100.");
+
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var candidates = new HashSet<Vector2>();
             Count(data.regions, 7, "regions");

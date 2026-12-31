@@ -493,7 +493,9 @@ namespace TaskForce.Rts
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
             squadVision = new SquadVision(selection, VisionSettings, floors, SuppressesInventoryIlluminationAt,
                 BlocksPassageExploration);
-            experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
+            experienceSharing = coreMatch
+                ? new ExperienceSharing(restoring?.experienceSharing.Restore() ?? MatchExperienceSharingPolicy.Read(map))
+                : new ExperienceSharing(progression.sharingRadius);
             PrepareFarm(map, supplies);
             if (restoring == null) ConfigureSupplies(supplies);
             else if (supplies?.IsValid == true) equipmentPickupDistance = supplies.pickupDistance;

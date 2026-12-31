@@ -67,7 +67,6 @@ namespace TaskForce.Rts
         internal bool CanCameraFocusUnit(SquadUnit unit) => unit != null && unit.isActiveAndEnabled && !unit.HasExtracted &&
             (DevelopmentMode ? trainingRoster?.StateFor(unit.DeploymentMember) is { Health: > 0, PracticeInactive: false }
                 : unit.TryGetComponent<Combatant>(out var member) && member.Alive);
-        private static readonly ExperienceSharing DevelopmentExperienceSharing = new(MatchCoreRules.SharingRadius);
 
         internal List<UnitProgression> DevelopmentExperienceRecipients()
         {
@@ -78,7 +77,7 @@ namespace TaskForce.Rts
             foreach (var unit in trainingUnits)
             {
                 var state = trainingRoster.StateFor(unit.DeploymentMember);
-                if (unit.isActiveAndEnabled && DevelopmentExperienceSharing.IsEligible(
+                if (unit.isActiveAndEnabled && trainingRoster.ExperienceSharing.IsEligible(
                     state is { Health: > 0, PracticeInactive: false }, unit.transform.position, center, unit.HasExtracted))
                     recipients.Add(state.Progression);
             }
@@ -119,6 +118,7 @@ namespace TaskForce.Rts
                 roster.Formation.ValidateRoster() != FormationIssue.None) return false;
 
             roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
+            roster.ExperienceSharing ??= new ExperienceSharing(MatchExperienceSharingPolicy.Read(mapPreview));
             roster.InitializeExplorationObjectives(mapPreview);
             if (!roster.FacilityRetrieval.Valid) roster.FacilityRetrieval = FacilityRetrievalPolicy.Read(mapPreview);
             if (expedition && roster.Expedition == null)

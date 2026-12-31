@@ -30,7 +30,7 @@ namespace TaskForce.Rts
             {
                 var recipients = command.DevelopmentExperienceRecipients();
                 if (recipients.Count == 0) return false;
-                decimal award = ExperienceSharing.MatchAward(amount, recipients);
+                decimal award = roster.ExperienceSharing.MatchAward(amount, recipients);
                 if (recipients.Any(progress => !CanGrantTrainingXp(progress, award))) return false;
                 lastSkillCommandFrame = Time.frameCount;
                 foreach (var progress in recipients) progress.AwardExperience(award);
@@ -153,8 +153,8 @@ namespace TaskForce.Rts
                 }
                 else message = Local("양수의 XP 값을 입력하세요.", "Enter a positive XP amount.");
             }
-            if (GUILayout.Button(Local($"분대 공유 · 선택 대원 반경 {MatchCoreRules.SharingRadius:0}m",
-                $"Share with squad · {MatchCoreRules.SharingRadius:0}m around selected member")))
+            if (GUILayout.Button(Local($"분대 공유 · 선택 대원 반경 {roster.ExperienceSharing.Radius:0.##}m",
+                $"Share with squad · {roster.ExperienceSharing.Radius:0.##}m around selected member")))
             {
                 if (TryGrantTrainingExperience(experienceInput, shareWithSquad: true))
                 {
