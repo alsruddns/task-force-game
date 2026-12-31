@@ -55,7 +55,65 @@ namespace TaskForce.Rts.Tests
             }
 
             static MonsterCheckpoint Row(int wave, string point) =>
-                new() { source = MonsterSpawnSource.Wave, wave = wave, spawnPoint = point };
+                new() { source = MonsterSpawnSource.Wave, wave = wave, spawnPoint = point, grade = 1 };
+        }
+
+        [Test]
+        public void PartialWaveResumeRejectsWrongGradeSlotsAndDuplicateBosses()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                waves = new[] { new WaveGradeCounts(1, 1, 0, 15), new WaveGradeCounts(20, 0, 0, 0) }
+            };
+            var catalog = MonsterCatalog.Live;
+            var points = Points();
+            var run = new SurvivalWaveRun(settings, 318, points, catalog);
+            var alive = new List<MonsterCheckpoint>();
+            run.Advance(settings.intervalSeconds + settings.spreadSeconds, request =>
+            {
+                if (alive.Count == 10) return false;
+                alive.Add(new MonsterCheckpoint
+                {
+                    id = Guid.NewGuid().ToString("N"), definition = request.Monster.Id,
+                    source = MonsterSpawnSource.Wave, grade = request.Grade, wave = request.Wave,
+                    spawnPoint = request.Point.Id
+                });
+                return true;
+            });
+
+            var saved = JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(run.Snapshot));
+            var restored = new SurvivalWaveRun(settings, 99, points, catalog);
+            Assert.That(restored.TryRestore(saved), Is.True);
+            Assert.That(restored.ValidSavedSpawnPoints(saved, alive), Is.True);
+            Assert.That(alive.Select(row => row.id).Distinct().Count(), Is.EqualTo(restored.Active.Total));
+
+            (alive[0].spawnPoint, alive[1].spawnPoint) = (alive[1].spawnPoint, alive[0].spawnPoint);
+            Assert.That(restored.ValidSavedSpawnPoints(saved, alive), Is.False);
+            (alive[0].spawnPoint, alive[1].spawnPoint) = (alive[1].spawnPoint, alive[0].spawnPoint);
+
+            var bosses = alive.Where(row => row.grade == 4).ToArray();
+            Assert.That(bosses.Length, Is.GreaterThanOrEqualTo(3));
+            string repeated = bosses[0].definition;
+            foreach (var boss in bosses.Take(3)) boss.definition = repeated;
+            Assert.That(restored.ValidSavedSpawnPoints(saved, alive), Is.False);
+
+            var issued = restored.Generated;
+            var pending = new List<(int Grade, string Point, string Id)>();
+            restored.Advance(.01, request =>
+            {
+                pending.Add((request.Grade, request.Point.Id, request.Monster.Id));
+                return true;
+            });
+            var uninterrupted = new List<(int Grade, string Point, string Id)>();
+            run.Advance(.01, request =>
+            {
+                uninterrupted.Add((request.Grade, request.Point.Id, request.Monster.Id));
+                return true;
+            });
+            Assert.That(pending, Is.EqualTo(uninterrupted));
+            Assert.That(pending.Count, Is.EqualTo(restored.Generated.Total - issued.Total));
+            Assert.That(restored.Active, Is.EqualTo(run.Active));
+            Assert.That(restored.Active.level3, Is.GreaterThan(0), "Excess LV4 slots still fall back to LV3.");
         }
 
         [Test]

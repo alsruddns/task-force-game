@@ -12,6 +12,50 @@ namespace TaskForce.Rts.Tests
         private static Map01Layout Layout => AssetDatabase.LoadAssetAtPath<Map01Layout>("Assets/TaskForce/Data/Map01Layout.asset");
 
         [Test]
+        public void SameGradeCandidateDrawsAreIdenticalAcrossAllEligibleRegionsAfterRestore()
+        {
+            var catalog = MonsterCatalog.Live;
+            var settings = JsonUtility.FromJson<RoamingSettings>(JsonUtility.ToJson(Layout.roaming));
+            settings.slotsPerFrame = 2000;
+            int firstMixedBatch = (settings.levelTwoUnlockSeconds + settings.intervalSeconds - 1) /
+                settings.intervalSeconds * settings.intervalSeconds;
+            var baseline = new RoamingRun(settings, 444, catalog);
+            baseline.Advance(firstMixedBatch - 1, _ => RoamingBlock.None);
+            var saved = JsonUtility.FromJson<RoamingState>(JsonUtility.ToJson(baseline.Snapshot));
+            var expected = ReadBatch(baseline, null);
+            var eligibleRegions = settings.weights.Where(row => row.percent > 0).Select(row => row.id).ToArray();
+            Assert.That(eligibleRegions.Length, Is.EqualTo(6));
+            foreach (var region in eligibleRegions)
+            {
+                settings.weights = new[] { new RoamingSettings.RegionWeight { id = region, percent = 100 } };
+                var resumed = new RoamingRun(settings, 0, catalog);
+                Assert.That(resumed.TryRestore(saved), Is.True);
+                Assert.That(ReadBatch(resumed, region), Is.EqualTo(expected));
+            }
+
+            for (int grade = 1; grade <= 2; grade++)
+            {
+                var gradeDraws = expected.Where(row => row.Grade == grade).ToArray();
+                Assert.That(gradeDraws.Length, Is.EqualTo(settings.periodicCount / 2));
+                Assert.That(gradeDraws.Select(row => row.Definition).Distinct(), Is.EquivalentTo(catalog.Definitions
+                    .Where(row => row.Grade == grade && row.CanSpawn && row.Habitat == MonsterHabitat.Ground)
+                    .Select(row => row.Id)));
+            }
+
+            List<(int Grade, string Definition, int SiteSeed)> ReadBatch(RoamingRun run, string forcedRegion)
+            {
+                var result = new List<(int, string, int)>();
+                run.Advance(1, request =>
+                {
+                    if (forcedRegion != null) Assert.That(request.Region, Is.EqualTo(forcedRegion));
+                    result.Add((request.Monster.Grade, request.Monster.Id, request.SiteSeed));
+                    return RoamingBlock.None;
+                });
+                return result;
+            }
+        }
+
+        [Test]
         public void RegionWeightsAndInitialAndPeriodicCountsMatchThePlanThroughFiftyMinutes()
         {
             var run = new RoamingRun(Layout.roaming, 71, MonsterCatalog.Live);

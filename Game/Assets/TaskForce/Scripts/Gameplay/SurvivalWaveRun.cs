@@ -337,8 +337,7 @@ namespace TaskForce.Rts
                 if (selected == null) PrepareWave(wave);
 
                 int ordinal = state.issued;
-                int grade = ordinal < row.level1 ? 1 : ordinal < row.level1 + row.level2 ? 2 :
-                    ordinal < row.Total - row.level4 ? 3 : 4;
+                int grade = GradeForSlot(row, ordinal);
                 var monster = ChooseMonster(wave, grade, ordinal);
                 var request = new SpawnRequest(wave, grade, selected[ordinal % selected.Length], monster);
                 if (!spawn(request)) return;
@@ -437,7 +436,8 @@ namespace TaskForce.Rts
         // The caller has already restored and validated the wave clock and issued count.
         internal bool ValidSavedSpawnPoints(SurvivalWaveState saved, IEnumerable<MonsterCheckpoint> monsters)
         {
-            var availableByWave = new Dictionary<int, Dictionary<string, int>>();
+            var availableByWave = new Dictionary<int, Dictionary<(string Point, int Grade), int>>();
+            var liveBosses = new Dictionary<(int Wave, string Definition), int>();
             var savedRows = RowsFor(saved);
             foreach (var monster in monsters)
             {
@@ -450,15 +450,36 @@ namespace TaskForce.Rts
                 {
                     var points = SelectWavePoints(wave, WaveRandom(saved.seed, wave));
                     int issued = wave <= saved.nextRow ? savedRows[wave - 1].Total : saved.issued;
-                    available = new Dictionary<string, int>(StringComparer.Ordinal);
-                    for (int i = 0; i < points.Length; i++)
-                        available.Add(points[i].Id, issued / points.Length + (i < issued % points.Length ? 1 : 0));
+                    var row = savedRows[wave - 1];
+                    available = new Dictionary<(string, int), int>();
+                    for (int ordinal = 0; ordinal < issued; ordinal++)
+                    {
+                        var slot = (points[ordinal % points.Length].Id, GradeForSlot(row, ordinal));
+                        available.TryGetValue(slot, out int count);
+                        available[slot] = count + 1;
+                    }
                     availableByWave.Add(wave, available);
                 }
-                if (!available.TryGetValue(monster.spawnPoint, out int remaining) || remaining == 0) return false;
-                available[monster.spawnPoint] = remaining - 1;
+
+                var key = (monster.spawnPoint, monster.grade);
+                if (!available.TryGetValue(key, out int remaining) || remaining == 0) return false;
+                available[key] = remaining - 1;
+
+                // Legacy saves predate the limit. Count live bosses only, as defeated bosses have no entity row.
+                if (!saved.uniformLevelFour || monster.grade != 4) continue;
+                var boss = (wave, monster.definition);
+                liveBosses.TryGetValue(boss, out int copies);
+                if (copies >= LevelFourLimitPerId) return false;
+                liveBosses[boss] = copies + 1;
             }
             return true;
+        }
+
+        private static int GradeForSlot(WaveGradeCounts row, int ordinal)
+        {
+            if (ordinal < row.level1) return 1;
+            if (ordinal < row.level1 + row.level2) return 2;
+            return ordinal < row.Total - row.level4 ? 3 : 4;
         }
 
         private static System.Random WaveRandom(int seed, int wave) =>

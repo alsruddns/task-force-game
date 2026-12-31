@@ -19,6 +19,7 @@ namespace TaskForce.Rts
         public int slotsPerFrame = 8, attemptsPerSlot = 8;
         public float regionWidth = Map01Layout.SectorSize, minimumSquadDistance = 30;
         public int levelTwoUnlockSeconds = 900, levelTwoPercent;
+        [Tooltip("Weights choose how many spawn requests go to each region. All regions share each grade's uniform creature pool.")]
         public RegionWeight[] weights = Array.Empty<RegionWeight>();
     }
 
@@ -51,7 +52,7 @@ namespace TaskForce.Rts
 
         private readonly int initial, interval, increase, lastAt, budget, levelTwoUnlockSeconds;
         private readonly bool mixedGroundEnabled;
-        private readonly RoamingSettings.RegionWeight[] weights;
+        private readonly RoamingSettings.RegionWeight[] regionSpawnWeights;
         private readonly MonsterDefinition[] levelOneGround, levelTwoGround, legacyLevelOneGround;
         private RoamingState state;
 
@@ -78,7 +79,7 @@ namespace TaskForce.Rts
             increase = settings.periodicCount;
             lastAt = settings.lastAt;
             budget = settings.slotsPerFrame;
-            weights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
+            regionSpawnWeights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
             levelTwoUnlockSeconds = settings.levelTwoUnlockSeconds;
             mixedGroundEnabled = settings.levelTwoPercent == 50;
             var ground = catalog.Definitions.Where(monster => monster.CanSpawn && monster.Habitat == MonsterHabitat.Ground)
@@ -147,6 +148,7 @@ namespace TaskForce.Rts
             {
                 var rng = new System.Random(unchecked(state.seed ^ (state.processed * 0x2ad68a9)));
                 string region = RegionForRoll(rng.Next(100));
+                // The selected region does not filter or reweight the same-grade creature pool.
                 var pool = PoolForSlot(state.processed);
                 var monster = pool[rng.Next(pool.Length)];
                 var outcome = spawn(new Request(region, rng.Next(), monster));
@@ -167,7 +169,7 @@ namespace TaskForce.Rts
 
         internal string RegionForRoll(int roll)
         {
-            foreach (var entry in weights)
+            foreach (var entry in regionSpawnWeights)
             {
                 if (roll >= 0 && roll < entry.percent) return entry.id;
                 roll -= entry.percent;
