@@ -225,8 +225,7 @@ namespace TaskForce.Rts
             SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }
 
-        private DevelopmentTrainingBonus ActiveQa21TrainingBonus => Design?.TrainingBonus is { } bonus &&
-            bonus.rank <= Design.Qa21TrainingRankLimit && Progression.SkillRank(GrowthSkill.Training) >= bonus.rank ? bonus : null;
+        private DevelopmentTrainingBonus ActiveQa21TrainingBonus => Design?.TrainingBonusAt(Progression.SkillRank(GrowthSkill.Training));
 
         private AutoGrowth autoGrowth;
         internal AutoGrowth Growth => autoGrowth ??= CreateGrowth(null);

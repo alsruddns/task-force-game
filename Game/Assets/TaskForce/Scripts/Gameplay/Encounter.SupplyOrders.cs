@@ -18,7 +18,8 @@ namespace TaskForce.Rts
             supplyScans.RemoveExpired(now);
             for (int i = supplyScans.Areas.Count - 1; i >= 0; i--)
                 if (supplyScans.Areas[i].Owner == owner.UnitId) supplyScans.Remove(supplyScans.Areas[i].Id);
-            supplyScans.Add(new FlareVision.RevealArea(center, rank.AreaRadius, now + rank.Duration,
+            double duration = ClassSkills.SupplyScanRules.DurationAtTrainingRank(owner.Progression.SkillRank(GrowthSkill.Training));
+            supplyScans.Add(new FlareVision.RevealArea(center, rank.AreaRadius, now + duration,
                 planar: true, owner.UnitId));
             return true;
         }
@@ -41,11 +42,13 @@ namespace TaskForce.Rts
             return 0;
         }
 
-        private static bool ValidSupplyScan(RevealCheckpoint row, int learnedRank)
+        private static bool ValidSupplyScan(RevealCheckpoint row, UnitProgression progress)
         {
+            double duration = ClassSkills.SupplyScanRules.DurationAtTrainingRank(progress.SkillRank(GrowthSkill.Training));
+            if (row.remaining > duration) return false;
+            int learnedRank = progress.SkillRank(GrowthSkill.E);
             for (int level = 1; level <= learnedRank; level++)
-                if (ClassSkills.SupplyScan.TryGetRank(level, out var data) &&
-                    data.AreaRadius == row.radius && row.remaining <= data.Duration) return true;
+                if (ClassSkills.SupplyScan.TryGetRank(level, out var data) && data.AreaRadius == row.radius) return true;
             return false;
         }
 

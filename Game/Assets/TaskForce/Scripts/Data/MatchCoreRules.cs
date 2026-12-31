@@ -73,6 +73,9 @@ namespace TaskForce.Rts
         internal static RoleStats ForRuntimeRole(string roleId, bool isolatedFixture) =>
             isolatedFixture && FindPreReleaseRole(roleId)?.ApprovedBaseStats is { } approved ? approved : ForRole(roleId);
 
+        internal static double ElectronicWarfareEnergyRecovery(int trainingRank) =>
+            FindPreReleaseRole(DevelopmentRoleCatalog.ElectronicWarfareRoleId)?.TrainingBonusAt(trainingRank)?.energyRecovery ?? 0;
+
         internal static int EnergyShieldTrainingBonus(string roleId, int trainingRank) =>
             roleId == EnergySpecialistId && trainingRank >= 2 ? 50 : 0;
 

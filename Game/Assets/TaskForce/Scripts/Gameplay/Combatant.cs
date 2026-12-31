@@ -28,6 +28,10 @@ namespace TaskForce.Rts
         private (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity) RolePassives =>
             MatchCoreRules.RolePassiveStats(ClassRole, ClassRank(GrowthSkill.Q), ClassRank(GrowthSkill.Training));
 
+        private double IsolatedTrainingEnergyRecovery =>
+            ClassRole == DevelopmentRoleCatalog.ElectronicWarfareRoleId && encounter?.IsolatedRoleRoster == true
+                ? MatchCoreRules.ElectronicWarfareEnergyRecovery(ClassRank(GrowthSkill.Training)) : 0;
+
         internal LeaderAura ActiveLeaderAura => roleStats.HasValue && EligibleForSupport ? encounter.AuraFor(this) : default;
         internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
 
@@ -42,7 +46,7 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
-                    RolePassives.EnergyRecovery + ActiveLeaderAura.EnergyRecovery +
+                    RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ActiveLeaderAura.EnergyRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +

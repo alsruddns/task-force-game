@@ -199,7 +199,16 @@ namespace TaskForce.Rts
                 if (skill != GrowthSkill.Training)
                 {
                     var definition = ClassSkills.Resolve(subject.ClassRole, skill);
-                    if (definition != null && definition.PassiveEffectCategory != GameEffectCategory.Unclassified)
+                    if (definition == ClassSkills.EnergyRecoveryTraining)
+                    {
+                        name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                        string current = UiText.Get("GrowthEnergyRecoveryBonus",
+                            MatchCoreRules.RolePassiveStats(subject.ClassRole, rank, 0).EnergyRecovery);
+                        values = rank == GrowthInvestment.Limit ? current : UiText.Get("GrowthChange", current,
+                            UiText.Get("GrowthEnergyRecoveryBonus",
+                                MatchCoreRules.RolePassiveStats(subject.ClassRole, rank + 1, 0).EnergyRecovery));
+                    }
+                    else if (definition != null && definition.PassiveEffectCategory != GameEffectCategory.Unclassified)
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";
                         double bonus = (definition.PassiveEffectMultiplier(definition.PassiveEffectCategory, rank) - 1) * 100;
@@ -248,6 +257,22 @@ namespace TaskForce.Rts
 
         private static string TrainingValue(string role, int rank, string fallback)
         {
+            if (rank >= 1)
+            {
+                string bonus = role switch
+                {
+                    DevelopmentRoleCatalog.SupplyScanRoleId => UiText.Get("GrowthTrainingSupplyScan",
+                        ClassSkills.SupplyScanRules.b2DurationBonus),
+                    DevelopmentRoleCatalog.ElectronicWarfareRoleId => UiText.Get("GrowthEnergyRecoveryBonus",
+                        MatchCoreRules.ElectronicWarfareEnergyRecovery(2)),
+                    MatchCoreRules.EnergySpecialistId => UiText.Get("GrowthTrainingEnergyShield",
+                        MatchCoreRules.EnergyShieldTrainingBonus(role, 2)),
+                    _ => null
+                };
+                if (bonus != null)
+                    return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
+            }
+
             int eliteRank = ClassSkills.EliteTrainingRank(role);
             if (eliteRank > 0 && rank >= eliteRank - 1)
                 return UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",

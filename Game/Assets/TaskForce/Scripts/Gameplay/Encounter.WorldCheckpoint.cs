@@ -201,7 +201,7 @@ namespace TaskForce.Rts
                 foreach (var area in saved.supplyScans)
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
-                        !ValidSupplyScan(area, owner.Progress.SkillRank(GrowthSkill.E))) return false;
+                        !ValidSupplyScan(area, owner.Progress)) return false;
 
             var companions = (saved.repairCompanions ?? Array.Empty<RepairCompanionCheckpoint>())
                 .Select(row => (row.owner, row.position))

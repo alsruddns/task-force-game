@@ -18,8 +18,7 @@ namespace TaskForce.Rts
         private int supplyScanRank;
         private double supplyScanExpiresAt, supplyScanReadyAt;
 
-        internal double SupplyScanDuration => Design.SupplyScan.duration +
-            (Progression.SkillRank(GrowthSkill.Training) >= 2 ? Design.SupplyScan.b2DurationBonus : 0);
+        internal double SupplyScanDuration => Design.SupplyScan.DurationAtTrainingRank(Progression.SkillRank(GrowthSkill.Training));
 
         private double SupplyScanCooldown => CheckpointNumber.Remaining(supplyScanReadyAt, clock);
         private double SupplyScanRemaining => CheckpointNumber.Remaining(supplyScanExpiresAt, clock);

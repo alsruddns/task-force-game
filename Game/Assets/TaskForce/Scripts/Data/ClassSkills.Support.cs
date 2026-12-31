@@ -65,6 +65,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
+            (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             _ => null
         };
 
@@ -394,7 +395,14 @@ namespace TaskForce.Rts
             }, null, (actor, target, _) => actor.CanPlaceRadioNetwork(target.Point),
             labelKey: "SkillRadioNetwork", tryCommit: (actor, target, _) => actor.PlaceRadioNetwork(target.Point));
 
+        internal static readonly SkillDefinition EnergyRecoveryTraining = new("energy-recovery-training", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self,
+            new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
+            null, passive: true, labelKey: "SkillEnergyRecoveryTraining");
+
         internal const string SupplyScanId = "field-supply-scan";
+        internal static DevelopmentSupplyScanRules SupplyScanRules =>
+            DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.SupplyScanRoleId).SupplyScan;
         internal static SkillDefinition SupplyScan => SupplyScanDefinition.Value;
 
         private static class SupplyScanDefinition
@@ -403,7 +411,7 @@ namespace TaskForce.Rts
 
             private static SkillDefinition Create()
             {
-                var rules = DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.SupplyScanRoleId).SupplyScan;
+                var rules = SupplyScanRules;
                 var ranks = System.Array.ConvertAll(rules.radius, radius =>
                     new SkillRankData(rules.energy, rules.cooldown, duration: rules.duration, areaRadius: radius));
                 return new SkillDefinition(SupplyScanId, GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,

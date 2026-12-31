@@ -13,6 +13,91 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedTrainingAppliesScanDurationAndSharedResourceBonusesAfterContinue()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { DevelopmentRoleCatalog.SupplyScanRoleId, DevelopmentRoleCatalog.ElectronicWarfareRoleId,
+                    MatchCoreRules.EnergySpecialistId };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+                yield return null;
+                var selection = command.GetComponent<UnitSelection>();
+                var surveyor = command.SquadMembers[0];
+                var electronic = command.SquadMembers[1];
+                var specialist = command.SquadMembers[2];
+                var electronicActor = electronic.GetComponent<Combatant>();
+                var specialistActor = specialist.GetComponent<Combatant>();
+                double electronicBase = electronicActor.RecoveryRate(GrowthAttribute.Energy);
+                double specialistBase = specialistActor.RecoveryRate(GrowthAttribute.Energy);
+                double shieldBase = specialistActor.MaximumShield;
+                foreach (var member in command.SquadMembers)
+                {
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(3000);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+                Assert.That(electronicActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(electronicBase));
+                Assert.That(specialistActor.MaximumShield, Is.EqualTo(shieldBase));
+
+                selection.SelectSingle(electronic, false);
+                Assert.That(command.InvestSkill(electronic, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(electronicActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(electronicBase + .5));
+                Assert.That(electronicActor.TrySpendEnergy(20), Is.True);
+                double beforeRecovery = electronicActor.Energy;
+                electronicActor.Recover(2);
+                Assert.That(electronicActor.Energy, Is.EqualTo(beforeRecovery + 2 * (electronicBase + .5)).Within(.001));
+
+                selection.SelectSingle(specialist, false);
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(ClassSkills.EnergyRecoveryTraining));
+                for (int rank = 0; rank < 4; rank++)
+                {
+                    Assert.That(command.InvestSkill(specialist, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(specialistActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(specialistBase + (rank + 1) * .5));
+                }
+                Assert.That(command.InvestSkill(specialist, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(specialistActor.MaximumShield, Is.EqualTo(shieldBase + 50));
+
+                selection.SelectSingle(surveyor, false);
+                Assert.That(command.InvestSkill(surveyor, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(surveyor, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                var window = decoded.entities.supplyScans.Single();
+                Assert.That(window.remaining, Is.EqualTo(45).Within(.02));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                var encounter = command.ActiveEncounter;
+                surveyor = command.SquadMembers[0];
+                electronicActor = command.SquadMembers[1].GetComponent<Combatant>();
+                specialistActor = command.SquadMembers[2].GetComponent<Combatant>();
+
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.SupplyScanRemaining(surveyor, now + 30), Is.EqualTo(15).Within(.02));
+                Assert.That(encounter.SupplyScanRemaining(surveyor, now + 45.01), Is.Zero);
+                Assert.That(electronicActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(electronicBase + .5));
+                Assert.That(specialistActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(specialistBase + 2));
+                Assert.That(specialistActor.MaximumShield, Is.EqualTo(shieldBase + 50));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedSupplyScanShowsOnlyTemporaryMinimapItemsAfterContinue()
         {
             float previousScale = Time.timeScale;

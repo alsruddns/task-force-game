@@ -221,7 +221,11 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.RadioSurvey)
                     details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.SupplyScanId)
-                    details = UiText.Get("SkillSupplyScanTooltip", rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
+                    details = UiText.Get("SkillSupplyScanTooltip", rank.AreaRadius, ClassSkills.SupplyScanRules.DurationAtTrainingRank(
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)), rank.Energy, cooldown);
+                else if (definition == ClassSkills.EnergyRecoveryTraining)
+                    details = UiText.Get("GrowthEnergyRecoveryBonus", MatchCoreRules.RolePassiveStats(actor.ClassRole,
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q), 0).EnergyRecovery);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, cooldown);

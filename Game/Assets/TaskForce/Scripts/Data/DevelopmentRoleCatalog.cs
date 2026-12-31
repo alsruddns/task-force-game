@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         internal const int ItemDesignRevision = 17;
         internal const string LogisticsRoleId = "logistics-specialist";
         internal const string SupplyScanRoleId = "uav-operator";
+        internal const string ElectronicWarfareRoleId = "electronic-warfare-specialist";
 
         internal static IReadOnlyList<DevelopmentRole> Qa16Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
         {
@@ -168,6 +169,8 @@ namespace TaskForce.Rts
         public float duration, b2DurationBonus, cooldown;
         public int energy;
 
+        internal double DurationAtTrainingRank(int rank) => duration + (rank >= 2 ? b2DurationBonus : 0);
+
         internal bool Valid => radius?.Length == GrowthInvestment.Limit &&
             radius.All(value => float.IsFinite(value) && value > 0) && float.IsFinite(duration) && duration > 0 &&
             float.IsFinite(b2DurationBonus) && b2DurationBonus >= 0 && float.IsFinite(cooldown) && cooldown >= duration + b2DurationBonus &&
@@ -265,6 +268,9 @@ namespace TaskForce.Rts
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
         internal DevelopmentTrainingBonus TrainingBonus { get; }
+
+        internal DevelopmentTrainingBonus TrainingBonusAt(int rank) =>
+            TrainingBonus is { } bonus && bonus.rank <= Qa21TrainingRankLimit && rank >= bonus.rank ? bonus : null;
         // B1 is common. Only a connected consecutive rank can extend the investment path.
         internal int Qa21TrainingRankLimit => TankSupport != null || UavSupport != null ? 4 : Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
         internal DevelopmentSupplyScanRules SupplyScan { get; }
