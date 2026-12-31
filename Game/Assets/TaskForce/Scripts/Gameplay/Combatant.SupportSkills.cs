@@ -237,6 +237,13 @@ namespace TaskForce.Rts
         internal bool PlaceSurveyFacility(Vector3 point, float yaw, SkillRankData rank) =>
             CanPlaceSurveyFacility(point) && encounter.PlaceSurveyFacility(this, point, yaw, rank);
 
+        internal bool HasStaticSupport(double now) => encounter?.StaticSupportRemaining(squadMember, now) > 0;
+
+        internal void AdvanceStaticSupport(double now) => encounter?.AdvanceStaticSupport(now);
+
+        internal bool PlaceStaticSupport() =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) && encounter.PlaceStaticSupport(squadMember);
+
         internal bool StartSupplyScan(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) &&
             encounter.StartSupplyScan(squadMember, rank);

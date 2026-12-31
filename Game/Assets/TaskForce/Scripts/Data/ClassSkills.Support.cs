@@ -65,6 +65,8 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
+            (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.W) => StaticSupport,
+            (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.Q) => StaticSupportDurationTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
@@ -475,6 +477,23 @@ namespace TaskForce.Rts
                 new[] { new SkillRankData(Rules.repairCost, Rules.repairCooldown, duration: Rules.repairDuration) }, null,
                 (actor, _, _) => actor.CanRepairTankSupport(), labelKey: "SkillTankSupportRepair",
                 tryCommit: (actor, _, _) => actor.RepairTankSupport());
+        }
+
+        internal const string StaticSupportId = "static-recon-support";
+        internal static DevelopmentUavSupportRules StaticSupportRules =>
+            DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.SupplyScanRoleId).UavSupport;
+        internal static SkillDefinition StaticSupport => StaticSupportDefinitions.Marker;
+        internal static SkillDefinition StaticSupportDurationTraining => StaticSupportDefinitions.Training;
+
+        private static class StaticSupportDefinitions
+        {
+            private static readonly DevelopmentUavSupportRules Rules = StaticSupportRules;
+            internal static readonly SkillDefinition Marker = new(StaticSupportId, GrowthSkill.W, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(Rules.cost, Rules.cooldown) }, null,
+                labelKey: "SkillStaticSupport", tryCommit: (actor, _, _) => actor.PlaceStaticSupport());
+            internal static readonly SkillDefinition Training = new("static-support-duration", GrowthSkill.Q, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
+                passive: true, labelKey: "SkillStaticSupportTraining");
         }
 
         internal const double RadioSurveyDuration = 30;

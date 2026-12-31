@@ -177,7 +177,9 @@ namespace TaskForce.Rts
         {
             if (skill?.Implemented != true) return (SkillResult.Unsupported, 0, 0, 0, 0);
             if (!skill.TryRank(unit.Progression, out var data)) return (SkillResult.Locked, 0, 0, 0, 0);
-            if (skill.Id == ClassSkills.TankSupportSummonId && actor.HasTankSupport)
+            if (skill.Id == ClassSkills.StaticSupportId) actor.AdvanceStaticSupport(now);
+            if (skill.Id == ClassSkills.TankSupportSummonId && actor.HasTankSupport ||
+                skill.Id == ClassSkills.StaticSupportId && actor.HasStaticSupport(now))
                 return (SkillResult.Blocked, EnergyCost(skill, data, now), 0, data.Charges, 0);
             if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
             var state = Recharge(skill, data, now);
@@ -275,7 +277,8 @@ namespace TaskForce.Rts
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
-                skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId)
+                skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
+                    ClassSkills.StaticSupportId)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
@@ -632,6 +635,11 @@ namespace TaskForce.Rts
                 return true;
             }
 
+            if (skill.Id == ClassSkills.StaticSupportId)
+            {
+                actor.AdvanceStaticSupport(now);
+                if (actor.HasStaticSupport(now)) return RejectCurrent(SkillResult.Blocked);
+            }
             var recharge = Recharge(skill, rank, now);
             if (preparing) rank = preparedRank;
             if (!recharge.CanSpend(now)) return RejectCurrent(SkillResult.Cooldown);
@@ -677,15 +685,14 @@ namespace TaskForce.Rts
             bool paid = skill == ClassSkills.EngineerCompanion
                 ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(BaseEnergyCost(skill, rank), now);
             if (!paid) return false;
-            if (skill.Id != ClassSkills.TankSupportSummonId)
+            if (skill.Id is not (ClassSkills.TankSupportSummonId or ClassSkills.StaticSupportId))
                 recharge.Spend(now, cooldown ?? CooldownFor(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
             return true;
         }
 
-        internal void BeginTankSupportCooldown(double now)
+        internal void BeginSupportCooldown(SkillDefinition skill, double now)
         {
-            var skill = ClassSkills.TankSupportSummon;
             if (!skill.TryRank(unit.Progression, out var rank)) return;
             var recharge = Recharge(skill, rank, now);
             if (recharge.CanSpend(now)) recharge.Spend(now, CooldownFor(skill, rank, now));
@@ -717,6 +724,7 @@ namespace TaskForce.Rts
             double cooldown = skill.Id switch
             {
                 ClassSkills.SurveyFacilityId => ClassSkills.SurveyFacilityRules.CooldownAtTrainingRank(training),
+                ClassSkills.StaticSupportId => ClassSkills.StaticSupportRules.CooldownAtTrainingRank(training),
                 ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId =>
                     ClassSkills.TankSupportRules.CooldownAtTrainingRank(skill.Investment, training),
                 _ => rank.Cooldown
@@ -730,7 +738,8 @@ namespace TaskForce.Rts
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or
-            ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or "training-flare" or "training-binoculars";
+            ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
+            "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

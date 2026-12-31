@@ -5,6 +5,15 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
+        internal static string TankSupportStatus(InstalledStructure value, double now)
+        {
+            var owner = value.Owner.DeploymentMember;
+            string status = UiText.Get("InstallationTankSupportOwnerVitals",
+                SurvivalSettlementText.MemberName(owner.RoleId, owner.RoleLabel, owner.Name),
+                value.Health, value.MaximumHealth, value.Energy, value.MaximumEnergy);
+            double remaining = value.TrainingTankRepairRemaining(now);
+            return remaining > 0 ? status + "\n" + UiText.Get("InstallationTankSupportRepair", remaining) : status;
+        }
         private RectTransform installationPanel;
         private (SquadUnit Source, InstallationWorkResult Result, double Until)? lastInstallationWork;
         private (string Key, int Tenths)? shownInstallationWork;
@@ -208,8 +217,7 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
             if (value.Kind == InstallationKind.TrainingTankSupport)
-                installationStatus.text += "\n" + UiText.Get("InstallationTankSupportRepair",
-                    value.TrainingTankRepairRemaining(Time.timeAsDouble));
+                installationStatus.text = TankSupportStatus(value, Time.timeAsDouble);
             if (value.Kind == InstallationKind.SurveyFacility)
                 installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),
                     value.MaximumHealth, System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)));

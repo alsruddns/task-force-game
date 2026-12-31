@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         private SupplyScanMapGraphic mapSupplyScan;
         private SurveyFacilityMapGraphic mapSurveyFacilities;
         private SupportFacilityMapGraphic mapSupportFacilities;
+        private StaticSupportMapGraphic mapStaticSupport;
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
@@ -87,6 +88,14 @@ namespace TaskForce.Rts
             mapSupportFacilities = supportFacilities.GetComponent<SupportFacilityMapGraphic>();
             mapSupportFacilities.raycastTarget = false;
             SetMapRect(mapSupportFacilities.rectTransform, Vector2.zero, Vector2.one);
+
+            var staticSupport = new GameObject("Minimap static support", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(StaticSupportMapGraphic));
+            staticSupport.transform.SetParent(interior, false);
+            mapStaticSupport = staticSupport.GetComponent<StaticSupportMapGraphic>();
+            mapStaticSupport.raycastTarget = false;
+            mapStaticSupport.color = new Color(.74f, .63f, 1f);
+            SetMapRect(mapStaticSupport.rectTransform, Vector2.zero, Vector2.one);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -352,6 +361,7 @@ namespace TaskForce.Rts
             mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
             mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
             mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
+            mapStaticSupport.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)
@@ -451,6 +461,12 @@ namespace TaskForce.Rts
     {
         protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
             encounter.ReadSupplyScanMarkers(points, now);
+    }
+
+    internal sealed class StaticSupportMapGraphic : MinimapPointGraphic
+    {
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadStaticSupportMarkers(points, now);
     }
 
     internal sealed class SurveyFacilityMapGraphic : MinimapPointGraphic

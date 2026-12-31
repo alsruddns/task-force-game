@@ -24,6 +24,7 @@ namespace TaskForce.Rts
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
         public RadioNetworkCheckpoint[] radioNetworks;
+        public StaticSupportCheckpoint[] staticSupport;
         public RepairCompanionCheckpoint[] repairCompanions;
         public CargoCompanionCheckpoint[] cargoCompanions;
         public SilenceAuraMarker silenceAura;
@@ -142,6 +143,15 @@ namespace TaskForce.Rts
                         row.remaining > ClassSkills.RadioSurveyDuration ||
                         string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !WorldIdentity.Add(row.id, ids))
                         return false;
+            if (staticSupport != null)
+            {
+                var supportOwners = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var marker in staticSupport)
+                    if (marker == null || match.kind != MapMatchCheckpoint.IsolatedRosterKind ||
+                        string.IsNullOrEmpty(marker.owner) || !units.Contains(marker.owner) || !supportOwners.Add(marker.owner) ||
+                        !WorldIdentity.Add(marker.id, ids) || !CheckpointNumber.Vector(marker.position) ||
+                        !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0) return false;
+            }
             if (supplyScans != null)
             {
                 var scanOwners = new HashSet<string>(StringComparer.Ordinal);

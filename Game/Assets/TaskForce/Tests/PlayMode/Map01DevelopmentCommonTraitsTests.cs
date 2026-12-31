@@ -13,6 +13,121 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedStaticSupportAndOwnerHudContinueAcrossSelectionAndExpiry()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                string markerRole = DevelopmentRoleCatalog.SupplyScanRoleId, tankRole = DevelopmentRoleCatalog.TankSupportRoleId;
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { markerRole, markerRole, tankRole, tankRole }, 0, profile), Is.True);
+                yield return null;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var encounter = command.ActiveEncounter;
+                var pad = Map01Probe.CampfirePad;
+                for (int i = 0; i < command.SquadMembers.Count; i++)
+                {
+                    var unit = command.SquadMembers[i];
+                    selection.SelectSingle(unit, false);
+                    unit.Progression.AwardExperience(3000);
+                    if (i == 1)
+                        for (int rank = 0; rank < 4; rank++)
+                        {
+                            Assert.That(command.InvestSkill(unit, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                            Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                        }
+                    if (i >= 2)
+                    {
+                        Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad + Vector3.right * ((i - 2) * 8),
+                            Vector3.back), Is.True);
+                        Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                    }
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                    double mp = unit.GetComponent<Combatant>().Energy;
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                    if (i >= 2) continue;
+                    double now = Time.timeAsDouble;
+                    Assert.That(encounter.StaticSupportRemaining(unit, now), Is.EqualTo(i == 0 ? 120 : 180).Within(.02));
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Blocked));
+                    Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(mp - 60));
+                    Assert.That(unit.SkillOrders.Read(ClassSkills.StaticSupport, now).Seconds, Is.Zero);
+                }
+                var bounds = command.MinimapLayout.Bounds;
+                var map = Object.FindFirstObjectByType<StaticSupportMapGraphic>();
+                map.Show(bounds, encounter, Time.timeAsDouble);
+                Assert.That(map.MarkerCount, Is.EqualTo(2));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var markerRows = saved.entities.staticSupport.OrderBy(row => row.remaining).ToArray();
+                var tanks = saved.entities.installations;
+                Assert.That(tanks, Has.Length.EqualTo(2));
+                var firstTankRow = tanks.Single(row => row.owner == command.SquadMembers[2].UnitId);
+                var secondTankRow = tanks.Single(row => row.owner == command.SquadMembers[3].UnitId);
+                firstTankRow.health = 1000;
+                firstTankRow.energy = 150;
+                firstTankRow.tankRepairRank = 1;
+                firstTankRow.tankRepairRemaining = 3;
+                secondTankRow.energy = 200;
+
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                selection = command.GetComponent<UnitSelection>();
+                double resumedAt = Time.timeAsDouble;
+                Time.timeScale = 1;
+                for (int i = 2; i < 4; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    selection.SelectSingle(member, false);
+                    yield return null;
+                    var site = encounter.TankSupportFor(member);
+                    double now = Time.timeAsDouble;
+                    string expected = PrototypeHud.TankSupportStatus(site, now);
+                    Assert.That(PrototypeHud.OwnedSupportStatus(encounter, member, now), Is.EqualTo(expected));
+                    Assert.That(GameObject.Find("Skill Status").GetComponent<UnityEngine.UI.Text>().text, Does.Contain(expected));
+                    Assert.That(site.Energy, Is.EqualTo(i == 2 ? 150 : 200).Within(1));
+                    Assert.That(site.TrainingTankRepairRemaining(now), Is.EqualTo(i == 2 ? 3 : 0).Within(1));
+                }
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(restored.entities.staticSupport.Select(row => (row.id, row.owner, row.position)),
+                    Is.EquivalentTo(markerRows.Select(row => (row.id, row.owner, row.position))));
+                map = Object.FindFirstObjectByType<StaticSupportMapGraphic>();
+                map.Show(bounds, encounter, resumedAt);
+                Assert.That(map.MarkerCount, Is.EqualTo(2));
+                var firstMarker = command.SquadMembers[0];
+                var trainedMarker = command.SquadMembers[1];
+                double firstEnd = resumedAt + markerRows[0].remaining;
+                double secondEnd = resumedAt + markerRows[1].remaining;
+                encounter.AdvanceStaticSupport(firstEnd);
+                Assert.That(firstMarker.SkillOrders.Read(ClassSkills.StaticSupport, firstEnd).Seconds, Is.EqualTo(150).Within(.02));
+                Assert.That(trainedMarker.SkillOrders.Read(ClassSkills.StaticSupport, firstEnd).Status, Is.EqualTo(SkillResult.Blocked));
+                map.Show(bounds, encounter, firstEnd);
+                Assert.That(map.MarkerCount, Is.EqualTo(1));
+                encounter.AdvanceStaticSupport(secondEnd);
+                Assert.That(trainedMarker.SkillOrders.Read(ClassSkills.StaticSupport, secondEnd).Seconds, Is.EqualTo(120).Within(.02));
+                map.Show(bounds, encounter, secondEnd);
+                Assert.That(map.MarkerCount, Is.Zero);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedTankSupportKeepsOwnerResourcesAndRecoveryAcrossContinue()
         {
             float previousScale = Time.timeScale;

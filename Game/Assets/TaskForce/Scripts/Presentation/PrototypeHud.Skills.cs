@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         private readonly Text[] skillDamageBadges = new Text[4];
         private readonly Text[] receivedAuraBadges = new Text[ReceivedAuraIcons.Badges.Length];
         private double nextSkillRefresh;
+        private SquadUnit previousSkillStatusUnit;
 
         private void CreateSkillPanel(Transform canvas)
         {
@@ -220,6 +221,13 @@ namespace TaskForce.Rts
                 }
                 else if (definition == ClassSkills.RadioSurvey)
                     details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
+                else if (definition.Id == ClassSkills.StaticSupportId)
+                    details = UiText.Get("SkillStaticSupportTooltip", ClassSkills.StaticSupportRules.DurationAtSkillRank(
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)),
+                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                else if (definition == ClassSkills.StaticSupportDurationTraining)
+                    details = UiText.Get("SkillStaticSupportDurationTooltip", ClassSkills.StaticSupportRules.DurationAtSkillRank(
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)) - ClassSkills.StaticSupportRules.duration);
                 else if (definition.Id == ClassSkills.TankSupportSummonId)
                     details = UiText.Get("SkillTankSupportSummonTooltip", ClassSkills.TankSupportRules.health,
                         ClassSkills.TankSupportRules.mana, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
@@ -426,6 +434,13 @@ namespace TaskForce.Rts
             skillPanel.sizeDelta += new Vector2(0, 15);
         }
 
+        internal static string OwnedSupportStatus(Encounter encounter, SquadUnit unit, double now)
+        {
+            if (encounter.TankSupportFor(unit) is { } tank) return TankSupportStatus(tank, now);
+            double remaining = encounter.StaticSupportRemaining(unit, now);
+            return remaining > 0 ? UiText.Get("SkillStaticSupportRemaining", Math.Ceiling(remaining)) : null;
+        }
+
         private void RefreshSkills()
         {
             if (skillPanel == null) return;
@@ -442,7 +457,8 @@ namespace TaskForce.Rts
                 else skillCue.gameObject.SetActive(false);
             }
 
-            if (Time.unscaledTimeAsDouble < nextSkillRefresh) return;
+            if (unit == previousSkillStatusUnit && Time.unscaledTimeAsDouble < nextSkillRefresh) return;
+            previousSkillStatusUnit = unit;
             nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
             skillPanel.gameObject.SetActive(unit != null && command.AcceptsWorldInput);
             if (unit == null) return;
@@ -500,6 +516,9 @@ namespace TaskForce.Rts
             double scanRemaining = command.ActiveEncounter.SupplyScanRemaining(unit, now);
             if (scanRemaining > 0)
                 status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(scanRemaining));
+            string supportStatus = OwnedSupportStatus(command.ActiveEncounter, unit, now);
+            if (supportStatus != null)
+                status += " · " + supportStatus;
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result &&
                 orders.LastFailure != SkillResult.Silenced)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));

@@ -4,8 +4,70 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [System.Serializable]
+    internal sealed class StaticSupportCheckpoint
+    {
+        public string id, owner;
+        public Vector3 position;
+        public double remaining;
+    }
+
     public sealed partial class Encounter
     {
+        private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, double ExpiresAt)> staticSupport = new();
+
+        internal bool PlaceStaticSupport(SquadUnit owner)
+        {
+            var point = owner.transform.position;
+            double now = Time.timeAsDouble;
+            if (!IsolatedRoleRoster || MatchEnded || supportMap == null || !CheckpointNumber.Vector(point) ||
+                !supportMap.Bounds.Contains(MapRoute.Flat(point)) || StaticSupportRemaining(owner, now) > 0) return false;
+            double duration = ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progression.SkillRank(GrowthSkill.Q));
+            staticSupport.Add((System.Guid.NewGuid(), owner, point, now + duration));
+            return true;
+        }
+
+        internal void AdvanceStaticSupport(double now)
+        {
+            for (int i = staticSupport.Count - 1; i >= 0; i--)
+            {
+                var marker = staticSupport[i];
+                if (marker.ExpiresAt > now) continue;
+                staticSupport.RemoveAt(i);
+                if (marker.Owner != null)
+                    marker.Owner.SkillOrders.BeginSupportCooldown(ClassSkills.StaticSupport, marker.ExpiresAt);
+            }
+        }
+
+        internal double StaticSupportRemaining(SquadUnit owner, double now)
+        {
+            foreach (var marker in staticSupport)
+                if (marker.Owner == owner) return CheckpointNumber.Remaining(marker.ExpiresAt, now);
+            return 0;
+        }
+
+        internal void ReadStaticSupportMarkers(List<Vector3> points, double now)
+        {
+            points.Clear();
+            foreach (var marker in staticSupport)
+                if (marker.ExpiresAt > now) points.Add(marker.Position);
+        }
+
+        private StaticSupportCheckpoint[] CaptureStaticSupport(double now)
+        {
+            if (staticSupport.Count == 0) return null;
+            var rows = new StaticSupportCheckpoint[staticSupport.Count];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var marker = staticSupport[i];
+                rows[i] = new StaticSupportCheckpoint
+                {
+                    id = marker.Id.ToString("N"), owner = marker.Owner.UnitId, position = marker.Position,
+                    remaining = marker.ExpiresAt - now
+                };
+            }
+            return rows;
+        }
         private readonly FlareVision radioSurveys = new();
         private readonly FlareVision supplyScans = new();
 

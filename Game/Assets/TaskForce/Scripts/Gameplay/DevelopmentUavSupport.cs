@@ -20,17 +20,10 @@ namespace TaskForce.Rts
         private int uavSurveyRank;
         private double uavReadyAt;
 
-        internal double UavSupportDuration
-        {
-            get
-            {
-                int rank = Progression.SkillRank(GrowthSkill.Q);
-                return Design.UavSupport.duration + (rank > 0 ? Design.UavSupport.qDurationBonus[rank - 1] : 0);
-            }
-        }
+        internal double UavSupportDuration => Design.UavSupport.DurationAtSkillRank(Progression.SkillRank(GrowthSkill.Q));
 
-        internal double UavSupportCooldownDuration => (Design.UavSupport.cooldown -
-            (Progression.SkillRank(GrowthSkill.Training) >= 4 ? Design.UavSupport.b4CooldownReduction : 0)) * SupportCooldownFactor;
+        internal double UavSupportCooldownDuration =>
+            Design.UavSupport.CooldownAtTrainingRank(Progression.SkillRank(GrowthSkill.Training)) * SupportCooldownFactor;
 
         internal FlareVision.RevealArea? ActiveUavSurvey(double now) =>
             uavSurvey is { } area && now < area.ExpiresAt ? area : null;

@@ -43,6 +43,7 @@ namespace TaskForce.Rts
                     cargoCompanions.Values.Select(companion => companion.Capture(now)).ToArray(),
                 radioNetworks = CaptureRadioNetworks(now),
                 radioSurveys = radioSurveys.CaptureReveal(now),
+                staticSupport = CaptureStaticSupport(now),
                 supplyScans = supplyScans.Areas.Count == 0 ? null : supplyScans.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
@@ -212,6 +213,15 @@ namespace TaskForce.Rts
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         !ValidSupplyScan(area, owner.Progress)) return false;
+
+            if (saved.staticSupport != null)
+                foreach (var marker in saved.staticSupport)
+                    if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(marker.position)) ||
+                        !owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
+                        owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
+                        marker.remaining > ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progress.SkillRank(GrowthSkill.Q)) + .000001 ||
+                        owner.State.skills.Any(skill => skill.id == ClassSkills.StaticSupportId && skill.count < skill.maximum))
+                        return false;
 
             var companions = (saved.repairCompanions ?? Array.Empty<RepairCompanionCheckpoint>())
                 .Select(row => (row.owner, row.position))

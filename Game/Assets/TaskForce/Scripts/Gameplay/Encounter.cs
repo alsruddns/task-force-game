@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                 if (!MatchEnded)
                 {
                     AdvanceCorpseCooldowns(now);
+                    AdvanceStaticSupport(now);
                     AdvanceInstallations(now, (float)step);
                     AdvanceNeutralCreatures((float)step);
                 }

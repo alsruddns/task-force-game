@@ -259,6 +259,11 @@ namespace TaskForce.Rts
         public float b3Radius, b3EnergyRecovery;
         public string[] specializations;
 
+        internal int DurationAtSkillRank(int rank) =>
+            duration + (rank > 0 && rank <= qDurationBonus.Length ? qDurationBonus[rank - 1] : 0);
+
+        internal int CooldownAtTrainingRank(int rank) => cooldown - (rank >= 4 ? b4CooldownReduction : 0);
+
         internal bool Valid => radius?.Length == GrowthInvestment.Limit && radius.All(value => float.IsFinite(value) && value > 0) &&
             qDurationBonus?.Length == GrowthInvestment.Limit && qDurationBonus.All(value => value >= 0) && duration > 0 &&
             cost >= 0 && cooldown > 0 && b4CooldownReduction >= 0 && b4CooldownReduction <= cooldown &&

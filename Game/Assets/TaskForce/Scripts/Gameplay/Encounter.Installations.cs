@@ -370,7 +370,7 @@ namespace TaskForce.Rts
                             supplyCrates.Add(new SupplyCrate(value.transform.position, items, equipmentPickupDistance, SupplySource.Dropped));
                     installations.Remove(value);
                     if (tankSupport && !MatchEnded && actor != null)
-                        actor.InstallationOwner.SkillOrders.BeginTankSupportCooldown(Time.timeAsDouble);
+                        actor.InstallationOwner.SkillOrders.BeginSupportCooldown(ClassSkills.TankSupportSummon, Time.timeAsDouble);
                     if (radar) reconRadar.Remove(value.EntityId);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;

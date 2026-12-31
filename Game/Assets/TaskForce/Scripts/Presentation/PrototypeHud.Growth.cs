@@ -208,6 +208,14 @@ namespace TaskForce.Rts
                             UiText.Get("GrowthEnergyRecoveryBonus",
                                 MatchCoreRules.RolePassiveStats(subject.ClassRole, rank + 1, 0).EnergyRecovery));
                     }
+                    else if (definition == ClassSkills.StaticSupportDurationTraining)
+                    {
+                        name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                        var rules = ClassSkills.StaticSupportRules;
+                        string current = UiText.Get("SkillStaticSupportDurationTooltip", rules.DurationAtSkillRank(rank) - rules.duration);
+                        values = rank == GrowthInvestment.Limit ? current : UiText.Get("GrowthChange", current,
+                            UiText.Get("SkillStaticSupportDurationTooltip", rules.DurationAtSkillRank(rank + 1) - rules.duration));
+                    }
                     else if (definition == ClassSkills.SurveyEnergyTraining)
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";
@@ -281,6 +289,9 @@ namespace TaskForce.Rts
                         MatchCoreRules.EnergyShieldTrainingBonus(role, 2)),
                     _ => null
                 };
+                if (role == DevelopmentRoleCatalog.SupplyScanRoleId && rank >= 3)
+                    bonus += " · " + UiText.Get(rank >= 4 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthStaticSupportB4", ClassSkills.StaticSupportRules.b4CooldownReduction));
                 if (role == DevelopmentRoleCatalog.ElectronicWarfareRoleId && rank >= 2)
                     bonus += " · " + UiText.Get("GrowthSurveyFacilityB3", ClassSkills.SurveyFacilityRules.b3CooldownReduction,
                         UiText.Get(rank >= 3 ? "GrowthSurveyFacilityActive" : "GrowthSurveyFacilityNext"));
