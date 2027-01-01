@@ -162,6 +162,147 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RosterTestChoosesCommonTraitsWithoutChangingTheProfile()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTraits-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var profile = new TraitProfile(500);
+                string originalProfile = profile.Encode();
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                Assert.That(GameObject.Find("Formation Account Profile"), Is.Null);
+                Assert.That(GameObject.Find("Save Squad Preset"), Is.Null);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Common traits";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 3");
+                ClickRosterTestButton("Formation Traits 1");
+                var visible = new System.Collections.Generic.HashSet<string>();
+                int available = 0;
+                while (true)
+                {
+                    var page = GameObject.Find("Trait Card").GetComponentsInChildren<Button>()
+                        .Where(button => button.name.StartsWith("Test trait ", StringComparison.Ordinal) &&
+                            !button.name.StartsWith("Test trait slot ", StringComparison.Ordinal)).ToArray();
+                    foreach (var button in page) Assert.That(visible.Add(button.name), Is.True);
+                    available += page.Count(button => button.interactable);
+                    if (!GameObject.Find("Next test traits").GetComponent<Button>().interactable) break;
+                    ClickRosterTestButton("Next test traits");
+                }
+                Assert.That((visible.Count, available), Is.EqualTo((23, 15)));
+                var lucky = FindTrait("lucky-draw");
+                Assert.That(lucky.interactable, Is.False);
+                Assert.That(lucky.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("TraitTestPending")));
+                var weaponMaster = FindTrait("quick-hands");
+                Assert.That(weaponMaster.interactable, Is.False);
+                Assert.That(weaponMaster.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("TraitTestUnconnected")));
+                Assert.That(GameObject.Find("Unlock quick-hands"), Is.Null);
+                ClickRosterTestButton("Test trait physical");
+                ClickRosterTestButton("Test trait slot 2");
+                Assert.That(FindTrait("physical").interactable, Is.False);
+                ClickRosterTestButton(FindTrait("long-march").name);
+                ClickRosterTestButton("Clear test trait slot");
+                ClickRosterTestButton(FindTrait("supply-management").name);
+                ClickRosterTestButton("Close Traits");
+
+                ClickRosterTestButton("Formation Traits 2");
+                ClickRosterTestButton(FindTrait("energy-circulation").name);
+                ClickRosterTestButton("Test trait slot 2");
+                ClickRosterTestButton(FindTrait("steel-heart").name);
+                ClickRosterTestButton("Close Traits");
+                Assert.That(profile.Encode(), Is.EqualTo(originalProfile));
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+                var bearer = command.SquadMembers[0];
+                var mortar = command.SquadMembers[1];
+                var control = command.SquadMembers[2].GetComponent<Combatant>();
+                var physical = bearer.GetComponent<Combatant>();
+                var resources = mortar.GetComponent<Combatant>();
+                Assert.That(physical.Maximum - control.Maximum, Is.EqualTo(50));
+                Assert.That(physical.WalkSpeed - control.WalkSpeed, Is.EqualTo(.75).Within(.001));
+                Assert.That(resources.Maximum, Is.EqualTo(330));
+                Assert.That(resources.MaximumEnergy, Is.EqualTo(350));
+                var energy = InventoryCatalog.FindPickup("energy");
+                Assert.That(bearer.Inventory.GeneralStackLimit(energy), Is.EqualTo(energy.StackLimit + 1));
+                var doseIds = Enumerable.Range(0, energy.StackLimit + 1).Select(_ => new ItemInstance(energy)).ToArray();
+                foreach (var item in doseIds) Assert.That(bearer.Inventory.TryStore(item), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(bearer, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Command Traits tab");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Current command traits").GetComponent<Text>().text,
+                    Does.Contain(ApprovedCommonTraits.Find(CommonTrait.Physical).Title(UiText.IsKorean)));
+                Assert.That(profile.Encode(), Is.EqualTo(originalProfile));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(new MatchCheckpointStore(Path.Combine(folder, "Manual")).Read(slots.Single().Id, out _),
+                    Is.EqualTo(CheckpointStatus.Incompatible));
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                bearer = command.SquadMembers[0];
+                mortar = command.SquadMembers[1];
+                Assert.That(bearer.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.Physical));
+                Assert.That(bearer.DeploymentMember.TraitAt(1), Is.EqualTo(CommonTrait.SupplyManagement));
+                Assert.That(bearer.Inventory.ItemsAt(0).Select(item => item.InstanceId),
+                    Is.EqualTo(doseIds.Select(item => item.InstanceId)));
+                Assert.That(mortar.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.EnergyCirculation));
+                Assert.That(mortar.GetComponent<Combatant>().MaximumEnergy, Is.EqualTo(350));
+                Assert.That(mortar.GetComponent<Combatant>().Maximum, Is.EqualTo(330));
+                command.GetComponent<UnitSelection>().SelectSingle(mortar, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Command Traits tab");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Current command traits").GetComponent<Text>().text,
+                    Does.Contain(ApprovedCommonTraits.Find(CommonTrait.SteelHeart).Title(UiText.IsKorean)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static Button FindTrait(string id)
+            {
+                while (GameObject.Find("Previous test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Previous test traits");
+                while (GameObject.Find("Test trait " + id) == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                var button = GameObject.Find("Test trait " + id)?.GetComponent<Button>();
+                Assert.That(button, Is.Not.Null, id);
+                return button;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RosterTestMenuDeploysAndResumesMixedRoles()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTest-" + Guid.NewGuid().ToString("N"));

@@ -174,6 +174,8 @@ namespace TaskForce.Rts
                     formation == null || formation.ValidateRoster() != FormationIssue.None ||
                     formation.Members.Any(member => settings.formation.FindRole(member.RoleId) == null &&
                         MatchCoreRules.FindPreReleaseRole(member.RoleId)?.ApprovedBaseStats.HasValue != true) ||
+                    formation.Members.Any(member => !CanEquipIsolatedTrait(member.TraitAt(0)) ||
+                        !CanEquipIsolatedTrait(member.TraitAt(1))) ||
                     !EnsureDeploymentSlots(formation.Members.Count)) return false;
                 AssignDeployment(formation.Members, formation.Leader, formation.TeamName.Trim());
                 return BeginDeployment(profile, isolated: true, difficulty: difficulty, isolatedRoster: true);
@@ -218,7 +220,7 @@ namespace TaskForce.Rts
                 if (loadouts != null)
                 {
                     var (first, second) = loadouts[index];
-                    if (!CanEquip(first) || !CanEquip(second) || !member.TrySetTraitSelection(0, first) ||
+                    if (!CanEquipIsolatedTrait(first) || !CanEquipIsolatedTrait(second) || !member.TrySetTraitSelection(0, first) ||
                         !member.TrySetTraitSelection(1, second)) return false;
                 }
                 member.SetDefaultName($"Fixture {index + 1}");
@@ -230,9 +232,10 @@ namespace TaskForce.Rts
             bool started = BeginDeployment(profile, isolated: true, difficulty: WeatherDifficulty.Normal, isolatedRoster: true);
             if (started) GetComponent<FormationPanel>()?.CloseDeploymentPanel();
             return started;
-
-            static bool CanEquip(CommonTrait trait) => trait == CommonTrait.None || CommonTraits.IsIsolatedMatchTrait(trait);
         }
+
+        private static bool CanEquipIsolatedTrait(CommonTrait trait) =>
+            trait == CommonTrait.None || CommonTraits.IsIsolatedMatchTrait(trait);
 
         private bool CanUseIsolatedRoleRoster(TraitProfile profile) =>
             Application.isEditor && HasMapSettlement && profile is { IsRegularProfile: false };

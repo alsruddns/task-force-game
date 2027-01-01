@@ -357,7 +357,7 @@ namespace TaskForce.Rts
                 remove[index].gameObject.SetActive(occupied);
                 if (plans != null)
                 {
-                    traitButtons[index].gameObject.SetActive(occupied && !command.Map01RosterTest);
+                    traitButtons[index].gameObject.SetActive(occupied);
                     traitButtons[index].GetComponentInChildren<Text>().text = UiText.Get("TraitsShort");
                     plans[index].gameObject.SetActive(occupied);
                     plans[index].GetComponentInChildren<Text>().text = UiText.Get("PlanShort");

@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,6 +16,12 @@ namespace TaskForce.Rts
         private readonly Text[] traitDescriptions = new Text[CommonTraits.PanelRows];
         private readonly CommonTraitDefinition[] visibleTraits = new CommonTraitDefinition[CommonTraits.PanelRows];
 
+        private ApprovedCommonTraits.Entry[] testTraits;
+        private Button[] testTraitSlots;
+        private Button testTraitsPrevious, testTraitsNext, testTraitClear;
+        private Text testTraitPageLabel;
+        private int testTraitSlot, testTraitPage;
+
         internal void UseTraitProfile(TraitProfile profile)
         {
             traitProfile = profile;
@@ -29,7 +36,8 @@ namespace TaskForce.Rts
             shade.rectTransform.anchorMin = Vector2.zero;
             shade.rectTransform.anchorMax = Vector2.one;
             shade.color = new Color(.025f, .045f, .055f, .9f);
-            var card = Element<Image>(shade.transform, "Trait Card", new Vector2(530, 389), Vector2.zero);
+            bool test = command.Map01RosterTest;
+            var card = Element<Image>(shade.transform, "Trait Card", new Vector2(530, test ? 479 : 389), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
             traitTitle = Label(card.transform, "", 16, 12, 396, 36, 20);
@@ -40,23 +48,106 @@ namespace TaskForce.Rts
                 EventSystem.current?.SetSelectedGameObject(null);
             }).GetComponentInChildren<Text>();
 
+            if (test) CreateTestTraitControls(card.transform);
             for (int i = 0; i < traitDescriptions.Length; i++)
             {
                 int row = i;
-                int top = 95 + i * 39;
-                traitDescriptions[i] = Label(card.transform, "", 16, top - 2, 226, 35, 13);
-                traitPurchases[i] = ActionButton(card.transform, "Unlock Trait", 250, top, 126, () =>
-                {
-                    if (visibleTraits[row] != null) traitProfile.TryPurchase(visibleTraits[row].Trait);
-                    RefreshTraits();
-                });
+                int top = (test ? 134 : 95) + i * 39;
+                traitDescriptions[i] = Label(card.transform, "", 16, top - 2, test ? 364 : 226, 35, 13);
+                if (!test)
+                    traitPurchases[i] = ActionButton(card.transform, "Unlock Trait", 250, top, 126, () =>
+                    {
+                        if (visibleTraits[row] != null) traitProfile.TryPurchase(visibleTraits[row].Trait);
+                        RefreshTraits();
+                    });
                 traitEquips[i] = ActionButton(card.transform, "Equip Trait", 388, top, 126, () =>
                 {
-                    if (visibleTraits[row] != null) ToggleTrait(visibleTraits[row].Trait);
+                    if (test) ChooseTestTrait(row);
+                    else if (visibleTraits[row] != null) ToggleTrait(visibleTraits[row].Trait);
                     RefreshTraits();
                 });
             }
             traitOverlay.SetActive(false);
+        }
+
+        private void CreateTestTraitControls(Transform card)
+        {
+            testTraits = ApprovedCommonTraits.Entries.Where(entry => entry.active).ToArray();
+            testTraitSlots = new Button[CommonTraits.Slots];
+            for (int slot = 0; slot < testTraitSlots.Length; slot++)
+            {
+                int index = slot;
+                testTraitSlots[index] = ActionButton(card, "Test trait slot " + (index + 1), 16 + 252 * index, 89, 242, () =>
+                {
+                    testTraitSlot = index;
+                    RefreshTraits();
+                });
+            }
+            testTraitsPrevious = ActionButton(card, "Previous test traits", 16, 423, 93, () => ChangeTestTraitPage(-1));
+            testTraitsNext = ActionButton(card, "Next test traits", 213, 423, 93, () => ChangeTestTraitPage(1));
+            testTraitPageLabel = Label(card, "", 119, 423, 88, 30, 15);
+            testTraitClear = ActionButton(card, "Clear test trait slot", 324, 423, 190, () =>
+            {
+                traitMember.TrySetTraitSelection(testTraitSlot, CommonTrait.None);
+                RefreshTraits();
+            });
+        }
+
+        private void ChangeTestTraitPage(int offset)
+        {
+            testTraitPage = Mathf.Clamp(testTraitPage + offset, 0, TestTraitPageCount - 1);
+            RefreshTraits();
+        }
+
+        private int TestTraitPageCount => Mathf.CeilToInt((float)testTraits.Length / traitDescriptions.Length);
+
+        private ApprovedCommonTraits.Entry TestTraitAt(int row)
+        {
+            int index = testTraitPage * traitDescriptions.Length + row;
+            return index < testTraits.Length ? testTraits[index] : null;
+        }
+
+        private void ChooseTestTrait(int row)
+        {
+            var entry = TestTraitAt(row);
+            if (entry != null && CommonTraits.IsIsolatedMatchTrait(entry.Trait) &&
+                traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait))
+                traitMember.TrySetTraitSelection(testTraitSlot, entry.Trait);
+        }
+
+        private void RefreshTestTraits()
+        {
+            traitBalance.text = UiText.Get("TraitTestSelectSlot");
+            SetCaption(testTraitsPrevious, "SavePrevious");
+            SetCaption(testTraitsNext, "SaveNext");
+            SetCaption(testTraitClear, "TraitTestClearSlot");
+            testTraitsPrevious.interactable = testTraitPage > 0;
+            testTraitsNext.interactable = testTraitPage + 1 < TestTraitPageCount;
+            testTraitPageLabel.text = UiText.Get("TraitTestPage", testTraitPage + 1, TestTraitPageCount);
+            testTraitClear.interactable = traitMember.TraitAt(testTraitSlot) != CommonTrait.None;
+            for (int slot = 0; slot < testTraitSlots.Length; slot++)
+            {
+                var entry = ApprovedCommonTraits.Find(traitMember.TraitAt(slot));
+                testTraitSlots[slot].GetComponentInChildren<Text>().text = UiText.Get("TraitTestSlot", slot + 1,
+                    entry?.Title(UiText.IsKorean) ?? UiText.Get("SettlementNone"));
+                testTraitSlots[slot].interactable = slot != testTraitSlot;
+            }
+            for (int row = 0; row < traitDescriptions.Length; row++)
+            {
+                var entry = TestTraitAt(row);
+                var button = traitEquips[row];
+                traitDescriptions[row].gameObject.SetActive(entry != null);
+                button.gameObject.SetActive(entry != null);
+                if (entry == null) continue;
+                traitDescriptions[row].text = entry.Title(UiText.IsKorean) + "\n" + entry.Details(UiText.IsKorean);
+                button.name = "Test trait " + entry.id;
+                bool available = CommonTraits.IsIsolatedMatchTrait(entry.Trait);
+                bool equipped = traitMember.TraitAt(0) == entry.Trait || traitMember.TraitAt(1) == entry.Trait;
+                button.interactable = available && !equipped && traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait);
+                SetCaption(button, !available
+                    ? entry.Trait is CommonTrait.LuckyDraw or CommonTrait.Adrenaline ? "TraitTestPending" : "TraitTestUnconnected"
+                    : equipped ? "TraitTestEquipped" : "TraitEquip");
+            }
         }
 
         private void OpenTraits(int index)
@@ -64,9 +155,17 @@ namespace TaskForce.Rts
             if ((uint)index >= formation.Members.Count) return;
             traitMember = formation.Members[index];
             System.Array.Clear(visibleTraits, 0, visibleTraits.Length);
-            int row = 0;
-            foreach (var definition in CommonTraits.Definitions)
-                if (definition.Fits(traitMember.RoleId)) visibleTraits[row++] = definition;
+            if (command.Map01RosterTest)
+            {
+                testTraitSlot = 0;
+                testTraitPage = 0;
+            }
+            else
+            {
+                int row = 0;
+                foreach (var definition in CommonTraits.Definitions)
+                    if (definition.Fits(traitMember.RoleId)) visibleTraits[row++] = definition;
+            }
             traitOverlay.transform.SetAsLastSibling();
             traitOverlay.SetActive(true);
             RefreshTraits();
@@ -84,10 +183,15 @@ namespace TaskForce.Rts
         {
             if (traitOverlay == null || !traitOverlay.activeSelf) return;
             traitTitle.text = UiText.Get("TraitsTitle", UiText.Role(traitMember.RoleId, traitMember.RoleLabel));
+            traitClose.text = UiText.Get("PlanClose");
+            if (command.Map01RosterTest)
+            {
+                RefreshTestTraits();
+                return;
+            }
             int count = (traitMember.TraitAt(0) == CommonTrait.None ? 0 : 1) +
                 (traitMember.TraitAt(1) == CommonTrait.None ? 0 : 1);
             traitBalance.text = UiText.Get("TraitBalance", SurvivalSettlementText.Experience(traitProfile.ExactExperience), count);
-            traitClose.text = UiText.Get("PlanClose");
             for (int i = 0; i < traitDescriptions.Length; i++)
             {
                 var definition = visibleTraits[i];
