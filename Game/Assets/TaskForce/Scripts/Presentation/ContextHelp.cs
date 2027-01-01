@@ -24,7 +24,7 @@ namespace TaskForce.Rts
 
         internal void Dismiss() => Current = HelpTopic.None;
 
-        internal HelpTopic Update(GameDisplayOptions display, HelpTopic available, bool blocked, double now)
+        internal HelpTopic Update(GameDisplayOptions display, HelpTopic available, bool blocked, double realTime)
         {
             if (resetRevision != display.HelpResetRevision)
             {
@@ -36,14 +36,14 @@ namespace TaskForce.Rts
                 Dismiss();
                 return Current;
             }
-            if (Current != HelpTopic.None && now < expires && (available & Current) != 0) return Current;
+            if (Current != HelpTopic.None && realTime < expires && (available & Current) != 0) return Current;
             Dismiss();
             var unseen = available & ~display.SeenHelp;
             foreach (var topic in Priority)
             {
                 if ((unseen & topic) == 0) continue;
                 display.RememberHelp(topic);
-                expires = now + VisibleSeconds;
+                expires = realTime + VisibleSeconds;
                 Current = topic;
                 break;
             }

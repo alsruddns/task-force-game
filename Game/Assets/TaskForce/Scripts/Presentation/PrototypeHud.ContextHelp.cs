@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private const float HelpPanelHeight = 83;
+        private const double SupplyHelpSeconds = 12;
         private readonly ContextHelp contextHelp = new();
         private Text helpText, helpLinkText, helpDismissText;
         private Button helpLink, helpDismiss;
@@ -49,12 +50,12 @@ namespace TaskForce.Rts
             if (result == SupplyActionResult.InventoryFull)
             {
                 helpSupplyUnit = inspectedUnit;
-                fullHelpUntil = Time.timeAsDouble + 12;
+                fullHelpUntil = Time.unscaledTimeAsDouble + SupplyHelpSeconds;
             }
             if (result == SupplyActionResult.Collected)
             {
                 fullHelpUntil = 0;
-                discoveryHelpUntil = Time.timeAsDouble + 12;
+                discoveryHelpUntil = Time.unscaledTimeAsDouble + SupplyHelpSeconds;
             }
         }
 
@@ -75,7 +76,7 @@ namespace TaskForce.Rts
                 !command.HasMapSettlement || Time.timeScale <= 0 ||
                 command.GetComponent<FormationPanel>()?.BlocksWorldInput == true ||
                 (selected && healthSubject.ActionBlocked);
-            double now = Time.timeAsDouble;
+            double now = Time.unscaledTimeAsDouble;
             var available = HelpTopic.None;
             bool infected = selected && healthSubject.IsInfected;
             if (!blocked)
