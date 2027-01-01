@@ -43,12 +43,12 @@ namespace TaskForce.Rts
         internal readonly int MinimumHp, MaximumHp;
         internal readonly float Interval;
         internal readonly int? Range, Radius, Capacity, MaximumMpBonus;
-        internal readonly float? RecoveryDelay, Move, BurnBonusPercent, MpRecoveryPerSecond;
+        internal readonly float? RecoveryDelay, Move, BurnBonusPercent, MpRecoveryPerSecond, ActiveCooldownReductionPercent;
 
         internal EquipmentReviewValues(GameDamageType type, int minimumHp, int maximumHp, float interval,
             int? range = null, int? radius = null, int? capacity = null, float? recoveryDelay = null,
             float? move = null, int? maximumMpBonus = null, float? burnBonusPercent = null,
-            float? mpRecoveryPerSecond = null)
+            float? mpRecoveryPerSecond = null, float? activeCooldownReductionPercent = null)
         {
             Type = type;
             MinimumHp = minimumHp;
@@ -62,6 +62,7 @@ namespace TaskForce.Rts
             MaximumMpBonus = maximumMpBonus;
             BurnBonusPercent = burnBonusPercent;
             MpRecoveryPerSecond = mpRecoveryPerSecond;
+            ActiveCooldownReductionPercent = activeCooldownReductionPercent;
         }
     }
 
@@ -117,6 +118,10 @@ namespace TaskForce.Rts
         private static readonly IReadOnlyList<string> FlameRoles = Array.AsReadOnly(new[] { MatchCoreRules.PyroSpecialistId });
         private static readonly IReadOnlyList<string> EnergyRoles = Array.AsReadOnly(new[] { MatchCoreRules.EnergySpecialistId });
 
+        private static readonly IReadOnlyList<string> MortarRoles = Array.AsReadOnly(new[] { ClassSkills.MortarRole });
+        private static readonly IReadOnlyList<string> GrenadeLauncherRoles = Array.AsReadOnly(new[]
+            { MatchCoreRules.BioEnhancedOperativeId, ClassSkills.GrenadierRole });
+
         internal static IReadOnlyList<string> RolesFor(EquipmentCatalogCategory category) => category switch
         {
             EquipmentCatalogCategory.Automatic => AutomaticRoles,
@@ -125,6 +130,8 @@ namespace TaskForce.Rts
             EquipmentCatalogCategory.Machine => MachineRoles,
             EquipmentCatalogCategory.Flamethrower => FlameRoles,
             EquipmentCatalogCategory.EnergyWeapon => EnergyRoles,
+            EquipmentCatalogCategory.Mortar => MortarRoles,
+            EquipmentCatalogCategory.GrenadeLauncher => GrenadeLauncherRoles,
             _ => Array.Empty<string>()
         };
 
@@ -157,11 +164,14 @@ namespace TaskForce.Rts
             // GDD v333 names the starter; ITEM_DESIGN v16 §3 identifies its LV1 basic form.
             new("primary.grenade-launcher-basic", "Basic grenade launcher", "기본 유탄발사기", 1,
                 EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
-                reviewValues: new(GameDamageType.Explosive, 120, 130, .7f, maximumMpBonus: 0)),
-            new("primary.havoc", "Havoc", "Havoc", 2, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
-                reviewValues: new(GameDamageType.Explosive, 170, 190, .7f, maximumMpBonus: 0)),
-            new("primary.ruin", "Ruin", "Ruin", 3, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
-                reviewValues: new(GameDamageType.Explosive, 230, 260, .65f, maximumMpBonus: 50)),
+                reviewValues: new(GameDamageType.Explosive, 120, 130, .7f, range: 250, radius: 5,
+                    capacity: 15, recoveryDelay: 2f, maximumMpBonus: 0)),
+            new("primary.havoc", "Havoc", "Havoc", 2, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Explosive, 170, 190, .7f, range: 300, radius: 7,
+                    capacity: 15, recoveryDelay: 2f, maximumMpBonus: 0)),
+            new("primary.ruin", "Ruin", "Ruin", 3, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Explosive, 230, 260, .65f, range: 350, radius: 9,
+                    capacity: 15, recoveryDelay: 2f, maximumMpBonus: 50)),
             // GDD v336 and ITEM_DESIGN v17 approve these LV1 starters as disabled catalog entries.
             new("primary.flamethrower-basic", "Basic flamethrower", "기본 화염방사기", 1,
                 EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future,
@@ -183,6 +193,12 @@ namespace TaskForce.Rts
                 EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.Future,
                 reviewValues: new(GameDamageType.Explosive, 300, 350, 2f, range: 700, radius: 10,
                     capacity: 15, recoveryDelay: 3f, move: -.05f)),
+            new("primary.atlas", "Atlas", "Atlas", 2, EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Explosive, 400, 450, 2f, range: 750, radius: 12,
+                    capacity: 15, recoveryDelay: 3f, move: -.05f)),
+            new("primary.ragnarok", "Ragnarok", "Ragnarok", 3, EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Explosive, 550, 600, 2f, range: 800, radius: 15,
+                    capacity: 15, recoveryDelay: 3f, move: -.05f, activeCooldownReductionPercent: 10)),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),

@@ -384,6 +384,8 @@ namespace TaskForce.Rts
                 detail += "\n" + UiText.Get(mp == 0 ? "EncyclopediaReviewNoExtra" : "EncyclopediaReviewMp", mp);
             if (values.BurnBonusPercent is float burn) detail += "\n" + UiText.Get("EncyclopediaReviewBurn", burn);
             if (values.MpRecoveryPerSecond is float recovery) detail += "\n" + UiText.Get("EncyclopediaReviewMpRecovery", recovery);
+            if (values.ActiveCooldownReductionPercent is float cooldownReduction)
+                detail += "\n" + UiText.Get("EncyclopediaReviewActiveCooldown", cooldownReduction);
             return detail;
 
             static string Display(float? value, string unit = null) => value.HasValue

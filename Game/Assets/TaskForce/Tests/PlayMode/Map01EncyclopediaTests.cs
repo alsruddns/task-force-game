@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -15,8 +16,11 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EncyclopediaTests
     {
         [UnityTest]
-        public IEnumerator ApprovedFutureEquipmentReviewValuesAppearWithoutEnablingDrops()
+        public IEnumerator ApprovedMortarAndGrenadeCatalogRewardsStaySeparateFromNormalSupply()
         {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-EquipmentRecords-" + Guid.NewGuid().ToString("N"));
+            float savedTimeScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
             UnitCommand.SelectMap01RosterTest(false);
             try
             {
@@ -47,32 +51,112 @@ namespace TaskForce.Rts.Tests
                 AssertEntry("primary.grenade-launcher-basic", 1, 120, 130, .7f);
                 Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewNoExtra")), Is.True);
                 AssertEntry("primary.havoc", 2, 170, 190, .7f);
-                string unknown = UiText.Get("EncyclopediaReviewUnconfirmed");
-                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewDistances", unknown, unknown)), Is.True);
-                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewCapacity", unknown, unknown)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewDistances",
+                    UiText.Get("EncyclopediaReviewMeters", 300), UiText.Get("EncyclopediaReviewMeters", 7))), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewCapacity",
+                    "15", UiText.Get("EncyclopediaReviewSeconds", 2))), Is.True);
                 AssertEntry("primary.ruin", 3, 230, 260, .65f);
                 Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMp", 50)), Is.True);
-                Assert.That(LuckyDrawReward.UnavailableReason("bio-enhanced-operative"), Is.EqualTo("LuckyDrawMissingTierTwo"));
-                Assert.That(LuckyDrawReward.UnavailableReason("grenadier"), Is.EqualTo("LuckyDrawMissingTierTwo"));
-                Click("Encyclopedia Back");
+                AssertEntry("primary.atlas", 2, 400, 450, 2f);
+                AssertEntry("primary.ragnarok", 3, 550, 600, 2f);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewActiveCooldown", 10)), Is.True);
+                for (int index = 0; index <= 6; index++)
+                    Click("Encyclopedia Back");
+
+                string[] roles = { ClassSkills.MortarRole, MatchCoreRules.BioEnhancedOperativeId, ClassSkills.GrenadierRole };
+                string[] secondTier = { "primary.atlas", "primary.havoc", "primary.havoc" };
+                string[] thirdTier = { "primary.ragnarok", "primary.ruin", "primary.ruin" };
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Equipment records";
+                foreach (string role in roles)
+                    Click("Map01 Test Add " + role);
+                Click("Leader 1");
+                for (int index = 0; index < roles.Length; index++)
+                {
+                    Assert.That(LuckyDrawReward.Candidates(roles[index], 2).Select(item => item.Id),
+                        Is.EqualTo(new[] { secondTier[index] }));
+                    Assert.That(LuckyDrawReward.Candidates(roles[index], 3).Select(item => item.Id),
+                        Is.EqualTo(new[] { thirdTier[index] }));
+                    Click("Formation Traits " + (index + 1));
+                    while (GameObject.Find("Test trait lucky-draw") == null &&
+                        GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                        Click("Next test traits");
+                    Click("Test trait lucky-draw");
+                    Click("Close Traits");
+                }
+
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var rewards = command.SquadMembers.Select((member, index) =>
+                {
+                    Guid itemId = LuckyDrawReward.ItemId(Guid.ParseExact(encounter.RunId, "N"), member.DeploymentMember.Id);
+                    var crate = encounter.SupplyCrates.Single(supply => supply.Source == SupplySource.LuckyDrawQa &&
+                        supply.MarkerItem.InstanceId == itemId);
+                    Assert.That(new[] { secondTier[index], thirdTier[index] }, Does.Contain(crate.MarkerItem.Definition.Id));
+                    return crate;
+                }).ToArray();
+                Assert.That(rewards, Has.Length.EqualTo(3));
+
+                var mortar = command.SquadMembers[0];
+                Assert.That(mortar.Inventory.DevelopmentStartingItem.Definition.Id, Is.EqualTo("primary.mortar-basic"));
+                Assert.That(command.SquadMembers[1].Inventory.DevelopmentStartingItem.Definition.Id,
+                    Is.EqualTo("primary.grenade-launcher-basic"));
+                var record = rewards[0].MarkerItem;
+                var remainingIds = rewards.Skip(1).Select(crate => crate.MarkerItem.InstanceId).ToArray();
+                command.GetComponent<UnitSelection>().SelectSingle(mortar, false);
+                command.PickupSupply(rewards[0], false);
+                Assert.That(rewards[0].IsEmpty, Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => mortar.Inventory.At(index) == record);
+                Assert.That(record.Definition.Kind, Is.EqualTo(ItemKind.InventoryOnly));
+                Assert.That(record.Definition.Weapon, Is.Null);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                mortar = command.SquadMembers[0];
+                var restored = mortar.Inventory.At(slot);
+                Assert.That(restored.InstanceId, Is.EqualTo(record.InstanceId));
+                Assert.That(restored.Owner, Is.SameAs(mortar.Inventory));
+                Assert.That(restored.Definition, Is.SameAs(record.Definition));
+                Assert.That(encounter.SupplyCrates.Where(supply => supply.Source == SupplySource.LuckyDrawQa)
+                    .Select(supply => supply.MarkerItem.InstanceId), Is.EquivalentTo(remainingIds));
 
                 void AssertEntry(string id, int level, int min, int max, float interval)
                 {
                     Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
-                    Assert.That(entry.Status, Is.EqualTo(EquipmentCatalogStatus.Future));
+                    var status = level == 1 ? EquipmentCatalogStatus.Future : EquipmentCatalogStatus.LuckyDrawOnly;
+                    Assert.That(entry.Status, Is.EqualTo(status));
                     Assert.That(panel.TryFollowEncyclopediaEntry(0, id), Is.True, id);
                     Assert.That(Map01Probe.DetailContains(UiText.IsKorean ? entry.Korean : entry.English), Is.True);
-                    Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaCatalogFuture", level,
+                    string statusKey = level == 1 ? "EncyclopediaCatalogFuture" : "EncyclopediaLuckyDrawOnly";
+                    Assert.That(Map01Probe.DetailContains(UiText.Get(statusKey, level,
                         UiText.Get("EncyclopediaItemGear"))), Is.True);
                     Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewHp", min, max, interval)), Is.True);
                     Assert.That(Map01Probe.DetailContains(UiText.DamageTooltip(GameDamageType.Explosive)), Is.True);
                     Assert.That(DevelopmentSupplySchedule.RequestTier(id), Is.Zero);
                     Assert.That(DevelopmentSupplySchedule.CatalogSupplyRecord(id), Is.Null);
+                    Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
                 }
             }
             finally
             {
+                Time.timeScale = savedTimeScale;
                 UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
         }
 

@@ -293,6 +293,7 @@ namespace TaskForce.Rts
             ["EncyclopediaReviewNoExtra"] = ("No extra bonus", "추가 효과 없음"),
             ["EncyclopediaReviewMove"] = ("Movement stat {0:+0.##;-0.##;0}", "이동 스탯 {0:+0.##;-0.##;0}"),
             ["EncyclopediaReviewBurn"] = ("Game burn HP effect +{0:0.##}% (design)", "게임 화상 HP 효과 +{0:0.##}% (기획값)"),
+            ["EncyclopediaReviewActiveCooldown"] = ("Active skill cooldown −{0:0.##}% (design)", "액티브 스킬 재사용 대기시간 −{0:0.##}% (기획값)"),
             ["EncyclopediaReviewMpRecovery"] = ("MP recovery +{0:0.##}/s (design)", "MP 자연회복 +{0:0.##}/초 (기획값)"),
             ["EncyclopediaLuckyDrawOnly"] = ("{1} LV{0} · Lucky Draw inventory record · Map01 0% normally",
                 "{1} LV{0} · 럭키 드로우 보유 기록 · Map01 일반 생성 0%"),
