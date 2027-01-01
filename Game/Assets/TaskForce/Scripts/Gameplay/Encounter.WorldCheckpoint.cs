@@ -150,6 +150,9 @@ namespace TaskForce.Rts
                     survivingInitial[id] = remaining + 1;
                 }
 
+                if (supply.source == SupplySource.LuckyDrawQa &&
+                    (!IsolatedRoleRoster || !LuckyDrawReward.ValidCrate(checkpoint.runId, supply, items, squadMembers))) return false;
+
                 if (supply.source == SupplySource.LogisticsGear)
                 {
                     var definition = items[0].Definition;

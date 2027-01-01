@@ -281,11 +281,11 @@
       "ko": "럭키 드로우",
       "en": "Lucky draw",
       "values": [
-        2,
-        1
+        90,
+        10
       ],
-      "koInfo": "출격 시 병과별 LV{0} 장비 {1}개 무작위 · 후보·교체 방식 미정",
-      "enInfo": "Deploy with {1} random role LV{0} item · candidates and replacement pending",
+      "koInfo": "출격 위치에 병과 호환 장비 1종 추가 보급 · LV2 {0}% / LV3 {1}%",
+      "enInfo": "One role-compatible bonus drop at deployment · LV2 {0}% / LV3 {1}%",
       "active": true
     },
     {

@@ -6719,6 +6719,119 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LuckyDrawDropsOneCompatibleRecordAndDoesNotReissue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LuckyDraw-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile(500);
+                string originalProfile = profile.Encode();
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Lucky draw";
+                ClickRosterTestButton("Map01 Test Add machine-gunner");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+
+                ClickRosterTestButton("Formation Traits 2");
+                Assert.That(FindLuckyDraw().interactable, Is.False);
+                Assert.That(LuckyDrawReward.UnavailableReason("rifleman"), Is.EqualTo("LuckyDrawMultipleCandidates"));
+                Assert.That(LuckyDrawReward.UnavailableReason("uav-operator"), Is.EqualTo("LuckyDrawMissingCandidates"));
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Formation Traits 1");
+                Assert.That(FindLuckyDraw().interactable, Is.True);
+                ClickRosterTestButton("Test trait lucky-draw");
+                ClickRosterTestButton("Test trait slot 2");
+                Assert.That(FindLuckyDraw().interactable, Is.False);
+                ClickRosterTestButton("Close Traits");
+
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers[0];
+                Assert.That(member.DeploymentMember.RoleId, Is.EqualTo("machine-gunner"));
+                Assert.That(member.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.LuckyDraw));
+                var primary = member.Inventory.At(UnitInventory.PrimarySlot);
+                var armor = member.Inventory.At(UnitInventory.ArmorSlot);
+                Assert.That(primary.Definition.Id, Is.EqualTo("primary.support"));
+                Assert.That(armor, Is.Not.Null);
+                var reward = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LuckyDrawQa);
+                Assert.That(reward.Position, Is.EqualTo(member.transform.position));
+                var item = reward.MarkerItem;
+                Assert.That(item.Definition.Id, Is.EqualTo(item.Definition.Level == 2 ? "primary.tempest" : "primary.cyclone"));
+                Assert.That(item.Definition.Kind, Is.EqualTo(ItemKind.InventoryOnly));
+                Assert.That(item.Owner, Is.Null);
+                Assert.That(reward.ItemCount, Is.EqualTo(1));
+                Assert.That(item.InstanceId, Is.EqualTo(LuckyDrawReward.ItemId(Guid.ParseExact(encounter.RunId, "N"), member.DeploymentMember.Id)));
+                Assert.That(Enumerable.Range(0, 100).Count(ticket => LuckyDrawReward.TierForTicket(ticket) == 2), Is.EqualTo(90));
+                Assert.That(Enumerable.Range(0, 100).Count(ticket => LuckyDrawReward.TierForTicket(ticket) == 3), Is.EqualTo(10));
+                Assert.That(encounter.Farming.CombinedGearTierThree(item.Definition.Id), Is.Zero);
+                Assert.That(profile.Encode(), Is.EqualTo(originalProfile));
+
+                yield return SaveAndContinue();
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[0];
+                var restored = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LuckyDrawQa);
+                Assert.That(restored.EntityId, Is.EqualTo(reward.EntityId));
+                Assert.That(restored.MarkerItem.InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(restored.MarkerItem.Definition, Is.SameAs(item.Definition));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                command.PickupSupply(restored, false);
+                Assert.That(restored.IsEmpty, Is.True);
+                Assert.That(member.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(primary.InstanceId));
+
+                yield return SaveAndContinue();
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[0];
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.LuckyDrawQa), Is.False);
+                var owned = Enumerable.Range(0, UnitInventory.GeneralSlots).Select(member.Inventory.At)
+                    .Single(entry => entry?.InstanceId == item.InstanceId);
+                Assert.That(owned.Owner, Is.SameAs(member.Inventory));
+                Assert.That(owned.Definition, Is.SameAs(item.Definition));
+                Assert.That(member.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(primary.InstanceId));
+                Assert.That(member.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armor.InstanceId));
+
+                IEnumerator SaveAndContinue()
+                {
+                    ClickRosterTestButton("Pause Match");
+                    ClickRosterTestButton("Save and End Match Session");
+                    ClickRosterTestButton("Confirm Match Save");
+                    yield return null;
+                    yield return null;
+                    command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                    ClickRosterTestButton("Match Save Browser");
+                    if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                        ClickRosterTestButton("Open Manual Saves");
+                    ClickRosterTestButton("Continue Slot 0");
+                    yield return null;
+                    yield return null;
+                }
+
+                static Button FindLuckyDraw()
+                {
+                    while (GameObject.Find("Test trait lucky-draw") == null &&
+                        GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                        ClickRosterTestButton("Next test traits");
+                    return GameObject.Find("Test trait lucky-draw").GetComponent<Button>();
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RosterTestChoosesCommonTraitsWithoutChangingTheProfile()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTraits-" + Guid.NewGuid().ToString("N"));

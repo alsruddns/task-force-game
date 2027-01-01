@@ -110,7 +110,7 @@ namespace TaskForce.Rts
         private void ChooseTestTrait(int row)
         {
             var entry = TestTraitAt(row);
-            if (entry != null && CommonTraits.IsIsolatedMatchTrait(entry.Trait) &&
+            if (entry != null && UnitCommand.CanEquipIsolatedTrait(entry.Trait, traitMember.RoleId) &&
                 traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait))
                 traitMember.TrySetTraitSelection(testTraitSlot, entry.Trait);
         }
@@ -141,7 +141,9 @@ namespace TaskForce.Rts
                 if (entry == null) continue;
                 traitDescriptions[row].text = entry.Title(UiText.IsKorean) + "\n" + entry.Details(UiText.IsKorean);
                 button.name = "Test trait " + entry.id;
-                bool available = CommonTraits.IsIsolatedMatchTrait(entry.Trait);
+                bool available = UnitCommand.CanEquipIsolatedTrait(entry.Trait, traitMember.RoleId);
+                if (entry.Trait == CommonTrait.LuckyDraw && !available)
+                    traitDescriptions[row].text += "\n" + UiText.Get(LuckyDrawReward.UnavailableReason(traitMember.RoleId));
                 bool equipped = traitMember.TraitAt(0) == entry.Trait || traitMember.TraitAt(1) == entry.Trait;
                 button.interactable = available && !equipped && traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait);
                 SetCaption(button, !available

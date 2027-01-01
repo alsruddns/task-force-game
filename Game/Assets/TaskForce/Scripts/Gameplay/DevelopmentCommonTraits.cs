@@ -1,5 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
 namespace TaskForce.Rts
 {
+    internal static class LuckyDrawReward
+    {
+        private const int TierTwo = 2, TierThree = 3;
+        private const int SeedSalt = 0x4C445257;
+
+        private static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
+            ApprovedEquipmentCatalog.Entries.Where(entry => entry.Tier == tier && !entry.IsPart &&
+                entry.Status == EquipmentCatalogStatus.FarmDisplay && entry.RoleIds.Contains(role));
+
+        internal static string UnavailableReason(string role)
+        {
+            int tierTwo = Candidates(role, TierTwo).Count();
+            int tierThree = Candidates(role, TierThree).Count();
+            if (tierTwo == 0 || tierThree == 0) return "LuckyDrawMissingCandidates";
+            return tierTwo > 1 || tierThree > 1 ? "LuckyDrawMultipleCandidates" : null;
+        }
+
+        internal static int TierForTicket(int ticket) =>
+            ticket < ApprovedCommonTraits.Value(CommonTrait.LuckyDraw, 0) ? TierTwo : TierThree;
+
+        internal static Guid ItemId(Guid run, int memberId)
+        {
+            var bytes = run.ToByteArray();
+            // Namespace this reward separately from run IDs and keep each roster member's grant distinct.
+            bytes[8] ^= 0x4C;
+            for (int offset = 0; offset < sizeof(int); offset++)
+                bytes[12 + offset] ^= (byte)(memberId >> (offset * 8));
+            return new Guid(bytes);
+        }
+
+        internal static SupplyCrate Create(string runId, int matchSeed, SquadFormation.Member member,
+            Vector3 position, float pickupDistance)
+        {
+            if (member == null || !Guid.TryParseExact(runId, "N", out var run) ||
+                UnavailableReason(member.RoleId) != null) return null;
+            int ticket = new System.Random(unchecked(matchSeed ^ SeedSalt ^ (member.Id * 397))).Next(100);
+            var candidate = Candidates(member.RoleId, TierForTicket(ticket)).Single();
+            var item = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord(candidate.Id),
+                restoredId: ItemId(run, member.Id));
+            return new SupplyCrate(position, new[] { item }, pickupDistance, SupplySource.LuckyDrawQa);
+        }
+
+        internal static bool ValidCrate(string runId, SupplyCheckpoint crate, ItemInstance[] items,
+            IEnumerable<RestoredSquadMember> members)
+        {
+            if (crate.storage != SupplyStorage.Loose || crate.generatedQuantity != 1 || crate.revision != 0 ||
+                items.Length != 1 || !Guid.TryParseExact(runId, "N", out var run)) return false;
+            var item = items[0];
+            return DevelopmentSupplySchedule.IsCatalogSupplyRecord(item.Definition) &&
+                item.Definition.Level is TierTwo or TierThree && members.Any(member =>
+                    member.Traits.Equipped(CommonTrait.LuckyDraw) &&
+                    item.InstanceId == ItemId(run, member.State.memberId) &&
+                    Candidates(member.State.role, item.Definition.Level).Any(entry => entry.Id == item.Definition.Id));
+        }
+    }
+
+
     internal static class InitialSupplyReward
     {
         // These IDs resolve through the same catalog used by pickup and checkpoint restore.

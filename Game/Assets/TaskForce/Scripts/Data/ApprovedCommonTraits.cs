@@ -52,6 +52,9 @@ namespace TaskForce.Rts
                     entry.values == null || entry.values.Any(value => !float.IsFinite(value) || value < 0) ||
                     !result.TryAdd(trait, entry))
                     throw new InvalidOperationException("Invalid common trait balance entry.");
+                if (trait == CommonTrait.LuckyDraw && (entry.values.Length != 2 ||
+                    entry.values.Any(value => value != (int)value) || entry.values.Sum() != 100))
+                    throw new InvalidOperationException("Lucky draw odds must be two whole percentages totaling 100.");
                 entry.Trait = trait;
                 _ = entry.Details(true);
                 _ = entry.Details(false);

@@ -174,8 +174,8 @@ namespace TaskForce.Rts
                     formation == null || formation.ValidateRoster() != FormationIssue.None ||
                     formation.Members.Any(member => settings.formation.FindRole(member.RoleId) == null &&
                         MatchCoreRules.FindPreReleaseRole(member.RoleId)?.ApprovedBaseStats.HasValue != true) ||
-                    formation.Members.Any(member => !CanEquipIsolatedTrait(member.TraitAt(0)) ||
-                        !CanEquipIsolatedTrait(member.TraitAt(1))) ||
+                    formation.Members.Any(member => !CanEquipIsolatedTrait(member.TraitAt(0), member.RoleId) ||
+                        !CanEquipIsolatedTrait(member.TraitAt(1), member.RoleId)) ||
                     !EnsureDeploymentSlots(formation.Members.Count)) return false;
                 AssignDeployment(formation.Members, formation.Leader, formation.TeamName.Trim());
                 return BeginDeployment(profile, isolated: true, difficulty: difficulty, isolatedRoster: true);
@@ -220,7 +220,7 @@ namespace TaskForce.Rts
                 if (loadouts != null)
                 {
                     var (first, second) = loadouts[index];
-                    if (!CanEquipIsolatedTrait(first) || !CanEquipIsolatedTrait(second) || !member.TrySetTraitSelection(0, first) ||
+                    if (!CanEquipIsolatedTrait(first, id) || !CanEquipIsolatedTrait(second, id) || !member.TrySetTraitSelection(0, first) ||
                         !member.TrySetTraitSelection(1, second)) return false;
                 }
                 member.SetDefaultName($"Fixture {index + 1}");
@@ -234,8 +234,9 @@ namespace TaskForce.Rts
             return started;
         }
 
-        private static bool CanEquipIsolatedTrait(CommonTrait trait) =>
-            trait == CommonTrait.None || CommonTraits.IsIsolatedMatchTrait(trait);
+        internal static bool CanEquipIsolatedTrait(CommonTrait trait, string role) =>
+            trait == CommonTrait.None || (CommonTraits.IsIsolatedMatchTrait(trait) &&
+                (trait != CommonTrait.LuckyDraw || LuckyDrawReward.UnavailableReason(role) == null));
 
         private bool CanUseIsolatedRoleRoster(TraitProfile profile) =>
             Application.isEditor && HasMapSettlement && profile is { IsRegularProfile: false };

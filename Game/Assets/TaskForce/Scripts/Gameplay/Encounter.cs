@@ -629,8 +629,14 @@ namespace TaskForce.Rts
             {
                 var resolve = CheckpointItemLookup();
                 foreach (var actor in squadCombatants)
+                {
                     if (actor.RunTraits.Equipped(CommonTrait.InitialSupplies))
                         supplyCrates.AddRange(InitialSupplyReward.Create(actor.transform.position, resolve, equipmentPickupDistance));
+                    if (actor.RunTraits.Equipped(CommonTrait.LuckyDraw) &&
+                        LuckyDrawReward.Create(RunId, matchSeed, actor.InstallationOwner.DeploymentMember,
+                            actor.transform.position, equipmentPickupDistance) is { } reward)
+                        supplyCrates.Add(reward);
+                }
             }
             if (coreMatch && map != null) GenerateTreeVariants();
             int count = config.count;

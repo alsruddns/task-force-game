@@ -213,6 +213,8 @@ namespace TaskForce.Rts
             ["TraitTestPage"] = ("{0} / {1}", "{0} / {1}"),
             ["TraitTestClearSlot"] = ("Clear selected slot", "선택 슬롯 비우기"),
             ["TraitTestEquipped"] = ("Equipped", "장착 중"),
+            ["LuckyDrawMissingCandidates"] = ("Role catalog needs a candidate at both tiers", "이 병과는 LV2·LV3 양쪽에 지급 후보가 필요합니다"),
+            ["LuckyDrawMultipleCandidates"] = ("Selection rule pending for this role's tier", "이 병과의 동일 등급 후보 선택 규칙이 확정 대기입니다"),
             ["TraitTestPending"] = ("Awaiting decision", "확정 대기"),
             ["TraitTestUnconnected"] = ("Unavailable in test", "테스트 미연결"),
             ["FormationTitle"] = ("Squad formation", "분대 편성"),
