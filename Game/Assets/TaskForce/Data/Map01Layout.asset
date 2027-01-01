@@ -149,6 +149,7 @@ MonoBehaviour:
   - mine
   - satchel
   movementStat: 3
+  walkingMetersPerSecondPerStat: 10
   playableBounds:
     serializedVersion: 2
     x: -1300

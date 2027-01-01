@@ -173,7 +173,10 @@ namespace TaskForce.Rts
                 bonus += Map01MonsterDesignCatalog.HunterMobilityBonus * Map01Layout.MetersPerSecondPerStat;
             bonus += alphaFrenzy.MovementAt(now) * Map01Layout.MetersPerSecondPerStat;
             float slow = Mathf.Max(now < suppressionUntil ? suppression : 0, movementAreaSlow);
-            agent.speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
+            float speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
+            if (Monster?.Habitat == MonsterHabitat.Ground && encounter.CoreMatch)
+                speed *= encounter.WalkingMetersPerSecondPerStat / Map01Layout.MetersPerSecondPerStat;
+            agent.speed = speed;
         }
 
         private void ClearCombatPassives()

@@ -3190,6 +3190,101 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WalkingConversionUsesMatchSnapshotForSquadAndGroundCreature()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-WalkingConversion-" + Guid.NewGuid().ToString("N"));
+            Map01Layout tuning = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var originalMap = command.MinimapLayout;
+                Assert.That(originalMap.WalkingMetersPerSecondPerStat, Is.EqualTo(Map01Layout.MetersPerSecondPerStat));
+                Assert.That(originalMap.WalkMetersPerSecond,
+                    Is.EqualTo(originalMap.movementStat * Map01Layout.MetersPerSecondPerStat));
+                tuning = UnityEngine.Object.Instantiate(originalMap);
+                tuning.walkingMetersPerSecondPerStat = 8;
+                typeof(UnitCommand).GetField("mapPreview", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(command, tuning);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Walking conversion";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                var actor = member.GetComponent<Combatant>();
+                Assert.That(encounter.WalkingMetersPerSecondPerStat, Is.EqualTo(8));
+                Assert.That(actor.WalkSpeedAfterMobilityInvestment(.25f) - actor.WalkSpeed, Is.EqualTo(2).Within(.001));
+                Assert.That(member.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(member.transform.position + Vector3.back * 80), out var ground), Is.True);
+                var creature = encounter.SpawnMonster(ground, "infected-dog");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                var creatureId = creature.WorldEntityId;
+                float groundSpeed = creature.Monster.MovementStat * 8;
+                Assert.That(creature.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(groundSpeed).Within(.001));
+                Assert.That(FormationPanel.MonsterEncyclopediaDetail(creature.Monster, encounter.WalkingMetersPerSecondPerStat),
+                    Does.Contain(UiText.Get("EncyclopediaMonsterStats", creature.Monster.Grade, creature.Monster.Health,
+                        groundSpeed, creature.Monster.Defense, "0%", creature.Monster.Experience).Split('\n')[0]));
+
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(UnityEngine.Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                ClickRosterTestButton("Growth AP Tab");
+                Assert.That(GameObject.Find("Growth Mobility").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("GrowthMobilityValue", actor.WalkSpeed)));
+
+                // Editing the map tuning cannot change the active run's snapshot.
+                tuning.walkingMetersPerSecondPerStat = 12;
+                Assert.That(encounter.WalkingMetersPerSecondPerStat, Is.EqualTo(8));
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.walkingMetersPerSecondPerStat, Is.EqualTo(8));
+                saved.walkingMetersPerSecondPerStat = 0;
+                Assert.That(saved.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.WalkingMetersPerSecondPerStat, Is.EqualTo(10));
+                saved.walkingMetersPerSecondPerStat = -1;
+                Assert.That(saved.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.MinimapLayout.WalkingMetersPerSecondPerStat, Is.EqualTo(10));
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers.Single();
+                actor = member.GetComponent<Combatant>();
+                creature = encounter.Actors.Single(unit => unit.WorldEntityId == creatureId);
+                Assert.That(encounter.WalkingMetersPerSecondPerStat, Is.EqualTo(8));
+                Assert.That(actor.WalkSpeedAfterMobilityInvestment(.25f) - actor.WalkSpeed, Is.EqualTo(2).Within(.001));
+                Assert.That(member.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+                Assert.That(creature.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(groundSpeed).Within(.001));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (tuning != null) UnityEngine.Object.Destroy(tuning);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01EnergyAndPyroAreasResolveGroundBundlesInTheirOwnShapes()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-EnergyPyroGround-" + Guid.NewGuid().ToString("N"));

@@ -369,18 +369,22 @@ namespace TaskForce.Rts
                     yield return new EncyclopediaEntry("?", UiText.Get(hasPublishedStats ? "EncyclopediaDiscoverMonster" : "EncyclopediaPending"));
                     continue;
                 }
-                yield return new EncyclopediaEntry(UiText.Get(monster.LabelKey), MonsterEncyclopediaDetail(monster));
+                float walkingConversion = command.ActiveEncounter?.WalkingMetersPerSecondPerStat ??
+                    command.MinimapLayout?.WalkingMetersPerSecondPerStat ?? Map01Layout.MetersPerSecondPerStat;
+                yield return new EncyclopediaEntry(UiText.Get(monster.LabelKey), MonsterEncyclopediaDetail(monster, walkingConversion));
             }
         }
 
-        internal static string MonsterEncyclopediaDetail(MonsterDefinition monster)
+        internal static string MonsterEncyclopediaDetail(MonsterDefinition monster,
+            float walkingConversion = Map01Layout.MetersPerSecondPerStat)
         {
             string pending = UiText.Get("EncyclopediaPending");
             string defense = monster.Defense?.ToString() ?? pending;
             string critical = monster.CriticalDefense is float value ? $"{value * 100:0.#}%" : pending;
+            float speed = monster.Habitat == MonsterHabitat.Ground ? monster.MovementStat * walkingConversion : monster.Speed;
             string detail = monster.CanSpawnFixedTree || monster.CanSpawnSpecialEvent
-                ? UiText.Get("EncyclopediaMonsterVitals", monster.Grade, monster.Health, monster.Speed)
-                : UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
+                ? UiText.Get("EncyclopediaMonsterVitals", monster.Grade, monster.Health, speed)
+                : UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, speed,
                     defense, critical, monster.Experience);
             detail += "\n" + UiText.Get("EncyclopediaMonsterClassification", UiText.Get("SandboxMonster" + monster.Habitat),
                 monster.SizeTypeId == null ? pending : UiText.Get("SandboxMonsterSize." + monster.SizeTypeId));

@@ -147,7 +147,12 @@ namespace TaskForce.Rts
         public const float MetersPerSecondPerStat = 10f;
 
         public float movementStat = 3f;
-        public float WalkMetersPerSecond => movementStat * MetersPerSecondPerStat;
+        [Min(0), Tooltip("Meters per second per movement stat for Map01 squad members and ground creatures.")]
+        public float walkingMetersPerSecondPerStat = MetersPerSecondPerStat;
+        public float WalkMetersPerSecond => movementStat * WalkingMetersPerSecondPerStat;
+        internal float WalkingMetersPerSecondPerStat => ValidWalkingConversion(walkingMetersPerSecondPerStat)
+            ? walkingMetersPerSecondPerStat : MetersPerSecondPerStat;
+        internal static bool ValidWalkingConversion(float value) => value > 0 && float.IsFinite(value);
         public Vector3 AnnexOrigin => formationStart + new Vector3(-40, 0, -60);
         public Rect playableBounds = new(-1300, -1250, 500, 440);
         public Vector3 formationStart = new(-1050, 0, -1105);

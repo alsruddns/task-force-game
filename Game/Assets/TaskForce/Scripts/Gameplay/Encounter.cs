@@ -508,6 +508,7 @@ namespace TaskForce.Rts
 
         internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;
         internal bool IsolatedRoleRoster { get; private set; }
+        internal float WalkingMetersPerSecondPerStat { get; private set; } = Map01Layout.MetersPerSecondPerStat;
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, StaminaPolicy stamina, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
@@ -521,6 +522,10 @@ namespace TaskForce.Rts
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            // Legacy checkpoints used the original fixed conversion even after a map balance edit.
+            WalkingMetersPerSecondPerStat = restoring != null
+                ? restoring.WalkingMetersPerSecondPerStat
+                : map?.WalkingMetersPerSecondPerStat ?? Map01Layout.MetersPerSecondPerStat;
             MatchStamina = restoring?.staminaPolicy.WithFallback(stamina) ?? stamina;
             Difficulty = restoring?.difficulty ?? difficulty;
             if (coreMatch)

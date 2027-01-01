@@ -141,7 +141,7 @@ namespace TaskForce.Rts
         }
 
         private float CalculateWalkSpeed(float penalty, float increase = 0) => UnitInventory.ApplyLoad(
-            roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
+            roleStats.GetValueOrDefault().MoveStat +
                 (progression?.MovementBonus ?? 0) + increase +
                 VeteranMoveBonus + RolePassives.Move + isolatedLeaderMovement +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (squadMember?.Inventory?.FrameMovementBonus ?? 0) +
@@ -154,7 +154,7 @@ namespace TaskForce.Rts
             squadMember?.Inventory?.ReserveCount ?? 0, (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1) *
                 (BioProtectionActive ? ActiveBioProtection.moveMultiplier : 1), ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
-            Map01Layout.MetersPerSecondPerStat;
+            (encounter?.WalkingMetersPerSecondPerStat ?? Map01Layout.MetersPerSecondPerStat);
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical) || GameActionLockRemaining(Time.timeAsDouble) > 0;
         internal bool CanSprintOrJump => !ActionBlocked && navigation?.OccupiedStation == null && !HasInjury(Injury.LegFracture);
