@@ -33,7 +33,9 @@ namespace TaskForce.Rts
 
         internal static SkillDefinition InfiltrationMovement => SkillCatalog.Find("infiltration-movement-training");
 
-        internal static readonly SkillDefinition InfiltrationFloorMove = new("infiltration-floor-move", GrowthSkill.E, 1,
+        internal const string InfiltrationFloorMoveId = "infiltration-floor-move";
+        internal const int WireMasteryRank = 4;
+        internal static readonly SkillDefinition InfiltrationFloorMove = new(InfiltrationFloorMoveId, GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new[]
             {
                 new SkillRankData(40, 45, range: 150), new SkillRankData(40, 45, range: 200),

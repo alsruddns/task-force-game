@@ -62,8 +62,7 @@ namespace TaskForce.Rts.Tests
             Train(infiltration, GrowthSkill.E, 4);
             Train(infiltration, GrowthSkill.Training, 4);
             Assert.That(infiltration.Move, Is.EqualTo(3.5).Within(.00001));
-            Assert.That(infiltration.SkillPreview(GrowthSkill.E).Value.Range, Is.EqualTo(300));
-            Assert.That(infiltration.ProposedMovementTrainingRangeBonus, Is.EqualTo(50));
+            Assert.That(infiltration.SkillPreview(GrowthSkill.E).Value.Range, Is.EqualTo(350));
             Assert.That(infiltration.TryFallPreview(new GeneralJumpFallRules.FloorConnection(4, 1), out var fall), Is.True);
             Assert.That(fall, Is.EqualTo((100d, 30d)));
             Assert.That(infiltration.Toggle(0), Is.True);

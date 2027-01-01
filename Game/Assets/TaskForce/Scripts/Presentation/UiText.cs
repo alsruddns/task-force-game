@@ -1184,6 +1184,7 @@ namespace TaskForce.Rts
             ["SkillBioRegeneration"] = ("Hyper-regeneration", "초재생"),
             ["SkillInfiltrationMovement"] = ("Infiltration training", "침투 전문훈련"),
             ["SkillInfiltrationMovementBonus"] = ("Move +{0:0.##}", "이동 +{0:0.##}"),
+            ["GrowthWireMastery"] = ("Wire mastery · E range +{0:0.##}m", "와이어 숙련 · E 이동 거리 +{0:0.##}m"),
             ["GrowthVerticalMobility"] = ("Vertical mobility · fall HP loss and injury chance −{0}%", "수직 기동 훈련 · 낙하 HP 손실·부상 확률 −{0}%"),
             ["SkillInfiltrationFloorMove"] = ("Wire traverse", "와이어 이동"),
             ["SkillFloorMoveTooltip"] = ("{0} · Range {1:0} m · MP {2} · CD {3:0.#}s · Requires a connected route",

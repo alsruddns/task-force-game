@@ -277,15 +277,13 @@ namespace TaskForce.Rts
                     duration: 3, tick: 1, areaHealthLoss: new[] { 2000, 2500, 3000, 3500 }[index]),
                 (Role.Infiltration, GrowthSkill.W) => new(40, 30, range: 300, areaRadius: 30,
                     duration: TrainingActionLockSeconds, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
-                (Role.Infiltration, GrowthSkill.E) when ClassSkills.InfiltrationFloorMove.TryGetRank(rank, out var movement) => movement,
+                (Role.Infiltration, GrowthSkill.E) when ClassSkills.InfiltrationFloorMove.TryRank(Progression, out var movement) => movement,
                 (Role.Infiltration, GrowthSkill.R) => new(120, InfiltrationCooldown, range: 600, areaRadius: 50,
                     duration: InfiltrationDuration, tick: 1, directHealthLoss: InfiltrationInitial[index],
                     areaHealthLoss: InfiltrationPerTick[index]),
                 _ => null
             };
         }
-
-        internal int ProposedMovementTrainingRangeBonus => role == Role.Infiltration && Training >= 4 ? 50 : 0;
 
         internal Func<float> RadioCooldownReduction { get; set; }
         internal Func<double> SupportCooldownFactor { get; set; }

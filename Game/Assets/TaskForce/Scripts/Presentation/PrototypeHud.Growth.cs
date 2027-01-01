@@ -334,8 +334,15 @@ namespace TaskForce.Rts
                 if (rank < ClassSkills.ReconStealthTrainingRank)
                     return UiText.Get("GrowthTrainingPassiveNext", UiText.Get("SkillReconStealth"));
                 var fallProtection = UiText.Get("GrowthVerticalMobility", GeneralJumpFallRules.InfiltrationReductionPercent);
-                return UiText.Get(rank >= GeneralJumpFallRules.InfiltrationTrainingRank
+                string detail = UiText.Get(rank >= GeneralJumpFallRules.InfiltrationTrainingRank
                     ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", fallProtection);
+                if (rank >= GeneralJumpFallRules.InfiltrationTrainingRank)
+                {
+                    string wire = UiText.Get("GrowthWireMastery", SkillCatalog.InfiltrationWireRangeBonus);
+                    detail += " · " + UiText.Get(rank >= ClassSkills.WireMasteryRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", wire);
+                }
+                return detail;
             }
 
             if (role == DevelopmentRoleCatalog.LogisticsRoleId && rank >= 1)

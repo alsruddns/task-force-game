@@ -189,6 +189,137 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WireMasteryExtendsThePaidRouteAndRangeHudAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01WireMastery-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Wire mastery";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var unit = command.SquadMembers[1];
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(skill, Is.SameAs(ClassSkills.InfiltrationFloorMove));
+                unit.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.StaleRank));
+                var origin = unit.transform.position;
+                var inside = ReachablePoint(198);
+                var outside = ReachablePoint(202);
+                double energy = actor.Energy;
+                Assert.That(SkillCatalog.InfiltrationWireRangeBonus, Is.EqualTo(50));
+
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.ReadRangePreview()?.Distance, Is.EqualTo(150));
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(inside)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(skill.TryRank(unit.Progression, out var untrained), Is.True);
+                Assert.That(untrained.Range, Is.EqualTo(150));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill E").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                var tooltip = UiText.Get("SkillFloorMoveTooltip", UiText.Get(skill.LabelKey), 200, 40, 45);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(tooltip));
+
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.ReadRangePreview()?.Distance, Is.EqualTo(200));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(outside)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(inside)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(unit.transform.position, Is.EqualTo(origin));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.01));
+                Vector3 paidDestination = unit.Navigation.Destination;
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(before.runId));
+                unit = command.SquadMembers[1];
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(Vector3.Distance(unit.Navigation.Destination, paidDestination), Is.LessThan(.05f));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 40).Within(.2));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.2));
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var basis), Is.True);
+                    Assert.That(skill.TryRank(unit.Progression, out var trained), Is.True);
+                    Assert.That(basis.Range, Is.EqualTo(100 + 50 * rank));
+                    Assert.That(trained.Range, Is.EqualTo(150 + 50 * rank));
+                    Assert.That((trained.Energy, trained.Cooldown), Is.EqualTo((40, 45d)));
+                    if (rank < 4)
+                        Assert.That(command.InvestSkill(unit, GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                Vector3 ReachablePoint(float radius)
+                {
+                    for (int angle = 0; angle < 360; angle += 15)
+                    {
+                        Vector3 point = origin + Quaternion.Euler(0, angle, 0) * Vector3.forward * radius;
+                        if (unit.Navigation.TrySpawnPosition(point, 4, out var sampled) &&
+                            Mathf.Abs(Vector3.Distance(origin, sampled) - radius) < 1 &&
+                            unit.Navigation.TryPlanAuthoredFloorMove(encounter.PlacementFloors, sampled, 205, out _, out _))
+                            return sampled;
+                    }
+                    Assert.Fail($"No authored Map01 route found at {radius}m.");
+                    return default;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01BioTrainingAndProtectionUseSavedTuningAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01BioTraining-" + Guid.NewGuid().ToString("N"));
@@ -372,8 +503,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(beforeTraining.TryComplete(() => 99), Is.True);
                 Assert.That(actor.CurrentHealth, Is.EqualTo(fullHealth - 100));
 
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.StaleRank));
                 Assert.That(actor.InvestSkill(GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
-                Assert.That(actor.InvestSkill(GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.PrerequisiteUnavailable));
                 double energy = actor.Energy;
                 ClickRosterTestButton("Skill W");
                 Assert.That(actor.StealthEnabled && actor.Energy == energy, Is.True);

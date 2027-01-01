@@ -23,7 +23,7 @@ namespace TaskForce.Rts
         }
     }
 
-    internal readonly struct SkillRankData
+    internal struct SkillRankData
     {
         internal readonly int VirtualInventoryUnits, AreaEventCount, ShieldCapacity;
         internal readonly BioProtectionTuning BioProtection;
@@ -31,7 +31,15 @@ namespace TaskForce.Rts
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
-        internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
+        internal float Range { get; private set; }
+        internal readonly float VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
+
+        internal SkillRankData WithAdditionalRange(float additional)
+        {
+            var result = this;
+            result.Range += additional;
+            return result;
+        }
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
@@ -268,7 +276,10 @@ namespace TaskForce.Rts
                 data = default;
                 return false;
             }
-            return TryGetRank(rank, out data);
+            if (!TryGetRank(rank, out data)) return false;
+            if (Id == ClassSkills.InfiltrationFloorMoveId && progress.SkillRank(GrowthSkill.Training) >= ClassSkills.WireMasteryRank)
+                data = data.WithAdditionalRange(SkillCatalog.InfiltrationWireRangeBonus);
+            return true;
         }
 
         internal bool TryGetRank(int rank, out SkillRankData data)
@@ -294,6 +305,7 @@ namespace TaskForce.Rts
         private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
+        internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);
