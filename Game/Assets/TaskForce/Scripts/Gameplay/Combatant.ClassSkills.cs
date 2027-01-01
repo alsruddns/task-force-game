@@ -567,6 +567,8 @@ namespace TaskForce.Rts
             var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
             float radiusSquared = radius * radius;
+            if (resultEffectId is ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId)
+                encounter.ApplyFantasyGroundSupplyArea(point, floor, radiusSquared, amount, blocked);
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
             {

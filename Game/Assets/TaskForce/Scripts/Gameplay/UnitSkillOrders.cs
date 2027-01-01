@@ -101,6 +101,23 @@ namespace TaskForce.Rts
             return false;
         }
 
+        internal void DiscardDestroyedSupplyOrders(SupplyCrate crate)
+        {
+            // Rotate only the existing entries so surviving orders keep their place.
+            for (int remaining = pending.Count; remaining > 0; remaining--)
+            {
+                var request = pending.Dequeue();
+                if (request.Supply != crate) pending.Enqueue(request);
+            }
+
+            if (current?.Supply != crate) return;
+            var report = current.ReportSupply;
+            if (walking) actor.ApplyOrder(Order.Stop, null, preserveAutomaticRecovery: true);
+            InterruptCurrent();
+            Fail(SkillResult.NoLoot);
+            report?.Invoke(SupplyActionResult.EmptyCrate);
+        }
+
         internal bool HasOnlyQueuedMoves()
         {
             if (Pending == 0 || (current != null && !IsPlainMove(current))) return false;

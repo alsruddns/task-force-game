@@ -317,12 +317,34 @@ namespace TaskForce.Rts
         }
 
         // The caller supplies only the IDs already included in a resolved game effect.
-        internal int DeliverGroundSupplyArea(ISet<Guid> affectedIds, DamageResult result)
+        internal int DeliverGroundSupplyArea(ISet<Guid> affectedIds, DamageResult result) =>
+            affectedIds == null || affectedIds.Count == 0 ? 0 :
+                RemoveGroundSupplyArea(crate => affectedIds.Contains(crate.EntityId), result);
+
+        internal void ApplyFantasyGroundSupplyArea(Vector2 center, int floor, float radiusSquared, double amount,
+            Func<Vector3, bool> blocked)
         {
-            if (!CoreMatch || MatchEnded || affectedIds == null || affectedIds.Count == 0) return 0;
+            var floors = PlacementFloors;
+            if (floors == null) return;
+            RemoveGroundSupplyArea(crate => (MapRoute.Flat(crate.Position) - center).sqrMagnitude <= radiusSquared &&
+                floors.FloorAt(crate.Position) == floor && blocked?.Invoke(crate.Position) != true,
+                new DamageResult(true, false, amount, 0, 0));
+        }
+
+        private int RemoveGroundSupplyArea(Func<SupplyCrate, bool> includes, DamageResult result)
+        {
+            if (!CoreMatch || MatchEnded || !result.Hit || !double.IsFinite(result.Amount) || result.Amount <= 0) return 0;
             int removed = 0;
-            foreach (var crate in supplyCrates)
-                if (affectedIds.Contains(crate.EntityId) && crate.ReceiveResolvedDamage(result)) removed++;
+            for (int index = supplyCrates.Count - 1; index >= 0; index--)
+            {
+                var crate = supplyCrates[index];
+                if (crate.IsEmpty || !includes(crate) || !crate.ReceiveResolvedDamage(result)) continue;
+                supplyCrates.RemoveAt(index);
+                SupplyMarkerRemovalRevision++;
+                foreach (var member in squad)
+                    member?.SkillOrders?.DiscardDestroyedSupplyOrders(crate);
+                removed++;
+            }
             return removed;
         }
 

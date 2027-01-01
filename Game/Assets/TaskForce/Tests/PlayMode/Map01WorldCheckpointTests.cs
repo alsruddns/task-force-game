@@ -3190,6 +3190,133 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FantasyAreasRemoveGroundBundlesAndTheirPickupReservations()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-FantasyGroundItems-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Ground items";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var collector = command.SquadMembers[0];
+                var caster = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(caster, false);
+                caster.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(caster, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(caster, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Vector3 center = Ground(caster.transform.position + Vector3.back * 80);
+                var phaseBundle = Bundle(center + Vector3.right * 12);
+                var fieldBundle = Bundle(center + Vector3.right * 40);
+                var outside = Bundle(center + Vector3.right * 67);
+                var held = new ItemInstance(InventoryCatalog.FindPickup("stamina"));
+                Assert.That(caster.Inventory.TryStore(held), Is.True);
+                var armor = caster.Inventory.At(UnitInventory.ArmorSlot);
+                Assert.That(armor, Is.Not.Null);
+
+                selection.SelectSingle(collector, false);
+                command.PickupSupply(phaseBundle, false);
+                command.PickupSupply(fieldBundle, true);
+                command.PickupSupply(outside, true);
+                Assert.That(collector.SkillOrders.Pending, Is.EqualTo(3));
+                Assert.That(collector.SkillOrders.ReservesSupply(phaseBundle), Is.True);
+                Assert.That(collector.SkillOrders.ReservesSupply(fieldBundle), Is.True);
+                selection.SelectSingle(caster, false);
+                Assert.That(Cast(GrowthSkill.W, center + Vector3.up * 40), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(phaseBundle.ItemCount, Is.EqualTo(2));
+                int revision = encounter.SupplyMarkerRemovalRevision;
+                Assert.That(Cast(GrowthSkill.W, center), Is.EqualTo(SkillResult.Applied));
+                AssertRemoved(phaseBundle);
+                Assert.That(collector.SkillOrders.Pending, Is.EqualTo(2));
+                Assert.That(fieldBundle.ItemCount, Is.EqualTo(2));
+                Assert.That(encounter.SupplyMarkerRemovalRevision, Is.GreaterThan(revision));
+
+                Assert.That(Cast(GrowthSkill.R, center), Is.EqualTo(SkillResult.Applied));
+                AssertRemoved(fieldBundle);
+                var tickBundle = Bundle(center + Vector3.right * 35);
+                yield return new WaitForSeconds(1.1f);
+                AssertRemoved(tickBundle);
+                Assert.That(outside.ItemCount, Is.EqualTo(2));
+                Assert.That(caster.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+                Assert.That(caster.Inventory.At(0), Is.SameAs(held));
+
+                var removed = new[] { phaseBundle.EntityId, fieldBundle.EntityId, tickBundle.EntityId };
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.entities.supplies.Select(row => Guid.ParseExact(row.id, "N")).Intersect(removed), Is.Empty);
+                Assert.That(saved.squad.members[0].DeferredOrders.Select(row => row.targetWorld),
+                    Is.EqualTo(new[] { outside.EntityId.ToString("N") }));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                caster = command.SquadMembers[1];
+                Assert.That(encounter.SupplyCrates.Any(crate => removed.Contains(crate.EntityId)), Is.False);
+                Assert.That(encounter.SupplyCrates.Single(crate => crate.EntityId == outside.EntityId).ItemCount, Is.EqualTo(2));
+                Assert.That(caster.Inventory.At(0).InstanceId, Is.EqualTo(held.InstanceId));
+                Assert.That(caster.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armor.InstanceId));
+
+                static Vector3 Ground(Vector3 point)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                    return ground;
+                }
+
+                SupplyCrate Bundle(Vector3 point)
+                {
+                    var crate = SupplyCrate.CreateBundle(Ground(point), InventoryCatalog.FindPickup("stamina"), 2, 1, SupplySource.Dropped);
+                    ((System.Collections.Generic.List<SupplyCrate>)encounter.SupplyCrates).Add(crate);
+                    return crate;
+                }
+
+                SkillResult Cast(GrowthSkill key, Vector3 point)
+                {
+                    input.PressSkill(key, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+
+                void AssertRemoved(SupplyCrate crate)
+                {
+                    Assert.That(crate.ItemCount, Is.Zero);
+                    Assert.That(crate.IsDestroyed, Is.True);
+                    Assert.That(encounter.SupplyCrates.Contains(crate), Is.False);
+                    Assert.That(SupplyMarkers.TryMarkerPoint(crate, Vector2.zero, out _), Is.False);
+                    Assert.That(collector.SkillOrders.CaptureDeferred(Time.timeAsDouble)
+                        .Any(order => order.targetWorld == crate.EntityId.ToString("N")), Is.False);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01InfiltrationPhaseUsesSharedAreaStatusAndRestoresStun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PhaseStatus-" + Guid.NewGuid().ToString("N"));
