@@ -456,16 +456,28 @@ namespace TaskForce.Rts
                 var status = Saves.Read(saveTab, slot.Id, false, traitProfile, out var match);
                 bool backup = false;
                 if (status is CheckpointStatus.Corrupt or CheckpointStatus.Missing or CheckpointStatus.Incompatible)
-                    backup = Saves.Read(saveTab, slot.Id, true, traitProfile, out _) == CheckpointStatus.Ok;
-                string name = saveTab == MatchSaveType.Manual ? slot.Name : UiText.Get("SaveTab" + saveTab);
+                {
+                    var backupStatus = Saves.Read(saveTab, slot.Id, true, traitProfile, out var previous);
+                    backup = backupStatus == CheckpointStatus.Ok;
+                    if (backup) match = previous;
+                    else if (backupStatus == CheckpointStatus.Ended)
+                    {
+                        status = CheckpointStatus.Ended;
+                        match = previous;
+                    }
+                }
+
+                string name = saveTab == MatchSaveType.Manual ? match?.slotName ?? slot.Name : UiText.Get("SaveTab" + saveTab);
                 if (string.IsNullOrWhiteSpace(name)) name = slot.Id[..8];
-                string details = status == CheckpointStatus.Ok
+                string details = status == CheckpointStatus.Ok || backup
                     ? UiText.Get("SaveSlotDetails", UiText.Get("Difficulty" + match.difficulty),
                         TimeSpan.FromSeconds(match.elapsed).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture),
                         match.surviving, new DateTime(match.savedUtcTicks, DateTimeKind.Utc).ToLocalTime()
                             .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
                     : UiText.Get("SaveStatus" + status);
+                if (backup) name += " · " + UiText.Get("SaveStatus" + status);
                 var label = Label(saveCard, name + "\n" + details, 24, y, 450, 58, 15);
+                label.gameObject.name = "Save Slot " + index + " Summary";
                 label.font = UiText.UserInputFont;
                 var resume = SaveButton(saveCard, "Continue Slot " + index, backup ? "SaveLoadBackup" : "SaveLoad",
                     479, y + 8, 104, () => LoadSlot(slot.Id, backup));

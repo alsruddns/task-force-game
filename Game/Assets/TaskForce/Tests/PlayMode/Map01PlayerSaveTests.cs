@@ -10446,6 +10446,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator BackupOnlyRosterRecoveryShowsItsDetailsAndBlocksAClosedRun()
+        {
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Backup listing";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var profile = new TraitProfile();
+                var saves = command.PlayerSaves;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Earlier"), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Latest"), Is.EqualTo(CheckpointStatus.Ok));
+                string run = encounter.RunId;
+                string primary = Path.Combine(folder, "Recovery", run + ".checkpoint");
+                string backup = primary + ".bak";
+                File.Move(primary, primary + ".interrupted");
+                byte[] backupBefore = File.ReadAllBytes(backup);
+                Assert.That(saves.Read(MatchSaveType.Recovery, run, true, profile, out var previous), Is.EqualTo(CheckpointStatus.Ok));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                Click("Match Save Browser");
+                var resume = GameObject.Find("Continue Slot 0").GetComponent<Button>();
+                Assert.That(resume.interactable, Is.True);
+                Assert.That(resume.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("SaveLoadBackup")));
+                string details = UiText.Get("SaveSlotDetails", UiText.Get("Difficulty" + previous.difficulty),
+                    TimeSpan.FromSeconds(previous.elapsed).ToString(@"hh\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture),
+                    previous.surviving, new DateTime(previous.savedUtcTicks, DateTimeKind.Utc).ToLocalTime()
+                        .ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                Assert.That(Summary(), Does.Contain(UiText.Get("SaveStatusMissing")).And.Contain(details));
+
+                Assert.That(command.PlayerSaves.MarkClosed(run), Is.EqualTo(CheckpointStatus.Ok));
+                Click("Open Manual Saves");
+                Click("Open Recovery Saves");
+                resume = GameObject.Find("Continue Slot 0").GetComponent<Button>();
+                Assert.That(resume.interactable, Is.False);
+                Assert.That(Summary(), Does.Contain(UiText.Get("SaveStatusEnded")).And.Not.Contain(UiText.Get("SaveStatusMissing")));
+                Assert.That(command.ActiveEncounter, Is.Null);
+                Assert.That(File.Exists(primary), Is.False);
+                Assert.That(File.ReadAllBytes(backup), Is.EqualTo(backupBefore));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static string Summary() => GameObject.Find("Save Slot 0 Summary").GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator NormalRecoveryLoadsLatestWithoutBackupNotice() => VerifyRecoveryNotice(damagePrimary: false, damageBackup: false);
 
         [UnityTest]
