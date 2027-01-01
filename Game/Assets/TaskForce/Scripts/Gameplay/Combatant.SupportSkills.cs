@@ -275,7 +275,7 @@ namespace TaskForce.Rts
         internal bool HasDisruptedCreatureRival(Combatant other, double now) =>
             other != null && encounter != null && encounter == other.encounter &&
             WorldEntityId != System.Guid.Empty && other.WorldEntityId != System.Guid.Empty &&
-            WorldEntityId != other.WorldEntityId && Monster != null && Monster.Id == other.Monster?.Id &&
+            WorldEntityId != other.WorldEntityId && Enemy && other.Enemy && Monster != null && other.Monster != null &&
             CreatureDisruptionAt(now).Remaining > 0 && other.CreatureDisruptionAt(now).Remaining > 0;
 
         internal bool CanReceiveCreatureDisruption(double speedBonus, double now) =>

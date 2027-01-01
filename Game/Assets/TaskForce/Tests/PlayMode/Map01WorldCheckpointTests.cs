@@ -2725,7 +2725,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator Map01DisruptedCreatureRivalryIsTemporaryAndDerivedAfterContinue()
+        public IEnumerator Map01DisruptionLinksDifferentCreatureGradesUntilEitherEffectEnds()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureRivalry-" + Guid.NewGuid().ToString("N"));
             UnitCommand.SelectMap01RosterTest(false);
@@ -2753,10 +2753,11 @@ namespace TaskForce.Rts.Tests
                 Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
                 Vector3 origin = member.transform.position;
                 var first = Spawn(Vector3.back * 35, "infected-standard");
-                var second = Spawn(Vector3.back * 45, "infected-standard");
-                var different = Spawn(Vector3.back * 55, "infected-enhanced");
+                var second = Spawn(Vector3.back * 55, "infected-enhanced");
                 var unaffected = Spawn(Vector3.right * 124, "infected-standard");
-                Guid[] ids = new[] { first, second, different, unaffected }.Select(creature => creature.WorldEntityId).ToArray();
+                Guid[] ids = new[] { first, second, unaffected }.Select(creature => creature.WorldEntityId).ToArray();
+                Assert.That((first.MonsterGrade, second.MonsterGrade), Is.EqualTo((1, 2)));
+                Assert.That(first.Monster.Id, Is.Not.EqualTo(second.Monster.Id));
                 Assert.That(first.HasDisruptedCreatureRival(second, Time.timeAsDouble), Is.False);
 
                 var input = command.GetComponent<RtsInputController>();
@@ -2769,6 +2770,7 @@ namespace TaskForce.Rts.Tests
                 AssertRivalries(Time.timeAsDouble);
                 double now = Time.timeAsDouble;
                 var view = first.CreatureDisruptionAt(now);
+                Assert.That(second.CreatureDisruptionAt(now).Remaining, Is.EqualTo(view.Remaining));
                 Assert.That(encounter.PresentedCreatureDisruption(first, now),
                     Is.EqualTo(UiText.Get("DisplayCreatureRivalry", view.Remaining, view.SpeedBonus * 100)));
 
@@ -2788,13 +2790,18 @@ namespace TaskForce.Rts.Tests
                 encounter = command.ActiveEncounter;
                 first = Restored(ids[0]);
                 second = Restored(ids[1]);
-                different = Restored(ids[2]);
-                unaffected = Restored(ids[3]);
+                unaffected = Restored(ids[2]);
                 now = Time.timeAsDouble;
                 AssertRivalries(now);
-                double after = now + first.CreatureDisruptionAt(now).Remaining + .01;
-                Assert.That(first.HasDisruptedCreatureRival(second, after), Is.False);
-                Assert.That(encounter.PresentedCreatureDisruption(first, after), Is.Null);
+
+                // Separate the expiry times in this fixture without changing the skill's duration data.
+                double firstRemaining = first.CreatureDisruptionAt(now).Remaining;
+                second.ApplyCreatureDisruption(firstRemaining / 2, second.CreatureDisruptionAt(now).SpeedBonus, now);
+                double afterSecondExpired = now + firstRemaining * .75;
+                Assert.That(first.CreatureDisruptionAt(afterSecondExpired).Remaining, Is.Positive);
+                Assert.That(second.CreatureDisruptionAt(afterSecondExpired).Remaining, Is.Zero);
+                Assert.That(first.HasDisruptedCreatureRival(second, afterSecondExpired), Is.False);
+                Assert.That(second.HasDisruptedCreatureRival(first, afterSecondExpired), Is.False);
 
                 Combatant Restored(Guid id) => encounter.Actors.Single(actor => actor.WorldEntityId == id);
 
@@ -2813,8 +2820,7 @@ namespace TaskForce.Rts.Tests
                     Assert.That(first.HasDisruptedCreatureRival(second, time), Is.True);
                     Assert.That(second.HasDisruptedCreatureRival(first, time), Is.True);
                     Assert.That(first.HasDisruptedCreatureRival(first, time), Is.False);
-                    Assert.That(different.CreatureDisruptionAt(time).Remaining, Is.Positive);
-                    Assert.That(first.HasDisruptedCreatureRival(different, time), Is.False);
+                    Assert.That(unaffected.CreatureDisruptionAt(time).Remaining, Is.Zero);
                     Assert.That(first.HasDisruptedCreatureRival(unaffected, time), Is.False);
                 }
             }
