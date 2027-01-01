@@ -63,15 +63,36 @@ namespace TaskForce.Rts
         internal bool TryRefreshMovingGroundGoal(Vector3 point, float now, float scheduledRefresh)
         {
             if (!HasCompleteGroundPath || now >= scheduledRefresh || earlyRefreshDeadline == scheduledRefresh) return false;
-            float arrivalDistance = groundAgent.stoppingDistance;
-            float minimumGoalChange = Mathf.Max(arrivalDistance, groundAgent.radius);
-            if ((point - groundAgent.destination).sqrMagnitude <= minimumGoalChange * minimumGoalChange ||
-                groundAgent.remainingDistance > arrivalDistance + groundAgent.speed * (scheduledRefresh - now)) return false;
+            float stopDistance = groundAgent.stoppingDistance;
+            float minimumChange = Mathf.Max(stopDistance, groundAgent.radius);
+            var previous = groundAgent.destination;
+            bool nearingArrival = groundAgent.remainingDistance <= stopDistance + groundAgent.speed * (scheduledRefresh - now);
+            bool changedFloorHeight = Mathf.Abs(point.y - previous.y) > minimumChange;
+            if (!(nearingArrival && changedFloorHeight) &&
+                !NeedsEarlyGroundRefresh(MapRoute.Flat(transform.position), MapRoute.Flat(previous),
+                    MapRoute.Flat(point), minimumChange, nearingArrival)) return false;
 
             // Try at most once before the next scheduled refresh. A failed replacement leaves the valid route in place.
             earlyRefreshDeadline = scheduledRefresh;
             return SetGroundDestination(point);
         }
+
+        internal static bool NeedsEarlyGroundRefresh(Vector2 position, Vector2 previousGoal, Vector2 nextGoal,
+            float minimumChange, bool nearingArrival)
+        {
+            Vector2 change = nextGoal - previousGoal;
+            float changeSquared = change.sqrMagnitude;
+            float minimumSquared = minimumChange * minimumChange;
+            if (changeSquared <= minimumSquared) return false;
+            if (nearingArrival) return true;
+
+            Vector2 previousHeading = (previousGoal - position).normalized;
+            float along = Vector2.Dot(change, previousHeading);
+            float acrossSquared = changeSquared - along * along;
+            return along < -minimumChange || (acrossSquared > minimumSquared && acrossSquared >= along * along);
+        }
+
+        internal bool HasUsableGroundRoute => HasCompleteGroundPath && !groundAgent.isPathStale;
 
         private bool SetGroundDestination(Vector3 point)
         {

@@ -7413,6 +7413,12 @@ namespace TaskForce.Rts.Tests
 
                 Assert.That(walker.transform.position.x, Is.GreaterThan(startX));
                 float now = Time.time;
+                Vector3 shortenedGoal = GroundAt(6);
+                Assert.That(agent.remainingDistance, Is.GreaterThan(agent.stoppingDistance + agent.speed * .1f));
+                Assert.That(movement.TryRefreshMovingGroundGoal(shortenedGoal, now, now + .1f), Is.True);
+                Assert.That(Vector3.Distance(agent.destination, shortenedGoal), Is.LessThan(.25f));
+                Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
+                waypoint = shortenedGoal;
                 float refreshAt = now + agent.remainingDistance / agent.speed + .1f;
                 Assert.That(movement.TryRefreshMovingGroundGoal(waypoint, now, refreshAt), Is.False);
                 Vector3 nextWaypoint = GroundAt(11);

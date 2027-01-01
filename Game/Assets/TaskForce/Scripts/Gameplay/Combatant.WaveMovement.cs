@@ -34,6 +34,7 @@ namespace TaskForce.Rts
         private Combatant wavePathRequestedFor;
         private Vector3 wavePathGoal;
         private int wavePathRequestFrame;
+        private bool retainedGroundRouteAfterRejection;
         private int waveDetectionFrame = -1;
         private bool visibleToWaveDetectors;
 
@@ -170,6 +171,7 @@ namespace TaskForce.Rts
             installationDestination = null;
             installationRetries?.Clear();
             wavePathRequestedFor = null;
+            retainedGroundRouteAfterRejection = false;
             wavePathRetries?.Clear();
             waveDetectionFrame = -1;
         }
@@ -248,6 +250,7 @@ namespace TaskForce.Rts
             Target = next;
             targetGeneration = next != null ? next.generation : 0;
             wavePathRequestedFor = null;
+            retainedGroundRouteAfterRejection = false;
             nextPath = 0;
             if (next == null) nextWaveSelection = 0;
         }
@@ -257,9 +260,17 @@ namespace TaskForce.Rts
             wavePathGoal = Target.transform.position;
             if (!creatureNavigation.SetDestination(wavePathGoal))
             {
+                // A game unit may briefly cross an edge while the walker still has a complete route.
+                if (!IsAbyssWorm && !retainedGroundRouteAfterRejection && creatureNavigation.HasUsableGroundRoute)
+                {
+                    retainedGroundRouteAfterRejection = true;
+                    wavePathRequestedFor = null;
+                    return;
+                }
                 DelayWavePathRetry(Target, now);
                 return;
             }
+            retainedGroundRouteAfterRejection = false;
             if (UsesDirectCreatureMovement) return;
             wavePathRequestedFor = Target;
             wavePathRequestFrame = Time.frameCount;
