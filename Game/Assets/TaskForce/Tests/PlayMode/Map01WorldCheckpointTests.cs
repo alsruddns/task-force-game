@@ -14,6 +14,149 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
+        public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Mixed survival";
+                foreach (string role in new[] { "medic", "logistics-specialist", "bio-enhanced-operative",
+                    "electronic-warfare-specialist", "tank-crew" })
+                    ClickRosterTestButton("Map01 Test Add " + role);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                string run = encounter.RunId;
+                string[] members = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+                Assert.That(members.Length, Is.EqualTo(5));
+
+                var research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+                encounter.Evacuation.Advance(research.AvailableAt - encounter.StatisticsTime);
+                Select(command, command.SquadMembers[0]);
+                Assert.That(Map01Probe.ApproachObjective(command, research), Is.True);
+                Assert.That(command.InteractWithObjective(research), Is.True);
+
+                encounter.Evacuation.Advance(2695 - encounter.StatisticsTime);
+                var logistics = command.SquadMembers[1];
+                var skill = ClassSkills.LogisticsBasicSupply;
+                Select(command, logistics);
+                logistics.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(logistics, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
+                Assert.That(command.UseSkill(logistics, skill, new SkillTarget(logistics.transform.position), false),
+                    Is.EqualTo(SkillResult.Preparing));
+                Assert.That(encounter.Evacuation.Phase, Is.EqualTo(EvacuationPhase.Hidden));
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                OpenManualBrowser();
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter?.RunId, Is.EqualTo(run));
+                Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(members));
+                research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+                Assert.That(research.Completed, Is.True);
+                Assert.That(command.InteractWithObjective(research), Is.False);
+                Assert.That(encounter.Evacuation.Phase, Is.EqualTo(EvacuationPhase.Hidden));
+
+                logistics = command.SquadMembers[1];
+                double now = Time.timeAsDouble;
+                Assert.That(logistics.SkillOrders.TrySupplyPreview(now, out _, out double remaining), Is.True);
+                var quartermaster = logistics.GetComponent<Combatant>();
+                double energy = quartermaster.Energy;
+                logistics.SkillOrders.Advance(now + remaining + .01);
+                logistics.SkillOrders.Advance(now + remaining + .02);
+                Assert.That(quartermaster.Energy, Is.EqualTo(energy - 60).Within(.01));
+                var supplies = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport).ToArray();
+                Assert.That(supplies.Length, Is.EqualTo(3));
+                var crate = supplies[0];
+                var carrier = command.SquadMembers[4];
+                Assert.That(carrier.Navigation.Agent.Warp(crate.Position), Is.True);
+                Select(command, carrier);
+                string item = crate.MarkerItem.Definition.Id;
+                int before = carrier.Inventory.Count(item);
+                command.PickupSupply(crate, false);
+                Assert.That(carrier.Inventory.Count(item), Is.GreaterThan(before));
+
+                encounter.Evacuation.Advance(2700 - encounter.StatisticsTime);
+                yield return null;
+                Assert.That(encounter.Evacuation.Phase, Is.EqualTo(EvacuationPhase.Incoming));
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+                Assert.That(encounter.Evacuation.CanBoard, Is.False);
+                string boat = encounter.Evacuation.VisibleSiteId;
+                encounter.Evacuation.Advance(3000 - encounter.StatisticsTime);
+                Assert.That(encounter.Evacuation.CanBoard, Is.True);
+                Assert.That(encounter.Evacuation.VisibleSiteId, Is.EqualTo(boat));
+                Assert.That(carrier.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(carrier.HasExtracted, Is.True);
+                encounter.Evacuation.Advance(3299 - encounter.StatisticsTime);
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.MatchEnded, Is.False);
+
+                encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
+                encounter.ResolveMapEvacuation();
+                var settlement = encounter.Settlement;
+                Assert.That(settlement?.Valid, Is.True);
+                Assert.That(settlement.match.runId, Is.EqualTo(run));
+                Assert.That(settlement.match.members.Select(member => member.unitId), Is.EqualTo(members));
+                Assert.That(settlement.match.members.Single(member => member.state == EvacuationMemberState.Extracted).unitId,
+                    Is.EqualTo(members[4]));
+                Assert.That(settlement.match.outcome, Is.EqualTo(EvacuationOutcome.Partial));
+                Assert.That(settlement.match.completedObjectives, Is.EqualTo(new[] { SurvivalObjectiveRules.Research }));
+                Assert.That(SurvivalRewards.Experience(settlement.mission), Is.EqualTo(40m));
+                Assert.That(SurvivalRewards.Experience(settlement.boarding), Is.EqualTo(10m));
+                Assert.That(settlement.after - settlement.before, Is.EqualTo(settlement.earned));
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.Settlement, Is.SameAs(settlement));
+                yield return null;
+                Assert.That(GameObject.Find("Evacuation Result Roster"), Is.Not.Null);
+                ClickRosterTestButton("Return to Formation");
+                yield return null;
+                yield return null;
+                OpenManualBrowser();
+                Assert.That(GameObject.Find("Continue Slot 0").GetComponent<Button>().interactable, Is.False);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Select(UnitCommand command, SquadUnit unit) =>
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+
+            static void OpenManualBrowser()
+            {
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RescueBoardingWaitsForTemporaryMemberAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueSettlement-" + Guid.NewGuid().ToString("N"));
