@@ -49,11 +49,12 @@ namespace TaskForce.Rts
         internal UnitSkillOrders(SquadUnit unit, Combatant actor) { this.unit = unit; this.actor = actor; }
         internal SkillResult Result { get; private set; }
         internal SkillResult LastFailure { get; private set; }
-        internal bool TrySupplyPreview(double now, out Vector3 point, out double remaining)
+        internal bool TrySupplyPreview(double now, out Vector3 point, out double remaining, SkillDefinition skill = null)
         {
             point = default;
             remaining = 0;
-            if (!preparing || !ClassSkills.IsSupplyDelivery(current?.Skill?.Id)) return false;
+            if (!preparing || !ClassSkills.IsSupplyDelivery(current?.Skill?.Id) ||
+                (skill != null && current.Skill != skill)) return false;
             point = current.Target.Point;
             remaining = Math.Max(0, prepareUntil - now);
             return true;

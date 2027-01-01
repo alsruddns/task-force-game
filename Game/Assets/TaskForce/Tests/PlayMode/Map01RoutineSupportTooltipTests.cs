@@ -62,6 +62,72 @@ namespace TaskForce.Rts.Tests
             Assert.That(radioActor.Energy, Is.EqualTo(energy));
         }
 
+        [UnityTest]
+        public IEnumerator Map01LogisticsDeliveryCountdownBelongsToThePendingSkill()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-LogisticsCountdown-" + System.Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Logistics countdown";
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var supplier = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(supplier, false);
+                supplier.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(supplier, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(supplier, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(Map01Probe.SetSupplyWeather(command.ActiveEncounter, WeatherKind.Clear, 0), Is.True);
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var countdown = UiText.Get("SkillRadioSupplyCountdown", 0).Split('0')[0];
+                Assert.That(command.UseSkill(supplier, ClassSkills.LogisticsBasicSupply,
+                    new SkillTarget(supplier.transform.position), append: false), Is.EqualTo(SkillResult.Preparing));
+                Hover("Skill W");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(Tooltip(), Does.Contain(countdown));
+                Hover("Skill E");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(Tooltip(), Does.Contain(UiText.Get(ClassSkills.LogisticsSpecialSupply.LabelKey)));
+                Assert.That(Tooltip(), Does.Not.Contain(countdown));
+
+                Assert.That(supplier.SkillOrders.Cancel(), Is.True);
+                Hover("Skill W");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(Tooltip(), Does.Contain(UiText.Get(ClassSkills.LogisticsBasicSupply.LabelKey)));
+                Assert.That(Tooltip(), Does.Not.Contain(countdown));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Hover(string name)
+            {
+                var trigger = GameObject.Find(name)?.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                Assert.That(trigger, Is.Not.Null, name);
+                trigger.OnPointerEnter(null);
+            }
+
+            static string Tooltip() => GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

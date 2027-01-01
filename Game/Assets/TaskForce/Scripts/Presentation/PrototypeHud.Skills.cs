@@ -692,7 +692,7 @@ namespace TaskForce.Rts
                         ? UiText.Get("SkillLogisticsSupplyTooltip", label, LogisticsSupplyBundle.Count(definition.Investment),
                             rank.Range, rank.Preparation, energy, cooldown)
                         : UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
-                if (orders.TrySupplyPreview(now, out _, out double remaining))
+                if (orders.TrySupplyPreview(now, out _, out double remaining, definition))
                     detail += "\n" + UiText.Get("SkillRadioSupplyCountdown", remaining);
                 return detail;
             }
