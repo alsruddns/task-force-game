@@ -644,6 +644,8 @@ namespace TaskForce.Rts
             ["InstallationSurveyFacility"] = ("Survey facility", "신호 탐지 시설"),
             ["InstallationSurveyFacilityStatus"] = ("Survey facility · HP {0}/{1} · {2:0}s remaining",
                 "신호 탐지 시설 · HP {0}/{1} · 남은 시간 {2:0}초"),
+            ["DisplaySurveyConcealment"] = ("Concealment signal", "\uc740\uc2e0 \uc2e0\ud638"),
+            ["SkillSurveyConcealmentRadius"] = ("Concealment signal range {0:0}m", "\uc740\uc2e0 \uc2e0\ud638 \ud45c\uc2dc \ubc18\uacbd {0:0}m"),
             ["SkillSurveyFacilityTooltip"] = ("HP {0} · Reach {1:0}m · Setup {2:0}s · Duration {3:0}s · Max 1\nMP {4} · CD {5:0}s",
                 "HP {0} · 거리 {1:0}m · 설치 {2:0}초 · 지속 {3:0}초 · 최대 1개\nMP {4} · 재사용 {5:0}초"),
             ["GrowthSurveyFacilityB3"] = ("B3 W cooldown −{0:0}s ({1})", "B3 W 재사용 대기 −{0:0}초 ({1})"),

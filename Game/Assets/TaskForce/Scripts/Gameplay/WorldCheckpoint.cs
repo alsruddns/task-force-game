@@ -557,7 +557,7 @@ namespace TaskForce.Rts
             get
             {
                 var rules = ClassSkills.SurveyFacilityRules;
-                return !usesItem && revealRadius == 0 &&
+                return !usesItem && float.IsFinite(revealRadius) && revealRadius >= 0 &&
                     (resources.Present ? maximum == baseMaximum : baseMaximum == rules.health && maximum == rules.health) &&
                     CheckpointNumber.Time(remaining) && remaining > 0 &&
                     remaining <= (resources.Present ? resources.lifetime : rules.duration) + .000001;

@@ -327,6 +327,116 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SurveyConcealmentSignalsFollowFacilityAndContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SurveySignal-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Survey signal";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add electronic-warfare-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.W, 1), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.W);
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var data), Is.True);
+                    Assert.That(data.AreaRadius, Is.EqualTo(50 + 50 * rank));
+                }
+
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Preparing));
+                yield return new WaitForSeconds(2.1f);
+                var facility = encounter.Installations.Single(value => value.Kind == InstallationKind.SurveyFacility);
+                Assert.That(facility.RevealRadius, Is.EqualTo(150));
+                Guid facilityId = facility.EntityId;
+
+                var creaturePoint = new[] { Vector3.right, Vector3.back, Vector3.forward, Vector3.left }
+                    .Select(direction => MapRoute.Flat(pad + direction * 45))
+                    .Select(point => MapRoute.TryGround(point, out var ground) ? ground : new Vector3(float.NaN, 0, 0))
+                    .First(point => float.IsFinite(point.x) && encounter.SameSupportFloor(pad, point) &&
+                        encounter.CanExploreMapPoint(point));
+                var creature = encounter.SpawnMonster(creaturePoint, Map01MonsterDesignCatalog.CreeperId);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                Guid creatureId = creature.WorldEntityId;
+                var graphic = UnityEngine.Object.FindFirstObjectByType<SurveyConcealmentMapGraphic>();
+                Assert.That(graphic, Is.Not.Null);
+                CheckPresentation(false);
+                var restoreVisibility = typeof(Combatant).GetMethod("RestoreCreatureVisibility", BindingFlags.Instance | BindingFlags.NonPublic);
+                restoreVisibility.Invoke(creature, new object[] { creature.Monster.IdleConcealmentDelay, Time.timeAsDouble });
+                Assert.That(creature.CreatureConcealed, Is.True);
+                CheckPresentation(true);
+                facility.enabled = false;
+                CheckPresentation(false);
+                facility.enabled = true;
+                facility.SetReveal(20, facility.ExpiresAt);
+                CheckPresentation(false);
+                facility.SetReveal(150, facility.ExpiresAt);
+                CheckPresentation(true);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                facility = encounter.Installations.Single(value => value.EntityId == facilityId);
+                creature = encounter.Actors.Single(value => value.WorldEntityId == creatureId);
+                graphic = UnityEngine.Object.FindFirstObjectByType<SurveyConcealmentMapGraphic>();
+                Assert.That(facility.RevealRadius, Is.EqualTo(150));
+                Assert.That(creature.CreatureConcealed, Is.True);
+                CheckPresentation(true);
+                encounter.AdvanceInstallations(facility.ExpiresAt, .01f);
+                CheckPresentation(false);
+                Assert.That(creature.CreatureConcealed, Is.True);
+
+                void CheckPresentation(bool expected)
+                {
+                    double now = Time.timeAsDouble;
+                    Assert.That(encounter.TryReadSurveyConcealmentMarker(creature, now, out var point), Is.EqualTo(expected));
+                    if (expected) Assert.That(point, Is.EqualTo(creature.CreatureMarkerPosition));
+                    graphic.Show(command.MinimapLayout.Bounds, encounter, now);
+                    Assert.That(graphic.MarkerCount, Is.EqualTo(expected ? 1 : 0));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01WireMasteryExtendsThePaidRouteAndRangeHudAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01WireMastery-" + Guid.NewGuid().ToString("N"));

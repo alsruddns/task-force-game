@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private RadioSurveyMapGraphic mapSurvey;
         private SupplyScanMapGraphic mapSupplyScan;
         private SurveyFacilityMapGraphic mapSurveyFacilities;
+        private SurveyConcealmentMapGraphic mapSurveySignals;
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
         private RawImage mapSight, mapLayeredSight;
@@ -81,6 +82,14 @@ namespace TaskForce.Rts
             mapSurveyFacilities.raycastTarget = false;
             mapSurveyFacilities.color = new Color(.4f, .84f, .92f, .95f);
             SetMapRect(mapSurveyFacilities.rectTransform, Vector2.zero, Vector2.one);
+
+            var signals = new GameObject("Minimap concealment signals", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(SurveyConcealmentMapGraphic));
+            signals.transform.SetParent(interior, false);
+            mapSurveySignals = signals.GetComponent<SurveyConcealmentMapGraphic>();
+            mapSurveySignals.raycastTarget = false;
+            mapSurveySignals.color = new Color(.7f, .91f, 1f, .95f);
+            SetMapRect(mapSurveySignals.rectTransform, Vector2.zero, Vector2.one);
 
             var supportFacilities = new GameObject("Minimap general support facilities", typeof(RectTransform),
                 typeof(CanvasRenderer), typeof(SupportFacilityMapGraphic));
@@ -360,6 +369,7 @@ namespace TaskForce.Rts
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
             mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
+            mapSurveySignals.Show(bounds, encounter, Time.timeAsDouble);
             mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
             mapStaticSupport.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
@@ -475,6 +485,12 @@ namespace TaskForce.Rts
 
         protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
             encounter.ReadSurveyFacilityMarkers(points, now);
+    }
+
+    internal sealed class SurveyConcealmentMapGraphic : MinimapPointGraphic
+    {
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadSurveyConcealmentMarkers(points, now);
     }
 
     internal abstract class MinimapPointGraphic : MaskableGraphic

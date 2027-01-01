@@ -271,7 +271,8 @@ namespace TaskForce.Rts
         }
 
         internal bool PlaceSurveyFacility(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
-            CreateInstallation(actor, InstallationKind.SurveyFacility, point, yaw, rank.InstallationHealth, remaining: rank.Duration);
+            CreateInstallation(actor, InstallationKind.SurveyFacility, point, yaw, rank.InstallationHealth,
+                revealRadius: rank.AreaRadius, remaining: rank.Duration);
 
         internal readonly struct SupportFacilityMarker
         {
@@ -308,6 +309,38 @@ namespace TaskForce.Rts
                 if (value.Kind == InstallationKind.SurveyFacility && value.Active && value.ExpiresAt > now &&
                     supportFloors.FloorAt(value.transform.position) <= supportFloors.DisplayedFloor)
                     markers.Add(value.transform.position);
+        }
+
+        // Survey signals feed only the map and world HUD, independently of creature visibility.
+        internal bool TryReadSurveyConcealmentMarker(Combatant actor, double now, out Vector3 point)
+        {
+            point = default;
+            if (!IsolatedRoleRoster || MatchEnded || actor == null || !actor.Alive || !actor.Enemy ||
+                !actor.CreatureConcealed || actor.IsBuriedAbyssWorm || squadVision == null) return false;
+
+            Vector3 position = actor.CreatureMarkerPosition;
+            Vector2 location = MapRoute.Flat(position);
+            foreach (var site in installations)
+            {
+                if (site.Kind != InstallationKind.SurveyFacility || !site.isActiveAndEnabled || !site.Active ||
+                    site.ExpiresAt <= now || site.RevealRadius <= 0 ||
+                    (MapRoute.Flat(site.transform.position) - location).sqrMagnitude > site.RevealRadius * site.RevealRadius ||
+                    !SameSupportFloor(site.transform.position, position)) continue;
+
+                if (!supportFloors.IsExplorationFloorDisplayed(position) || !CanExploreMapPoint(position)) return false;
+                point = position;
+                return true;
+            }
+            return false;
+        }
+
+        internal void ReadSurveyConcealmentMarkers(List<Vector3> markers, double now)
+        {
+            markers.Clear();
+            if (!IsolatedRoleRoster || MatchEnded) return;
+            foreach (var actor in Actors)
+                if (TryReadSurveyConcealmentMarker(actor, now, out var point))
+                    markers.Add(point);
         }
 
         internal bool CanPlaceReconRadar(Combatant actor, Vector3 point) =>
@@ -386,6 +419,15 @@ namespace TaskForce.Rts
             if (tankSupport) built.InitializeTrainingTankSupport(ClassSkills.TankSupportRules, now, restored);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
+            if (surveyFacility)
+            {
+                float radius = restored?.revealRadius ?? revealRadius;
+                // Saves from before the display feature carry zero instead of a radius snapshot.
+                if (restored != null && radius == 0 &&
+                    ClassSkills.SurveyFacility.TryRank(actor.InstallationOwner.Progression, out var learnedRank))
+                    radius = learnedRank.AreaRadius;
+                built.SetReveal(radius, expiresAt);
+            }
             if (radar)
             {
                 built.SetReveal(restored?.revealRadius ?? revealRadius, expiresAt);

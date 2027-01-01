@@ -460,10 +460,11 @@ namespace TaskForce.Rts
             private static SkillDefinition Create()
             {
                 var rules = SurveyFacilityRules;
-                var rank = new SkillRankData(rules.energy, rules.cooldown, range: rules.reach,
-                    preparation: rules.preparation, duration: rules.duration, installationHealth: (int)rules.health);
+                var ranks = System.Array.ConvertAll(rules.radius, radius => new SkillRankData(rules.energy, rules.cooldown,
+                    range: rules.reach, areaRadius: radius, preparation: rules.preparation, duration: rules.duration,
+                    installationHealth: (int)rules.health));
                 return new SkillDefinition(SurveyFacilityId, GrowthSkill.W, 1, SkillDelivery.Instant,
-                    SkillTargetKind.Placement, new[] { rank }, null,
+                    SkillTargetKind.Placement, ranks, null,
                     (actor, target, _) => actor.CanPlaceSurveyFacility(target.Point),
                     labelKey: "SkillSurveyFacility",
                     tryCommit: (actor, target, data) => actor.PlaceSurveyFacility(target.Point, target.Yaw, data));

@@ -261,7 +261,8 @@ namespace TaskForce.Rts
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
-                        rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                        rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown) +
+                        "\n" + UiText.Get("SkillSurveyConcealmentRadius", rank.AreaRadius);
                 else if (definition == ClassSkills.SurveyEnergyTraining)
                     details = UiText.Get("SkillSurveyEnergyTrainingTooltip", ClassSkills.SurveyFacilityRules.DiscountAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));

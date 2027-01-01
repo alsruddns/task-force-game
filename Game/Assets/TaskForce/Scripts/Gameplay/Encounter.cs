@@ -354,6 +354,16 @@ namespace TaskForce.Rts
             foreach (var actor in Actors)
             {
                 actor.DrawAbyssWormEmergence(view, now);
+                if (TryReadSurveyConcealmentMarker(actor, now, out var signal))
+                {
+                    Vector3 markerPoint = view.WorldToScreenPoint(signal + Vector3.up * 2.25f);
+                    if (markerPoint.z > 0)
+                    {
+                        GUI.color = new Color(.75f, .9f, 1f);
+                        UiText.DrawMarker(new Rect(markerPoint.x - 36, Screen.height - markerPoint.y, 100, 20),
+                            "DisplayWorldCaption", UiText.Get("DisplaySurveyConcealment"));
+                    }
+                }
                 if (!actor.Alive || (actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
                 if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
                     SupplyMarkers.DrawIncoming(view, landing, remaining);
