@@ -38,9 +38,16 @@ namespace TaskForce.Rts
             ExpiresAt = expiresAt;
         }
         internal double Health => Math.Min(health, MaximumHealth);
-        internal double DamageReduction => !Active ? 0 : tankSupport != null
-            ? tankSupport.ProtectionAtSkillRank(Owner.Progression.SkillRank(GrowthSkill.Q))
-            : encounter?.InstallationDamageReductionAt(transform.position) ?? 0;
+        internal double DamageReduction
+        {
+            get
+            {
+                if (!Active) return 0;
+                double defense = encounter?.InstallationDamageReductionAt(transform.position) ?? 0;
+                return tankSupport == null ? defense :
+                    Math.Max(defense, tankSupport.ProtectionAtSkillRank(Owner.Progression.SkillRank(GrowthSkill.Q)));
+            }
+        }
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }

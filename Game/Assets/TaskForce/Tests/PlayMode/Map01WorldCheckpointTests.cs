@@ -4223,6 +4223,120 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01EngineerDefenseIncludesNeutralSupportAndPreservesStrongerProtection()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01EngineerDefense-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Facility defense";
+                ClickRosterTestButton("Map01 Test Add engineer");
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 3");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var engineer = command.SquadMembers[0];
+                var tank = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(tank, Map01Probe.CampfirePad, Vector3.back), Is.True);
+                selection.SelectSingle(tank, false);
+                tank.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(tank, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(tank, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var facility = encounter.TankSupportFor(tank);
+                Assert.That(facility, Is.Not.Null);
+                Assert.That(facility.DamageReduction, Is.EqualTo(.05));
+                var id = facility.EntityId;
+                var ownerId = tank.UnitId;
+
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, facility.transform.position, Vector3.right), Is.True);
+                var near = engineer.transform.position;
+                selection.SelectSingle(engineer, false);
+                engineer.Progression.AwardExperience(100000);
+                yield return null;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                ClickRosterTestButton("Invest Training");
+                ClickRosterTestButton("Invest Training");
+                Assert.That(TrainingLabel(), Does.Contain(UiText.Get("GrowthEngineerConstruction", .2)));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(TrainingLabel(), Does.Contain(UiText.Get("GrowthEngineerDefense", 60, .15)));
+                Assert.That(facility.DamageReduction, Is.EqualTo(.05));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(engineer.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(TrainingLabel(), Does.Contain(UiText.Get("GrowthTrainingPassiveActive", UiText.Get("GrowthEngineerDefense", 60, .15))));
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Assert.That(facility.DamageReduction, Is.EqualTo(.15));
+                float outsideDistance = 70;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(near + Vector3.right * outsideDistance), out var outside), Is.True);
+                Assert.That(engineer.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(facility.DamageReduction, Is.EqualTo(.05));
+                Assert.That(engineer.Navigation.Agent.Warp(near), Is.True);
+                double before = facility.Health;
+                facility.Damage(100);
+                Assert.That(facility.Health, Is.EqualTo(before - 85));
+                input.SelectInstallation(facility);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(FacilityLabel(), Does.Contain(UiText.Get("InstallationDamageReduction", .15)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                tank = command.SquadMembers[1];
+                encounter = command.ActiveEncounter;
+                facility = encounter.TankSupportFor(tank);
+                Assert.That(facility.EntityId, Is.EqualTo(id));
+                Assert.That(facility.Owner.UnitId, Is.EqualTo(ownerId));
+                Assert.That(facility.DamageReduction, Is.EqualTo(.15));
+                Assert.That(facility.Health, Is.EqualTo(before - 85));
+                command.GetComponent<UnitSelection>().SelectSingle(tank, false);
+                for (int rank = 1; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(tank, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(facility.DamageReduction, Is.EqualTo(.20));
+                command.GetComponent<RtsInputController>().SelectInstallation(facility);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(FacilityLabel(), Does.Contain(UiText.Get("InstallationDamageReduction", .20)));
+
+                static string TrainingLabel() => GameObject.Find("Growth Training").GetComponent<Text>().text;
+                static string FacilityLabel() => GameObject.Find("Installation status").GetComponent<Text>().text;
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RadioNetworkRestrictsRecipientsToTowerFloorAndValidatesSavedOwners()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RadioFloor-" + Guid.NewGuid().ToString("N"));
