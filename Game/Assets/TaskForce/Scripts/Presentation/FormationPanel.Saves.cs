@@ -20,7 +20,7 @@ namespace TaskForce.Rts
         private MatchSaveType saveTab;
         private Encounter scheduledEncounter;
         private int savePage;
-        private bool paused, choosingSaves, saveBeforeExit, recoveryRemoved, lootDetailsOpen;
+        private bool paused, choosingSaves, saveBeforeExit, lootDetailsOpen;
         private float previousScale;
         private InputField slotName;
         private CheckpointStatus? saveMessage;
@@ -109,15 +109,6 @@ namespace TaskForce.Rts
                 DrawSaveBrowser();
             }
             if (!available || encounter == null) return;
-            if (encounter.MatchEnded)
-            {
-                if (!recoveryRemoved && encounter.Settlement != null)
-                {
-                    Saves.RemoveRecovery(encounter.RunId);
-                    recoveryRemoved = true;
-                }
-                return;
-            }
             if (!playing || Time.timeScale <= 0) return;
             double elapsed = encounter.StatisticsTime;
             int wave = encounter.SurvivalWaves.Wave;

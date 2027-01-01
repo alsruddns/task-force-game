@@ -106,6 +106,13 @@ namespace TaskForce.Rts
 
         internal CheckpointStatus Discard(string run)
         {
+            var status = MarkClosed(run);
+            if (status == CheckpointStatus.Ok) RemoveRecovery(run);
+            return status;
+        }
+
+        internal CheckpointStatus MarkClosed(string run)
+        {
             if (!Guid.TryParseExact(run, "N", out _)) return CheckpointStatus.InvalidSlot;
             try
             {
@@ -115,7 +122,6 @@ namespace TaskForce.Rts
             }
             catch (IOException) { return CheckpointStatus.IoFailure; }
             catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
-            RemoveRecovery(run);
             return CheckpointStatus.Ok;
         }
 

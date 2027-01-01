@@ -35,13 +35,35 @@ namespace TaskForce.Rts
         private Button[] difficultyButtons;
         private Text difficultyStatus;
         private SquadFormation.Member planMember;
+        private static (string Scene, bool Isolated, string Roster, WeatherDifficulty Difficulty, TraitProfile Profile)? retry;
+
+        internal void PrepareRetry()
+        {
+            var encounter = command.ActiveEncounter;
+            if (retry.HasValue || encounter?.IsProductionSurvival != true || !encounter.MatchEnded ||
+                command.RetryRoster == null) return;
+
+            retry = (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, command.Map01RosterTest,
+                command.RetryRoster, encounter.Difficulty, traitProfile);
+            ReturnToFormation();
+        }
 
         internal void Open(UnitCommand owner, FormationSettings settings, int availableSlots)
         {
             command = owner;
             if (settings.maxSquadSize > availableSlots)
                 throw new ArgumentException("The map has fewer deployment slots than its formation capacity.");
-            formation = new SquadFormation(settings, developmentTraits: command.Map01RosterTest) { TeamName = "TaskForce" };
+            var setup = retry;
+            retry = null;
+            bool retryHere = setup.HasValue && setup.Value.Isolated == command.Map01RosterTest &&
+                setup.Value.Scene == gameObject.scene.name;
+            var profile = retryHere ? setup.Value.Profile : null;
+            if (retryHere)
+            {
+                formation = SquadGrowthPreset.Decode(setup.Value.Roster, settings, profile, command.Map01RosterTest);
+                if (formation != null) difficulty = setup.Value.Difficulty;
+            }
+            formation ??= new SquadFormation(settings, developmentTraits: command.Map01RosterTest) { TeamName = "TaskForce" };
             this.settings = settings;
 
             overlay = new GameObject("Squad Formation", typeof(RectTransform), typeof(Canvas),
@@ -135,7 +157,7 @@ namespace TaskForce.Rts
                     memberNames = new InputField[names.Length];
                     if (!command.QaRolePreview) recoveryPresetButtons = new Button[names.Length];
                 }
-                UseTraitProfile(TraitProfile.OpenForGame());
+                UseTraitProfile(profile ?? TraitProfile.OpenForGame());
             }
             for (int index = 0; index < names.Length; index++)
             {

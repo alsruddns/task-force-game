@@ -10,7 +10,8 @@ namespace TaskForce.Rts
         private const float EvacuationPanelHeight = 88;
         private RectTransform evacuationPanel, evacuationResultPanel;
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
-        private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel;
+        private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel, retryMatchLabel;
+        private Button retryMatch;
         private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, int Waiting, int Approaching, bool Korean, string Site)? shownEvacuation;
@@ -48,7 +49,7 @@ namespace TaskForce.Rts
             evacuationResultRoster = CreateLabel("Evacuation Result Roster", evacuationResultPanel, 16, 194, 536);
             PositionTop(evacuationResultRoster.rectTransform, 16, 194, 536, 180);
             var returnToFormation = CreateHudButton(evacuationResultPanel, "Return to Formation", 380,
-                out returnToFormationLabel, 16, 200);
+                out returnToFormationLabel, 16, 190);
             returnToFormation.onClick.AddListener(() =>
             {
                 Time.timeScale = 1;
@@ -58,8 +59,10 @@ namespace TaskForce.Rts
             if (command.HasMapSettlement)
             {
                 resultStats = new MatchStatisticsPanel(canvas, command.Display);
-                var details = CreateHudButton(evacuationResultPanel, "Open Result Statistics", 380, out resultStatsLabel, 226, 150);
+                var details = CreateHudButton(evacuationResultPanel, "Open Result Statistics", 380, out resultStatsLabel, 216, 160);
                 details.onClick.AddListener(() => resultStats.Show(command.ActiveEncounter?.CompletedSurvival));
+                retryMatch = CreateHudButton(evacuationResultPanel, "Retry Match", 380, out retryMatchLabel, 386, 166);
+                retryMatch.onClick.AddListener(() => command.GetComponent<FormationPanel>()?.PrepareRetry());
             }
             evacuationResultPanel.gameObject.SetActive(false);
         }
@@ -106,6 +109,11 @@ namespace TaskForce.Rts
                 settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);
                 returnToFormationLabel.text = UiText.Get("SettlementReturn");
                 if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
+                if (retryMatch != null)
+                {
+                    retryMatch.gameObject.SetActive(encounter.IsProductionSurvival && command.RetryRoster != null);
+                    retryMatchLabel.text = UiText.Get("SettlementRetry");
+                }
                 var rows = new StringBuilder();
                 foreach (var member in result.Members)
                     rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level, member.Name, member.Leader));

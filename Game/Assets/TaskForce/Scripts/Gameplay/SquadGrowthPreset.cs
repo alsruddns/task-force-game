@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -37,31 +38,34 @@ namespace TaskForce.Rts
             public GrowthPlan plan;
         }
 
-        internal static string Encode(SquadFormation squad)
+        internal static string Encode(SquadFormation squad) => Encode(squad.TeamName, squad.Members, squad.Leader);
+
+        internal static string Encode(string teamName, IReadOnlyList<SquadFormation.Member> roster, SquadFormation.Member teamLeader)
         {
-            var members = new Entry[squad.Members.Count];
+            var members = new Entry[roster.Count];
             int leader = -1;
             for (int i = 0; i < members.Length; i++)
             {
-                var member = squad.Members[i];
+                var member = roster[i];
                 members[i] = new Entry
                 {
                     role = member.RoleId, name = member.Name, plan = member.Growth,
                     id = member.Id, recovery = member.RecoveryOptions,
                     traits = new[] { CommonTraits.Id(member.TraitAt(0)), CommonTraits.Id(member.TraitAt(1)) }
                 };
-                if (squad.Leader == member) leader = i;
+                if (teamLeader == member) leader = i;
             }
-            return JsonUtility.ToJson(new Roster { version = RosterVersion, teamName = squad.TeamName, leader = leader, members = members });
+            return JsonUtility.ToJson(new Roster { version = RosterVersion, teamName = teamName, leader = leader, members = members });
         }
 
-        internal static SquadFormation Decode(string json, FormationSettings settings, TraitProfile profile = null)
+        internal static SquadFormation Decode(string json, FormationSettings settings, TraitProfile profile = null,
+            bool isolatedRoster = false)
         {
             var data = Read<Roster>(json);
             if (data == null || (data.version != LegacyVersion && data.version != RosterVersion) || data.members == null || data.members.Length > settings.maxSquadSize ||
                 data.leader < 0 || data.leader >= data.members.Length) return null;
 
-            var squad = new SquadFormation(settings) { TeamName = data.teamName };
+            var squad = new SquadFormation(settings, developmentTraits: isolatedRoster) { TeamName = data.teamName };
             foreach (var member in data.members)
             {
                 if (member?.plan?.IsValid != true) return null;
@@ -76,8 +80,13 @@ namespace TaskForce.Rts
                 if (member.traits == null) continue;
                 if (member.traits.Length > CommonTraits.Slots) return null;
                 for (int i = 0; i < member.traits.Length; i++)
-                    if (!CommonTraits.TryParse(member.traits[i], out var trait) || !added.TrySetTrait(i, trait, profile))
-                        return null;
+                {
+                    if (!CommonTraits.TryParse(member.traits[i], out var trait, development: isolatedRoster)) return null;
+                    bool equipped = isolatedRoster
+                        ? UnitCommand.CanEquipIsolatedTrait(trait, added.RoleId) && added.TrySetTraitSelection(i, trait)
+                        : added.TrySetTrait(i, trait, profile);
+                    if (!equipped) return null;
+                }
             }
             squad.SetLeader(squad.Members[data.leader]);
             return squad.ValidateRoster() == FormationIssue.None ? squad : null;

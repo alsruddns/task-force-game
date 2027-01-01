@@ -18,6 +18,18 @@ namespace TaskForce.Rts
         internal MatchStatistics Statistics { get; private set; }
         internal double StatisticsTime => Evacuation?.Elapsed ?? 0;
 
+        internal string ReadRetryRoster(string teamName)
+        {
+            var members = new List<SquadFormation.Member>(squad.Count);
+            SquadFormation.Member leader = null;
+            foreach (var unit in squad)
+            {
+                members.Add(unit.DeploymentMember);
+                if (unit.IsLeader) leader = unit.DeploymentMember;
+            }
+            return SquadGrowthPreset.Encode(teamName, members, leader);
+        }
+
         private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated, string restoredRunId = null)
         {
             runId = restoredRunId ?? System.Guid.NewGuid().ToString("N");
@@ -106,8 +118,8 @@ namespace TaskForce.Rts
                 CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);
                 if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))
                     Settlement = settlementProfile?.Settle(CompletedSurvival);
-                if (Settlement != null && GetComponent<UnitCommand>() is { Map01RosterTest: true, PlayerSaves: { } saves })
-                    saves.Discard(runId);
+                if (productionTimeline && GetComponent<UnitCommand>()?.PlayerSaves is { } saves)
+                    saves.MarkClosed(runId);
             }
             SurvivalWaves?.Stop();
             Roaming?.Stop();

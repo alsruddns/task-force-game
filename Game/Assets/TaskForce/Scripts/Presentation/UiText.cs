@@ -1885,6 +1885,7 @@ namespace TaskForce.Rts
             ["SettlementTemporaryRescue"] = ("Temporary rescue member · {0}{1}", "임시 구출 대원 · {0}{1}"),
             ["SettlementRescueBoarding"] = (" · +{0} base XP", " · 기본 XP +{0}"),
             ["SettlementReturn"] = ("Return to formation", "편성으로 돌아가기"),
+            ["SettlementRetry"] = ("Retry", "재도전"),
             ["StatisticsOpen"] = ("Detailed statistics", "상세 통계"),
             ["AccountProfile"] = ("Account Profile", "계정 프로필"),
             ["AccountOverview"] = ("Overview", "개요"),

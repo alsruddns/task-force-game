@@ -16792,6 +16792,129 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedResultRetryOpensEditableStartingRosterAndCreatesFreshMatch()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile(100);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Retry squad";
+                Click("Map01 Test Add scout");
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                Rename(1, "Ada");
+                Rename(2, "Min");
+                Click("Leader 2");
+                Click("Formation Traits 1");
+                for (int page = 0; page < 6 && GameObject.Find("Test trait cool-judgment") == null; page++)
+                    Click("Next test traits");
+                Click("Test trait cool-judgment");
+                Click("Close Traits");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                SkipRoamingFixture(encounter);
+                var oldUnit = command.SquadMembers[0];
+                var actor = oldUnit.GetComponent<Combatant>();
+                Assert.That(oldUnit.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.CoolJudgment));
+                long startingSkillPoints = oldUnit.Progression.SkillPoints;
+                long startingAttributePoints = oldUnit.Progression.AttributePoints;
+                oldUnit.Progression.AwardExperience(450);
+                command.GetComponent<UnitSelection>().SelectSingle(oldUnit, false);
+                Assert.That(command.InvestSkill(oldUnit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(oldUnit.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("flare"))), Is.True);
+                actor.ReceiveDirectHealthDamage(20, origin: MatchDamageOrigin.Status);
+                Assert.That(actor.TrySpendEnergy(20), Is.True);
+                var position = oldUnit.transform.position;
+                encounter.RecordTerrainDefeat(position, 4);
+                Assert.That(encounter.TerrainContaminationAt(position).Value, Is.Positive);
+                Assert.That(encounter.PlaceTrainingFlare(position, 30, 30), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var previous, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Before retry"), Is.EqualTo(CheckpointStatus.Ok));
+                string recovery = Path.Combine(folder, "Recovery", previous.runId + ".checkpoint");
+                byte[] originalSave = File.ReadAllBytes(recovery);
+
+                var evacuation = encounter.Evacuation;
+                evacuation.Advance(3000 - evacuation.Elapsed);
+                Assert.That(oldUnit.Navigation.Agent.Warp(evacuation.VisibleSite.Value), Is.True);
+                Assert.That(encounter.BoardRescue(oldUnit), Is.EqualTo(SkillResult.Applied));
+                evacuation.Advance(3300 - evacuation.Elapsed);
+                encounter.ResolveMapEvacuation();
+                yield return null;
+                Assert.That(encounter.CompletedSurvival.outcome, Is.EqualTo(EvacuationOutcome.Partial));
+                Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+                decimal rewardBalance = profile.ExactExperience;
+                Assert.That(rewardBalance, Is.GreaterThan(100m));
+
+                Click("Retry Match");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(command.ActiveEncounter, Is.Null);
+                Assert.That(GameObject.Find("Team Name").GetComponent<InputField>().text, Is.EqualTo("Retry squad"));
+                Assert.That(GameObject.Find("Member name 1").GetComponent<InputField>().text, Is.EqualTo("Ada"));
+                Assert.That(GameObject.Find("Member name 2").GetComponent<InputField>().text, Is.EqualTo("Min"));
+                Assert.That(GameObject.Find("Leader 2").GetComponent<Button>().interactable, Is.False);
+                Assert.That(GameObject.Find("Difficulty Normal").GetComponentInChildren<Text>().text, Does.StartWith("["));
+                Assert.That(command.PlayerSaves.Read(MatchSaveType.Recovery, previous.runId, false, new TraitProfile(), out _),
+                    Is.EqualTo(CheckpointStatus.Ended), "The finished file stays closed even with a fresh isolated profile.");
+                Assert.That(File.ReadAllBytes(recovery), Is.EqualTo(originalSave));
+
+                Rename(2, "Min retry");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                var fresh = command.ActiveEncounter;
+                var member = command.SquadMembers[0];
+                var freshActor = member.GetComponent<Combatant>();
+                Assert.That(command.TeamName, Is.EqualTo("Retry squad"));
+                Assert.That(command.SquadMembers.Select(unit => unit.DeploymentMember.RoleId),
+                    Is.EqualTo(new[] { "scout", DevelopmentRoleCatalog.LogisticsRoleId }));
+                Assert.That(command.SquadMembers[1].DeploymentMember.Name, Is.EqualTo("Min retry"));
+                Assert.That(command.SquadMembers[1].IsLeader, Is.True);
+                Assert.That(member.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.CoolJudgment));
+                Assert.That(member.Progression.Level, Is.EqualTo(1));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.W), Is.Zero);
+                Assert.That(member.Progression.SkillPoints, Is.EqualTo(startingSkillPoints));
+                Assert.That(member.Progression.AttributePoints, Is.EqualTo(startingAttributePoints));
+                Assert.That(member.Inventory.Count("flare"), Is.Zero);
+                Assert.That(freshActor.CurrentHealth, Is.EqualTo(freshActor.Maximum));
+                Assert.That(freshActor.Energy, Is.EqualTo(freshActor.MaximumEnergy));
+                Assert.That(fresh.FlareVision.Areas, Is.Empty);
+                Assert.That(fresh.TerrainContaminationAt(position).Value, Is.Zero);
+                Assert.That(fresh.CaptureCheckpoint(out var restarted, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(restarted.runId, Is.Not.EqualTo(previous.runId));
+                Assert.That(restarted.matchSeed, Is.Not.EqualTo(previous.matchSeed));
+                Assert.That(restarted.elapsed, Is.LessThan(1));
+                Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+                Assert.That(profile.ExactExperience, Is.EqualTo(rewardBalance));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static void Rename(int slot, string value)
+            {
+                var name = GameObject.Find("Member name " + slot).GetComponent<InputField>();
+                name.text = value;
+                name.onEndEdit.Invoke(value);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MemorialNavigationIsAbsentAndMatchHistoryRemains([Values(1, 8)] int squadSize)
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -37,7 +37,7 @@ namespace TaskForce.Rts
                 var unit = temporary ? OpenRescueMemberSlot(row.unitId, row.position, row.floor) : existing[row.unitId];
                 if (unit == null) return ResumeGeometryError("temporary member", row.unitId, row.position);
                 unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank,
-                    developmentTraits: IsolatedRoleRoster) { Growth = row.plan.Copy() };
+                    developmentTraits: IsolatedRoleRoster) { Growth = row.plan.Copy(), RecoveryOptions = row.automaticRecoveryItems };
                 unit.name = row.name;
                 unit.DeploymentMember.TryRename(row.name);
                 unit.IsLeader = row.leader;
