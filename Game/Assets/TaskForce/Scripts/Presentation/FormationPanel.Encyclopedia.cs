@@ -12,6 +12,7 @@ namespace TaskForce.Rts
             { "EncyclopediaItems", "EncyclopediaMonsters", "EncyclopediaRoles", "EncyclopediaTraits", "EncyclopediaSkins", "EncyclopediaBasics" };
         private const int BasicsTab = 5;
         private const string RecoveryGuide = "basics.recovery", GrowthGuide = "basics.growth", ControlsGuide = "basics.controls";
+        private const string InjuryGuide = "basics.injuries";
         private const int EntriesPerPage = 8;
         private Button formationEncyclopedia;
         private bool encyclopediaOpen;
@@ -204,6 +205,17 @@ namespace TaskForce.Rts
             yield return new EncyclopediaEntry(UiText.Get("ShortcutsTitle"),
                 UiText.Get("HelpSelection", keys.KeyLabel(ShortcutAction.WorldCommand), keys.KeyLabel(ShortcutAction.QueueModifier)) +
                 "\n\n" + UiText.Get("EncyclopediaControlGuide", Key.Escape, Key.F10), ControlsGuide);
+            var distribution = command.ActiveEncounter?.MatchInjuryDistribution ?? InjuryDistribution.Read(command.MinimapLayout);
+            var catalog = MonsterCatalog.Live;
+            var gradeChances = Enumerable.Range(1, 4).Select(grade => catalog.InjuryChanceForGrade(grade) * 100);
+            var weights = Enumerable.Range(0, InjuryRules.Count).Select(index =>
+            {
+                var injury = (Injury)index;
+                return UiText.Get("EncyclopediaInjuryWeight", UiText.Get("Injury" + injury), distribution.Weight(injury));
+            });
+            yield return new EncyclopediaEntry(UiText.Get("EncyclopediaInjuryTitle"),
+                UiText.Get("EncyclopediaInjuryGradeChance", string.Join(" / ", gradeChances.Select(rate => $"{rate:0.#}%"))) +
+                "\n\n" + UiText.Get("EncyclopediaInjuryConditional") + "\n" + string.Join("\n", weights), InjuryGuide);
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaItems()

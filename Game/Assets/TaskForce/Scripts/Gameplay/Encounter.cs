@@ -510,6 +510,11 @@ namespace TaskForce.Rts
         internal bool IsolatedRoleRoster { get; private set; }
         internal float WalkingMetersPerSecondPerStat { get; private set; } = Map01Layout.MetersPerSecondPerStat;
         internal NaturalRecoveryPolicy MatchNaturalRecovery { get; private set; } = NaturalRecoveryPolicy.Default;
+        internal InjuryDistribution MatchInjuryDistribution { get; private set; } = InjuryDistribution.Default;
+
+        internal Injury? RollInjury(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction,
+            double? gradeChance = null) =>
+            InjuryRules.Roll(grade, profile, chanceRoll, weightRoll, reduction, gradeChance, MatchInjuryDistribution);
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, StaminaPolicy stamina, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
@@ -532,6 +537,10 @@ namespace TaskForce.Rts
                 MatchNaturalRecovery = NaturalRecoveryPolicy.Read(map);
             else if (restoring.naturalRecovery.TryRestore(out var naturalRecovery))
                 MatchNaturalRecovery = naturalRecovery;
+            if (restoring == null)
+                MatchInjuryDistribution = InjuryDistribution.Read(map);
+            else if (restoring.injuryDistribution.TryRestore(out var injuryDistribution))
+                MatchInjuryDistribution = injuryDistribution;
             Difficulty = restoring?.difficulty ?? difficulty;
             if (coreMatch)
             {

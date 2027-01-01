@@ -5850,6 +5850,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01StatusDistributionUsesMatchDataAndKeepsActiveStateOnResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StatusDistribution-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            Map01Layout layout = null;
+            InjuryDistribution original = default;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                layout = command.MinimapLayout;
+                original = layout.injuryDistribution;
+                var configured = new InjuryDistribution { concussion = 100 };
+                Assert.That(configured.Valid, Is.True);
+                Assert.That(new InjuryDistribution { concussion = 99 }.Valid, Is.False);
+                Assert.That(new InjuryDistribution { concussion = 101, minor = -1 }.Valid, Is.False);
+
+                layout.injuryDistribution = configured;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Status distribution";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.MatchInjuryDistribution, Is.EqualTo(configured));
+                Assert.That(encounter.RollInjury(1, null, .10, 0, 0), Is.Null);
+                Assert.That(encounter.RollInjury(1, null, .09, .8, 0), Is.EqualTo(Injury.Concussion));
+                var exception = new InjuryProfile { overrideChance = true, chance = 1, weights = new float[InjuryRules.Count] };
+                exception.weights[(int)Injury.Minor] = 1;
+                Assert.That(encounter.RollInjury(1, exception, .99, .8, 0), Is.EqualTo(Injury.Minor));
+
+                var actor = command.SquadMembers[0].GetComponent<Combatant>();
+                Assert.That(actor.TryApplyInjury(Injury.Concussion, Time.timeAsDouble - 12), Is.True);
+                double remaining = actor.InjuryRemaining(Injury.Concussion);
+                Assert.That(remaining, Is.EqualTo(48).Within(1));
+
+                layout.injuryDistribution = original;
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Open Encyclopedia");
+                var panel = command.GetComponent<FormationPanel>();
+                Assert.That(panel.TryFollowEncyclopediaEntry(5, "basics.injuries"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaInjuryGradeChance", "10% / 15% / 20% / 30%")), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaInjuryWeight", UiText.Get("InjuryConcussion"), 100)), Is.True);
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                checkpoint.injuryDistribution = default;
+                Assert.That(checkpoint.injuryDistribution.TryRestore(out var legacy), Is.True);
+                Assert.That(legacy, Is.EqualTo(InjuryDistribution.Default));
+                checkpoint.injuryDistribution = new InjuryDistribution { infection = 1 };
+                Assert.That(checkpoint.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(encounter.MatchInjuryDistribution, Is.EqualTo(configured));
+                Assert.That(encounter.RollInjury(1, null, 0, .99, 0), Is.EqualTo(Injury.Concussion));
+                actor = command.SquadMembers[0].GetComponent<Combatant>();
+                Assert.That(actor.InjuryRemaining(Injury.Concussion), Is.EqualTo(remaining).Within(1));
+            }
+            finally
+            {
+                if (layout != null) layout.injuryDistribution = original;
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01EquipmentDiagnosticsSeparateSourcesAndSurviveResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-EquipmentDiagnostics-" + Guid.NewGuid().ToString("N"));

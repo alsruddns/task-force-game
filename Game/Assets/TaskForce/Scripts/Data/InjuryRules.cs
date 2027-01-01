@@ -28,14 +28,63 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
+    public struct InjuryDistribution
+    {
+        [UnityEngine.Range(0, 100)] public int infection, advancedInfection, bleeding, advancedBleeding;
+        [UnityEngine.Range(0, 100)] public int armFracture, legFracture, concussion, minor, critical;
+
+        internal static InjuryDistribution Default => new()
+        {
+            infection = 20, advancedInfection = 10, bleeding = 20, advancedBleeding = 10,
+            armFracture = 5, legFracture = 5, concussion = 15, minor = 12, critical = 3
+        };
+
+        internal int Weight(Injury injury) => injury switch
+        {
+            Injury.Infection => infection,
+            Injury.AdvancedInfection => advancedInfection,
+            Injury.Bleeding => bleeding,
+            Injury.AdvancedBleeding => advancedBleeding,
+            Injury.ArmFracture => armFracture,
+            Injury.LegFracture => legFracture,
+            Injury.Concussion => concussion,
+            Injury.Minor => minor,
+            Injury.Critical => critical,
+            _ => throw new ArgumentOutOfRangeException(nameof(injury))
+        };
+
+        internal bool Valid
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < InjuryRules.Count; i++)
+                {
+                    int weight = Weight((Injury)i);
+                    if ((uint)weight > 100) return false;
+                    total += weight;
+                }
+                return total == 100;
+            }
+        }
+
+        internal static InjuryDistribution Read(Map01Layout map) =>
+            map != null && map.injuryDistribution.Valid ? map.injuryDistribution : Default;
+
+        internal bool TryRestore(out InjuryDistribution distribution)
+        {
+            distribution = Equals(default(InjuryDistribution)) ? Default : this;
+            return distribution.Valid;
+        }
+    }
+
     internal static class InjuryRules
     {
         internal const int Count = 9;
         internal const float LegSpeed = .90f, MinorSprintCost = 1.15f, ArmInterval = 1.30f;
         internal const float ArmAccuracyPenalty = .15f, ConcussionAccuracyPenalty = .30f;
         internal const float ArmRangePenaltyMeters = 100, ConcussionVisionMeters = 50;
-        private static readonly double[] GradeChance = { .10, .15, .20, .30 };
-        private static readonly float[] Weight = { 20, 10, 20, 10, 5, 5, 15, 12, 3 };
         private static readonly int[] Duration = { 60, 600, 60, 300, 120, 120, 60, 40, 180 };
 
         internal static int Seconds(Injury injury) => Duration[(int)injury];
@@ -57,21 +106,31 @@ namespace TaskForce.Rts
                 : null;
 
         internal static Injury? Roll(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction,
-            double? gradeChance = null)
+            double? gradeChance = null, InjuryDistribution? distribution = null)
         {
-            double chance = Math.Clamp((profile?.overrideChance == true ? profile.chance : gradeChance ?? GradeChance[grade - 1]) - reduction, 0, 1);
+            double baseChance = profile?.overrideChance == true ? profile.chance :
+                gradeChance ?? MonsterCatalog.Live.InjuryChanceForGrade(grade);
+            double chance = Math.Clamp(baseChance - reduction, 0, 1);
             if (chance <= 0 || (chance < 1 && chanceRoll >= chance)) return null;
-            float[] weights = profile?.weights?.Length == Count ? profile.weights : Weight;
-            double total = 0;
-            foreach (float weight in weights) total += weight;
+
+            var configured = distribution ?? InjuryDistribution.Default;
+            float[] overrides = profile?.weights?.Length == Count ? profile.weights : null;
+            double total = 100;
+            if (overrides != null)
+            {
+                total = 0;
+                foreach (float weight in overrides) total += weight;
+            }
             double ticket = Math.Clamp(weightRoll, 0, 1) * total;
             Injury? last = null;
             for (int i = 0; i < Count; i++)
             {
-                if (weights[i] <= 0) continue;
-                last = (Injury)i;
-                if (ticket < weights[i]) return last;
-                ticket -= weights[i];
+                var injury = (Injury)i;
+                float weight = overrides == null ? configured.Weight(injury) : overrides[i];
+                if (weight <= 0) continue;
+                last = injury;
+                if (ticket < weight) return injury;
+                ticket -= weight;
             }
             return last;
         }

@@ -496,7 +496,7 @@ namespace TaskForce.Rts
             {
                 if (UsesInjuries)
                 {
-                    var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction, gradeChance);
+                    var injury = encounter.RollInjury(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction, gradeChance);
                     if (injury.HasValue) TryApplyInjury(injury.Value, Time.timeAsDouble);
                 }
                 else if (infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))

@@ -145,8 +145,10 @@ namespace TaskForce.Rts
         });
 
         private readonly Dictionary<string, MonsterDefinition> byId = new(StringComparer.Ordinal);
+        private readonly Dictionary<int, MonsterCatalogAsset.Grade> byGrade = new();
         internal static MonsterCatalog Live => Source.Value;
         internal IEnumerable<MonsterDefinition> Definitions => byId.Values;
+        internal double InjuryChanceForGrade(int grade) => byGrade[grade].injuryPercent / 100d;
         internal MonsterDefinition Find(string id) => id != null && byId.TryGetValue(id, out var value) ? value : null;
 
         internal MonsterDefinition FindEncounterDefinition(string id) => id switch
@@ -169,7 +171,6 @@ namespace TaskForce.Rts
         {
             if (grades == null || grades.Length == 0 || entries == null || entries.Length == 0)
                 throw new InvalidOperationException("Monster grades and definitions are required.");
-            var byGrade = new Dictionary<int, MonsterCatalogAsset.Grade>();
             foreach (var grade in grades)
                 if (!grade.Valid || !byGrade.TryAdd(grade.level, grade))
                     throw new InvalidOperationException($"Invalid or duplicate monster grade {grade.level}.");

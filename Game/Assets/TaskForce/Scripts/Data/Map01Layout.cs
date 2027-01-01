@@ -117,6 +117,7 @@ namespace TaskForce.Rts
     {
         public WeatherSettings weather = new();
         public NaturalRecoveryPolicy naturalRecovery = NaturalRecoveryPolicy.Default;
+        public InjuryDistribution injuryDistribution = InjuryDistribution.Default;
         [Min(1)] public int windIntervalSeconds = WindCycle.IntervalSeconds;
         [Min(1)] public int worldDaySeconds = WorldClock.CycleSeconds;
 
