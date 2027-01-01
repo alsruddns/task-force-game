@@ -19603,6 +19603,92 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AbyssWormKeepsWarningAndSurfacePresentationAcrossMatchSaves()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.AbyssWormId);
+            var worm = encounter.Actors.First(actor => actor.Alive && actor.IsAbyssWorm && actor.SpawnWave == wave);
+            worm.SetOrder(Order.Stop);
+            var wormId = worm.WorldEntityId;
+            Vector3 origin = command.SquadMembers[0].transform.position;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.forward * 10), out var ground), Is.True);
+            MoveAnchor(worm, ground);
+            Assert.That(worm.transform.position.y, Is.LessThan(ground.y));
+            Assert.That(encounter.CanSquadSee(ground), Is.True);
+
+            Assert.That(worm.TryStartAbyssWormEmergence(), Is.True);
+            yield return SaveGeneratorAndReturn(profile, "Worm warning");
+            MapMatchCheckpoint warningSave;
+            (command, warningSave) = ContinueGeneratorSave(profile, "Worm warning");
+            encounter = command.ActiveEncounter;
+            worm = encounter.Actors.Single(actor => actor.WorldEntityId == wormId);
+            var warning = warningSave.entities.monsters.Single(row => row.id == wormId.ToString("N"));
+            Assert.That(warning.abyssWormSurfaced, Is.False);
+            Assert.That(warning.abyssWormEmergenceRemaining, Is.GreaterThan(AbyssWormEmergence.ExposureSeconds));
+            double now = Time.timeAsDouble;
+            Assert.That(worm.CaptureMonster(now, 1).abyssWormEmergenceRemaining,
+                Is.EqualTo(warning.abyssWormEmergenceRemaining).Within(.001));
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now, out _), Is.False);
+            double transition = now + warning.abyssWormEmergenceRemaining - AbyssWormEmergence.ExposureSeconds;
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, transition - .001, out _), Is.False);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, transition + .001, out var marker), Is.True);
+            Assert.That(marker, Is.EqualTo(ground));
+
+            float timeout = Time.realtimeSinceStartup + 4;
+            while (worm.IsBuriedAbyssWorm && Time.realtimeSinceStartup < timeout) yield return null;
+            Assert.That(worm.IsBuriedAbyssWorm, Is.False);
+            yield return SaveGeneratorAndReturn(profile, "Worm exposed");
+            MapMatchCheckpoint exposureSave;
+            (command, exposureSave) = ContinueGeneratorSave(profile, "Worm exposed");
+            encounter = command.ActiveEncounter;
+            worm = encounter.Actors.Single(actor => actor.WorldEntityId == wormId);
+            var exposure = exposureSave.entities.monsters.Single(row => row.id == wormId.ToString("N"));
+            now = Time.timeAsDouble;
+            double expired = now + exposure.abyssWormEmergenceRemaining + .001;
+            Assert.That(exposure.abyssWormSurfaced, Is.True);
+            Assert.That(exposure.abyssWormEmergenceRemaining, Is.InRange(.01, AbyssWormEmergence.ExposureSeconds));
+            Assert.That(worm.CaptureMonster(now, 1).abyssWormEmergenceRemaining,
+                Is.EqualTo(exposure.abyssWormEmergenceRemaining).Within(.001));
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now, out marker), Is.True);
+            Assert.That(marker, Is.EqualTo(ground));
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, expired, out _), Is.False);
+
+            var tool = InventoryCatalog.FindPickup("flare-tool");
+            Assert.That(encounter.PlaceInventoryLight(ground, ground, tool), Is.True);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, expired, out marker), Is.True);
+            Assert.That(marker, Is.EqualTo(ground));
+
+            // Inject one stationary passive-status fixture after both saves. It does not participate in wave progress.
+            var spawn = typeof(Encounter).GetMethod("SpawnDirectWaveCreature",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var suppressor = (Combatant)spawn.Invoke(encounter,
+                new object[] { ground, MonsterCatalog.Live.Find("flying-experiment") });
+            Assert.That(suppressor, Is.Not.Null);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, expired, out _), Is.False);
+            MoveAnchor(suppressor, ground + Vector3.right * 101);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, expired, out marker), Is.True);
+            Assert.That(marker, Is.EqualTo(ground));
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, encounter.FlareVision.Areas.Single().ExpiresAt, out _), Is.False);
+
+            static void MoveAnchor(Combatant creature, Vector3 point)
+            {
+                var movement = creature.GetComponent<CreatureNavigation>();
+                var state = movement.Snapshot;
+                state.anchor = point;
+                movement.RestoreDirectMovement(state);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedRosterMinimapTracksWormOnlyWithinInventoryLight()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

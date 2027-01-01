@@ -240,7 +240,8 @@ namespace TaskForce.Rts
             points.Clear();
             foreach (var enemy in spottedEnemies)
             {
-                if (enemy == null || !enemy.Alive || enemy.CreatureConcealed || enemy.IsBuriedAbyssWorm) continue;
+                // The dedicated worm layer supplies its single marker in both phases.
+                if (enemy == null || !enemy.Alive || enemy.CreatureConcealed || enemy.IsAbyssWorm) continue;
                 var point = enemy.CreatureMarkerPosition;
                 if (supportFloors == null || supportFloors.FloorAt(point) <= supportFloors.DisplayedFloor)
                     points.Add(point);
@@ -252,13 +253,20 @@ namespace TaskForce.Rts
         private bool IsCreaturePresented(Combatant enemy, double now)
         {
             if (enemy == null || enemy.CreatureConcealed || squadVision == null) return false;
-            return enemy.IsBuriedAbyssWorm
-                ? enemy.Alive && FlareVision.Covers(enemy.CreatureMarkerPosition, now, RevealSource.InventoryIllumination)
-                : IsSpotted(enemy);
+            if (!enemy.IsAbyssWorm) return IsSpotted(enemy);
+            if (!enemy.Alive || !enemy.isActiveAndEnabled) return false;
+
+            Vector3 point = enemy.CreatureMarkerPosition;
+            if (enemy.IsBuriedAbyssWormAt(now))
+                return FlareVision.Covers(point, now, RevealSource.InventoryIllumination);
+            return reconRadar.Covers(point, now) || CanSquadSeeAt(point, now);
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
-        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
+        internal bool CanSquadSee(Vector3 point) => CanSquadSeeAt(point, Time.timeAsDouble);
+
+        private bool CanSquadSeeAt(Vector3 point, double now) =>
+            InstallationLightCovers(point) || squadVision.CanSee(point, now, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
         // Supplies and neutral map objectives opt into continuous exploration visibility.
         internal bool CanExploreMapPoint(Vector3 point) =>
@@ -330,9 +338,9 @@ namespace TaskForce.Rts
             spottedEnemies.Clear();
             foreach (var actor in Actors)
             {
-                bool presented = IsCreaturePresented(actor);
-                if (actor != null && actor.Enemy && actor.Alive)
-                    actor.SetCreaturePresentationVisible(presented && !actor.IsBuriedAbyssWorm);
+                bool presented = IsCreaturePresented(actor, now);
+                if (actor != null && actor.Enemy && actor.Alive && !actor.IsAbyssWorm)
+                    actor.SetCreaturePresentationVisible(presented);
                 if (!presented) continue;
 
                 spottedEnemies.Add(actor);

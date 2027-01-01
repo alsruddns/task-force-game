@@ -15,17 +15,19 @@ namespace TaskForce.Rts
         internal bool HasCreatureConcealment => Monster?.IdleConcealmentDelay > 0;
         internal bool IsAbyssWorm => Monster?.Id == Map01MonsterDesignCatalog.AbyssWormId;
         private AbyssWormEmergence abyssWormEmergence;
-        internal bool IsBuriedAbyssWorm => IsAbyssWorm &&
-            abyssWormEmergence.PhaseAt(Time.timeAsDouble) != AbyssWormEmergencePhase.Exposed;
-        internal Vector3 CreatureMarkerPosition => IsBuriedAbyssWorm ? creatureNavigation.Snapshot.anchor : transform.position;
+        internal bool IsBuriedAbyssWorm => IsBuriedAbyssWormAt(Time.timeAsDouble);
+        internal bool IsBuriedAbyssWormAt(double now) => IsAbyssWorm &&
+            abyssWormEmergence.PhaseAt(now) != AbyssWormEmergencePhase.Exposed;
+        internal Vector3 CreatureMarkerPosition => IsAbyssWorm ? creatureNavigation.Snapshot.anchor : transform.position;
 
         // A caller may request a presentation event; this entry point does not schedule one.
         internal bool TryStartAbyssWormEmergence() =>
-            IsAbyssWorm && CanReceiveMatchEffects && Time.timeScale > 0 && abyssWormEmergence.TryStart(Time.timeAsDouble);
+            IsAbyssWorm && isActiveAndEnabled && CanReceiveMatchEffects && Time.timeScale > 0 &&
+            abyssWormEmergence.TryStart(Time.timeAsDouble);
 
         internal void DrawAbyssWormEmergence(Camera view, double now, bool positionVisible)
         {
-            if (!IsAbyssWorm || !Alive) return;
+            if (!IsAbyssWorm || !isActiveAndEnabled || !CanReceiveMatchEffects) return;
             var phase = abyssWormEmergence.PhaseAt(now);
             // The brief ground warning is independent of the continuous position marker.
             if (phase == AbyssWormEmergencePhase.Warning ||
@@ -67,6 +69,11 @@ namespace TaskForce.Rts
 
         private void AdvanceCreatureVisibility(double now)
         {
+            if (IsAbyssWorm)
+            {
+                RefreshAbyssWormPresentation(now);
+                return;
+            }
             if (!HasCreatureConcealment) return;
             var position = transform.position;
             // Observe ordinary movement and the existing action clock without driving either system.
@@ -79,6 +86,9 @@ namespace TaskForce.Rts
             CreatureConcealed = true;
             SetCreaturePresentationVisible(false);
         }
+
+        internal void RefreshAbyssWormPresentation(double now) =>
+            SetCreaturePresentationVisible(!IsBuriedAbyssWormAt(now) && encounter.TryReadAbyssWormMarker(this, now, out _));
 
         internal void SetCreaturePresentationVisible(bool visible)
         {

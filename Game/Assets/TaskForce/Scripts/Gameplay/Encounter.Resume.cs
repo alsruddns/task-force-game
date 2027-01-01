@@ -191,6 +191,9 @@ namespace TaskForce.Rts
                 FlareVision.Areas.Any(area => area.MovementSlow > 0))
                 foreach (var monster in monsters.Values) monster.AdvanceEnemyMovementStatuses(now);
 
+            foreach (var monster in monsters.Values)
+                if (monster.IsAbyssWorm) monster.RefreshAbyssWormPresentation(now);
+
             RefreshIsolatedLeaderMovement();
             checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();
