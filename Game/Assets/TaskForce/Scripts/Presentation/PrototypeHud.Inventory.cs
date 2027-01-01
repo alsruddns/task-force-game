@@ -6,6 +6,41 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
+        internal bool IsInventoryQuantityField(InputField field) =>
+            field != null && field == quantityField && pendingMove != null && field.gameObject.activeInHierarchy;
+
+        internal bool CloseInventoryInteraction()
+        {
+            if (IsInventoryQuantityField(quantityField))
+            {
+                CancelInventoryQuantity();
+                return true;
+            }
+            if (alliedSuppliesPanel?.gameObject.activeInHierarchy == true)
+            {
+                alliedSuppliesPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (automaticPickupPanel?.gameObject.activeInHierarchy == true)
+            {
+                automaticPickupPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (storagePanel?.gameObject.activeInHierarchy != true) return false;
+            openStorage = null;
+            RefreshStoragePanel();
+            return true;
+        }
+
+        private void CancelInventoryQuantity()
+        {
+            pendingMove = null;
+            var events = EventSystem.current;
+            if (events != null && events.currentSelectedGameObject == quantityField.gameObject)
+                events.SetSelectedGameObject(null);
+            RefreshInventoryPanel();
+        }
+
         private RectTransform inventoryPanel, automaticPickupPanel;
         private Button automaticPickupOpen;
         private Text automaticPickupOpenLabel, automaticPickupToggleLabel, automaticPickupCloseLabel, automaticPickupHint;
@@ -178,7 +213,7 @@ namespace TaskForce.Rts
                 else RefreshQuantityConfirmation();
             });
             quantityField.onValueChanged.AddListener(_ => RefreshQuantityConfirmation());
-            cancelQuantity.onClick.AddListener(() => { pendingMove = null; RefreshInventoryPanel(); });
+            cancelQuantity.onClick.AddListener(CancelInventoryQuantity);
         }
 
         private void AddInventoryDamageHover(GameObject button, int slot)

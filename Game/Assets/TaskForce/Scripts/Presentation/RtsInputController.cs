@@ -740,7 +740,9 @@ namespace TaskForce.Rts
             var textField = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>();
             if (cameraHud?.MapNotesOpen == true)
                 return keys.escapeKey.wasPressedThisFrame && textField?.isFocused != true && HandleEscape();
-            if (textField != null) return false;
+            if (textField != null &&
+                !(keys.escapeKey.wasPressedThisFrame && cameraHud?.IsInventoryQuantityField(textField) == true))
+                return false;
 
             if (keys.escapeKey.wasPressedThisFrame)
             {
@@ -814,6 +816,7 @@ namespace TaskForce.Rts
                 menu?.SuppressWorldInputForFrame();
                 return true;
             }
+            if (cameraHud?.CloseInventoryInteraction() == true) return true;
             if (cameraHud?.CloseSkillInvestment() == true) return true;
             if (AimingCompanionWork)
             {

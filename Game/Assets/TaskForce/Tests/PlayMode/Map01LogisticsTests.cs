@@ -210,6 +210,108 @@ namespace TaskForce.Rts.Tests
                 .SelectMany(slot => unit.Inventory.ItemsAt(slot)).Select(item => item.InstanceId).ToArray();
         }
 
+        [UnityTest]
+        public IEnumerator IsolatedRosterEscapeClosesInventoryLayerBeforeCancellingOrders()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-InventoryEscape-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Inventory Escape";
+                Click("Map01 Test Add rifleman");
+                Click("Map01 Test Add tank-crew");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveEncounter?.IsolatedRoleRoster, Is.True);
+                yield return VerifyInventoryEscape(command);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        private static IEnumerator VerifyInventoryEscape(UnitCommand command)
+        {
+            var input = command.GetComponent<RtsInputController>();
+            var menu = command.GetComponent<FormationPanel>();
+            var member = command.SquadMembers[1];
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            input.OpenDetailedInventory();
+            var energy = InventoryCatalog.FindPickup("energy");
+            Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                Click("Open automatic pickup");
+                Assert.That(GameObject.Find("Automatic pickup panel"), Is.Not.Null);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                Drag("Inventory F1", "Inventory F3");
+                var amountObject = GameObject.Find("Inventory Quantity");
+                Assert.That(amountObject, Is.Not.Null);
+                var amount = amountObject.GetComponent<InputField>();
+                input.enabled = false;
+                yield return EscapeDown();
+                EventSystem.current.SetSelectedGameObject(amountObject);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(amountObject));
+                member.SkillOrders.QueueMove(member.transform.position, (_, _) => true);
+                Assert.That(member.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(amount.gameObject.activeInHierarchy, Is.False);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.Null);
+                Assert.That(GameObject.Find("Automatic pickup panel"), Is.Not.Null);
+                Assert.That((member.Inventory.Quantity(0), member.Inventory.Quantity(2)), Is.EqualTo((2, 0)));
+                Assert.That(member.SkillOrders.Pending, Is.EqualTo(1));
+
+                yield return EscapeDown();
+                member.SkillOrders.Cancel();
+                member.SkillOrders.QueueMove(member.transform.position, (_, _) => true);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(GameObject.Find("Automatic pickup panel"), Is.Null);
+                Assert.That(member.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(member.SkillOrders.Pending, Is.Zero);
+            }
+            finally
+            {
+                input.enabled = true;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            IEnumerator EscapeDown()
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+            }
+        }
+
         private static void Drag(string from, string to)
         {
             var source = GameObject.Find(from);
