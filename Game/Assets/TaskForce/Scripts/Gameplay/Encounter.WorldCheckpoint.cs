@@ -210,6 +210,8 @@ namespace TaskForce.Rts
                         owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
                         !placed.ValidTrainingTankSupport(ClassSkills.TankSupportRules, owner.Progress.SkillRank(GrowthSkill.E)) ||
                         !facilityCounts.TryAdd((placed.owner, placed.kind), 1))) return false;
+                if (placed.kind == InstallationKind.ReconRadar &&
+                    (owner.State.role != ClassSkills.Scout || owner.Progress.SkillRank(GrowthSkill.W) == 0)) return false;
                 if (placed.kind == InstallationKind.SurveyFacility &&
                     (!IsolatedRoleRoster || owner.State.role != DevelopmentRoleCatalog.ElectronicWarfareRoleId ||
                         owner.Progress.SkillRank(GrowthSkill.W) == 0 ||

@@ -298,6 +298,8 @@ namespace TaskForce.Rts
             lastReconAttack = double.NegativeInfinity;
         }
 
+        internal bool CanPlaceReconRadar(Vector3 point) => encounter.CanPlaceReconRadar(this, point);
+
         internal bool InstallReconRadar(Vector3 point, float yaw, SkillRankData rank) =>
             encounter.PlaceReconRadar(this, point, yaw, rank);
 

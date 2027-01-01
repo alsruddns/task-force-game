@@ -402,7 +402,7 @@ namespace TaskForce.Rts
                 new SkillRankData(30, 60, range: 1, duration: 130, areaRadius: 400, installationHealth: 150),
                 new SkillRankData(30, 60, range: 1, duration: 150, areaRadius: 500, installationHealth: 150),
                 new SkillRankData(30, 60, range: 1, duration: 180, areaRadius: 600, installationHealth: 150)
-            }, null, labelKey: "SkillReconRadar",
+            }, null, (actor, target, _) => actor.CanPlaceReconRadar(target.Point), labelKey: "SkillReconRadar",
             tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
         internal const string SniperVulnerabilityId = "sniper-vulnerability";

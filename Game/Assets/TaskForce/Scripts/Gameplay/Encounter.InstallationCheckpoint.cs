@@ -35,7 +35,7 @@ namespace TaskForce.Rts
             kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.Barricade or
                 InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.OccupiedStation or
                 InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility or InstallationKind.SurveyFacility or
-                InstallationKind.TrainingTankSupport or InstallationKind.StaticExplorationSupport;
+                InstallationKind.TrainingTankSupport or InstallationKind.StaticExplorationSupport or InstallationKind.ReconRadar;
 
         internal bool HasUnrestorableInstallationOrder
         {

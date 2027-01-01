@@ -757,6 +757,7 @@ namespace TaskForce.Rts
                     InstallationKind.RestSite => new Color(.58f, .89f, .54f),
                     InstallationKind.FieldInfirmary => new Color(.97f, .55f, .54f),
                     InstallationKind.SupplyStorage => new Color(.98f, .82f, .41f),
+                    InstallationKind.ReconRadar => new Color(.57f, .85f, 1f),
                     _ => new Color(.74f, .81f, 1f)
                 };
                 int index = mesh.currentVertCount;

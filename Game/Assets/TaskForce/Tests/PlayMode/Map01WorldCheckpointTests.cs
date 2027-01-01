@@ -5511,6 +5511,181 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ScoutAndSurveyFacilitiesWalkCancelAndRestoreTheirPlacement()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ExplorationFacilities-" + Guid.NewGuid().ToString("N"));
+            float speed = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Exploration facilities";
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Map01 Test Add electronic-warfare-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var scout = command.SquadMembers[0];
+                var survey = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+
+                foreach (var unit in command.SquadMembers)
+                {
+                    unit.Progression.AwardExperience(3000);
+                    selection.SelectSingle(unit, false);
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(scout.Navigation.TrySpawnPosition(pad + Vector3.back * 8, .6f, out var scoutStart), Is.True);
+                Assert.That(scout.Navigation.Agent.Warp(scoutStart), Is.True);
+                selection.SelectSingle(scout, false);
+                var scoutSkill = ClassSkills.ReconRadar;
+                var scoutActor = scout.GetComponent<Combatant>();
+                double scoutMp = scoutActor.Energy;
+                Assert.That(scoutSkill.TryGetRank(1, out var scoutRank), Is.True);
+                var scoutDurations = new[] { 120, 130, 150, 180 };
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(scoutSkill.TryGetRank(rank, out var radarData), Is.True);
+                    Assert.That(radarData.InstallationHealth, Is.EqualTo(150));
+                    Assert.That(radarData.Energy, Is.EqualTo(30));
+                    Assert.That(radarData.Cooldown, Is.EqualTo(60));
+                    Assert.That(radarData.AreaRadius, Is.EqualTo(200 + rank * 100));
+                    Assert.That(radarData.Duration, Is.EqualTo(scoutDurations[rank - 1]));
+                    Assert.That(ClassSkills.SurveyFacility.TryGetRank(rank, out var surveyData), Is.True);
+                    Assert.That(surveyData.InstallationHealth, Is.EqualTo(200));
+                    Assert.That(surveyData.Energy, Is.EqualTo(30));
+                    Assert.That(surveyData.Cooldown, Is.EqualTo(220));
+                    Assert.That(surveyData.Preparation, Is.EqualTo(2));
+                    Assert.That(surveyData.Duration, Is.EqualTo(180));
+                    Assert.That(surveyData.AreaRadius, Is.EqualTo(50 + rank * 50));
+                }
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Moving));
+                Assert.That(scoutActor.Energy, Is.EqualTo(scoutMp));
+                Assert.That(scout.SkillOrders.Read(scoutSkill, Time.timeAsDouble).Charges, Is.EqualTo(1));
+                Assert.That(command.CancelSelectedSkills(), Is.True);
+                Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble).Active, Is.Zero);
+                Assert.That(scoutActor.Energy, Is.EqualTo(scoutMp));
+
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Moving));
+                Assert.That(scout.Navigation.Agent.Warp(scout.Navigation.Destination), Is.True);
+                scout.SkillOrders.Advance(Time.timeAsDouble);
+                Assert.That(scout.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                var firstRadar = encounter.Installations.Single(site => site.Kind == InstallationKind.ReconRadar);
+                Assert.That(firstRadar.Owner, Is.SameAs(scout));
+                Assert.That(firstRadar.Health, Is.EqualTo(150));
+                Assert.That(firstRadar.RevealRadius, Is.EqualTo(300));
+                Assert.That(scoutActor.Energy, Is.EqualTo(scoutMp - 30).Within(.001));
+                Assert.That(scout.SkillOrders.Read(scoutSkill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
+
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 5, out var secondPad), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(scout, secondPad, Vector3.back), Is.True);
+                Assert.That(encounter.PlaceReconRadar(scoutActor, secondPad, 0, scoutRank), Is.True);
+                Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble).Active, Is.EqualTo(2));
+                var surveyActor = survey.GetComponent<Combatant>();
+                var surveyPad = Vector3.zero;
+                bool surveyPadFound = false;
+                foreach (var offset in new[] { Vector2.right * 10, Vector2.up * 6, Vector2.down * 5, Vector2.left * 4 })
+                {
+                    if (!MapRoute.TryGround(MapRoute.Flat(pad) + offset, out var candidate) ||
+                        !survey.Navigation.TrySpawnPosition(candidate + Vector3.back * 8, .6f, out var surveyStart) ||
+                        !survey.Navigation.Agent.Warp(surveyStart) ||
+                        !encounter.CanPlaceSurveyFacility(surveyActor, candidate, Time.timeAsDouble)) continue;
+                    surveyPad = candidate;
+                    surveyPadFound = true;
+                    break;
+                }
+                Assert.That(surveyPadFound, Is.True, "The fixture needs a clear and supported second placement footprint.");
+                Assert.That(encounter.CanTargetInstallation(scoutActor, surveyPad, InstallationKind.ReconRadar, 0,
+                    Time.timeAsDouble), Is.True);
+                Assert.That(encounter.CanPlaceReconRadar(scoutActor, surveyPad), Is.False);
+
+                selection.SelectSingle(survey, false);
+                var surveySkill = ClassSkills.SurveyFacility;
+                double surveyMp = surveyActor.Energy;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(surveyPad)), Is.EqualTo(SkillResult.Moving));
+                Assert.That(surveyActor.Energy, Is.EqualTo(surveyMp));
+
+                Assert.That(encounter.CaptureCheckpoint(out var captured, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(encounter.PreviewCheckpoint(captured, out _), Is.EqualTo(CheckpointStatus.Ok));
+                var placed = captured.entities.installations.Single(row => row.id == firstRadar.EntityId.ToString("N"));
+                Assert.That(placed.resources.lifetime, Is.EqualTo(120));
+                Assert.That(placed.owner, Is.EqualTo(scout.UnitId));
+                placed.resources = default; // Original radar checkpoint rows remain readable without a resource snapshot.
+                Assert.That(placed.Valid, Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                scout = command.SquadMembers[0];
+                survey = command.SquadMembers[1];
+                surveyActor = survey.GetComponent<Combatant>();
+                Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble).Active, Is.EqualTo(2));
+                Assert.That(encounter.Installations.Single(site => site.EntityId.ToString("N") == placed.id).Owner, Is.SameAs(scout));
+                Assert.That(survey.SkillOrders.Result, Is.EqualTo(SkillResult.Moving));
+                Assert.That(survey.Navigation.HasDestination, Is.True);
+                Assert.That(survey.Navigation.Agent.Warp(survey.Navigation.Destination), Is.True);
+                double now = Time.timeAsDouble;
+                survey.SkillOrders.Advance(now);
+                Assert.That(survey.SkillOrders.Result, Is.EqualTo(SkillResult.Preparing));
+                double before = surveyActor.Energy;
+                survey.SkillOrders.Advance(now + 1.95);
+                Assert.That(surveyActor.Energy, Is.EqualTo(before));
+                selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(survey, false);
+                Assert.That(command.CancelSelectedSkills(), Is.True);
+                Assert.That(survey.SkillOrders.Read(surveySkill, now).Charges, Is.EqualTo(1));
+                Assert.That(surveyActor.Energy, Is.EqualTo(before));
+
+                input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(surveyPad)), Is.EqualTo(SkillResult.Preparing));
+                survey.SkillOrders.Advance(Time.timeAsDouble + 2.05);
+                var facility = encounter.Installations.Single(site => site.Kind == InstallationKind.SurveyFacility);
+                Assert.That(facility.Owner, Is.SameAs(survey));
+                Assert.That(facility.Health, Is.EqualTo(200));
+                Assert.That(facility.RevealRadius, Is.EqualTo(100));
+                Assert.That(surveyActor.Energy, Is.EqualTo(before - 30).Within(.001));
+                Assert.That(encounter.CanPlaceSurveyFacility(surveyActor, pad + Vector3.left * 2, Time.timeAsDouble), Is.False);
+                var markers = new System.Collections.Generic.List<Encounter.SupportFacilityMarker>();
+                encounter.ReadSupportFacilityMarkers(markers, Time.timeAsDouble);
+                Assert.That(markers.Count(marker => marker.Kind == InstallationKind.ReconRadar), Is.EqualTo(2));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = speed;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SurveyConcealmentSignalsFollowFacilityAndContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SurveySignal-" + Guid.NewGuid().ToString("N"));

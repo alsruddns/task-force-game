@@ -94,7 +94,7 @@ namespace TaskForce.Rts
                 return false;
             if (row.DeferredOrders.Any(request => request.skill == ClassSkills.SurveyFacilityId &&
                 (!isolatedFixture || row.role != DevelopmentRoleCatalog.ElectronicWarfareRoleId ||
-                    progress.SkillRank(GrowthSkill.W) == 0 || request.stage is not (0 or 2) ||
+                    progress.SkillRank(GrowthSkill.W) == 0 || request.stage is not (0 or 1 or 2) ||
                     (request.stage == 2 && (request.preparedRank < 1 || request.preparedRank > progress.SkillRank(GrowthSkill.W))) ||
                     request.remaining > ClassSkills.SurveyFacilityRules.preparation + .000001))) return false;
 

@@ -462,7 +462,7 @@ namespace TaskForce.Rts
 
         internal static bool Supports(InstallationKind kind) => Encounter.IsLandSupportKit(kind) ||
             kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or
-                InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport;
+                InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport or InstallationKind.ReconRadar;
 
         internal bool Valid(InstallationKind kind, double baseMaximum) =>
             version == 1 && Supports(kind) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
@@ -471,7 +471,8 @@ namespace TaskForce.Rts
                 (kind == InstallationKind.Generator ? recoveryRadius == 0 :
                     FacilityRecoverySettings.HasAreaRecovery(kind) && float.IsFinite(recoveryRadius) && recoveryRadius > 0))) &&
             CheckpointNumber.Time(energyCapacity) && CheckpointNumber.Time(lifetime) &&
-            (kind is InstallationKind.Campfire or InstallationKind.SurveyFacility ? lifetime > 0 : lifetime == 0) &&
+            (kind is InstallationKind.Campfire or InstallationKind.SurveyFacility or InstallationKind.ReconRadar
+                ? lifetime > 0 : lifetime == 0) &&
             (kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.TrainingTankSupport
                 ? energyCapacity > 0 : energyCapacity == 0) &&
             (kind == InstallationKind.TrainingTankSupport ? CheckpointNumber.Time(manaRecovery) : manaRecovery == 0);
@@ -594,9 +595,14 @@ namespace TaskForce.Rts
             }
         }
 
+        internal static double LegacyRadarLifetime(float radius) =>
+            radius switch { 300 => 120, 400 => 130, 500 => 150, 600 => 180, _ => 0 };
+
         private bool RadarStateValid => kind != InstallationKind.ReconRadar ? remaining == 0 && revealRadius == 0 :
-            !usesItem && baseMaximum == 150 && maximum == 150 && CheckpointNumber.Time(remaining) && remaining > 0 &&
-            remaining <= (revealRadius switch { 300 => 120.000001, 400 => 130.000001, 500 => 150.000001, 600 => 180.000001, _ => 0 });
+            !usesItem && maximum == baseMaximum && float.IsFinite(revealRadius) && revealRadius > 0 &&
+            CheckpointNumber.Time(remaining) && remaining > 0 &&
+            (resources.Present ? remaining <= resources.lifetime + .000001 :
+                baseMaximum == 150 && LegacyRadarLifetime(revealRadius) > 0 && remaining <= LegacyRadarLifetime(revealRadius) + .000001);
     }
 
     [Serializable]

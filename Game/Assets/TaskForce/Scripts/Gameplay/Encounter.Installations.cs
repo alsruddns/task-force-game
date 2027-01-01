@@ -367,7 +367,8 @@ namespace TaskForce.Rts
             {
                 if (!site.Active || site.ExpiresAt <= now ||
                     site.Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or
-                        InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.TrainingTankSupport)) continue;
+                        InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.TrainingTankSupport or
+                        InstallationKind.ReconRadar)) continue;
                 var point = site.transform.position;
                 if (supportFloors != null && !supportFloors.IsExplorationFloorDisplayed(point, supportFloors.FloorAt(point))) continue;
                 markers.Add(new SupportFacilityMarker(site.EntityId, site.Kind, point));
@@ -416,7 +417,7 @@ namespace TaskForce.Rts
         }
 
         internal bool CanPlaceReconRadar(Combatant actor, Vector3 point) =>
-            CanTargetInstallation(actor, point, InstallationKind.ReconRadar, 0, Time.timeAsDouble) &&
+            actor.ClassRole == ClassSkills.Scout && CanTargetInstallation(actor, point, InstallationKind.ReconRadar, 0, Time.timeAsDouble) &&
             ReconRadarStatus(actor.InstallationOwner, Time.timeAsDouble).Active < ReconRadarLimit;
 
         internal bool PlaceReconRadar(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
@@ -503,11 +504,12 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 }, storage, recoveryMap: supportMap);
             installations.Add(built);
-            if (campfire || surveyFacility)
+            if (campfire || surveyFacility || radar)
             {
                 double lifetime = restored?.resources.Present == true ? restored.resources.lifetime :
                     campfire ? EquipmentContent.CampfireLifetime :
-                    restored == null ? remaining : ClassSkills.SurveyFacilityRules.duration;
+                    restored == null ? remaining : radar ? InstallationCheckpoint.LegacyRadarLifetime(restored.revealRadius)
+                        : ClassSkills.SurveyFacilityRules.duration;
                 built.SetExpiry(expiresAt, lifetime);
             }
             if (tankSupport)
