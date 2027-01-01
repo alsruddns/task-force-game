@@ -16230,6 +16230,71 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterPassiveGearRefreshesShadeAndReportsOnlyOwnedBonuses()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, new TraitProfile()), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+            command.GetComponent<RtsInputController>().OpenDetailedInventory();
+            Assert.That(encounter.WorldTime.TryRestore(WorldTimeState.At(WorldClock.AtHour(0), permanentNight: true)), Is.True);
+
+            var comms = new ItemInstance(InventoryCatalog.FindPickup("gear.communications"));
+            var spare = new ItemInstance(comms.Definition);
+            var backpack = new ItemInstance(InventoryCatalog.FindPickup("gear.backpack"));
+            var pack = new ItemInstance(InventoryCatalog.FindPickup("gear.energy"));
+            var goggles = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.NightVisionId));
+            int baseMp = donorActor.MaximumEnergy;
+            double baseRecovery = donorActor.RecoveryRate(GrowthAttribute.Energy);
+            int baseLimit = donor.Inventory.ReserveLimit;
+            foreach (var item in new[] { comms, spare, backpack, pack })
+                Assert.That(donor.Inventory.TryStore(item), Is.True);
+            Assert.That(donorActor.MaximumEnergy, Is.EqualTo(baseMp + 100));
+            Assert.That(donorActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery + 1.5).Within(.001));
+            Assert.That(donor.Inventory.ReserveLimit, Is.EqualTo(baseLimit + 5));
+            Assert.That(donorActor.SkillCooldownFactorAt(Time.timeAsDouble), Is.EqualTo(.9).Within(.001));
+            Assert.That(recipientActor.SkillCooldownFactorAt(Time.timeAsDouble), Is.EqualTo(1).Within(.001));
+
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventoryCommsActive", UiText.Get(comms.Definition.LabelKey), 10)));
+            Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventoryPassiveSpare", UiText.Get(comms.Definition.LabelKey))));
+            Assert.That(GameObject.Find("Inventory F3").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventoryBackpackActive", UiText.Get(backpack.Definition.LabelKey), 5)));
+
+            encounter.InvalidateExplorationShade();
+            int before = VisibleCells();
+            Assert.That(donor.Inventory.TryStore(goggles), Is.True);
+            Assert.That(VisibleCells(), Is.GreaterThan(before), "The current frame must rebuild the shared shade.");
+            Assert.That(command.DropInventory(donor, 4, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(VisibleCells(), Is.EqualTo(before));
+
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donorActor.SkillCooldownFactorAt(Time.timeAsDouble), Is.EqualTo(.9).Within(.001));
+            Assert.That(recipientActor.SkillCooldownFactorAt(Time.timeAsDouble), Is.EqualTo(.9).Within(.001));
+            var storage = UnitInventory.CreateStorage();
+            Assert.That(donor.Inventory.TransferStorageItem(storage, 3), Is.True);
+            Assert.That(storage.At(0), Is.SameAs(pack));
+            Assert.That(storage.EnergyPackBonuses, Is.EqualTo((0, 0f)));
+            Assert.That(donorActor.MaximumEnergy, Is.EqualTo(baseMp));
+            Assert.That(donorActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery).Within(.001));
+            Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.NightVision), Is.Null);
+
+            int VisibleCells() => encounter.ReadExplorationShade().GetPixels32().Count(pixel => pixel.a == 0);
+        }
+
+        [UnityTest]
         public IEnumerator NightVisionLabelFollowsClockTransferAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

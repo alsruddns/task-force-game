@@ -47,8 +47,9 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal int ReserveLimit => StandardReserveLimit +
-            Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack)) +
+        private int BandolierAllowance => bandolier ? BandolierReserveLimit - StandardReserveLimit : 0;
+        internal int BackpackAddedAllowance => Math.Max(0, (int)Passive(ItemEffect.Backpack) - BandolierAllowance);
+        internal int ReserveLimit => StandardReserveLimit + BandolierAllowance + BackpackAddedAllowance +
             SupplyTrainingRules.Bonuses(SupplyTrainingRank).Reserve;
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
@@ -75,10 +76,12 @@ namespace TaskForce.Rts
 
         internal ItemInstance ActivePassiveItem(ItemEffect effect)
         {
+            if (!HasEquipmentSlots) return null;
             for (int slot = 0; slot < generalCount; slot++)
             {
                 var item = At(slot);
-                if (item?.Definition.Kind == ItemKind.Passive && item.Definition.Effect == effect) return item;
+                if (item?.Definition.Kind == ItemKind.Passive && item.Definition.Effect == effect &&
+                    ReferenceEquals(item.Owner, this) && item.Container == null) return item;
             }
             return null;
         }

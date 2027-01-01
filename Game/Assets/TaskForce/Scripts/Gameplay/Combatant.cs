@@ -161,6 +161,7 @@ namespace TaskForce.Rts
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal bool ActiveSkillSuppressed => encounter?.ActiveSkillSuppressedAt(transform.position) == true;
+        private float carriedNightVision;
         internal float NightVisionSightBonus => AtNight && !HasInjury(Injury.Concussion) ? Passive(ItemEffect.NightVision) : 0;
         internal float SightRange(float baseline, bool nightExploration = false) =>
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters :
@@ -341,6 +342,7 @@ namespace TaskForce.Rts
             shield.Reset(roleStats.HasValue ? TrainedShieldCapacity : armor?.shield ?? 0);
             if (roleStats.HasValue && squadMember.Inventory != null)
             {
+                carriedNightVision = Passive(ItemEffect.NightVision);
                 squadMember.Inventory.EquipmentChanged += RefreshEquipment;
                 squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
@@ -354,6 +356,12 @@ namespace TaskForce.Rts
 
         private void OnSquadInventoryChanged()
         {
+            float sight = Passive(ItemEffect.NightVision);
+            if (sight != carriedNightVision)
+            {
+                carriedNightVision = sight;
+                if (AtNight) encounter.InvalidateCarriedSight();
+            }
             RefreshInventoryWalkSpeed();
             encounter.ObserveEncyclopediaInventory(squadMember.Inventory);
         }

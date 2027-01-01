@@ -19,6 +19,12 @@ namespace TaskForce.Rts
 
         internal void InvalidateExplorationShade() => nextShadeRefresh = 0;
 
+        internal void InvalidateCarriedSight()
+        {
+            InvalidateExplorationShade();
+            nextMarkerScan = 0;
+        }
+
         internal bool TryReadAbyssWormMarker(Combatant actor, double now, out Vector3 point)
         {
             point = default;

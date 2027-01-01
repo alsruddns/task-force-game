@@ -473,6 +473,14 @@ namespace TaskForce.Rts
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),
+                ItemKind.Passive when item.Definition.Effect == ItemEffect.Communications =>
+                    inventorySubject.ActivePassiveItem(ItemEffect.Communications) == item
+                        ? UiText.Get("InventoryCommsActive", name, item.Definition.Magnitude * 100)
+                        : UiText.Get("InventoryPassiveSpare", name),
+                ItemKind.Passive when item.Definition.Effect == ItemEffect.Backpack =>
+                    inventorySubject.ActivePassiveItem(ItemEffect.Backpack) == item && inventorySubject.BackpackAddedAllowance > 0
+                        ? UiText.Get("InventoryBackpackActive", name, inventorySubject.BackpackAddedAllowance)
+                        : UiText.Get("InventoryPassiveSpare", name),
                 ItemKind.InventoryOnly => UiText.Get("InventoryOnlyStack", name, inventorySubject.Quantity(slot),
                     inventorySubject.GeneralStackLimit(item.Definition)),
                 ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
