@@ -622,7 +622,7 @@ namespace TaskForce.Rts
                     regionalSettings.warningSeconds, difficulty: Difficulty,
                     windIntervalSeconds: restoring?.wind.IntervalSeconds ?? map?.WindPeriod ?? WindCycle.IntervalSeconds,
                     worldDaySeconds: map?.WorldDayPeriod ?? WorldClock.CycleSeconds,
-                    savedWeather: restoring?.weather);
+                    savedWeather: restoring?.weather, daylightSchedule: restoring?.world.daylightSchedule ?? map?.daylightSchedule ?? default);
                 SyncRegionalWeather();
             }
             supportFloors = floors;

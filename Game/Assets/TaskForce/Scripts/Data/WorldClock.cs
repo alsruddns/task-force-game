@@ -3,12 +3,29 @@ using System;
 namespace TaskForce.Rts
 {
     [Serializable]
+    internal struct DaylightSchedule
+    {
+        public float sunriseStartHour, sunriseEndHour, sunsetStartHour, sunsetEndHour;
+
+        internal static DaylightSchedule Default => new()
+        {
+            sunriseStartHour = 5, sunriseEndHour = 7, sunsetStartHour = 17, sunsetEndHour = 19
+        };
+
+        internal bool IsMissing => sunriseStartHour == 0 && sunriseEndHour == 0 && sunsetStartHour == 0 && sunsetEndHour == 0;
+        internal bool Valid => sunriseStartHour >= 0 && sunriseStartHour < sunriseEndHour &&
+            sunriseEndHour <= sunsetStartHour && sunsetStartHour < sunsetEndHour && sunsetEndHour <= 24;
+        internal DaylightSchedule WithDefault() => IsMissing ? Default : this;
+    }
+
+    [Serializable]
     internal struct WorldTimeState
     {
         internal const int LegacyVersion = 1, CurrentVersion = 2;
         internal const double LegacyDaySeconds = 180, LegacyCycleSeconds = 600;
         public int version;
         [System.Runtime.Serialization.OptionalField] public int dayLengthSeconds;
+        [System.Runtime.Serialization.OptionalField] public DaylightSchedule daylightSchedule;
         internal int DayLengthSeconds => dayLengthSeconds == 0 ? WorldClock.CycleSeconds : dayLengthSeconds;
         public double cycleSeconds;
         public bool permanentNight;
@@ -18,20 +35,25 @@ namespace TaskForce.Rts
         {
             version = LegacyVersion;
             dayLengthSeconds = 0;
+            daylightSchedule = default;
             cycleSeconds = legacyCycleSeconds;
             this.permanentNight = permanentNight;
         }
 
-        internal static WorldTimeState At(double cycleSeconds, bool permanentNight = false, int dayLengthSeconds = WorldClock.CycleSeconds) =>
+        internal static WorldTimeState At(double cycleSeconds, bool permanentNight = false,
+            int dayLengthSeconds = WorldClock.CycleSeconds, DaylightSchedule daylightSchedule = default) =>
             new()
             {
                 version = CurrentVersion, cycleSeconds = cycleSeconds, permanentNight = permanentNight,
-                dayLengthSeconds = dayLengthSeconds == WorldClock.CycleSeconds ? 0 : dayLengthSeconds
+                dayLengthSeconds = dayLengthSeconds == WorldClock.CycleSeconds ? 0 : dayLengthSeconds,
+                daylightSchedule = daylightSchedule
             };
 
         internal bool SupportedVersion => version is LegacyVersion or CurrentVersion;
         internal bool ValidOffset => double.IsFinite(cycleSeconds) && cycleSeconds >= 0 && dayLengthSeconds >= 0 &&
-            (version == LegacyVersion ? dayLengthSeconds == 0 && cycleSeconds < LegacyCycleSeconds : cycleSeconds < DayLengthSeconds);
+            (version == LegacyVersion
+                ? dayLengthSeconds == 0 && daylightSchedule.IsMissing && cycleSeconds < LegacyCycleSeconds
+                : (daylightSchedule.IsMissing || daylightSchedule.Valid) && cycleSeconds < DayLengthSeconds);
     }
 
     internal sealed class WorldClock
@@ -40,10 +62,13 @@ namespace TaskForce.Rts
         internal const int MinutesPerDay = 24 * 60;
         private WorldTimeState state;
 
-        internal WorldClock(Random random, bool permanentNight = false, int dayLengthSeconds = CycleSeconds)
+        internal WorldClock(Random random, bool permanentNight = false, int dayLengthSeconds = CycleSeconds,
+            DaylightSchedule daylightSchedule = default)
         {
             if (dayLengthSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(dayLengthSeconds));
-            state = WorldTimeState.At(random.NextDouble() * dayLengthSeconds, permanentNight, dayLengthSeconds);
+            var schedule = daylightSchedule.WithDefault();
+            if (!schedule.Valid) throw new ArgumentException("Invalid daylight transition hours.", nameof(daylightSchedule));
+            state = WorldTimeState.At(random.NextDouble() * dayLengthSeconds, permanentNight, dayLengthSeconds, schedule);
         }
 
         internal static double AtHour(double hour) => hour * (CycleSeconds / 24d);
@@ -58,16 +83,22 @@ namespace TaskForce.Rts
         {
             get
             {
-                if (state.permanentNight || state.cycleSeconds < SecondsAtHour(5) || state.cycleSeconds >= SecondsAtHour(19)) return 0;
-                if (state.cycleSeconds < SecondsAtHour(7)) return SmoothTransition(state.cycleSeconds - SecondsAtHour(5));
-                if (state.cycleSeconds < SecondsAtHour(17)) return 1;
-                return SmoothTransition(SecondsAtHour(19) - state.cycleSeconds);
+                var schedule = state.daylightSchedule;
+                double sunriseStart = SecondsAtHour(schedule.sunriseStartHour);
+                double sunriseEnd = SecondsAtHour(schedule.sunriseEndHour);
+                double sunsetStart = SecondsAtHour(schedule.sunsetStartHour);
+                double sunsetEnd = SecondsAtHour(schedule.sunsetEndHour);
+                if (state.permanentNight || state.cycleSeconds < sunriseStart || state.cycleSeconds >= sunsetEnd) return 0;
+                if (state.cycleSeconds < sunriseEnd)
+                    return SmoothTransition(state.cycleSeconds - sunriseStart, sunriseEnd - sunriseStart);
+                if (state.cycleSeconds < sunsetStart) return 1;
+                return SmoothTransition(sunsetEnd - state.cycleSeconds, sunsetEnd - sunsetStart);
             }
         }
 
-        private float SmoothTransition(double seconds)
+        private static float SmoothTransition(double seconds, double duration)
         {
-            double t = seconds / SecondsAtHour(2);
+            double t = seconds / duration;
             return (float)(t * t * (3 - 2 * t));
         }
 
@@ -87,6 +118,7 @@ namespace TaskForce.Rts
                     mapped = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(end) - 1);
                 saved = WorldTimeState.At(mapped, saved.permanentNight);
             }
+            saved.daylightSchedule = saved.daylightSchedule.WithDefault();
             state = saved;
             return true;
         }

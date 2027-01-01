@@ -27,7 +27,8 @@ namespace TaskForce.Rts
             this.seed = seed;
             Map = map;
             time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight,
-                windIntervalSeconds: windIntervalSeconds ?? map.WindPeriod, worldDaySeconds: map.WorldDayPeriod);
+                windIntervalSeconds: windIntervalSeconds ?? map.WindPeriod, worldDaySeconds: map.WorldDayPeriod,
+                daylightSchedule: map.daylightSchedule);
         }
 
         internal double ResourceStep(double seconds)

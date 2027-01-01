@@ -58,6 +58,11 @@ MonoBehaviour:
     - 20
     - 15
     - 15
+  daylightSchedule:
+    sunriseStartHour: 5
+    sunriseEndHour: 7
+    sunsetStartHour: 17
+    sunsetEndHour: 19
   regionalWeather:
     regionWidth: 500
     warningSeconds: 10

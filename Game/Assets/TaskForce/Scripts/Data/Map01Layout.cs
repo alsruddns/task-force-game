@@ -120,6 +120,7 @@ namespace TaskForce.Rts
         public InjuryDistribution injuryDistribution = InjuryDistribution.Default;
         [Min(1)] public int windIntervalSeconds = WindCycle.IntervalSeconds;
         [Min(1)] public int worldDaySeconds = WorldClock.CycleSeconds;
+        [SerializeField] internal DaylightSchedule daylightSchedule = DaylightSchedule.Default;
 
         internal int WindPeriod => windIntervalSeconds > 0 ? windIntervalSeconds : WindCycle.IntervalSeconds;
         internal int WorldDayPeriod => worldDaySeconds > 0 ? worldDaySeconds : WorldClock.CycleSeconds;

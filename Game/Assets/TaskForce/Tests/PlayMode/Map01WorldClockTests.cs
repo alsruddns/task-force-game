@@ -10,6 +10,111 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldClockTests
     {
         [UnityTest]
+        public IEnumerator EditedDaylightHoursDriveSceneLightingAndSurviveMap01Continue()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-Daylight-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            float originalScale = Time.timeScale;
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layout = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.daylightSchedule = new DaylightSchedule
+                {
+                    sunriseStartHour = 4, sunriseEndHour = 8, sunsetStartHour = 16, sunsetEndHour = 22
+                };
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layout.SetValue(command, map);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Map01 daylight tuning";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                var clock = command.ActiveEncounter.WorldTime;
+                Assert.That(command.HasEnvironmentSun, Is.True);
+                Time.timeScale = 0;
+                SetHour(clock, 12);
+                command.ApplySceneLighting();
+                float fullSun = command.DiagnosticSunIntensity;
+                SetHour(clock, 5);
+                command.ApplySceneLighting();
+                Assert.That(clock.Daylight, Is.EqualTo(.15625f).Within(.0001));
+                Assert.That(clock.IsNight, Is.True);
+                Assert.That(command.DiagnosticSunIntensity / fullSun, Is.EqualTo(Mathf.Lerp(.15f, 1f, .15625f)).Within(.001));
+
+                Time.timeScale = originalScale;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.daylightSchedule = DaylightSchedule.Default;
+                layout.SetValue(command, map);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                clock = command.ActiveEncounter.WorldTime;
+                Assert.That(clock.Snapshot.daylightSchedule.sunriseStartHour, Is.EqualTo(4f));
+                Assert.That(clock.Snapshot.daylightSchedule.sunsetEndHour, Is.EqualTo(22f));
+                Assert.That(clock.Daylight, Is.EqualTo(.15625f).Within(.01));
+                SetHour(clock, 19);
+                command.ApplySceneLighting();
+                Assert.That(clock.Daylight, Is.EqualTo(.5f).Within(.0001));
+                Assert.That(clock.IsNight, Is.True);
+
+                var fresh = new DevelopmentEnvironment(map, 1234, permanentNight: false).World;
+                SetHour(fresh, 5);
+                Assert.That(fresh.Daylight, Is.Zero);
+                var olderSave = clock.Snapshot;
+                olderSave.daylightSchedule = default;
+                Assert.That(clock.TryRestore(olderSave), Is.True);
+                Assert.That(clock.Daylight, Is.Zero);
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (map != null) Object.Destroy(map);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void SetHour(WorldClock clock, double hour)
+            {
+                var state = clock.Snapshot;
+                state.cycleSeconds = clock.SecondsAtHour(hour);
+                Assert.That(clock.TryRestore(state), Is.True);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ConfiguredWindAndWorldDayKeepTheirOwnBoundariesAfterContinue()
         {
             float previousScale = Time.timeScale;
