@@ -12,7 +12,7 @@ namespace TaskForce.Rts
             { "EncyclopediaItems", "EncyclopediaMonsters", "EncyclopediaRoles", "EncyclopediaTraits", "EncyclopediaSkins", "EncyclopediaBasics" };
         private const int BasicsTab = 5;
         private const string RecoveryGuide = "basics.recovery", GrowthGuide = "basics.growth", ControlsGuide = "basics.controls";
-        private const string InjuryGuide = "basics.injuries";
+        private const string InjuryGuide = "basics.injuries", WeatherOddsGuide = "basics.weather-odds";
         private const int EntriesPerPage = 8;
         private Button formationEncyclopedia;
         private bool encyclopediaOpen;
@@ -216,6 +216,17 @@ namespace TaskForce.Rts
             yield return new EncyclopediaEntry(UiText.Get("EncyclopediaInjuryTitle"),
                 UiText.Get("EncyclopediaInjuryGradeChance", string.Join(" / ", gradeChances.Select(rate => $"{rate:0.#}%"))) +
                 "\n\n" + UiText.Get("EncyclopediaInjuryConditional") + "\n" + string.Join("\n", weights), InjuryGuide);
+            var weather = command.ActiveEncounter?.Weather;
+            var settings = command.MinimapLayout?.weather ?? new WeatherSettings();
+            var weatherWeights = weather?.CopyWeights() ?? settings.CopyValidatedWeights();
+            var kinds = Enumerable.Range(1, WeatherSettings.KindCount).Select(kind => UiText.Get("Weather" + (WeatherKind)kind));
+            var rows = Enumerable.Range(0, WeatherSettings.DifficultyCount).Select(index =>
+                UiText.Get("EncyclopediaWeatherOddsRow", UiText.Get("Difficulty" + (WeatherDifficulty)index),
+                    string.Join(" / ", weatherWeights.Skip(index * WeatherSettings.KindCount).Take(WeatherSettings.KindCount)
+                        .Select(weight => $"{weight}%"))));
+            yield return new EncyclopediaEntry(UiText.Get("EncyclopediaWeatherOddsTitle"),
+                UiText.Get("EncyclopediaWeatherOddsScope") + "\n\n" + string.Join(" / ", kinds) + "\n\n" +
+                string.Join("\n", rows), WeatherOddsGuide);
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaItems()

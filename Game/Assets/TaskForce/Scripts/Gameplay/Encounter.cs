@@ -558,7 +558,8 @@ namespace TaskForce.Rts
                 environmentTime = new MapEnvironmentTime(matchSeed, map?.weather ?? new WeatherSettings(), registered,
                     regionalSettings.warningSeconds, difficulty: Difficulty,
                     windIntervalSeconds: restoring?.wind.IntervalSeconds ?? map?.WindPeriod ?? WindCycle.IntervalSeconds,
-                    worldDaySeconds: map?.WorldDayPeriod ?? WorldClock.CycleSeconds);
+                    worldDaySeconds: map?.WorldDayPeriod ?? WorldClock.CycleSeconds,
+                    savedWeather: restoring?.weather);
                 SyncRegionalWeather();
             }
             supportFloors = floors;

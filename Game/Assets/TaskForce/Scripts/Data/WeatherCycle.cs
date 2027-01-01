@@ -30,14 +30,36 @@ namespace TaskForce.Rts
         public int[] hell = { 15, 25, 15, 15, 10, 10, 10 };
         public int[] impossible = { 5, 15, 15, 15, 20, 15, 15 };
 
-        internal int[][] CopyValidatedWeights() =>
-            new[] { easy, normal, hard, hell, impossible }.Select(row =>
+        internal const int KindCount = (int)WeatherKind.Gust;
+        internal const int DifficultyCount = (int)WeatherDifficulty.Impossible + 1;
+
+        internal int[] CopyValidatedWeights()
+        {
+            var rows = new[] { easy, normal, hard, hell, impossible };
+            if (rows.Any(row => row?.Length != KindCount))
+                throw new ArgumentException("Each weather weight row must have seven entries.");
+            var weights = rows.SelectMany(row => row).ToArray();
+            if (!ValidWeights(weights))
+                throw new ArgumentException("Each weather weight row must total 100 and contain only values from 0 to 100.");
+            return weights;
+        }
+
+        internal static bool ValidWeights(int[] weights)
+        {
+            if (weights?.Length != KindCount * DifficultyCount) return false;
+            for (int difficulty = 0; difficulty < DifficultyCount; difficulty++)
             {
-                if (row == null || row.Length != (int)WeatherKind.Gust ||
-                    row.Any(weight => weight is < 0 or > 100) || row.Sum() != 100)
-                    throw new ArgumentException("Each weather weight row must have seven entries totaling 100.");
-                return (int[])row.Clone();
-            }).ToArray();
+                int total = 0;
+                for (int kind = 0; kind < KindCount; kind++)
+                {
+                    int weight = weights[difficulty * KindCount + kind];
+                    if ((uint)weight > 100) return false;
+                    total += weight;
+                }
+                if (total != 100) return false;
+            }
+            return true;
+        }
     }
 
     [Serializable]
@@ -64,6 +86,9 @@ namespace TaskForce.Rts
         public int plannedInterval, plannedSeed, plannedIntervalSeconds;
         public WeatherOptions plannedOptions;
         public WeatherPlan currentPlan, nextPlan;
+        public int[] plannedWeights;
+        internal bool HasWeightSnapshot => plannedWeights is { Length: > 0 };
+        internal bool ValidWeightSnapshot => !HasWeightSnapshot || WeatherSettings.ValidWeights(plannedWeights);
     }
 
     internal sealed class WeatherCycle
@@ -135,7 +160,7 @@ namespace TaskForce.Rts
         };
 
         private readonly int interval;
-        private readonly int[][] weights;
+        private int[] weights;
         private readonly string[] regions;
         private WeatherState state;
         private int intervalIndex;
@@ -143,16 +168,21 @@ namespace TaskForce.Rts
         private readonly double warningSeconds;
 
         internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10,
-            WeatherDifficulty? difficulty = null)
+            WeatherDifficulty? difficulty = null, int? savedInterval = null, int[] savedWeights = null)
         {
             var options = settings?.options ?? default;
             options.difficulty = difficulty ?? options.difficulty;
-            if (settings == null || settings.intervalSeconds < 300 || !options.IsValid ||
-                !double.IsFinite(warningSeconds) || warningSeconds < 0 || warningSeconds > settings.intervalSeconds - 180)
+            interval = savedInterval ?? settings?.intervalSeconds ?? 0;
+            if (settings == null || interval < 300 || !options.IsValid ||
+                !double.IsFinite(warningSeconds) || warningSeconds < 0 || warningSeconds > interval - 180)
                 throw new ArgumentException("Invalid weather settings.");
-            interval = settings.intervalSeconds;
             this.warningSeconds = warningSeconds;
-            weights = settings.CopyValidatedWeights();
+            if (savedWeights is { Length: > 0 })
+            {
+                if (!WeatherSettings.ValidWeights(savedWeights)) throw new ArgumentException("Invalid saved weather weights.");
+                weights = (int[])savedWeights.Clone();
+            }
+            else weights = settings.CopyValidatedWeights();
             this.regions = (regions ?? Array.Empty<Map01Layout.Region>()).Select(region => region.id)
                 .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
             TryRestore(new WeatherState { version = WeatherState.CurrentVersion, seed = seed, options = options });
@@ -200,6 +230,8 @@ namespace TaskForce.Rts
             _ => new(GameDamageType.None, GameDamageSource.Environment)
         };
 
+        internal int[] CopyWeights() => (int[])weights.Clone();
+
         internal WeatherCycle PreviewCopy() => (WeatherCycle)MemberwiseClone();
         internal WeatherState Snapshot
         {
@@ -213,6 +245,7 @@ namespace TaskForce.Rts
                 snapshot.plannedOptions = state.options;
                 snapshot.currentPlan = selected;
                 snapshot.nextPlan = next;
+                snapshot.plannedWeights = CopyWeights();
                 return snapshot;
             }
         }
@@ -222,6 +255,7 @@ namespace TaskForce.Rts
         internal bool TryRestore(WeatherState saved)
         {
             if (saved.version is not (1 or WeatherState.CurrentVersion) || !saved.options.IsValid ||
+                !saved.ValidWeightSnapshot ||
                 !double.IsFinite(saved.elapsed) || saved.elapsed < 0 ||
                 saved.elapsed >= (double)int.MaxValue * interval) return false;
 
@@ -238,8 +272,10 @@ namespace TaskForce.Rts
                 saved.noticeStartedAt = 0;
             }
 
+            if (saved.HasWeightSnapshot) weights = (int[])saved.plannedWeights.Clone();
             saved.version = WeatherState.CurrentVersion;
             state = saved;
+            state.plannedWeights = null;
             intervalIndex = restoredInterval;
             selected = hasMatchingPlans ? saved.currentPlan : Choose(restoredInterval);
             next = hasMatchingPlans ? saved.nextPlan : Choose(restoredInterval + 1);
@@ -307,11 +343,12 @@ namespace TaskForce.Rts
         internal WeatherKind Roll(WeatherDifficulty difficulty, int value)
         {
             if (value is < 0 or >= 100) throw new ArgumentOutOfRangeException(nameof(value));
-            var row = weights[(int)difficulty];
-            for (int i = 0; i < row.Length; i++)
+            int offset = (int)difficulty * WeatherSettings.KindCount;
+            for (int i = 0; i < WeatherSettings.KindCount; i++)
             {
-                if (value < row[i]) return (WeatherKind)(i + 1);
-                value -= row[i];
+                int weight = weights[offset + i];
+                if (value < weight) return (WeatherKind)(i + 1);
+                value -= weight;
             }
             throw new InvalidOperationException("Invalid weather weight total.");
         }

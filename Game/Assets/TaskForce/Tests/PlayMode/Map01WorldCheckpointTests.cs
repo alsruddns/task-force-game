@@ -5850,6 +5850,100 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WeatherKeepsSavedWeightsAndCadenceAfterLayoutChanges()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-WeatherWeights-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            Map01Layout layout = null;
+            WeatherSettings original = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                layout = command.MinimapLayout;
+                original = layout.weather;
+                var initial = new WeatherSettings { normal = new[] { 100, 0, 0, 0, 0, 0, 0 } };
+                layout.weather = initial;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Weather weights";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var saved = encounter.Weather.Snapshot;
+                Assert.That(saved.currentPlan.kind, Is.EqualTo(WeatherKind.Clear));
+                Assert.That(saved.nextPlan.kind, Is.EqualTo(WeatherKind.Clear));
+                Assert.That(saved.plannedIntervalSeconds, Is.EqualTo(600));
+                var corrupt = encounter.Weather.Snapshot;
+                int offset = (int)WeatherDifficulty.Normal * WeatherSettings.KindCount;
+                corrupt.plannedWeights[offset] = 99;
+                Assert.That(encounter.Weather.PreviewCopy().TryRestore(corrupt), Is.False);
+                corrupt.plannedWeights[offset] = 101;
+                corrupt.plannedWeights[offset + 1] = -1;
+                Assert.That(WeatherSettings.ValidWeights(corrupt.plannedWeights), Is.False);
+                Assert.That(encounter.Weather.CopyWeights(), Is.EqualTo(saved.plannedWeights));
+
+                layout.weather = new WeatherSettings { intervalSeconds = 720, normal = new[] { 0, 100, 0, 0, 0, 0, 0 } };
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Open Encyclopedia");
+                var panel = command.GetComponent<FormationPanel>();
+                Assert.That(panel.TryFollowEncyclopediaEntry(5, "basics.weather-odds"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaWeatherOddsRow", UiText.Get("DifficultyNormal"),
+                    "100% / 0% / 0% / 0% / 0% / 0% / 0%")), Is.True);
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                var restored = encounter.Weather.Snapshot;
+                Assert.That(restored.plannedWeights, Is.EqualTo(saved.plannedWeights));
+                Assert.That(restored.plannedIntervalSeconds, Is.EqualTo(saved.plannedIntervalSeconds));
+                Assert.That(restored.currentPlan, Is.EqualTo(saved.currentPlan));
+                Assert.That(restored.nextPlan, Is.EqualTo(saved.nextPlan));
+                Assert.That(restored.elapsed, Is.EqualTo(saved.elapsed).Within(1));
+                var preview = encounter.Weather.PreviewCopy();
+                preview.Advance(preview.ToNextRoll);
+                Assert.That(preview.Snapshot.nextPlan.kind, Is.EqualTo(WeatherKind.Clear));
+                Assert.That(preview.ToNextRoll, Is.EqualTo(600));
+
+                var legacy = saved;
+                legacy.plannedWeights = null;
+                var liveWeights = new WeatherCycle(layout.weather, saved.seed, null, savedInterval: saved.plannedIntervalSeconds);
+                Assert.That(liveWeights.TryRestore(legacy), Is.True);
+                Assert.That(liveWeights.Snapshot.nextPlan, Is.EqualTo(saved.nextPlan));
+                liveWeights.Advance(liveWeights.ToNextRoll);
+                Assert.That(liveWeights.Snapshot.nextPlan.kind, Is.EqualTo(WeatherKind.Fog));
+            }
+            finally
+            {
+                if (layout != null) layout.weather = original;
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StatusDistributionUsesMatchDataAndKeepsActiveStateOnResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StatusDistribution-" + Guid.NewGuid().ToString("N"));
