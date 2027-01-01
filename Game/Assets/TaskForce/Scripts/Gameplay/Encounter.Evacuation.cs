@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         internal bool MatchEnded => Evacuation?.Result != null;
         private TraitProfile settlementProfile;
         private bool isolatedSettlement, productionTimeline;
-        internal bool AllowsIsolatedRoleFixtures => Application.isEditor && CoreMatch && (isolatedSettlement || IsolatedRoleRoster);
+        internal bool AllowsIsolatedRoleFixtures => CoreMatch && (IsolatedRoleRoster || (Application.isEditor && isolatedSettlement));
         private string runId;
         internal string RunId => runId;
         internal bool IsProductionSurvival => productionTimeline;

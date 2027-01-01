@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -164,6 +165,67 @@ namespace TaskForce.Rts.Tests
                 UnitCommand.Map01RosterTestDirectoryOverride = null;
                 PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RightEdgeDisplayChangesLiveRosterHudAndBlocksWorldPointer()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-RightEdge-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            float previousScale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(command.GetComponent<FormationPanel>().GetComponentsInChildren<Button>()
+                    .Count(button => button.name.StartsWith("Map01 Test Add ", System.StringComparison.Ordinal) && button.interactable), Is.EqualTo(21));
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Right edge display";
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.SupplyScanRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                Assert.That(Time.timeScale, Is.GreaterThan(0));
+                Click("Toggle Quick Display");
+                yield return null;
+                var panel = (RectTransform)GameObject.Find("Quick Display Panel").transform;
+                var pointer = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(panel.rect.center));
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(input.AllowsSupplyPreview(pointer), Is.False);
+                Click("Quick Display Names");
+                Click("Quick Display Health");
+                Click("Quick Display Levels");
+                Click("Quick Display Placement");
+                Click("Quick Display MapSupplies");
+                yield return null;
+                Assert.That(command.Display.Shows(HudDisplay.Names), Is.True);
+                Assert.That(command.Display.Shows(HudDisplay.Health), Is.False);
+                Assert.That(command.Display.Shows(HudDisplay.Levels), Is.True);
+                Assert.That(command.Display.Shows(HudDisplay.Placement), Is.False);
+                Assert.That(GameObject.Find("Minimap scanned supplies"), Is.Null);
+                Assert.That(Time.timeScale, Is.GreaterThan(0));
+                Click("Toggle Quick Display");
+                Assert.That(panel.gameObject.activeInHierarchy, Is.False);
+                Assert.That(input.AllowsSupplyPreview(pointer), Is.True);
+                Click("Pause Match");
+                Click("Open Display Options");
+                Assert.That(GameObject.Find("Display Names").GetComponentInChildren<Text>().text,
+                    Is.EqualTo(UiText.Get("DisplayToggle", UiText.Get("DisplayNames"), UiText.Get("DisplayOn"))));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
         }

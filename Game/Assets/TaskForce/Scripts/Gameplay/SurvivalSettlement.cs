@@ -221,7 +221,7 @@ namespace TaskForce.Rts
         }
 
         // Probe and sandbox command-line options never open or mutate the regular profile.
-        internal static bool RegularProfileAllowed => !Application.isEditor && !Debug.isDebugBuild &&
+        internal static bool RegularProfileAllowed => !UnitCommand.PackagedMap01RosterTest && !Application.isEditor && !Debug.isDebugBuild &&
             !Application.isBatchMode && !Environment.GetCommandLineArgs().Any(arg => arg.StartsWith("-tf", StringComparison.OrdinalIgnoreCase));
 
         internal static TraitProfile OpenForGame() => RegularProfileAllowed ? Load() : new TraitProfile();

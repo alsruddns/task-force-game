@@ -212,7 +212,36 @@ namespace TaskForce.Rts
             labels = overlay.GetComponentsInChildren<Text>(true);
             UiText.Changed += RefreshLanguage;
             RefreshLanguage();
+#if TF_MAP01_ROSTER_BUILD
+            if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01RosterSmoke") >= 0)
+                StartCoroutine(CheckPackagedRosterStartup());
+#endif
         }
+
+#if TF_MAP01_ROSTER_BUILD
+        private System.Collections.IEnumerator CheckPackagedRosterStartup()
+        {
+            yield return null;
+            int freeRoles = Array.FindAll(addRoleButtons, button => button.interactable).Length;
+            if (!command.Map01RosterTest || freeRoles != 21 || TraitProfile.RegularProfileAllowed)
+            {
+                Debug.LogError($"Map01 isolated formation check failed. Free classes: {freeRoles}.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            teamName.text = "Integrated build smoke";
+            int role = Array.FindIndex(settings.roles, row => row.id == DevelopmentRoleCatalog.SupplyScanRoleId);
+            addRoleButtons[role].onClick.Invoke();
+            leaders[0].onClick.Invoke();
+            start.onClick.Invoke();
+            yield return null;
+            yield return null;
+            bool started = command.ActiveEncounter?.IsolatedRoleRoster == true && command.AcceptsWorldInput;
+            Debug.Log($"Map01 integrated build smoke: {freeRoles} free classes; isolated match started: {started}.");
+            Application.Quit(started ? 0 : 1);
+        }
+#endif
 
         private void OnDestroy()
         {

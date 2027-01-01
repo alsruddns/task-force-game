@@ -81,6 +81,20 @@ namespace TaskForce.Rts
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, bool Permanent, int Minute)? shownWorldTime;
 
+        private static readonly (HudDisplay Layer, string Label)[] QuickDisplayRows =
+        {
+            (HudDisplay.Names, "DisplayNames"), (HudDisplay.Health, "DisplayHealth"),
+            (HudDisplay.Levels, "DisplayLevels"), (HudDisplay.Placement, "DisplayPlacement"),
+            (HudDisplay.Minimap, "DisplayMinimap"), (HudDisplay.MapSquad, "DisplayMapSquad"),
+            (HudDisplay.MapObjectives, "DisplayMapObjectives"), (HudDisplay.MapNotes, "DisplayMapNotes"),
+            (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSupplies, "DisplayMapSupplies"),
+            (HudDisplay.MapFacilities, "DisplayMapFacilities"), (HudDisplay.MapSurveyAreas, "DisplayMapSurveyAreas")
+        };
+
+        private RectTransform quickDisplay, quickDisplayRows;
+        private Text quickDisplayCaption;
+        private Text[] quickDisplayLabels;
+
         private DisplayCanvasScale hudScaling;
         internal Canvas GameplayCanvas => objectivePanel.GetComponentInParent<Canvas>();
 
@@ -210,10 +224,66 @@ namespace TaskForce.Rts
             CreateAutomaticRecoveryControls(canvas);
             if (command.HasMapSettlement) itemEnhancementText = CreateLabel("Active item enhancements", detailsPanel, 8, 48, 480);
             CreateMatchDock(canvas);
+            if (command.HasMapSettlement) CreateQuickDisplay(canvas);
             CreateStatusEmphasis();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
         }
+
+        private void CreateQuickDisplay(Transform canvas)
+        {
+            const float width = 238, rowHeight = 27;
+            quickDisplay = CreatePanel("Quick Display Edge", canvas, Vector2.one, new Vector2(0, -178), new Vector2(104, 28));
+            var toggle = CreateHudButton(quickDisplay, "Toggle Quick Display", 0, out quickDisplayCaption, 0, 104);
+            toggle.onClick.AddListener(() =>
+            {
+                quickDisplayRows.gameObject.SetActive(!quickDisplayRows.gameObject.activeSelf);
+                UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+                RefreshQuickDisplayCaptions();
+            });
+            quickDisplayRows = CreatePanel("Quick Display Panel", quickDisplay, Vector2.one, new Vector2(0, -28),
+                new Vector2(width, QuickDisplayRows.Length * rowHeight + 8));
+            quickDisplayLabels = new Text[QuickDisplayRows.Length];
+            for (int i = 0; i < QuickDisplayRows.Length; i++)
+            {
+                HudDisplay layer = QuickDisplayRows[i].Layer;
+                var row = CreateHudButton(quickDisplayRows, "Quick Display " + layer, 4 + i * rowHeight,
+                    out quickDisplayLabels[i], 4, width - 8);
+                ((RectTransform)row.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight - 2);
+                var label = quickDisplayLabels[i];
+                label.fontSize = 13;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 10;
+                label.resizeTextMaxSize = 13;
+                row.onClick.AddListener(() =>
+                {
+                    command.Display.Toggle(layer);
+                    UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+                    RefreshQuickDisplayCaptions();
+                });
+            }
+            quickDisplayRows.gameObject.SetActive(false);
+            quickDisplay.gameObject.SetActive(false);
+            RefreshQuickDisplayCaptions();
+        }
+
+        private void RefreshQuickDisplayCaptions()
+        {
+            if (quickDisplay == null) return;
+            quickDisplayCaption.text = (quickDisplayRows.gameObject.activeSelf ? "› " : "☰ ") + UiText.Get("QuickDisplay");
+            for (int i = 0; i < QuickDisplayRows.Length; i++)
+            {
+                var row = QuickDisplayRows[i];
+                quickDisplayLabels[i].text = UiText.Get("DisplayToggle", UiText.Get(row.Label),
+                    UiText.Get(command.Display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
+            }
+        }
+
+        internal bool PointerOverQuickDisplay(Vector2 position) =>
+            quickDisplay != null && quickDisplay.gameObject.activeInHierarchy &&
+            (RectTransformUtility.RectangleContainsScreenPoint(quickDisplay, position) ||
+                (quickDisplayRows.gameObject.activeInHierarchy &&
+                    RectTransformUtility.RectangleContainsScreenPoint(quickDisplayRows, position)));
 
         internal void PlacePauseButton(RectTransform button)
         {
@@ -317,6 +387,7 @@ namespace TaskForce.Rts
         {
             Font font = UiText.DisplayFont;
             foreach (var label in hudLabels) label.font = font;
+            RefreshQuickDisplayCaptions();
             displayedMapControls = default;
             survivalTitle.text = command.IsMapPreview ? "Map01" : UiText.Get("Survival");
             if (command.IsMapPreview)
@@ -1064,6 +1135,11 @@ namespace TaskForce.Rts
             RefreshArmorStatus();
             RefreshSkills();
             RefreshMatchDock();
+            if (quickDisplay != null && quickDisplay.gameObject.activeSelf != command.AcceptsWorldInput)
+            {
+                quickDisplay.gameObject.SetActive(command.AcceptsWorldInput);
+                if (quickDisplay.gameObject.activeSelf) RefreshQuickDisplayCaptions();
+            }
             RefreshInstallationPanel();
             RefreshRosterStrip();
             if (Time.unscaledTime >= nextSelectionFloorRefresh)

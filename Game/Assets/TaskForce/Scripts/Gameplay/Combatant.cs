@@ -294,7 +294,7 @@ namespace TaskForce.Rts
             bool restoringAutomaticRecovery = false, bool isolatedRoleFixture = false)
         {
             if (isolatedRoleFixture && !owner.AllowsIsolatedRoleFixtures)
-                throw new System.InvalidOperationException("Pre-release runtime fixtures require an isolated Editor match.");
+                throw new System.InvalidOperationException("Pre-release roles require an isolated test match.");
             encounter = owner;
             obstacles = LayerMask.GetMask("Obstacle");
             navigation = movement;

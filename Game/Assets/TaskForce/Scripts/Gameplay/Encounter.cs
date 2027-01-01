@@ -521,8 +521,9 @@ namespace TaskForce.Rts
             WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false,
             bool scheduledSeatQa = false, bool isolatedRoleRoster = false)
         {
-            if (isolatedRoleRoster && (!Application.isEditor || !coreMatch || !isolatedSettlement || profile is not { IsRegularProfile: false }))
-                throw new System.InvalidOperationException("An isolated roster requires an Editor match and an in-memory profile.");
+            if (isolatedRoleRoster && (!UnitCommand.AllowsIsolatedRosterRuntime || !coreMatch || !isolatedSettlement ||
+                profile is not { IsRegularProfile: false }))
+                throw new System.InvalidOperationException("An isolated roster requires a test runtime and an in-memory profile.");
             IsolatedRoleRoster = isolatedRoleRoster;
             checkpointSelection = selection;
             InfectionSettings = infection;

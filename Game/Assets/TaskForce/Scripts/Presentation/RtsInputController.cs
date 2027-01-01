@@ -472,7 +472,8 @@ namespace TaskForce.Rts
             bool worldOrderPressed = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                 ? moveOrder.WasPressedThisFrame()
                 : focus == null && Pressed(keys, ShortcutAction.WorldCommand);
-            if (overUi && cameraHud?.PointerOverMinimap(position) == true &&
+            if (overUi && (cameraHud?.PointerOverMinimap(position) == true ||
+                cameraHud?.PointerOverQuickDisplay(position) == true) &&
                 (select.WasPressedThisFrame() || moveOrder.WasPressedThisFrame() || worldOrderPressed))
                 return;
             ReadGroupShortcuts(keys, Application.isFocused, overUi, focus, Time.unscaledTimeAsDouble);
@@ -1078,7 +1079,8 @@ namespace TaskForce.Rts
 
         private bool IsOverUi(Vector2 position)
         {
-            if (cameraHud?.PointerOverMinimap(position) == true || cameraHud?.PointerOverGroupManager(position) == true)
+            if (cameraHud?.PointerOverMinimap(position) == true || cameraHud?.PointerOverGroupManager(position) == true ||
+                cameraHud?.PointerOverQuickDisplay(position) == true)
                 return true;
             EventSystem eventSystem = EventSystem.current;
             if (eventSystem == null)

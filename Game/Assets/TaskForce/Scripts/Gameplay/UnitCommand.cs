@@ -84,6 +84,14 @@ namespace TaskForce.Rts
         internal bool Map01RosterTestAvailable => Application.isEditor && HasMapSettlement && !QaRolePreview &&
             !DevelopmentQaRequested;
         internal bool Map01RosterTest { get; private set; }
+        internal static bool PackagedMap01RosterTest =>
+#if TF_MAP01_ROSTER_BUILD
+            true;
+#else
+            false;
+#endif
+
+        internal static bool AllowsIsolatedRosterRuntime => Application.isEditor || PackagedMap01RosterTest;
 
         internal static void SelectMap01RosterTest(bool test) => openMap01RosterTest = Application.isEditor && test;
         private bool scheduledLootQa, scheduledGearQa, scheduledSeatQa;
@@ -100,7 +108,7 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
-            Map01RosterTest = Map01RosterTestAvailable && openMap01RosterTest;
+            Map01RosterTest = (PackagedMap01RosterTest && HasMapSettlement) || (Map01RosterTestAvailable && openMap01RosterTest);
             if (HasMapSettlement && !DevelopmentQaRequested)
             {
                 bool regular = !Map01RosterTest && TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
@@ -247,7 +255,7 @@ namespace TaskForce.Rts
                 (trait != CommonTrait.LuckyDraw || LuckyDrawReward.UnavailableReason(role) == null));
 
         private bool CanUseIsolatedRoleRoster(TraitProfile profile) =>
-            Application.isEditor && HasMapSettlement && profile is { IsRegularProfile: false };
+            AllowsIsolatedRosterRuntime && HasMapSettlement && profile is { IsRegularProfile: false };
 
         private void AssignDeployment(IReadOnlyList<SquadFormation.Member> members, SquadFormation.Member leader, string name)
         {

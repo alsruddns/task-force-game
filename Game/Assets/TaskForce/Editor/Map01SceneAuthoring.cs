@@ -152,6 +152,15 @@ namespace TaskForce.Rts.Editor
             "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "04-QA 9병과 선택.cmd",
             "../TFCORE25C/Show-Map01QaRecording.ps1", "../../../AGENTS.md");
 
+        public static void BuildIntegratedRosterWindows()
+        {
+            string folder = Environment.GetEnvironmentVariable("TF_ROSTER_BUILD_FOLDER");
+            if (string.IsNullOrWhiteSpace(folder) || !System.IO.Path.IsPathRooted(folder) || System.IO.Directory.Exists(folder))
+                throw new InvalidOperationException("Set TF_ROSTER_BUILD_FOLDER to a new absolute output directory.");
+            BuildInternalQaWindows(System.IO.Path.Combine(folder, "TaskForce.exe"), "Task Force Map01 21-Class Integrated Test",
+                new[] { "TF_MAP01_ROSTER_BUILD" });
+        }
+
         public static void BuildQa16Windows()
         {
             const string buildFolder = "TFQA16";

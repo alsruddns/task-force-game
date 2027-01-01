@@ -542,6 +542,7 @@ namespace TaskForce.Rts
             ["DisplayWindowed"] = ("Windowed", "창 모드"),
             ["DisplayBorderless"] = ("Borderless", "테두리 없는 전체화면"),
             ["DisplayApply"] = ("Apply game display", "게임 화면 적용"),
+            ["QuickDisplay"] = ("Display", "표시 설정"),
             ["DisplayMinimapFilters"] = ("Minimap Filters", "미니맵 표시 필터"),
             ["DisplayMapSupplies"] = ("Detected Supplies", "탐사로 발견한 물자"),
             ["DisplayMapFacilities"] = ("Facilities and Support Markers", "시설 및 지원 표식"),
