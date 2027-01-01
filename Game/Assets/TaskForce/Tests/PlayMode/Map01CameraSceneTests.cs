@@ -30,7 +30,7 @@ namespace TaskForce.Rts.Tests
 
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 var keys = command.Display.Shortcuts;
-                Assert.That(keys.Bind(ShortcutAction.ZoomIn, Key.PageUp, out _), Is.EqualTo(ShortcutBindResult.Applied));
+                Assert.That(keys.Bind(ShortcutAction.ZoomIn, Key.J, out _), Is.EqualTo(ShortcutBindResult.Applied));
                 Assert.That(Map01Probe.OpenCameraPage(), Is.True);
                 Assert.That(Map01Probe.CameraPageFits(), Is.True);
                 Assert.That(Map01Probe.CameraValuesMatch(command, defaults: true), Is.True);
@@ -60,23 +60,23 @@ namespace TaskForce.Rts.Tests
                 mouse.MakeCurrent();
                 keyboard.MakeCurrent();
                 var camera = Object.FindFirstObjectByType<RtsCameraController>();
-                camera.Zoom(-1);
-                camera.StepPose(1);
+                var input = command.GetComponent<RtsInputController>();
                 var center = new Vector2(Screen.width * .5f, Screen.height * .5f);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = center, scroll = new Vector2(0, 120) });
-                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = center, scroll = new Vector2(0, -120) });
+                InputSystem.Update();
+                input.ReadCameraZoom(keyboard);
+                camera.StepPose(1);
+                Assert.That(camera.Pitch, Is.EqualTo(55).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(32.6f).Within(.001f));
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
-                yield return null;
-                camera.StepPose(1);
-                Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
-                Assert.That(camera.ZoomSize, Is.EqualTo(39.6f).Within(.001f));
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.PageUp));
-                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.J));
+                InputSystem.Update();
+                input.ReadCameraZoom(keyboard);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-                yield return null;
+                InputSystem.Update();
                 camera.StepPose(1);
-                Assert.That(camera.ZoomSize, Is.EqualTo(24).Within(.001f));
-                Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(17).Within(.001f));
+                Assert.That(camera.Pitch, Is.EqualTo(55).Within(.001f));
 
                 Click("Pause Match");
                 Click("Open Display Options");
@@ -87,13 +87,15 @@ namespace TaskForce.Rts.Tests
                 bool near = encounter.CanSquadSee(origin);
                 bool distant = encounter.CanSquadSee(origin + Vector3.right * 1200);
                 double elapsed = encounter.Evacuation.Elapsed;
+                float softSun = command.DiagnosticSunIntensity;
                 Click("Daylight Bright");
-                Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(1.875f).Within(.001f));
+                Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(softSun * 1.25f / .75f).Within(.001f));
                 Assert.That(encounter.CanSquadSee(origin), Is.EqualTo(near));
                 Assert.That(encounter.CanSquadSee(origin + Vector3.right * 1200), Is.EqualTo(distant));
                 Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(elapsed));
                 Click("Reset Camera Options");
-                Assert.That(Map01Probe.CameraValuesMatch(command, defaults: true), Is.True);
+                Assert.That(command.Display.CameraScene, Is.EqualTo(CameraSceneOptions.Defaults));
+                Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(softSun / .75f).Within(.001f));
             }
             finally
             {
@@ -113,13 +115,18 @@ namespace TaskForce.Rts.Tests
             yield return null;
             var camera = Object.FindFirstObjectByType<RtsCameraController>();
             var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            yield return null;
             var avatar = command.SquadMembers[0];
+            var model = avatar.transform.Find("VisualModel");
+            Assert.That(model, Is.Not.Null);
+            var parts = model.GetComponentsInChildren<MeshFilter>();
+            Assert.That(parts, Is.Not.Empty);
             float height = avatar.GetComponent<CapsuleCollider>().height * avatar.transform.lossyScale.y;
 
-            camera.ResetCamera();
             var initial = camera.CaptureMatchPose();
-            Assert.That(initial.zoom, Is.EqualTo(24));
-            Assert.That(initial.pitch, Is.EqualTo(60));
+            Assert.That(initial.zoom, Is.EqualTo(17));
+            Assert.That(initial.pitch, Is.EqualTo(55));
             var avatarBase = avatar.transform.position;
 
             var resolutions = new[] { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) };
@@ -129,7 +136,8 @@ namespace TaskForce.Rts.Tests
                 float previousPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
                 camera.ResetCamera();
                 float defaultPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
-                Assert.That(defaultPixels / previousPixels, Is.EqualTo(65f / 24f).Within(.02f), resolution.ToString());
+                Assert.That(defaultPixels / previousPixels, Is.EqualTo(65f / initial.zoom).Within(.02f), resolution.ToString());
+                VerifyModelProjection(camera.ViewCamera, parts, resolution);
 
                 camera.Zoom(100);
                 camera.StepPose(5);
@@ -144,7 +152,7 @@ namespace TaskForce.Rts.Tests
             camera.Tilt(-120);
             camera.StepPose(5);
             Assert.That(camera.ZoomSize, Is.EqualTo(275));
-            Assert.That(camera.Pitch, Is.EqualTo(55));
+            Assert.That(camera.Pitch, Is.EqualTo(50));
             for (int i = 0; i < 20; i++) camera.Tilt(-120);
             camera.StepPose(5);
             Assert.That(camera.Pitch, Is.EqualTo(8));
@@ -160,7 +168,69 @@ namespace TaskForce.Rts.Tests
             Assert.That(camera.CaptureMatchPose(), Is.EqualTo(initial));
             camera.RestoreMatchPose(rotated);
             Assert.That(camera.Yaw, Is.EqualTo(rotated.yaw));
-            camera.ResetCamera();
+            camera.FocusMapPoint(avatar.transform.position + Vector3.right * 5);
+            var panned = camera.Focus;
+            yield return PressPageUp(command.GetComponent<RtsInputController>(), command.Display.Shortcuts);
+            Assert.That(camera.Focus, Is.EqualTo(panned));
+            Assert.That(camera.Pitch, Is.EqualTo(initial.pitch));
+            Assert.That(camera.ZoomSize, Is.EqualTo(initial.zoom));
+            Assert.That(camera.Yaw, Is.EqualTo(initial.yaw));
+            foreach (var resolution in resolutions) VerifyModelProjection(camera.ViewCamera, parts, resolution);
+
+            static void VerifyModelProjection(Camera view, MeshFilter[] parts, Vector2Int resolution)
+            {
+                var previousAspect = view.aspect;
+                try
+                {
+                    view.aspect = (float)resolution.x / resolution.y;
+                    float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
+                    // Project the visible model's mesh vertices, excluding the ring, collider and HUD.
+                    foreach (var part in parts)
+                    {
+                        if (!part.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled) continue;
+                        foreach (var vertex in part.sharedMesh.vertices)
+                        {
+                            float y = view.WorldToViewportPoint(part.transform.TransformPoint(vertex)).y;
+                            bottom = Mathf.Min(bottom, y);
+                            top = Mathf.Max(top, y);
+                        }
+                    }
+                    float fraction = top - bottom;
+                    Debug.Log($"Map01 {resolution.x}x{resolution.y} infantry: {fraction:P3}, {fraction * resolution.y:F2} px");
+                    Assert.That(fraction, Is.InRange(.03f, .04f), resolution.ToString());
+                    Assert.That(bottom, Is.GreaterThan(0));
+                    Assert.That(top, Is.LessThan(1));
+                }
+                finally { view.aspect = previousAspect; }
+            }
+
+            static IEnumerator PressPageUp(RtsInputController input, ShortcutBindings shortcuts)
+            {
+                Assert.That(shortcuts[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
+                var background = InputSystem.settings.backgroundBehavior;
+                var editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+                var keyboard = InputSystem.AddDevice<Keyboard>();
+                bool wasEnabled = input.enabled;
+                try
+                {
+                    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    InputSystem.settings.editorInputBehaviorInPlayMode =
+                        InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    input.enabled = false;
+                    yield return null;
+                    keyboard.MakeCurrent();
+                    InputState.Change(keyboard, new KeyboardState(Key.PageUp), InputUpdateType.Dynamic);
+                    Assert.That(keyboard[Key.PageUp].isPressed, Is.True);
+                    Assert.That(input.ReadCameraSelectionKeys(keyboard, available: true, focused: true), Is.True);
+                }
+                finally
+                {
+                    InputSystem.RemoveDevice(keyboard);
+                    input.enabled = wasEnabled;
+                    InputSystem.settings.backgroundBehavior = background;
+                    InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
+                }
+            }
 
             static float ProjectedStandHeight(Camera view, Vector3 feet, float height, int screenHeight)
             {

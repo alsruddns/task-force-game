@@ -324,8 +324,8 @@ namespace TaskForce.Rts.Tests
                 var camera = Object.FindFirstObjectByType<RtsCameraController>();
                 command.GetComponent<UnitSelection>().SelectSingle(solo, false);
                 var initial = camera.CaptureMatchPose();
-                Assert.That(initial.zoom, Is.EqualTo(24));
-                Assert.That(initial.pitch, Is.EqualTo(60));
+                Assert.That(initial.zoom, Is.EqualTo(17));
+                Assert.That(initial.pitch, Is.EqualTo(55));
                 yield return null;
                 yield return null;
                 Render("01-solo-rts-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Combat Inventory Dock");
@@ -361,7 +361,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(selection.Selected.Count, Is.EqualTo(8));
                 yield return null;
                 yield return null;
-                Assert.That(camera.ZoomSize, Is.EqualTo(24));
+                Assert.That(camera.ZoomSize, Is.EqualTo(17));
                 foreach (var member in squad)
                 {
                     var bounds = member.GetComponent<CapsuleCollider>().bounds;

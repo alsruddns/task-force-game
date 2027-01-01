@@ -330,6 +330,7 @@ namespace TaskForce.Rts.Editor
             var settings = Object.Instantiate(AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>(Root + "/Data/Phase1Settings.asset"));
             settings.name = "Map01Settings";
             settings.MovementSettings.speed = layout.WalkMetersPerSecond;
+            settings.CameraSettings.pitch = 55;
             settings.CameraSettings.distance = 470;
             settings.CameraSettings.minPitch = 8;
             settings.CameraSettings.panSpeed = 135;
@@ -337,7 +338,7 @@ namespace TaskForce.Rts.Editor
             settings.CameraSettings.zoomSpeed = 240;
             settings.CameraSettings.minZoom = 12;
             settings.CameraSettings.maxZoom = 275;
-            settings.CameraSettings.initialZoom = 24;
+            settings.CameraSettings.initialZoom = 17;
             settings.CameraSettings.initialFocus = new Vector2(layout.formationStart.x, layout.formationStart.z + 9);
             settings.CameraSettings.minFocus = layout.playableBounds.min;
             settings.CameraSettings.maxFocus = layout.playableBounds.max;

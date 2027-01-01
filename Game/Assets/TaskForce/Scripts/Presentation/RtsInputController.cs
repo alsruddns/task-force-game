@@ -987,7 +987,7 @@ namespace TaskForce.Rts
             Held(keyboard, action) || (keyboard != null && command.Display.Shortcuts[action] == primary &&
                 !command.Display.Shortcuts.UsesKey(numpad) && keyboard[numpad].isPressed);
 
-        private void ReadCameraZoom(Keyboard keys)
+        internal void ReadCameraZoom(Keyboard keys)
         {
             int wheel = System.Math.Sign(tilt.ReadValue<float>());
             int zoom = wheel + (Pressed(keys, ShortcutAction.ZoomIn) ? 1 : 0) -

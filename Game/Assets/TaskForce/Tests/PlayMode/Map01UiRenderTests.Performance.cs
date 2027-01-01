@@ -52,8 +52,8 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 yield return null;
                 var camera = command.GetComponent<RtsInputController>().CameraController;
-                Assert.That(camera.ZoomSize, Is.EqualTo(24));
-                Assert.That(camera.Pitch, Is.EqualTo(60));
+                Assert.That(camera.ZoomSize, Is.EqualTo(17));
+                Assert.That(camera.Pitch, Is.EqualTo(55));
                 Assert.That(selection.Selected.Count, Is.EqualTo(count));
 
                 foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) })
