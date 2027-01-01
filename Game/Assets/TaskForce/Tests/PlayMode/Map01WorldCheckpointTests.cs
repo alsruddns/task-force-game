@@ -9356,6 +9356,76 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RejectedScoutLeapPreservesMap01RadarApproach()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ScoutLeapApproach-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Scout leap approach";
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var scout = command.SquadMembers[0];
+                var actor = scout.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+                scout.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(scout, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(scout, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(scout.Navigation.TrySpawnPosition(pad + Vector3.back * 8, .6f, out var start), Is.True);
+                Assert.That(scout.Navigation.Agent.Warp(start), Is.True);
+                double mp = actor.Energy;
+
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Moving));
+                var destination = scout.Navigation.Destination;
+                int pending = scout.SkillOrders.Pending;
+                Assert.That(pending, Is.GreaterThan(0));
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.AimingSkill, Is.False);
+                Assert.That(scout.SkillOrders.Pending, Is.EqualTo(pending));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad + Vector3.up * 18)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(scout.SkillOrders.Pending, Is.EqualTo(pending));
+                Assert.That(scout.SkillOrders.Result, Is.EqualTo(SkillResult.Moving));
+                Assert.That(scout.Navigation.HasDestination, Is.True);
+                Assert.That(scout.Navigation.Destination, Is.EqualTo(destination));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds, Is.Zero);
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(scout.SkillOrders.Pending, Is.Zero);
+                Assert.That(scout.Navigation.HasDestination, Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 40));
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconRadar, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(command.ActiveEncounter.ReconRadarStatus(scout, Time.timeAsDouble).Active, Is.Zero);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ScoutLeapAppliesBakedLandingAndSynchronizesFloorAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01ScoutLanding-" + Guid.NewGuid().ToString("N"));

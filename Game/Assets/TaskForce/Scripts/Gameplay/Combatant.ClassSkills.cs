@@ -310,6 +310,9 @@ namespace TaskForce.Rts
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;
 
+        internal bool CanLandReconLeap(Vector3 point, float range) =>
+            encounter.TryResolveReconLeapLanding(squadMember, point, range, out _, out _);
+
         private double healthVulnerability, healthVulnerabilityUntil;
 
         internal bool IsValidMonsterStatusTarget(Combatant target) => target != null && target.encounter == encounter &&

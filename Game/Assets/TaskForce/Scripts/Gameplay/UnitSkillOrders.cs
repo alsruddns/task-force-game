@@ -340,6 +340,17 @@ namespace TaskForce.Rts
                 actor.HasRevivalReservation(skill, target.Ally, includeOwnOrders: append))
                 return Fail(SkillResult.InvalidTarget);
 
+            if (skill == ClassSkills.ReconLeap && !append)
+            {
+                // A rejected landing must leave the current support or move order intact.
+                var readiness = Read(skill, now).Status;
+                if (readiness != SkillResult.None) return readiness;
+                if (!skill.TryRank(unit.Progression, out var rank) || !target.Resolve(skill.Target, actor, out var point))
+                    return SkillResult.InvalidTarget;
+                if (!actor.CanStartReconLeap(point, rank.Range)) return SkillResult.NoBenefit;
+                if (!actor.CanLandReconLeap(point, rank.Range)) return SkillResult.InvalidTarget;
+            }
+
             // Targeted actions must be learned before accepting a command.
             if (skill?.Target is SkillTargetKind.MapPoint or SkillTargetKind.Monster &&
                 !skill.TryRank(unit.Progression, out _))

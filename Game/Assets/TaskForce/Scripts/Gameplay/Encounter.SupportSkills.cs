@@ -95,18 +95,23 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TryResolveReconLeapLanding(SquadUnit unit, Vector3 point, float range, out Vector3 landing, out int floor)
+        {
+            landing = default;
+            floor = default;
+            // Map01 has walkable NavMesh surfaces baked .25 m above the clicked ground.
+            return unit != null && supportMap != null && supportMap.Bounds.Contains(MapRoute.Flat(point)) &&
+                unit.Navigation.TryResolveSkillDestination(supportFloors, point, range, .3f, out landing) &&
+                supportMap.Bounds.Contains(MapRoute.Flat(landing)) &&
+                supportFloors.TryResolveAreaFloor(landing, out floor) && supportFloors.SupportsLanding(landing);
+        }
+
         internal bool TryLandReconLeap(SquadUnit unit, Vector3 point, float range)
         {
-            if (unit == null || supportMap == null || !supportMap.Bounds.Contains(MapRoute.Flat(point))) return false;
+            if (!TryResolveReconLeapLanding(unit, point, range, out var landing, out int floor) ||
+                !unit.Navigation.Agent.Warp(landing)) return false;
 
-            var navigation = unit.Navigation;
-            // Map01 has walkable NavMesh surfaces baked .25 m above the clicked ground.
-            if (!navigation.TryResolveSkillDestination(supportFloors, point, range, .3f, out var landing) ||
-                !supportMap.Bounds.Contains(MapRoute.Flat(landing)) ||
-                !supportFloors.TryResolveAreaFloor(landing, out int floor) || !supportFloors.SupportsLanding(landing) ||
-                !navigation.Agent.Warp(landing)) return false;
-
-            navigation.Stop();
+            unit.Navigation.Stop();
             unit.SetSightFloor(floor);
             InvalidateExplorationShade();
             nextMarkerScan = 0;
