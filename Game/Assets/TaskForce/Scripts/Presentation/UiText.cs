@@ -614,6 +614,7 @@ namespace TaskForce.Rts
             ["GrowthTrainingEnergyShield"] = ("Maximum shield +{0:0}", "최대 쉴드 +{0:0}"),
             ["SkillStaticSupport"] = ("Static support marker", "고정 지원 표식"),
             ["SkillStaticSupportTraining"] = ("Support duration training", "지원 지속 훈련"),
+            ["SkillStaticSupportVisionRadius"] = ("Shared exploration range {0:0}m", "\uacf5\uc720 \ud0d0\uc0ac \uc2dc\uc57c {0:0}m"),
             ["SkillStaticSupportTooltip"] = ("One marker · {0:0}s · MP {1} · CD {2:0}s after expiry",
                 "표식 최대 1개 · 지속 {0:0}초 · MP {1} · 종료 후 재사용 {2:0}초"),
             ["SkillStaticSupportDurationTooltip"] = ("W marker duration +{0:0}s", "W 표식 지속시간 +{0:0}초"),

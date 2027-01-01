@@ -245,7 +245,8 @@ namespace TaskForce.Rts
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(marker.position)) ||
                         !owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
-                        marker.remaining > ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progress.SkillRank(GrowthSkill.Q)) + .000001 ||
+                        (marker.LegacyTuning && marker.remaining >
+                            ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progress.SkillRank(GrowthSkill.Q)) + .000001) ||
                         owner.State.skills.Any(skill => skill.id == ClassSkills.StaticSupportId && skill.count < skill.maximum))
                         return false;
 

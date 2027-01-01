@@ -273,8 +273,9 @@ namespace TaskForce.Rts
 
         internal void AdvanceStaticSupport(double now) => encounter?.AdvanceStaticSupport(now);
 
-        internal bool PlaceStaticSupport() =>
-            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) && encounter.PlaceStaticSupport(squadMember);
+        internal bool PlaceStaticSupport(SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) &&
+            encounter.PlaceStaticSupport(squadMember, rank.AreaRadius);
 
         internal bool StartSupplyScan(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.SupplyScanRoleId) &&

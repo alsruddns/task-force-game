@@ -327,7 +327,7 @@ namespace TaskForce.Rts
                     (MapRoute.Flat(site.transform.position) - location).sqrMagnitude > site.RevealRadius * site.RevealRadius ||
                     !SameSupportFloor(site.transform.position, position)) continue;
 
-                if (!supportFloors.IsExplorationFloorDisplayed(position) || !CanExploreMapPoint(position)) return false;
+                if (!supportFloors.IsExplorationFloorDisplayed(position) || !CanExploreBaseMapPoint(position)) return false;
                 point = position;
                 return true;
             }

@@ -9,7 +9,13 @@ namespace TaskForce.Rts
     {
         public string id, owner;
         public Vector3 position;
-        public double remaining;
+        public double remaining, duration;
+        public float radius;
+
+        internal bool LegacyTuning => radius == 0 && duration == 0;
+        internal bool ValidTuning => LegacyTuning ||
+            (float.IsFinite(radius) && radius > 0 && double.IsFinite(duration) && duration > 0 &&
+                remaining <= duration + .000001);
     }
 
     [Serializable]
@@ -120,17 +126,33 @@ namespace TaskForce.Rts
             }
             return rows;
         }
-        private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, double ExpiresAt)> staticSupport = new();
+        private readonly List<(Guid Id, SquadUnit Owner, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
 
-        internal bool PlaceStaticSupport(SquadUnit owner)
+        internal bool PlaceStaticSupport(SquadUnit owner, float radius)
         {
             var point = owner.transform.position;
             double now = Time.timeAsDouble;
             if (!IsolatedRoleRoster || MatchEnded || supportMap == null || !CheckpointNumber.Vector(point) ||
                 !supportMap.Bounds.Contains(MapRoute.Flat(point)) || StaticSupportRemaining(owner, now) > 0) return false;
             double duration = ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progression.SkillRank(GrowthSkill.Q));
-            staticSupport.Add((System.Guid.NewGuid(), owner, point, now + duration));
+            AddStaticSupport(Guid.NewGuid(), owner, point, radius, duration, now + duration);
             return true;
+        }
+
+        private void AddStaticSupport(Guid id, SquadUnit owner, Vector3 position, float radius, double duration, double expiresAt)
+        {
+            var sight = new SquadVision.ObserverSight(position, supportFloors?.FloorAt(position) ?? 1, radius);
+            staticSupport.Add((id, owner, sight, duration, expiresAt));
+            InvalidateExplorationShade();
+        }
+
+        private bool StaticSupportCoversExploration(Vector3 point, double now)
+        {
+            if (MatchEnded) return false;
+            foreach (var marker in staticSupport)
+                if (marker.ExpiresAt > now && squadVision.CanSeeFromExplorationObserver(point, marker.Sight))
+                    return true;
+            return false;
         }
 
         internal void AdvanceStaticSupport(double now)
@@ -140,6 +162,7 @@ namespace TaskForce.Rts
                 var marker = staticSupport[i];
                 if (marker.ExpiresAt > now) continue;
                 staticSupport.RemoveAt(i);
+                InvalidateExplorationShade();
                 if (marker.Owner != null)
                     marker.Owner.SkillOrders.BeginSupportCooldown(ClassSkills.StaticSupport, marker.ExpiresAt);
             }
@@ -173,7 +196,7 @@ namespace TaskForce.Rts
         {
             points.Clear();
             foreach (var marker in staticSupport)
-                if (marker.ExpiresAt > now) points.Add(marker.Position);
+                if (marker.ExpiresAt > now) points.Add(marker.Sight.Origin);
         }
 
         private StaticSupportCheckpoint[] CaptureStaticSupport(double now)
@@ -185,8 +208,8 @@ namespace TaskForce.Rts
                 var marker = staticSupport[i];
                 rows[i] = new StaticSupportCheckpoint
                 {
-                    id = marker.Id.ToString("N"), owner = marker.Owner.UnitId, position = marker.Position,
-                    remaining = marker.ExpiresAt - now
+                    id = marker.Id.ToString("N"), owner = marker.Owner.UnitId, position = marker.Sight.Origin,
+                    radius = marker.Sight.Radius, duration = marker.Duration, remaining = marker.ExpiresAt - now
                 };
             }
             return rows;

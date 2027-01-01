@@ -242,7 +242,8 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.StaticSupportId)
                     details = UiText.Get("SkillStaticSupportTooltip", ClassSkills.StaticSupportRules.DurationAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)),
-                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown) +
+                        "\n" + UiText.Get("SkillStaticSupportVisionRadius", rank.AreaRadius);
                 else if (definition == ClassSkills.StaticSupportDurationTraining)
                     details = UiText.Get("SkillStaticSupportDurationTooltip", ClassSkills.StaticSupportRules.DurationAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)) - ClassSkills.StaticSupportRules.duration);

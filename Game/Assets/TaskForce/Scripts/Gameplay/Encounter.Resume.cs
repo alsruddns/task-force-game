@@ -98,8 +98,19 @@ namespace TaskForce.Rts
                 }
             if (saved.entities.staticSupport != null)
                 foreach (var marker in saved.entities.staticSupport)
-                    staticSupport.Add((Guid.ParseExact(marker.id, "N"), allies[marker.owner].InstallationOwner, marker.position,
-                        now + marker.remaining));
+                {
+                    var owner = allies[marker.owner].InstallationOwner;
+                    float radius = marker.radius;
+                    double duration = marker.duration;
+                    if (marker.LegacyTuning)
+                    {
+                        ClassSkills.StaticSupport.TryRank(owner.Progression, out var rank);
+                        radius = rank.AreaRadius;
+                        duration = ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progression.SkillRank(GrowthSkill.Q));
+                    }
+                    AddStaticSupport(Guid.ParseExact(marker.id, "N"), owner, marker.position, radius, duration,
+                        now + marker.remaining);
+                }
             var structures = new Dictionary<string, InstalledStructure>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Installations.Values)
             {

@@ -327,6 +327,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01StaticSupportSharesExplorationShadeAndSupplyVisibilityAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01StaticExploration-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Static exploration";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.W);
+                for (int rank = 0; rank < 4; rank++)
+                {
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(skill.TryGetRank(rank + 1, out var data), Is.True);
+                    Assert.That(data.AreaRadius, Is.EqualTo(150 + 50 * rank));
+                }
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillStaticSupportVisionRadius", 300)));
+
+                var origin = owner.transform.position;
+                var bounds = encounter.ExplorationShadeBounds;
+                var shade = encounter.ReadExplorationShade();
+                int width = shade.width;
+                Vector3 Sample(int cell) => Encounter.GroundExplorationSamplePoint(bounds, width, cell % width, cell / width);
+                float Opacity(int cell) => encounter.ReadExplorationShade().GetPixel(cell % width, cell / width).a;
+                var darkCells = Enumerable.Range(0, width * width).Where(cell =>
+                {
+                    var point = Sample(cell);
+                    float distance = Vector3.Distance(origin, point);
+                    return distance > 220 && distance < 285 &&
+                        !encounter.LayeredExplorationShadeBounds.Contains(MapRoute.Flat(point)) &&
+                        shade.GetPixel(cell % width, cell / width).a > 0 && !encounter.CanExploreMapPoint(point);
+                }).ToArray();
+
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                int revealed = darkCells.Where(cell => Opacity(cell) == 0 && encounter.CanExploreMapPoint(Sample(cell)) &&
+                    MapRoute.TryGround(MapRoute.Flat(Sample(cell)), out var ground) &&
+                    encounter.SupplyVisibility(Crate(ground)) == SupplyMarkerVisibility.Normal).DefaultIfEmpty(-1).First();
+                Assert.That(revealed, Is.GreaterThanOrEqualTo(0), "W should reveal previously dark terrain and ordinary ground supplies.");
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(Sample(revealed)), out var supplyPoint), Is.True);
+                var crate = Crate(supplyPoint);
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var recorded = before.entities.staticSupport.Single();
+                Assert.That(recorded.position, Is.EqualTo(origin));
+                Assert.That(recorded.radius, Is.EqualTo(300));
+                Assert.That(recorded.duration, Is.EqualTo(135));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var row = restored.entities.staticSupport.Single();
+                Assert.That((row.id, row.position, row.radius, row.duration),
+                    Is.EqualTo((recorded.id, recorded.position, recorded.radius, recorded.duration)));
+                Assert.That(row.remaining, Is.EqualTo(recorded.remaining).Within(.5));
+                Assert.That(encounter.CanExploreMapPoint(Sample(revealed)), Is.True);
+                Assert.That(encounter.SupplyVisibility(crate), Is.EqualTo(SupplyMarkerVisibility.Normal));
+                Assert.That(Opacity(revealed), Is.Zero);
+                Assert.That(GameObject.Find("Minimap exploration shade").GetComponent<RawImage>().texture,
+                    Is.SameAs(encounter.ReadExplorationShade()));
+                Assert.That(command.GetComponent<RtsInputController>().CameraController.ViewCamera
+                    .GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+                double end = Time.timeAsDouble + row.remaining + .01;
+                encounter.AdvanceStaticSupport(end);
+                Assert.That(encounter.CanExploreMapPoint(Sample(revealed)), Is.False);
+                Assert.That(encounter.SupplyVisibility(crate), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+                Assert.That(Opacity(revealed), Is.GreaterThan(0));
+                Assert.That(command.SquadMembers[1].SkillOrders.Read(skill, end).Seconds, Is.EqualTo(150).Within(.05));
+
+                static SupplyCrate Crate(Vector3 point) =>
+                    SupplyCrate.CreateBundle(point, InventoryCatalog.FindPickup("energy"), 1, 1, SupplySource.Dropped);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SurveyConcealmentSignalsFollowFacilityAndContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SurveySignal-" + Guid.NewGuid().ToString("N"));

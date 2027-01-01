@@ -243,7 +243,10 @@ namespace TaskForce.Rts
         internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
         // Supplies and neutral map objectives opt into continuous exploration visibility.
-        internal bool CanExploreMapPoint(Vector3 point) => ExplorationLightCovers(point, installations) ||
+        internal bool CanExploreMapPoint(Vector3 point) =>
+            CanExploreBaseMapPoint(point) || StaticSupportCoversExploration(point, Time.timeAsDouble);
+
+        private bool CanExploreBaseMapPoint(Vector3 point) => ExplorationLightCovers(point, installations) ||
             squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
 
         private readonly List<SquadVision.ObserverSight> explorationObservers = new();
@@ -254,6 +257,9 @@ namespace TaskForce.Rts
             bool[] detailSamples, double now)
         {
             squadVision.CopyExplorationObservers(explorationObservers, Weather?.Sight ?? 0, WorldTime);
+            if (!MatchEnded)
+                foreach (var marker in staticSupport)
+                    if (marker.ExpiresAt > now) explorationObservers.Add(marker.Sight);
             explorationReveals.Clear();
             foreach (var area in FlareVision.Areas)
                 if (FlareVision.IsActive(area, now)) explorationReveals.Add(area);

@@ -506,8 +506,9 @@ namespace TaskForce.Rts
         {
             private static readonly DevelopmentUavSupportRules Rules = StaticSupportRules;
             internal static readonly SkillDefinition Marker = new(StaticSupportId, GrowthSkill.W, 1,
-                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(Rules.cost, Rules.cooldown) }, null,
-                labelKey: "SkillStaticSupport", tryCommit: (actor, _, _) => actor.PlaceStaticSupport());
+                SkillDelivery.Instant, SkillTargetKind.Self, System.Array.ConvertAll(Rules.radius,
+                    radius => new SkillRankData(Rules.cost, Rules.cooldown, areaRadius: radius)), null,
+                labelKey: "SkillStaticSupport", tryCommit: (actor, _, rank) => actor.PlaceStaticSupport(rank));
             internal static readonly SkillDefinition Training = new("static-support-duration", GrowthSkill.Q, 1,
                 SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
                 passive: true, labelKey: "SkillStaticSupportTraining");

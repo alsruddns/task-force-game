@@ -31,12 +31,14 @@ namespace TaskForce.Rts
         {
             internal readonly Vector3 Origin;
             internal readonly int Floor;
+            internal readonly float Radius;
             private readonly float rangeSquared;
 
             internal ObserverSight(Vector3 origin, int floor, float range)
             {
                 Origin = origin;
                 Floor = floor;
+                Radius = range;
                 rangeSquared = range * range;
             }
 
@@ -75,6 +77,10 @@ namespace TaskForce.Rts
             }
             return false;
         }
+
+        internal bool CanSeeFromExplorationObserver(Vector3 point, ObserverSight sight) =>
+            sight.InRange(point) && (floors?.FloorAt(point) ?? 1) <= sight.Floor &&
+            HasSightLine(sight.Origin, point, exploration: true);
 
         private bool TryReadObserver(SquadUnit unit, bool isNight, float weatherSight, WorldClock explorationClock,
             out ObserverSight sight)

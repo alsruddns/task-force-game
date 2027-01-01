@@ -155,7 +155,7 @@ namespace TaskForce.Rts
                     if (marker == null || match.kind != MapMatchCheckpoint.IsolatedRosterKind ||
                         string.IsNullOrEmpty(marker.owner) || !units.Contains(marker.owner) || !supportOwners.Add(marker.owner) ||
                         !WorldIdentity.Add(marker.id, ids) || !CheckpointNumber.Vector(marker.position) ||
-                        !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0) return false;
+                        !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0 || !marker.ValidTuning) return false;
             }
             if (supplyScans != null)
             {
