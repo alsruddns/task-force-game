@@ -174,6 +174,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.W) => StaticSupport,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.Q) => StaticSupportDurationTraining,
+            (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.R) => StaticSupportSpecialization,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
@@ -647,6 +648,7 @@ namespace TaskForce.Rts
             DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.SupplyScanRoleId).UavSupport;
         internal static SkillDefinition StaticSupport => StaticSupportDefinitions.Marker;
         internal static SkillDefinition StaticSupportDurationTraining => StaticSupportDefinitions.Training;
+        internal static SkillDefinition StaticSupportSpecialization => StaticSupportDefinitions.Specialization;
 
         private static class StaticSupportDefinitions
         {
@@ -658,6 +660,9 @@ namespace TaskForce.Rts
             internal static readonly SkillDefinition Training = new("static-support-duration", GrowthSkill.Q, 1,
                 SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
                 passive: true, labelKey: "SkillStaticSupportTraining");
+            internal static readonly SkillDefinition Specialization = new("static-support-specialization", GrowthSkill.R, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
+                passive: true, labelKey: "SkillStaticSupportSpecialization");
         }
 
         internal const double RadioSurveyDuration = 30;

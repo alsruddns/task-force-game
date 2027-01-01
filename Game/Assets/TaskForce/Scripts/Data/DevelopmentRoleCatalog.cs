@@ -271,7 +271,8 @@ namespace TaskForce.Rts
     {
         public float[] radius;
         public int[] qDurationBonus;
-        public int duration, cost, cooldown, b4CooldownReduction, healthReference, defenseReference;
+        public int duration, cost, cooldown, b4CooldownReduction, healthReference, defenseReference, criticalDefenseReference;
+        public bool machineRepairReference;
         public float b3Radius, b3EnergyRecovery, movementReference;
         public string[] specializations;
 
@@ -287,7 +288,8 @@ namespace TaskForce.Rts
             qDurationBonus?.Length == GrowthInvestment.Limit && qDurationBonus.All(value => value >= 0) && duration > 0 &&
             cost >= 0 && cooldown > 0 && b4CooldownReduction >= 0 && b4CooldownReduction <= cooldown &&
             float.IsFinite(b3Radius) && b3Radius > 0 && float.IsFinite(b3EnergyRecovery) && b3EnergyRecovery >= 0 &&
-            healthReference > 0 && defenseReference >= 0 && float.IsFinite(movementReference) && movementReference > 0 &&
+            healthReference > 0 && defenseReference >= 0 && criticalDefenseReference is >= 0 and <= 100 &&
+            float.IsFinite(movementReference) && movementReference > 0 &&
             specializations?.Length == GrowthInvestment.Limit &&
             specializations.All(value => !string.IsNullOrWhiteSpace(value));
     }

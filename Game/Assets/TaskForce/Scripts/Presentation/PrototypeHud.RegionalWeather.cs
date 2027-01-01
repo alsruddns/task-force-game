@@ -20,7 +20,7 @@ namespace TaskForce.Rts
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
         private RectTransform mapStaticSupportSelection;
-        private Text mapStaticSupportDetails;
+        private Text mapStaticSupportDetails, mapStaticSupportSpecialization;
         private System.Guid? selectedStaticSupport;
         private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> mapStaticSupportEntries = new();
         private RawImage mapSight, mapLayeredSight;
@@ -123,13 +123,17 @@ namespace TaskForce.Rts
             mapStaticSupportSelection.localRotation = SelectedDiamond;
             mapStaticSupportSelection.gameObject.SetActive(false);
             var supportDetails = CreatePanel("Minimap support details", disasterMap, Vector2.up,
-                new Vector2(-6, 0), new Vector2(212, 48));
+                new Vector2(-6, 0), new Vector2(274, 160));
             supportDetails.pivot = Vector2.one;
             supportDetails.GetComponent<Image>().raycastTarget = false;
-            mapStaticSupportDetails = CreateLabel("Minimap support information", supportDetails, 6, 4, 200);
+            mapStaticSupportDetails = CreateLabel("Minimap support information", supportDetails, 6, 4, 262);
             mapStaticSupportDetails.supportRichText = false;
             mapStaticSupportDetails.raycastTarget = false;
-            PositionTop(mapStaticSupportDetails.rectTransform, 6, 4, 200, 40);
+            PositionTop(mapStaticSupportDetails.rectTransform, 6, 4, 262, 42);
+            mapStaticSupportSpecialization = CreateLabel("Minimap support specialization", supportDetails, 6, 49, 262);
+            mapStaticSupportSpecialization.supportRichText = false;
+            mapStaticSupportSpecialization.raycastTarget = false;
+            PositionTop(mapStaticSupportSpecialization.rectTransform, 6, 49, 262, 107);
             supportDetails.gameObject.SetActive(false);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
@@ -324,6 +328,7 @@ namespace TaskForce.Rts
                     mapStaticSupportDetails.text = UiText.Get("MinimapStaticSupportSelected",
                         entry.Owner.DeploymentMember?.Name ?? entry.Owner.name, entry.Radius,
                         System.Math.Ceiling(entry.Remaining), ClassSkills.StaticSupportRules.movementReference);
+                    mapStaticSupportSpecialization.text = StaticSupportSpecializationDetails(entry.Owner.Progression.SkillRank(GrowthSkill.R));
                     mapStaticSupportDetails.transform.parent.gameObject.SetActive(true);
                     return;
                 }
@@ -331,6 +336,23 @@ namespace TaskForce.Rts
             }
             mapStaticSupportSelection.gameObject.SetActive(false);
             mapStaticSupportDetails.transform.parent.gameObject.SetActive(false);
+        }
+
+        private static string StaticSupportSpecializationDetails(int rank)
+        {
+            var rules = ClassSkills.StaticSupportRules;
+            var lines = new string[rules.specializations.Length + 2];
+            lines[0] = UiText.Get("StaticSupportDurabilityReference", rules.healthReference, rules.defenseReference,
+                rules.criticalDefenseReference);
+            lines[1] = UiText.Get(rules.machineRepairReference ? "StaticSupportRepairReference" : "StaticSupportDurabilityUnavailable");
+            string locked = UiText.Get("EncyclopediaLocked");
+            string unavailable = UiText.Get("TankSpecializationUnlinked");
+            for (int index = 0; index < rules.specializations.Length; index++)
+            {
+                string name = UiText.IsKorean ? rules.specializations[index] : UiText.Get($"StaticSupportSpecialization{index + 1}");
+                lines[index + 2] = UiText.Get("StaticSupportSpecializationRow", index + 1, name, rank > index ? unavailable : locked);
+            }
+            return string.Join("\n", lines);
         }
 
         internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)

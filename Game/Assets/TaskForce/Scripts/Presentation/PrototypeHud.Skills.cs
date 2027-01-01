@@ -374,6 +374,8 @@ namespace TaskForce.Rts
                         rank.PassiveEffectBonus * 100);
                 else if (definition == ClassSkills.TankSpecialization)
                     details = UiText.Get("TankSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
+                else if (definition == ClassSkills.StaticSupportSpecialization)
+                    details = UiText.Get("StaticSupportSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
                 else if (definition.Id == ClassSkills.ManaPracticeId)
                     details = UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);

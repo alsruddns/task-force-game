@@ -68,7 +68,8 @@
       "uavSupport": {
         "radius": [150, 200, 250, 300], "qDurationBonus": [15, 30, 45, 60], "duration": 120, "cost": 60,
         "cooldown": 150, "b4CooldownReduction": 30, "b3Radius": 30, "b3EnergyRecovery": 0.5,
-        "healthReference": 1500, "defenseReference": 20, "movementReference": 3.3,
+        "healthReference": 1500, "defenseReference": 20, "criticalDefenseReference": 0, "movementReference": 3.3,
+        "machineRepairReference": true,
         "specializations": ["이중 화력", "폭렬 지원", "화력 증폭", "자폭"]
       },
       "supplyScan": { "radius": [100, 150, 200, 250], "duration": 30, "b2DurationBonus": 15, "energy": 40, "cooldown": 60 },

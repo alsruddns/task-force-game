@@ -3805,6 +3805,94 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01StaticSupportShowsSummonerSpecializationAfterContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarkerSpecialization-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Marker growth";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var owner = command.SquadMembers[1];
+                var selector = command.GetComponent<UnitSelection>();
+                selector.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(owner.Progression.Level, Is.GreaterThanOrEqualTo(owner.Progression.RequiredLevel(GrowthSkill.R, 3)));
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
+                var position = owner.transform.position;
+                for (int rank = 0; rank < 2; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                selector.SelectSingle(command.SquadMembers[0], false);
+                Assert.That(InspectSpecialization().Split('\n').Skip(2).ToArray(), Is.EqualTo(ExpectedRanks(2)));
+                selector.SelectSingle(owner, false);
+                for (int rank = 2; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                Assert.That(InspectSpecialization().Split('\n').Skip(2).ToArray(), Is.EqualTo(ExpectedRanks(4)));
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                var lines = InspectSpecialization().Split('\n');
+                Assert.That(lines[0], Is.EqualTo(UiText.Get("StaticSupportDurabilityReference", 1500, 20, 0)));
+                Assert.That(lines[1], Is.EqualTo(UiText.Get("StaticSupportRepairReference")));
+                Assert.That(lines.Skip(2).ToArray(), Is.EqualTo(ExpectedRanks(4)));
+                Assert.That(ClassSkills.StaticSupportSpecialization.Passive, Is.True);
+
+                string InspectSpecialization()
+                {
+                    var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                    var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                    var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(position));
+                    var local = map.rect.min + Vector2.Scale(map.rect.size, uv);
+                    var screen = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(local));
+                    Assert.That(hud.HandleMinimapClick(screen, null,
+                        UnityEngine.EventSystems.PointerEventData.InputButton.Left, focused: true), Is.True);
+                    return GameObject.Find("Minimap support specialization").GetComponent<Text>().text;
+                }
+
+                string[] ExpectedRanks(int rank)
+                {
+                    string[] koreanNames = { "이중 화력", "폭렬 지원", "화력 증폭", "자폭" };
+                    return koreanNames.Select((name, index) => UiText.Get("StaticSupportSpecializationRow", index + 1,
+                        UiText.IsKorean ? name : UiText.Get($"StaticSupportSpecialization{index + 1}"),
+                        UiText.Get(index < rank ? "TankSpecializationUnlinked" : "EncyclopediaLocked"))).ToArray();
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticSupportSharesExplorationShadeAndSupplyVisibilityAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01StaticExploration-" + Guid.NewGuid().ToString("N"));
