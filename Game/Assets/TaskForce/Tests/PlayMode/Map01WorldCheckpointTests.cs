@@ -587,7 +587,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator Map01MutationFrenzyFillsRemainingSlotsWithGradeOne()
+        public IEnumerator Map01MutationFrenzyRepeatsOnlyLivingRecipients()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MutationFrenzy-" + Guid.NewGuid().ToString("N"));
             UnitCommand.SelectMap01RosterTest(false);
@@ -602,7 +602,7 @@ namespace TaskForce.Rts.Tests
                 var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
                 GameObject.Find("Team Name").GetComponent<InputField>().text = "Mutation frenzy";
                 ClickRosterTestButton("Map01 Test Add rifleman");
-                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                for (int i = 0; i < 4; i++) ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
                 ClickRosterTestButton("Leader 1");
                 ClickRosterTestButton("Start combat");
                 yield return null;
@@ -638,14 +638,53 @@ namespace TaskForce.Rts.Tests
                     Does.Contain(UiText.Get("SkillMutationFrenzyTooltip", 100, 5, 2000, 100, 75)));
 
                 Vector3 origin = member.transform.position;
-                // Register grade-one creatures first to distinguish priority from encounter order.
+                var oneCaster = command.SquadMembers[2];
+                var twoCaster = command.SquadMembers[3];
+                var skipCaster = command.SquadMembers[4];
+                foreach (var caster in new[] { oneCaster, twoCaster, skipCaster })
+                {
+                    command.GetComponent<UnitSelection>().SelectSingle(caster, false);
+                    caster.Progression.AwardExperience(100000);
+                    Assert.That(command.InvestSkill(caster, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                var oneActor = oneCaster.GetComponent<Combatant>();
+                double oneMp = oneActor.Energy;
+                command.GetComponent<UnitSelection>().SelectSingle(oneCaster, false);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(oneActor.Energy, Is.EqualTo(oneMp));
+                Assert.That(oneCaster.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                var highFirst = SpawnGround(Vector3.right * 68, Map01MonsterDesignCatalog.TitanId);
+                double initial = highFirst.CurrentHealth;
+                CastOnce(oneCaster);
+                Assert.That(highFirst.CurrentHealth, Is.EqualTo(initial - 5 * 2000));
+
+                var highSecond = SpawnGround(Vector3.right * 81, Map01MonsterDesignCatalog.TitanId);
+                double secondInitial = highSecond.CurrentHealth;
+                CastOnce(twoCaster);
+                Assert.That(highFirst.CurrentHealth, Is.EqualTo(initial - 8 * 2000));
+                Assert.That(highSecond.CurrentHealth, Is.EqualTo(secondInitial - 2 * 2000));
+
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 126), out var outsidePoint), Is.True);
+                Assert.That(highSecond.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(outsidePoint), Is.True);
+                var fragile = SpawnGround(Vector3.back * 28, "infected-armored");
+                CastOnce(skipCaster);
+                Assert.That(fragile == null || !fragile.Alive, Is.True);
+                Assert.That(highFirst.CurrentHealth, Is.EqualTo(initial - 12 * 2000));
+                Assert.That(highSecond.CurrentHealth, Is.EqualTo(secondInitial - 2 * 2000));
+
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                // Lower grades enter the encounter before the next grade-three creature.
+
                 var first = SpawnGround(Vector3.back * 31, "infected-standard");
                 var second = SpawnGround(Vector3.back * 39, "infected-standard");
                 var third = SpawnGround(Vector3.back * 47, "infected-standard");
                 var gradeTwo = SpawnGround(Vector3.right * 40, "infected-armored");
                 var gradeThree = SpawnGround(Vector3.right * 52, Map01MonsterDesignCatalog.HunterId);
-                var gradeFour = SpawnGround(Vector3.right * 68, Map01MonsterDesignCatalog.TitanId);
-                var outside = SpawnGround(Vector3.right * 126, Map01MonsterDesignCatalog.TitanId);
+                var gradeFour = highFirst;
+                var outside = highSecond;
                 var creatures = new[] { first, second, third, gradeTwo, gradeThree, gradeFour, outside };
                 Guid[] ids = creatures.Select(creature => creature.WorldEntityId).ToArray();
                 Assert.That(ids.Distinct().Count(), Is.EqualTo(creatures.Length));
@@ -683,6 +722,20 @@ namespace TaskForce.Rts.Tests
                     var restored = encounter.Actors.SingleOrDefault(creature => creature.WorldEntityId == ids[i]);
                     if (expected[i] == 0) Assert.That(restored, Is.Null, ids[i].ToString());
                     else Assert.That(restored?.CurrentHealth, Is.EqualTo(expected[i]), ids[i].ToString());
+                }
+
+                void CastOnce(SquadUnit caster)
+                {
+                    command.GetComponent<UnitSelection>().SelectSingle(caster, false);
+                    var castingActor = caster.GetComponent<Combatant>();
+                    double energy = castingActor.Energy;
+                    input.PressSkill(GrowthSkill.R, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                    Assert.That(castingActor.Energy, Is.EqualTo(energy - 100));
+                    Assert.That(caster.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(90).Within(.05));
+                    input.PressSkill(GrowthSkill.R, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cooldown));
+                    Assert.That(castingActor.Energy, Is.EqualTo(energy - 100));
                 }
 
                 Combatant SpawnGround(Vector3 offset, string definition)

@@ -316,10 +316,20 @@ namespace TaskForce.Rts
 
             var classification = new GameDamageClassification(GameDamageType.Physical, GameDamageSource.Skill,
                 shape: GameDamageShape.Area);
-            foreach (var creature in recipients)
-                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
-                    classification: classification);
-            return true;
+            int remaining = rank.AreaEventCount;
+            while (remaining > 0)
+            {
+                int beforePass = remaining;
+                foreach (var creature in recipients)
+                {
+                    if (!IsValidMonsterStatusTarget(creature)) continue;
+                    creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
+                        classification: classification);
+                    if (--remaining == 0) return true;
+                }
+                if (remaining == beforePass) break;
+            }
+            return remaining < rank.AreaEventCount;
         }
 
         private System.Collections.Generic.IEnumerable<Combatant> MutationFrenzyCandidates(SkillRankData rank)
