@@ -78,8 +78,11 @@ namespace TaskForce.Rts
             if (evacuation.ended || waves.stopped || roaming.stopped || weather.ended ||
                 (evacuation.settings?.Valid == true && elapsed >= evacuation.settings.closeSeconds))
                 return CheckpointStatus.Ended;
+            bool waitingForRescue = includesSquad && extracted > 0 && evacuation.hasSite &&
+                evacuation.settings?.Valid == true && elapsed >= evacuation.settings.arrivalSeconds &&
+                squad?.TemporaryMember?.life == SquadLife.Active;
             if (!Guid.TryParseExact(runId, "N", out _) || savedUtcTicks <= 0 || savedUtcTicks > DateTime.MaxValue.Ticks ||
-                surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 ||
+                surviving < 0 || (surviving == 0 && !waitingForRescue) || extracted < 0 || (long)surviving + extracted > 8 ||
                 !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
                 !wind.ValidFor(matchSeed, elapsed) || !experienceSharing.CanRestore || !growth.CanRestore || !staminaPolicy.CanRestore ||

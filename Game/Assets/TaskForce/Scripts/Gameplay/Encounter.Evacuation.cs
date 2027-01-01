@@ -83,15 +83,19 @@ namespace TaskForce.Rts
                     hasLivingUnboarded = true;
                     break;
                 }
+            var rescued = TemporaryRescueMember;
+            var rescueActor = rescued == null ? null : rescued.GetComponent<Combatant>();
+            // Keep the boarding window open for a living rescue member once an initial member has boarded.
+            if (!hasLivingUnboarded && evacuation.CanBoard && rescued is { HasExtracted: false } &&
+                rescueActor is { CurrentHealth: > 0 })
+                hasLivingUnboarded = squad.Exists(unit => unit.HasExtracted);
             if (hasLivingUnboarded && !evacuation.DeadlineReached) return;
 
             var roster = new List<EvacuationMemberResult>(squad.Count);
             for (int i = 0; i < squad.Count; i++)
                 roster.Add(BuildEvacuationMember(squad[i], squadCombatants[i], i + 1));
-            // The initial roster controls early departure. The rescue member gets a separate result.
-            var rescued = TemporaryRescueMember;
-            EvacuationMemberResult? rescueResult = rescued == null ? null :
-                BuildEvacuationMember(rescued, rescued.GetComponent<Combatant>(), squad.Count + 1);
+            EvacuationMemberResult? rescueResult = rescueActor == null ? null :
+                BuildEvacuationMember(rescued, rescueActor, squad.Count + 1);
             if (!evacuation.TryFinish(hasLivingUnboarded, roster, rescueResult)) return;
             if (runId != null)
             {

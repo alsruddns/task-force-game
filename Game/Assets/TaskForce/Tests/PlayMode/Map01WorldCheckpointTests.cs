@@ -14,7 +14,7 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
-        public IEnumerator Map01RescueBoardingSettlesSeparatelyFromInitialRoster()
+        public IEnumerator Map01RescueBoardingWaitsForTemporaryMemberAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueSettlement-" + Guid.NewGuid().ToString("N"));
             float scale = Time.timeScale;
@@ -23,7 +23,7 @@ namespace TaskForce.Rts.Tests
             try
             {
                 decimal allInitialEarned = 0;
-                for (int scenario = 0; scenario < 3; scenario++)
+                for (int scenario = 0; scenario < 5; scenario++)
                 {
                     yield return SceneManager.LoadSceneAsync("Map01");
                     yield return null;
@@ -56,17 +56,28 @@ namespace TaskForce.Rts.Tests
                     encounter.Evacuation.Advance(3000 - encounter.StatisticsTime);
                     string runId = encounter.RunId;
 
-                    if (scenario != 0)
+                    if (scenario is 2 or 3)
                     {
                         Board(command, temporary);
                         Assert.That(encounter.MatchEnded, Is.False);
                     }
+                    if (scenario == 4)
+                        typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic)
+                            .SetValue(temporary.GetComponent<Combatant>(), 0d);
+
+                    Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[0]));
+                    Assert.That(encounter.MatchEnded, Is.False);
+                    if (scenario != 3)
+                        Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[1]));
+                    Assert.That(encounter.MatchEnded, Is.EqualTo(scenario is 2 or 4));
 
                     if (scenario == 1)
                     {
                         Assert.That(encounter.CaptureCheckpoint(out var pending, isolatedRoster: true),
                             Is.EqualTo(CheckpointStatus.Ok));
-                        Assert.That(pending.squad.TemporaryMember.life, Is.EqualTo(SquadLife.Extracted));
+                        Assert.That(pending.surviving, Is.Zero);
+                        Assert.That(pending.extracted, Is.EqualTo(initial.Length));
+                        Assert.That(pending.squad.TemporaryMember.life, Is.EqualTo(SquadLife.Active));
                         ClickRosterTestButton("Pause Match");
                         ClickRosterTestButton("Save and End Match Session");
                         ClickRosterTestButton("Confirm Match Save");
@@ -80,19 +91,29 @@ namespace TaskForce.Rts.Tests
                         encounter = command.ActiveEncounter;
                         temporary = encounter.TemporaryRescueMember;
                         Assert.That(encounter.RunId, Is.EqualTo(runId));
-                        Assert.That(temporary.HasExtracted, Is.True);
+                        Assert.That(temporary.HasExtracted, Is.False);
                         Assert.That(encounter.MatchEnded, Is.False);
+                        var boat = encounter.Evacuation.VisibleSite.Value;
+                        Vector3 approach = default;
+                        float range = encounter.Evacuation.BoardingRadius + 4;
+                        var directions = new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+                        Assert.That(directions.Any(direction =>
+                            MapRoute.TryGround(MapRoute.Flat(boat) + direction * range, out approach) &&
+                            temporary.Navigation.CanReachDirectlyFrom(approach, boat)), Is.True);
+                        Assert.That(temporary.Navigation.Agent.Warp(approach), Is.True);
+                        command.GetComponent<UnitSelection>().SelectSingle(temporary, false);
+                        Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Moving));
+                        double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                        while (!encounter.MatchEnded && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                        Assert.That(temporary.HasExtracted, Is.True);
+                        Assert.That(encounter.MatchEnded, Is.True);
+                        Assert.That(encounter.StatisticsTime, Is.LessThan(3300));
                     }
-
-                    Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[0]));
-                    Assert.That(encounter.MatchEnded, Is.False);
-                    if (scenario < 2)
+                    if (scenario is 0 or 3)
                     {
-                        Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[1]));
-                        Assert.That(encounter.MatchEnded, Is.True, "The last initial boarding closes the current window.");
-                    }
-                    else
-                    {
+                        encounter.Evacuation.Advance(3299 - encounter.StatisticsTime);
+                        encounter.ResolveMapEvacuation();
+                        Assert.That(encounter.MatchEnded, Is.False);
                         encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
                         encounter.ResolveMapEvacuation();
                     }
@@ -101,20 +122,26 @@ namespace TaskForce.Rts.Tests
                     Assert.That(settlement, Is.Not.Null);
                     Assert.That(settlement.Valid, Is.True);
                     Assert.That(settlement.match.members.Select(member => member.unitId), Is.EqualTo(initial));
-                    Assert.That(settlement.match.outcome, Is.EqualTo(scenario < 2 ? EvacuationOutcome.All : EvacuationOutcome.Partial));
-                    Assert.That(settlement.match.Extracted, Is.EqualTo(scenario < 2 ? 2 : 1));
+                    Assert.That(settlement.match.outcome, Is.EqualTo(scenario == 3 ? EvacuationOutcome.Partial : EvacuationOutcome.All));
+                    Assert.That(settlement.match.Extracted, Is.EqualTo(scenario == 3 ? 1 : 2));
                     Assert.That(settlement.match.RescueMember?.unitId, Is.EqualTo(SurvivalObjectiveRules.RescueMemberId(runId)));
-                    var rescueState = scenario == 0 ? EvacuationMemberState.Missing : EvacuationMemberState.Extracted;
+                    var rescueState = scenario switch
+                    {
+                        0 => EvacuationMemberState.Missing,
+                        4 => EvacuationMemberState.Dead,
+                        _ => EvacuationMemberState.Extracted
+                    };
                     Assert.That(settlement.match.RescueMember?.state, Is.EqualTo(rescueState));
                     Assert.That(SurvivalRewards.Experience(settlement.mission), Is.EqualTo(30m));
-                    Assert.That(SurvivalRewards.Experience(settlement.rescueBoarding), Is.EqualTo(scenario == 0 ? 0m : 10m));
+                    Assert.That(SurvivalRewards.Experience(settlement.rescueBoarding),
+                        Is.EqualTo(rescueState == EvacuationMemberState.Extracted ? 10m : 0m));
                     decimal earnedWithoutTime = SurvivalRewards.Experience(settlement.earned - settlement.time);
                     if (scenario == 0)
                     {
                         allInitialEarned = earnedWithoutTime;
                         Assert.That(encounter.BoardRescue(temporary), Is.EqualTo(SkillResult.Blocked));
                     }
-                    if (scenario == 1)
+                    if (scenario is 1 or 2)
                         Assert.That(earnedWithoutTime - allInitialEarned, Is.EqualTo(10m));
                     encounter.ResolveMapEvacuation();
                     Assert.That(encounter.Settlement, Is.SameAs(settlement));
