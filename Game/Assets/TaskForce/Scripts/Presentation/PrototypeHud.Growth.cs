@@ -56,7 +56,7 @@ namespace TaskForce.Rts
             {
                 var unit = inspectedUnit;
                 if (!command.TryGetInvestmentTarget(unit, out _) || unit.AutoGrowth == null) return;
-                growthPlanPanel.Open(unit.AutoGrowth.Plan, unit.name, null, unit.AutoGrowth, RefreshGrowth,
+                growthPlanPanel.Open(unit.AutoGrowth.Plan, UiText.MemberDisplayName(unit), null, unit.AutoGrowth, RefreshGrowth,
                     () => command.TryGetInvestmentTarget(unit, out _), skillRoleId: unit.DeploymentMember?.RoleId);
             });
 
@@ -151,7 +151,7 @@ namespace TaskForce.Rts
             if (!active) growthOpen = false;
             if (growthPlanPanel.IsOpen && (!active || !detailsOpen || !growthOpen ||
                 growthPlanPanel.Match != inspectedUnit.AutoGrowth)) growthPlanPanel.Close();
-            growthPlanPanel.Refresh();
+            growthPlanPanel.Refresh(inspectedUnit == null ? null : UiText.MemberDisplayName(inspectedUnit));
             growthPlanLabel.text = UiText.Get("PlanOpen");
             growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
             growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
@@ -160,7 +160,7 @@ namespace TaskForce.Rts
             if (growthSkills) command.GetComponent<RtsInputController>()?.ClearRangePreview();
 
             growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);
-            growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.Level,
+            growthPoints.text = UiText.Get("GrowthPoints", UiText.MemberDisplayName(inspectedUnit), progress.Level,
                 progress.AttributePoints, progress.SkillPoints);
             growthNote.text = UiText.Get(growthSkills ? "PlanPendingSkills" : "GrowthDataNote");
             Combatant subject = inspectedUnit.GetComponent<Combatant>();

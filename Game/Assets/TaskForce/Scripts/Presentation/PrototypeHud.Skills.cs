@@ -303,16 +303,16 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.LogisticsSupplyShare)
                 {
                     var rules = SkillCatalog.SupplySharing;
-                    details = UiText.Get("SkillLogisticsShareDetails", label, actor.SupplyShareEnabled ? "ON" : "OFF",
+                    details = UiText.Get("SkillLogisticsShareDetails", label, UiText.SkillToggleState(actor.SupplyShareEnabled),
                         rules.interval, rules.radius, rules.donorMinimum, rules.recipientMaximum);
                 }
                 else if (definition.Id == ClassSkills.ResonanceId)
-                    details = UiText.Get("SkillResonanceTooltip", actor.ResonanceEnabled ? "ON" : "OFF", rank.AreaEventCount,
+                    details = UiText.Get("SkillResonanceTooltip", UiText.SkillToggleState(actor.ResonanceEnabled), rank.AreaEventCount,
                         SkillCatalog.Resonance.radius, actor.ResonanceFraction * 100, SkillCatalog.Resonance.upkeep);
                 else if (definition == ClassSkills.BioProtection)
                 {
                     var protection = actor.BioProtectionActive ? actor.ActiveBioProtection : rank.BioProtection;
-                    details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
+                    details = UiText.Get("SkillBioProtectionTooltip", label, UiText.SkillToggleState(actor.BioProtectionActive),
                         protection.reduction * 100, protection.upkeep, (1 - protection.moveMultiplier) * 100);
                 }
                 else if (definition == ClassSkills.RescueAid)
@@ -638,10 +638,11 @@ namespace TaskForce.Rts
                 else skillCue.gameObject.SetActive(false);
             }
 
+            bool visibleNow = unit != null && command.AcceptsWorldInput;
+            if (skillPanel.gameObject.activeSelf != visibleNow) skillPanel.gameObject.SetActive(visibleNow);
             if (unit == previousSkillStatusUnit && Time.unscaledTimeAsDouble < nextSkillRefresh) return;
             previousSkillStatusUnit = unit;
             nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
-            skillPanel.gameObject.SetActive(unit != null && command.AcceptsWorldInput);
             if (unit == null) return;
             RefreshCompanionWorkPanel();
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
@@ -773,7 +774,7 @@ namespace TaskForce.Rts
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
                 else if (definition == ClassSkills.LogisticsSupplyShare)
-                    skillSlots[i].text = $"{key} {label}\n{(actor.SupplyShareEnabled ? "ON" : "OFF")}";
+                    skillSlots[i].text = $"{key} {label}\n{UiText.SkillToggleState(actor.SupplyShareEnabled)}";
                 else if (definition == ClassSkills.SniperModeSelector)
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get(ClassSkills.SniperModeLabel(actor.SniperMode))}";
                 else if (definition == ClassSkills.ReconStealth)
@@ -797,7 +798,7 @@ namespace TaskForce.Rts
                 {
                     var protection = actor.BioProtectionActive ? actor.ActiveBioProtection :
                         definition.TryRank(unit.Progression, out var bioRank) ? bioRank.BioProtection : default;
-                    string state = actor.BioProtectionActive ? "ON" : "OFF";
+                    string state = UiText.SkillToggleState(actor.BioProtectionActive);
                     skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", protection.upkeep)}";
                 }
                 else if (definition == ClassSkills.ItemRadar)

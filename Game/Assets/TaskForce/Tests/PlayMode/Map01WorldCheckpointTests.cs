@@ -649,6 +649,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01IsolatedRosterLocalizesRoleAndGrowthAcrossLanguageChangesAndContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterLanguage-" + Guid.NewGuid().ToString("N"));
+            string original = UiText.PreferredLanguage;
+            string storedPreference = UiText.ReadLanguage();
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            UiText.SetLanguage(UiText.EnglishCode, persist: false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Assert.That(UiText.KoreanAvailable, Is.True, "Map01 requires an installed Hangul font for bilingual verification.");
+                var role = DevelopmentRoleCatalog.Find(MatchCoreRules.BioEnhancedOperativeId);
+                string addBio = "Map01 Test Add " + role.Id;
+                Assert.That(Caption(addBio), Does.Contain(role.English));
+                SwitchFormationLanguage();
+                Assert.That(Caption(addBio), Does.Contain(role.Korean));
+                SwitchFormationLanguage();
+
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Bilingual roster";
+                ClickRosterTestButton(addBio);
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                string memberId = member.UnitId, storedName = member.name;
+                Assert.That(storedName, Is.EqualTo(role.Korean));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+                Assert.That(Caption("Skill E"), Does.Contain(UiText.SkillToggleState(false)));
+                if (GameObject.Find("Selected Unit Progression") == null) ClickRosterTestButton("Unit Details Button");
+                Assert.That(TextOf("Selected Unit Progression"), Does.Contain(role.English));
+                var mortar = command.SquadMembers[1].Inventory.DevelopmentStartingItem.Definition;
+                Assert.That(ApprovedEquipmentCatalog.TryGet(mortar.Id, out var catalogItem), Is.True);
+                Assert.That(UiText.ItemName(mortar), Is.EqualTo(catalogItem.English));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Open Display Options");
+                ClickRosterTestButton("Display Language");
+                ClickRosterTestButton("Back from Display Options");
+                ClickRosterTestButton("Resume Match");
+                yield return null;
+                Assert.That(UiText.IsKorean, Is.True);
+                Assert.That(Caption("Skill E"), Does.Contain(UiText.SkillToggleState(false)).And.Not.Contain("OFF"));
+                if (GameObject.Find("Selected Unit Progression") == null) ClickRosterTestButton("Unit Details Button");
+                Assert.That(TextOf("Selected Unit Progression"), Does.Contain(role.Korean));
+                Assert.That(UiText.ItemName(mortar), Is.EqualTo(catalogItem.Korean));
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(storedPreference));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Caption(addBio), Does.Contain(role.Korean));
+                SwitchFormationLanguage();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                member = command.SquadMembers[0];
+                Assert.That((member.UnitId, member.name, member.Progression.SkillRank(GrowthSkill.E)),
+                    Is.EqualTo((memberId, storedName, 1)));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Assert.That(TextOf("Growth Points"), Does.Contain(role.English));
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(storedPreference));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UiText.SetLanguage(original, persist: false);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void SwitchFormationLanguage()
+            {
+                ClickRosterTestButton("Formation Display Options");
+                ClickRosterTestButton("Display Language");
+                ClickRosterTestButton("Back from Display Options");
+            }
+
+            static string TextOf(string name) => GameObject.Find(name).GetComponent<Text>().text;
+            static string Caption(string name) => GameObject.Find(name).GetComponentInChildren<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));
@@ -5520,7 +5624,7 @@ namespace TaskForce.Rts.Tests
                 var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
                 GameObject.Find("Skill E").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
                 yield return new WaitForSecondsRealtime(.15f);
-                string detail = UiText.Get("SkillBioProtectionTooltip", UiText.Get(skill.LabelKey), "ON", 25, 2.75, 20);
+                string detail = UiText.Get("SkillBioProtectionTooltip", UiText.Get(skill.LabelKey), UiText.SkillToggleState(true), 25, 2.75, 20);
                 Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(detail));
             }
             finally

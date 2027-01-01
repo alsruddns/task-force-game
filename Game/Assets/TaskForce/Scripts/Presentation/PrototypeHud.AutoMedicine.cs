@@ -175,7 +175,7 @@ namespace TaskForce.Rts
             var caption = (inspectedUnit, options.enabled, options.hp, options.mp, options.stamina, UiText.IsKorean);
             if (shownRecoveryOptions == caption) return;
             shownRecoveryOptions = caption;
-            recoveryTitle.text = UiText.Get("RecoveryItemOptions") + " · " + inspectedUnit.name;
+            recoveryTitle.text = UiText.Get("RecoveryItemOptions") + " · " + UiText.MemberDisplayName(inspectedUnit);
             recoveryClose.text = UiText.Get("SaveBack");
             recoveryCopyOpenLabel.text = UiText.Get("RecoveryCopyOpen");
             for (int index = 0; index < AutomaticRecoveryItems.Options.Length; index++)

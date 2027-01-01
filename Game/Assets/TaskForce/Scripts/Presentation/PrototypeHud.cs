@@ -310,7 +310,7 @@ namespace TaskForce.Rts
         private void ToggleLanguage()
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
-            UiText.ToggleLanguage();
+            UiText.ToggleLanguage(persist: !command.Map01RosterTest && !command.QaRolePreview && !Application.isBatchMode);
         }
 
         private void RefreshLanguage()
@@ -345,6 +345,7 @@ namespace TaskForce.Rts
 
             RefreshSelection();
             displayedSprintPercent = -1;
+            nextSkillRefresh = 0;
             LateUpdate();
             RefreshStatusText();
         }
@@ -828,9 +829,10 @@ namespace TaskForce.Rts
             var member = inspectedUnit != null ? inspectedUnit.DeploymentMember : null;
             memberText.text = progress == null ? "" : UiText.Get("MemberSummary",
                 member == null ? inspectedUnit.name : UiText.Role(member.RoleId, member.RoleLabel), progress.Level);
+            string displayName = inspectedUnit == null ? "" : UiText.MemberDisplayName(inspectedUnit);
             progressionText.text = progress == null ? "" : progress.AtMaximumLevel
-                ? UiText.Get("CoreMaxProgression", inspectedUnit.name, progress.Level, progress.SkillPoints, progress.AttributePoints, progress.PostCapExperience)
-                : UiText.Get("Progression", inspectedUnit.name, progress.Level, progress.Experience, progress.NextLevelExperience,
+                ? UiText.Get("CoreMaxProgression", displayName, progress.Level, progress.SkillPoints, progress.AttributePoints, progress.PostCapExperience)
+                : UiText.Get("Progression", displayName, progress.Level, progress.Experience, progress.NextLevelExperience,
                     progress.SkillPoints, progress.AttributePoints);
             RefreshGrowth();
         }

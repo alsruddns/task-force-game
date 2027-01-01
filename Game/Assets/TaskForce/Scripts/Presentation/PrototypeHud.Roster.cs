@@ -358,7 +358,7 @@ namespace TaskForce.Rts
         private void RefreshRosterCardText(int index, SquadUnit unit, Combatant actor, bool korean)
         {
             var label = rosterNames[index];
-            var name = (Name: unit.name, unit.IsLeader, label.font);
+            var name = (Name: UiText.MemberDisplayName(unit), unit.IsLeader, label.font);
             if (displayedNames[index] != name)
             {
                 displayedNames[index] = name;

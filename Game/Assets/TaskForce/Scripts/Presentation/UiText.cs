@@ -1995,6 +1995,8 @@ namespace TaskForce.Rts
 
         internal static string Role(string id, string defaultLabel)
         {
+            if (DevelopmentRoleCatalog.Find(id) is { } developmentRole)
+                return IsKorean ? developmentRole.Korean : developmentRole.English;
             if (!IsKorean) return defaultLabel;
             return id switch
             {
@@ -2010,6 +2012,22 @@ namespace TaskForce.Rts
                 _ => defaultLabel
             };
         }
+
+        internal static string MemberDisplayName(SquadUnit unit)
+        {
+            if (unit.DeploymentMember is not { } member || DevelopmentRoleCatalog.Find(member.RoleId) is not { } role)
+                return unit.name;
+            string suffix = " " + member.Id.ToString(CultureInfo.InvariantCulture);
+            if (unit.name == role.Korean || unit.name == role.English) return Role(role.Id, unit.name);
+            if (unit.name == role.Korean + suffix || unit.name == role.English + suffix) return Role(role.Id, unit.name) + suffix;
+            return unit.name;
+        }
+
+        internal static string ItemName(ItemDefinition item) =>
+            item.Kind == ItemKind.InventoryOnly && ApprovedEquipmentCatalog.TryGet(item.Id, out var entry)
+                ? IsKorean ? entry.Korean : entry.English : Get(item.LabelKey);
+
+        internal static string SkillToggleState(bool active) => Get(active ? "SkillRadarOn" : "SkillRadarOff");
 
         internal static string LanguageButtonLabel => KoreanAvailable ? Get("SwitchLanguage") : Get("KoreanUnavailable");
 

@@ -483,7 +483,7 @@ namespace TaskForce.Rts
         {
             var item = inventorySubject.ItemForInventoryUi(slot);
             if (item == null) return UiText.Get("InventoryEmpty");
-            string name = UiText.Get(item.Definition.LabelKey);
+            string name = UiText.ItemName(item.Definition);
             if (item.Definition.Kind == ItemKind.CatalogPreview &&
                 ApprovedEquipmentCatalog.TryGet(item.Definition.Id, out var entry))
             {
