@@ -283,6 +283,28 @@ namespace TaskForce.Rts
 
         private static string TrainingValue(string role, int rank, string fallback)
         {
+            if (rank >= 1 && ClassSkills.HasMapAreaTraining(role))
+            {
+                var rules = SkillCatalog.AreaRoleTraining;
+                bool mortar = role == ClassSkills.MortarRole;
+                string equipment = mortar ? UiText.Get("MortarEquipmentTrainingStatus", rules.mortarWaitSeconds) :
+                    UiText.Get("GrenadierEquipmentTrainingStatus", rules.grenadierRadiusBonus);
+                string detail = UiText.Get(rank >= ClassSkills.AreaEquipmentTrainingRank
+                    ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", equipment);
+                int eliteRankForRole = ClassSkills.EliteTrainingRank(role);
+                if (rank >= ClassSkills.AreaEquipmentTrainingRank)
+                    detail += " \u00b7 " + UiText.Get(rank >= eliteRankForRole ? "GrowthEliteActive" : "GrowthEliteNext",
+                        ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+                if (rank >= eliteRankForRole)
+                {
+                    string mastery = mortar ? UiText.Get("MortarSupportMastery", rules.mortarExplosiveBonus * 100) :
+                        UiText.Get("GrenadierSmokeMastery", rules.grenadierSmokeSeconds);
+                    detail += " \u00b7 " + UiText.Get(rank >= ClassSkills.AreaSupportMasteryRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", mastery);
+                }
+                return detail;
+            }
+
             if (rank >= 1 && DevelopmentRoleCatalog.Find(role) is { ElitePrerequisitePending: true } design)
                 return UiText.Get("GrowthElitePrerequisite", design.TrainingBonus.stamina, design.TrainingBonus.move);
 

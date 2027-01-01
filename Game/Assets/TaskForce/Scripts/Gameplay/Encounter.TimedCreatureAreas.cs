@@ -11,6 +11,8 @@ namespace TaskForce.Rts
         public float radius, slowFraction;
         public int initialLoss, tickLoss, sequenceCount;
         public double duration, interval;
+        public bool explosive;
+        public double explosiveBonus;
 
         internal TimedCreatureAreaTuning(SkillRankData rank)
         {
@@ -21,6 +23,8 @@ namespace TaskForce.Rts
             sequenceCount = rank.AreaEventCount;
             duration = rank.Duration;
             interval = rank.Tick;
+            explosive = false;
+            explosiveBonus = 0;
         }
 
         internal int TickCount
@@ -40,7 +44,9 @@ namespace TaskForce.Rts
 
         internal bool ValidFor(string skillId)
         {
-            if (!float.IsFinite(radius) || radius <= 0) return false;
+            if (!float.IsFinite(radius) || radius <= 0 ||
+                (explosive ? skillId != ClassSkills.MortarFieldId || !CheckpointNumber.Time(explosiveBonus) : explosiveBonus != 0))
+                return false;
             if (skillId == ClassSkills.GrenadierSlowAreaId)
                 return slowFraction is > 0 and <= 1 && double.IsFinite(duration) && duration > 0 &&
                     interval == 0 && initialLoss == 0 && tickLoss == 0;
@@ -124,8 +130,9 @@ namespace TaskForce.Rts
                 double tickAt = nextTick;
                 ticksLeft--;
                 nextTick += tuning.interval;
-                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss,
-                    EnergyStatus, blocked: IndependentPulse ? null : point => blocked(point, tickAt));
+                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss * (1 + tuning.explosiveBonus),
+                    tuning.explosive ? ClassSkills.MortarAreaStatus : EnergyStatus,
+                    blocked: IndependentPulse ? null : point => blocked(point, tickAt));
             }
         }
 
@@ -159,6 +166,11 @@ namespace TaskForce.Rts
         internal bool PlaceTimedCreatureArea(string skillId, Combatant owner, Vector3 point, int floor, SkillRankData rank, double now)
         {
             var tuning = new TimedCreatureAreaTuning(rank);
+            if (skillId == ClassSkills.MortarFieldId)
+            {
+                tuning.explosive = true;
+                tuning.explosiveBonus = owner.MortarExplosiveBonus(ClassSkills.MortarAreaStatus);
+            }
             if (!tuning.ValidFor(skillId) ||
                 (!tuning.IsMovementArea && !CanPlaceTimedCreatureArea(owner, point, floor, rank.AreaRadius, now))) return false;
             var field = new TimedCreatureArea(new TimedCreatureAreaCheckpoint

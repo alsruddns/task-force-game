@@ -87,6 +87,10 @@ namespace TaskForce.Rts
                 tryCommit: (actor, _, rank) => actor.TryApplyMortarRecovery(rank)));
 
         internal const string GrenadierRole = "grenadier", GrenadierSequenceId = "grenadier-area-sequence";
+        internal const int AreaEquipmentTrainingRank = 2, AreaSupportMasteryRank = 4;
+        internal static bool HasMapAreaTraining(string role) => role is MortarRole or GrenadierRole;
+        internal static readonly GameDamageClassification MortarAreaStatus =
+            new(GameDamageType.Explosive, GameDamageSource.Skill, shape: GameDamageShape.Area);
         internal const string GrenadierSlowAreaId = "grenadier-slow-area", GrenadierAccelerationId = "grenadier-tactical-acceleration";
 
         private static SkillDefinition CreateGrenadierAcceleration()
@@ -279,7 +283,7 @@ namespace TaskForce.Rts
 
         internal static int EliteTrainingRank(string role) => role switch
         {
-            Rifleman or MachineGunner or Riot or "javelin" or DevelopmentRoleCatalog.MarksmanRoleId => 3,
+            Rifleman or MachineGunner or Riot or "javelin" or DevelopmentRoleCatalog.MarksmanRoleId or MortarRole or GrenadierRole => 3,
             MatchCoreRules.PyroSpecialistId => PyroEliteRank,
             Scout => 4,
             _ => 0

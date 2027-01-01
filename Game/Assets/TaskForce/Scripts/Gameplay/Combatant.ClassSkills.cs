@@ -102,6 +102,28 @@ namespace TaskForce.Rts
         internal bool CanApplyMortarPulse(Vector3 point, SkillRankData rank) =>
             CanUseIsolatedVitalSkill(ClassSkills.MortarRole) && WithinStatusSkillRange(point, rank) && CanApplyMonsterAreaStatus(point);
 
+        private bool HasAreaEquipmentTraining => encounter?.IsolatedRoleRoster == true &&
+            ClassRank(GrowthSkill.Training) >= ClassSkills.AreaEquipmentTrainingRank;
+        internal float MortarTrainingWaitSeconds => HasAreaEquipmentTraining && ClassRole == ClassSkills.MortarRole
+            ? SkillCatalog.AreaRoleTraining.mortarWaitSeconds : 0;
+        internal float GrenadierTrainingRadiusBonus => HasAreaEquipmentTraining && ClassRole == ClassSkills.GrenadierRole
+            ? SkillCatalog.AreaRoleTraining.grenadierRadiusBonus : 0;
+
+        internal double MortarExplosiveBonus(GameDamageClassification classification) =>
+            encounter?.IsolatedRoleRoster == true && ClassRole == ClassSkills.MortarRole &&
+            ClassRank(GrowthSkill.Training) >= ClassSkills.AreaSupportMasteryRank && classification.Type == GameDamageType.Explosive
+                ? SkillCatalog.AreaRoleTraining.mortarExplosiveBonus : 0;
+
+        internal bool TryApplyMortarPulse(Vector3 point, SkillRankData rank)
+        {
+            if (!CanApplyMortarPulse(point, rank) || !encounter.PlacementFloors.TryResolveAreaFloor(point, out int floor))
+                return false;
+            var classification = ClassSkills.MortarAreaStatus;
+            ApplyMonsterAreaHealthStatus(point, floor, rank.AreaRadius, rank.AreaHealthLoss * (1 + MortarExplosiveBonus(classification)),
+                classification);
+            return true;
+        }
+
         private TimedStatFraction mortarRecovery;
         private SupportEffectWindow mortarRecoveryWindow;
         private double mortarRecoveryObservedAt;

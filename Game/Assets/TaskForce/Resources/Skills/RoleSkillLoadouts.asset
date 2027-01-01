@@ -30,6 +30,11 @@ MonoBehaviour:
     baseFraction: 0.7
     trainedFraction: 0.8
     radius: 5
+  areaRoleTraining:
+    mortarWaitSeconds: 0.5
+    grenadierRadiusBonus: 3
+    grenadierSmokeSeconds: 10
+    mortarExplosiveBonus: 0.15
   logisticsGearWeights:
     catalog: 1
     armor: 1

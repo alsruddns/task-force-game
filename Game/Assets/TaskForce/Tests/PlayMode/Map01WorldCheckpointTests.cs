@@ -587,6 +587,149 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AreaRoleTrainingStatsAndMasteryResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01AreaRoleTraining-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Area role training";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add grenadier");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var mortar = command.SquadMembers[1];
+                var grenadier = command.SquadMembers[2];
+                var mortarActor = mortar.GetComponent<Combatant>();
+                var grenadierActor = grenadier.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                float mortarSpeed = mortarActor.WalkSpeed, grenadierSpeed = grenadierActor.WalkSpeed;
+                float mortarStamina = mortar.Navigation.StaminaCapacity, grenadierStamina = grenadier.Navigation.StaminaCapacity;
+                foreach (var unit in new[] { mortar, grenadier })
+                {
+                    selection.SelectSingle(unit, false);
+                    unit.Progression.AwardExperience(100000);
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.StaleRank));
+                    for (int rank = 0; rank < 2; rank++)
+                        Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+                Assert.That(mortarActor.MortarTrainingWaitSeconds, Is.EqualTo(.5f));
+                Assert.That(grenadierActor.GrenadierTrainingRadiusBonus, Is.EqualTo(3f));
+                Assert.That(mortar.Navigation.StaminaCapacity, Is.EqualTo(mortarStamina));
+                Assert.That(grenadier.Navigation.StaminaCapacity, Is.EqualTo(grenadierStamina));
+                var slow = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(slow.TryRank(grenadier.Progression, out var beforeMastery), Is.True);
+                Assert.That((beforeMastery.Duration, beforeMastery.AreaRadius), Is.EqualTo((30d, 30f)));
+
+                foreach (var unit in new[] { mortar, grenadier })
+                {
+                    selection.SelectSingle(unit, false);
+                    for (int rank = 2; rank < 4; rank++)
+                        Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+                Assert.That(mortar.Navigation.StaminaCapacity, Is.EqualTo(mortarStamina + 20));
+                Assert.That(grenadier.Navigation.StaminaCapacity, Is.EqualTo(grenadierStamina + 20));
+                float speedBonus = .1f * Map01Layout.MetersPerSecondPerStat;
+                Assert.That(mortarActor.WalkSpeed, Is.EqualTo(mortarSpeed + speedBonus).Within(.01f));
+                Assert.That(grenadierActor.WalkSpeed, Is.EqualTo(grenadierSpeed + speedBonus).Within(.01f));
+                Assert.That(slow.TryRank(grenadier.Progression, out var afterMastery), Is.True);
+                Assert.That((afterMastery.Duration, afterMastery.AreaRadius), Is.EqualTo((40d, 30f)));
+
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("GrenadierEquipmentTrainingStatus", 3)));
+                selection.SelectSingle(mortar, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("MortarEquipmentTrainingStatus", .5)));
+
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.W).DamageClassification.Type, Is.EqualTo(GameDamageType.Explosive));
+                Assert.That(command.ActiveDefinition(GrowthSkill.R).DamageClassification.Type, Is.EqualTo(GameDamageType.Explosive));
+                Assert.That(mortarActor.MortarExplosiveBonus(new GameDamageClassification(GameDamageType.Fire, GameDamageSource.Skill)), Is.Zero);
+                var origin = mortar.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 130), out var point), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 220), out var smokePoint), Is.True);
+                var creature = encounter.SpawnMonster(point, "experiment-giant");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                var targetId = creature.WorldEntityId;
+                double hp = creature.CurrentHealth;
+                Assert.That(Cast(mortar, GrowthSkill.W, point), Is.EqualTo(SkillResult.Applied));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(hp - 2300).Within(.001));
+                Assert.That(Cast(mortar, GrowthSkill.R, point), Is.EqualTo(SkillResult.Applied));
+                Assert.That(Cast(grenadier, GrowthSkill.W, smokePoint), Is.EqualTo(SkillResult.Applied));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                mortar = command.SquadMembers[1];
+                grenadier = command.SquadMembers[2];
+                Assert.That(mortar.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(grenadier.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(mortar.GetComponent<Combatant>().MortarTrainingWaitSeconds, Is.EqualTo(.5f));
+                Assert.That(grenadier.GetComponent<Combatant>().GrenadierTrainingRadiusBonus, Is.EqualTo(3f));
+                Assert.That(mortar.Navigation.StaminaCapacity, Is.EqualTo(mortarStamina + 20));
+                Assert.That(grenadier.Navigation.StaminaCapacity, Is.EqualTo(grenadierStamina + 20));
+                Assert.That(encounter.CaptureCheckpoint(out var snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var mortarField = snapshot.entities.infiltrationFields.Single(area => area.SkillId == ClassSkills.MortarFieldId);
+                var smoke = snapshot.entities.infiltrationFields.Single(area => area.SkillId == ClassSkills.GrenadierSlowAreaId);
+                Assert.That(mortarField.tuning.explosive, Is.True);
+                Assert.That(mortarField.tuning.explosiveBonus, Is.EqualTo(.15));
+                Assert.That(smoke.tuning.duration, Is.EqualTo(40));
+
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.CreatureAreaSlowAt(smokePoint, now + 31), Is.EqualTo(.35f));
+                Assert.That(encounter.CreatureAreaSlowAt(smokePoint, now + 40.1), Is.Zero);
+                creature = encounter.Actors.Single(target => target.WorldEntityId == targetId);
+                double beforeTick = creature.CurrentHealth;
+                encounter.AdvanceTimedCreatureAreas(now + mortarField.nextTick + .03);
+                Assert.That(creature.CurrentHealth, Is.EqualTo(beforeTick - 1150).Within(.001));
+
+                SkillResult Cast(SquadUnit unit, GrowthSkill slot, Vector3 target)
+                {
+                    selection.SelectSingle(unit, false);
+                    input.PressSkill(slot, false);
+                    return input.SubmitAimedSkill(new SkillTarget(target));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GrenadierAreaSequenceResumesOnlyPendingPulses()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GrenadierSequence-" + Guid.NewGuid().ToString("N"));

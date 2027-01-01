@@ -49,6 +49,22 @@ namespace TaskForce.Rts
         internal ResonanceRules Resonance => resonance?.Valid == true ? resonance :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid resonance rules.");
 
+        [Serializable]
+        internal sealed class AreaRoleTrainingRules
+        {
+            public float mortarWaitSeconds, grenadierRadiusBonus, grenadierSmokeSeconds;
+            public double mortarExplosiveBonus;
+
+            internal bool Valid => float.IsFinite(mortarWaitSeconds) && mortarWaitSeconds >= 0 &&
+                float.IsFinite(grenadierRadiusBonus) && grenadierRadiusBonus >= 0 &&
+                float.IsFinite(grenadierSmokeSeconds) && grenadierSmokeSeconds >= 0 &&
+                double.IsFinite(mortarExplosiveBonus) && mortarExplosiveBonus >= 0;
+        }
+
+        [SerializeField] private AreaRoleTrainingRules areaRoleTraining;
+        internal AreaRoleTrainingRules AreaRoleTraining => areaRoleTraining?.Valid == true ? areaRoleTraining :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have invalid area role training rules.");
+
         [SerializeField] private SupplyShareRules supplySharing;
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;

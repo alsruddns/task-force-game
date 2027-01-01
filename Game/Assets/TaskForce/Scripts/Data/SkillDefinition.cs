@@ -312,6 +312,8 @@ namespace TaskForce.Rts
                 data = data.WithAdditionalRange(SkillCatalog.InfiltrationWireRangeBonus);
             if (Id == ClassSkills.PyroBurnTrainingId)
                 data = data.WithAdditionalDuration(ClassSkills.PyroBurnTrainingExtension(progress.SkillRank(GrowthSkill.Training)));
+            if (Id == ClassSkills.GrenadierSlowAreaId && progress.SkillRank(GrowthSkill.Training) >= ClassSkills.AreaSupportMasteryRank)
+                data = data.WithAdditionalDuration(SkillCatalog.AreaRoleTraining.grenadierSmokeSeconds);
             if (ClassSkills.UsesMortarRadius(Id))
                 data = data.WithAreaMultiplier(1 + ClassSkills.MortarRadiusBonus(progress.SkillRank(GrowthSkill.Q)));
             return true;
@@ -338,6 +340,7 @@ namespace TaskForce.Rts
         internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
         private static readonly Lazy<RoleSkillLoadoutsAsset> Loadouts = new(Load);
         private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
+        internal static RoleSkillLoadoutsAsset.AreaRoleTrainingRules AreaRoleTraining => Loadouts.Value.AreaRoleTraining;
         internal static RoleSkillLoadoutsAsset.ResonanceRules Resonance => Loadouts.Value.Resonance;
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;

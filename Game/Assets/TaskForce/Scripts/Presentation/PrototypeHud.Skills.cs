@@ -176,6 +176,13 @@ namespace TaskForce.Rts
                 string status = UiText.Get("PyroTrainingSpeedStatus", pyroSpeed);
                 supportStats = supportStats == null ? status : supportStats + " | " + status;
             }
+            if (actor.MortarTrainingWaitSeconds > 0 || actor.GrenadierTrainingRadiusBonus > 0)
+            {
+                string status = actor.ClassRole == ClassSkills.MortarRole
+                    ? UiText.Get("MortarEquipmentTrainingStatus", actor.MortarTrainingWaitSeconds)
+                    : UiText.Get("GrenadierEquipmentTrainingStatus", actor.GrenadierTrainingRadiusBonus);
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
             bool showSupportStats = supportStats != null;
             if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {
@@ -245,9 +252,11 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillMortarRecoveryTooltip", rank.CooldownProgressBonus * 100,
                         rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.MortarPulseId)
-                    details = UiText.Get("SkillMortarPulseTooltip", rank.Range, rank.AreaRadius, rank.AreaHealthLoss, SupportEnergy(), cooldown);
+                    details = UiText.Get("SkillMortarPulseTooltip", rank.Range, rank.AreaRadius,
+                        rank.AreaHealthLoss * (1 + actor.MortarExplosiveBonus(ClassSkills.MortarAreaStatus)), SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.MortarFieldId)
-                    details = UiText.Get("SkillMortarFieldTooltip", rank.Range, rank.AreaRadius, rank.AreaHealthLoss,
+                    details = UiText.Get("SkillMortarFieldTooltip", rank.Range, rank.AreaRadius,
+                        rank.AreaHealthLoss * (1 + actor.MortarExplosiveBonus(ClassSkills.MortarAreaStatus)),
                         rank.Tick, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.GrenadierSequenceId)
                     details = UiText.Get("SkillGrenadierSequenceTooltip", rank.Range, rank.AreaEventCount, rank.AreaRadius,
