@@ -34,7 +34,7 @@ namespace TaskForce.Rts
             float distance = aimedSkill == ClassSkills.SniperFocusedStatus || aimedSkill == ClassSkills.RifleFocusPreview
                 ? actor.AttackRange
                 : aimedSkill == ClassSkills.EngineerBarricade ? Encounter.PlacementReach : rank.Range;
-            float width = aimedSkill == ClassSkills.RiotBreakthrough ? ClassSkills.RiotBreakthroughWidth : 0;
+            float width = aimedSkill == ClassSkills.RiotBreakthrough ? ClassSkills.RiotBreakthroughWidth : rank.AreaWidth;
             return distance > 0 || rank.AreaRadius > 0 || width > 0
                 ? (origin, distance, rank.AreaRadius, width, false) : null;
         }
@@ -49,7 +49,7 @@ namespace TaskForce.Rts
                 GUI.color = new Color(.62f, .92f, 1);
                 DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false);
                 DrawRangeLabel(camera, preview.Origin, -30, preview.IsSelection ? "RangePreviewSelection" :
-                    preview.Width > 0 ? "RangePreviewTravel" : "RangePreviewSkill", preview.Distance);
+                    aimedSkill == ClassSkills.RiotBreakthrough ? "RangePreviewTravel" : "RangePreviewSkill", preview.Distance);
             }
 
             if ((preview.Radius > 0 || preview.Width > 0) && pointer != null)
@@ -165,15 +165,8 @@ namespace TaskForce.Rts
         }
 
         internal static bool TryRangeCorridor(Vector3 origin, Vector3 cursor, float length, float width,
-            out Vector3 end, out Vector3 side)
-        {
-            Vector3 direction = cursor - origin;
-            direction.y = 0;
-            direction.Normalize();
-            end = origin + direction * length;
-            side = Vector3.Cross(Vector3.up, direction) * (width * .5f);
-            return direction != Vector3.zero;
-        }
+            out Vector3 end, out Vector3 side) =>
+            MapRoute.TryAreaCorridor(origin, cursor, length, width, out end, out side);
 
         private static void DrawRangeSegment(Camera camera, Vector3 from, Vector3 to)
         {

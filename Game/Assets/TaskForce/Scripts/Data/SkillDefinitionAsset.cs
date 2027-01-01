@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge }
 
         [Serializable]
         internal struct Rank
@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             public int revivalPercent, healthRecovery;
             public int healing, shieldCapacity, areaHealthLoss, directHealthLoss;
             public float tick;
-            public float range, areaRadius, movementBonus;
+            public float range, areaRadius, areaWidth, movementBonus;
             public double protectionReduction, protectionUpkeep;
             public float protectionMoveMultiplier;
 
@@ -30,7 +30,7 @@ namespace TaskForce.Rts
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration, tick: tick,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
-                    directHealthLoss: directHealthLoss,
+                    directHealthLoss: directHealthLoss, areaWidth: areaWidth,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection);
         }
@@ -78,6 +78,12 @@ namespace TaskForce.Rts
                 Array.Exists(data, rank => rank.Range <= 0 || rank.Charges != 1 || rank.Preparation != 0 ||
                     !new TimedCreatureAreaTuning(rank).ValidFor(id))))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid timed area ranks.");
+            if (effect == Effect.Overcharge && (investment != GrowthSkill.E || requiredRank != 1 ||
+                data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>
+                    rank.Range <= 0 || rank.AreaWidth <= 0 || rank.AreaHealthLoss <= 0 ||
+                    rank.Charges != 1 || rank.Preparation != 0)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four valid rectangular area ranks.");
+
             return effect switch
             {
                 Effect.SelfAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
@@ -124,6 +130,10 @@ namespace TaskForce.Rts
                     SkillTargetKind.MapPoint, data, null,
                     (actor, target, rank) => actor.CanStartTimedCreatureArea(id, target.Point, rank), labelKey: labelKey, icon: icon,
                     tryCommit: (actor, target, rank) => actor.TryStartTimedCreatureArea(id, target.Point, rank)),
+                Effect.Overcharge => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.MapPoint, data, null,
+                    (actor, target, rank) => actor.CanApplyOvercharge(target.Point, rank), labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, target, rank) => actor.TryApplyOvercharge(target.Point, rank)),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

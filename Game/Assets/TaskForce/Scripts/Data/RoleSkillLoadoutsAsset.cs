@@ -33,9 +33,15 @@ namespace TaskForce.Rts
         [SerializeField] private SupplyShareRules supplySharing;
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;
+        [SerializeField, Min(0)] private float overchargeTrainingCooldownReduction;
 
         internal float InfiltrationWireRangeBonus => float.IsFinite(infiltrationWireRangeBonus) && infiltrationWireRangeBonus >= 0
             ? infiltrationWireRangeBonus : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid wire range bonus.");
+
+        internal float OverchargeTrainingCooldownReduction =>
+            float.IsFinite(overchargeTrainingCooldownReduction) && overchargeTrainingCooldownReduction >= 0
+                ? overchargeTrainingCooldownReduction
+                : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid overcharge cooldown reduction.");
 
         internal LogisticsGearWeights LogisticsGearWeights => logisticsGearWeights.Valid ? logisticsGearWeights :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid gear request weights.");

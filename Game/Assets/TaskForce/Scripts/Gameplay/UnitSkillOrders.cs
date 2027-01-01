@@ -279,7 +279,8 @@ namespace TaskForce.Rts
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
-                skill?.Id == ClassSkills.InfiltrationPhaseId || ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
+                skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId ||
+                ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)
             {
@@ -290,7 +291,8 @@ namespace TaskForce.Rts
                     if (readiness != SkillResult.None) return Fail(readiness);
                     if (skill.HasBenefit?.Invoke(actor, target, rank) == false)
                         return Fail(skill == ClassSkills.InfiltrationFloorMove ||
-                            skill.Id == ClassSkills.InfiltrationPhaseId || ClassSkills.TimedCreatureAreaRole(skill.Id) != null
+                            skill.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId ||
+                            ClassSkills.TimedCreatureAreaRole(skill.Id) != null
                             ? SkillResult.InvalidTarget : SkillResult.NoBenefit);
                 }
             }
@@ -757,6 +759,8 @@ namespace TaskForce.Rts
             {
                 ClassSkills.SurveyFacilityId => ClassSkills.SurveyFacilityRules.CooldownAtTrainingRank(training),
                 ClassSkills.StaticSupportId => ClassSkills.StaticSupportRules.CooldownAtTrainingRank(training),
+                ClassSkills.OverchargeId when training >= ClassSkills.OverchargeTrainingRank =>
+                    Math.Max(1, rank.Cooldown - SkillCatalog.OverchargeTrainingCooldownReduction),
                 ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId =>
                     ClassSkills.TankSupportRules.CooldownAtTrainingRank(skill.Investment, training),
                 _ => rank.Cooldown
@@ -771,7 +775,7 @@ namespace TaskForce.Rts
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
-            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or "training-flare" or "training-binoculars";
+            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

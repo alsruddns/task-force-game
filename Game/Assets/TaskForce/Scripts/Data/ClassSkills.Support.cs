@@ -37,6 +37,10 @@ namespace TaskForce.Rts
         internal static SkillDefinition InfiltrationPhase => SkillCatalog.Find(InfiltrationPhaseId);
         internal const string InfiltrationFieldId = "infiltration-energy-field";
         internal static SkillDefinition InfiltrationField => SkillCatalog.Find(InfiltrationFieldId);
+        internal const string OverchargeId = "energy-overcharge";
+        internal const int OverchargeTrainingRank = 3;
+        internal static SkillDefinition Overcharge => SkillCatalog.Find(OverchargeId);
+
         internal const string PlasmaStormId = "plasma-storm";
         internal static SkillDefinition PlasmaStorm => SkillCatalog.Find(PlasmaStormId);
 
@@ -93,6 +97,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
+            (MatchCoreRules.EnergySpecialistId, GrowthSkill.E) => Overcharge,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.R) => PlasmaStorm,
             _ => null
         };

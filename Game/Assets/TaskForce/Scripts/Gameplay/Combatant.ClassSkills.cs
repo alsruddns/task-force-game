@@ -276,6 +276,47 @@ namespace TaskForce.Rts
                 classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
                     shape: GameDamageShape.Area));
 
+        internal bool CanApplyOvercharge(Vector3 point, SkillRankData rank) =>
+            TryGetOverchargeArea(point, rank, out _, out _, out _);
+
+        private bool TryGetOverchargeArea(Vector3 point, SkillRankData rank, out int floor,
+            out Vector3 end, out Vector3 side)
+        {
+            floor = 0;
+            end = side = default;
+            Vector3 origin = transform.position;
+            var floors = encounter.PlacementFloors;
+            return CanUseIsolatedVitalSkill(MatchCoreRules.EnergySpecialistId) && floors != null &&
+                WithinStatusSkillRange(point, rank) && floors.TryResolveAreaFloor(point, out floor) &&
+                floors.FloorAt(origin) == floor &&
+                MapRoute.TryAreaCorridor(origin, point, rank.Range, rank.AreaWidth, out end, out side);
+        }
+
+        internal bool TryApplyOvercharge(Vector3 point, SkillRankData rank)
+        {
+            if (!TryGetOverchargeArea(point, rank, out int floor, out var end, out var side)) return false;
+
+            var origin = MapRoute.Flat(transform.position);
+            var segment = MapRoute.Flat(end) - origin;
+            float lengthSquared = segment.sqrMagnitude;
+            float halfWidthSquared = side.sqrMagnitude;
+            var classification = new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
+                shape: GameDamageShape.Area);
+            foreach (var creature in encounter.Actors.ToArray())
+            {
+                if (!IsValidMonsterStatusTarget(creature)) continue;
+                Vector3 position = creature.transform.position;
+                var offset = MapRoute.Flat(position) - origin;
+                float along = Vector2.Dot(offset, segment) / lengthSquared;
+                if (along < 0 || along > 1 || (offset - along * segment).sqrMagnitude > halfWidthSquared ||
+                    encounter.PlacementFloors.FloorAt(position) != floor) continue;
+
+                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
+                    classification: classification);
+            }
+            return true;
+        }
+
         internal bool CanStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
             TryGetTimedCreatureAreaFloor(skillId, point, rank, out int floor) &&
             encounter.CanPlaceTimedCreatureArea(this, point, floor, rank.AreaRadius, Time.timeAsDouble);

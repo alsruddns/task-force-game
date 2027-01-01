@@ -8,6 +8,17 @@ namespace TaskForce.Rts
     {
         public static Vector2 Flat(Vector3 point) => new(point.x, point.z);
 
+        internal static bool TryAreaCorridor(Vector3 origin, Vector3 cursor, float length, float width,
+            out Vector3 end, out Vector3 side)
+        {
+            Vector3 direction = cursor - origin;
+            direction.y = 0;
+            direction.Normalize();
+            end = origin + direction * length;
+            side = Vector3.Cross(Vector3.up, direction) * (width * .5f);
+            return direction != Vector3.zero;
+        }
+
         public static IEnumerable<Vector2> SectorSamples(Rect sector)
         {
             for (int x = 1; x <= 3; x++)

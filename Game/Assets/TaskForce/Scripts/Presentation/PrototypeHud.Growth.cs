@@ -313,6 +313,10 @@ namespace TaskForce.Rts
                 if (role == DevelopmentRoleCatalog.ElectronicWarfareRoleId && rank >= 3)
                     bonus += " · " + UiText.Get(rank >= 4 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
                         UiText.Get("GrowthCreatureDisruptionB4", ClassSkills.CreatureDisruptionRules.b4RadiusBonus));
+                if (role == MatchCoreRules.EnergySpecialistId && rank >= 2)
+                    bonus += " · " + UiText.Get(rank >= ClassSkills.OverchargeTrainingRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthTrainingOvercharge", SkillCatalog.OverchargeTrainingCooldownReduction));
                 if (bonus != null)
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }
