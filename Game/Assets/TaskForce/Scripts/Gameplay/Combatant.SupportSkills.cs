@@ -192,7 +192,7 @@ namespace TaskForce.Rts
 
         internal (float Reduction, double Remaining) RadioNetworkEffectAt(double now)
         {
-            if (!EligibleForSupport) return default;
+            if (!EligibleForSupport || !CanReceiveMatchEffects || !isActiveAndEnabled) return default;
             var installed = encounter?.RadioNetworkAt(transform.position, now) ?? default;
             return (Mathf.Max(now < radioNetworkUntil ? radioNetworkReduction : 0, installed.Reduction),
                 System.Math.Max(radioNetworkUntil - now, installed.Remaining));

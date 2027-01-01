@@ -4223,6 +4223,127 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RadioNetworkRestrictsRecipientsToTowerFloorAndValidatesSavedOwners()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RadioFloor-" + Guid.NewGuid().ToString("N"));
+            GameObject deck = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio network floor";
+                ClickRosterTestButton("Map01 Test Add radio-operator");
+                ClickRosterTestButton("Map01 Test Add radio-operator");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 3");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                var recipient = command.SquadMembers[2];
+                var firstPoint = Map01Probe.CampfirePad;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(firstPoint + Vector3.right * 6), out var secondPoint), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(firstPoint + Vector3.right * 3), out var listenerPoint), Is.True);
+                yield return Deploy(first, firstPoint, 1);
+                yield return Deploy(second, secondPoint, 2);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(recipient, listenerPoint, Vector3.forward), Is.True);
+                selection.SelectSingle(recipient, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraCooldown"), Is.Not.Null);
+
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var shortTower = saved.entities.radioNetworks.Single(network => network.owner == first.UnitId);
+                var longTower = saved.entities.radioNetworks.Single(network => network.owner == second.UnitId);
+                Assert.That(shortTower.id, Is.Not.EqualTo(longTower.id));
+                var originalOwner = shortTower.owner;
+                shortTower.owner = longTower.owner;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                shortTower.owner = originalOwner;
+                shortTower.rank = 2;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                recipient = command.SquadMembers[2];
+                var actor = recipient.GetComponent<Combatant>();
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var towers = resumed.entities.radioNetworks;
+                Assert.That(towers.Select(network => network.id), Is.EquivalentTo(new[] { shortTower.id, longTower.id }));
+                var ground = recipient.transform.position;
+                var upper = ground + Vector3.up * 5;
+                deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                deck.layer = LayerMask.NameToLayer("Ground");
+                deck.transform.position = upper - Vector3.up * .1f;
+                deck.transform.localScale = new Vector3(2, .2f, 2);
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", deck.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                Assert.That(encounter.PlacementFloors.FloorAt(ground), Is.EqualTo(towers[0].floor));
+                Assert.That(encounter.PlacementFloors.FloorAt(upper), Is.EqualTo(2));
+                now = Time.timeAsDouble;
+                var active = actor.RadioNetworkEffectAt(now);
+                Assert.That(active.Reduction, Is.EqualTo(.1f));
+                Assert.That(active.Remaining, Is.EqualTo(towers.Max(network => network.remaining)).Within(.02));
+                Assert.That(encounter.RadioNetworkAt(upper, now), Is.EqualTo((0f, 0d)));
+
+                double betweenExpirations = now + towers.Average(network => network.remaining);
+                Assert.That(actor.RadioNetworkEffectAt(betweenExpirations).Reduction, Is.EqualTo(.1f));
+                Assert.That(ReceivedAuraIcons.ReadMatch(actor, recipient.Navigation, encounter, betweenExpirations)
+                    .HasFlag(ReceivedAura.Cooldown), Is.True);
+                double afterExpiry = now + towers.Max(network => network.remaining) + .02;
+                Assert.That(actor.RadioNetworkEffectAt(afterExpiry).Reduction, Is.Zero);
+                Assert.That(ReceivedAuraIcons.ReadMatch(actor, recipient.Navigation, encounter, afterExpiry)
+                    .HasFlag(ReceivedAura.Cooldown), Is.False);
+
+                IEnumerator Deploy(SquadUnit owner, Vector3 point, int rank)
+                {
+                    Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, point, Vector3.back), Is.True);
+                    selection.SelectSingle(owner, false);
+                    owner.Progression.AwardExperience(100000);
+                    for (int learned = 0; learned < rank; learned++)
+                        Assert.That(command.InvestSkill(owner, GrowthSkill.W, learned), Is.EqualTo(InvestmentResult.Applied));
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+                    double deadline = Time.unscaledTimeAsDouble + 5;
+                    while (owner.SkillOrders.Result == SkillResult.Preparing && Time.unscaledTimeAsDouble < deadline)
+                        yield return null;
+                    Assert.That(owner.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                }
+            }
+            finally
+            {
+                if (deck != null) UnityEngine.Object.Destroy(deck);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01AutomaticFirstAidCompletesAndYieldsToReservedManualItems()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01AutoAid-" + Guid.NewGuid().ToString("N"));

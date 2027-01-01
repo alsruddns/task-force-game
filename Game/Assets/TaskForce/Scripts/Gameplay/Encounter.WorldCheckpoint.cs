@@ -232,10 +232,14 @@ namespace TaskForce.Rts
             foreach (var area in saved.radar)
                 if (!area.planar || !ReservePreview(area.point, CheckpointFloor(area.point), occupied)) return false;
             if (saved.radioNetworks != null)
+            {
+                var networkOwners = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var network in saved.radioNetworks)
                     if (!owners.TryGetValue(network.owner, out var owner) || owner.State.role != ClassSkills.Radio ||
+                        !networkOwners.Add(network.owner) || network.rank > owner.Progress.SkillRank(GrowthSkill.W) ||
                         !CheckpointPoint(network.position, network.floor) ||
                         !ReservePreview(network.position, network.floor, occupied)) return false;
+            }
             foreach (var area in saved.flares)
                 if (!supportMap.Bounds.Contains(MapRoute.Flat(area.point))) return false;
 

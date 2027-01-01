@@ -149,15 +149,20 @@ namespace TaskForce.Rts
 
         internal (float Reduction, double Remaining) RadioNetworkAt(Vector3 point, double now)
         {
+            if (radioNetworks.Count == 0 || supportFloors?.TryResolveAreaFloor(point, out int floor) != true)
+                return default;
             float reduction = 0;
             double remaining = 0;
             foreach (var network in radioNetworks)
             {
-                if (now >= network.EndsAt ||
+                if (now >= network.EndsAt || network.State.health <= 0 || network.State.floor != floor ||
                     (network.State.position - point).sqrMagnitude > network.Rank.AreaRadius * network.Rank.AreaRadius)
                     continue;
-                reduction = Mathf.Max(reduction, network.Rank.CooldownReduction);
-                remaining = Math.Max(remaining, network.EndsAt - now);
+
+                float candidate = network.Rank.CooldownReduction;
+                if (candidate < reduction) continue;
+                remaining = candidate == reduction ? Math.Max(remaining, network.EndsAt - now) : network.EndsAt - now;
+                reduction = candidate;
             }
             return (reduction, remaining);
         }
