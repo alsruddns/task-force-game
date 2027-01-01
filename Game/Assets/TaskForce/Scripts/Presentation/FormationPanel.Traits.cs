@@ -147,7 +147,8 @@ namespace TaskForce.Rts
                 bool equipped = traitMember.TraitAt(0) == entry.Trait || traitMember.TraitAt(1) == entry.Trait;
                 button.interactable = available && !equipped && traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait);
                 SetCaption(button, !available
-                    ? entry.Trait is CommonTrait.LuckyDraw or CommonTrait.Adrenaline ? "TraitTestPending" : "TraitTestUnconnected"
+                    ? entry.Trait == CommonTrait.LuckyDraw ? "LuckyDrawIneligible" :
+                        entry.Trait == CommonTrait.Adrenaline ? "TraitTestPending" : "TraitTestUnconnected"
                     : equipped ? "TraitTestEquipped" : "TraitEquip");
             }
         }

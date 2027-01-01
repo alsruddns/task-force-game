@@ -10,16 +10,19 @@ namespace TaskForce.Rts
         private const int TierTwo = 2, TierThree = 3;
         private const int SeedSalt = 0x4C445257;
 
-        private static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
+        internal static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
             ApprovedEquipmentCatalog.Entries.Where(entry => entry.Tier == tier && !entry.IsPart &&
                 entry.Status == EquipmentCatalogStatus.FarmDisplay && entry.RoleIds.Contains(role));
 
-        internal static string UnavailableReason(string role)
+        internal static string UnavailableReason(string role) =>
+            Candidates(role, TierTwo).Any() ? null : "LuckyDrawMissingTierTwo";
+
+        internal static EquipmentCatalogEntry? SelectCandidate(IReadOnlyList<EquipmentCatalogEntry> tierTwo,
+            IReadOnlyList<EquipmentCatalogEntry> tierThree, System.Random random)
         {
-            int tierTwo = Candidates(role, TierTwo).Count();
-            int tierThree = Candidates(role, TierThree).Count();
-            if (tierTwo == 0 || tierThree == 0) return "LuckyDrawMissingCandidates";
-            return tierTwo > 1 || tierThree > 1 ? "LuckyDrawMultipleCandidates" : null;
+            if (tierTwo.Count == 0) return null;
+            var candidates = TierForTicket(random.Next(100)) == TierThree && tierThree.Count > 0 ? tierThree : tierTwo;
+            return candidates[random.Next(candidates.Count)];
         }
 
         internal static int TierForTicket(int ticket) =>
@@ -38,10 +41,10 @@ namespace TaskForce.Rts
         internal static SupplyCrate Create(string runId, int matchSeed, SquadFormation.Member member,
             Vector3 position, float pickupDistance)
         {
-            if (member == null || !Guid.TryParseExact(runId, "N", out var run) ||
-                UnavailableReason(member.RoleId) != null) return null;
-            int ticket = new System.Random(unchecked(matchSeed ^ SeedSalt ^ (member.Id * 397))).Next(100);
-            var candidate = Candidates(member.RoleId, TierForTicket(ticket)).Single();
+            if (member == null || !Guid.TryParseExact(runId, "N", out var run)) return null;
+            var random = new System.Random(unchecked(matchSeed ^ SeedSalt ^ (member.Id * 397)));
+            if (SelectCandidate(Candidates(member.RoleId, TierTwo).ToArray(),
+                Candidates(member.RoleId, TierThree).ToArray(), random) is not { } candidate) return null;
             var item = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord(candidate.Id),
                 restoredId: ItemId(run, member.Id));
             return new SupplyCrate(position, new[] { item }, pickupDistance, SupplySource.LuckyDrawQa);

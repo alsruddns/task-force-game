@@ -7896,6 +7896,117 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LuckyDrawUsesExpandedCandidatesAndIndependentTierThreeLedger()
+        {
+            var lv2 = LuckyDrawReward.Candidates("rifleman", 2).ToArray();
+            var lv3 = LuckyDrawReward.Candidates("rifleman", 3).ToArray();
+            Assert.That(lv2.Select(item => item.English), Is.EqualTo(new[] { "Vesper", "Rook" }));
+            Assert.That(lv3.Select(item => item.English), Is.EqualTo(new[] { "Aegis", "Swift" }));
+            for (int index = 0; index < lv2.Length; index++)
+            {
+                Assert.That(LuckyDrawReward.SelectCandidate(lv2, lv3, new LuckyDrawTickets(0, index))?.Id,
+                    Is.EqualTo(lv2[index].Id));
+                Assert.That(LuckyDrawReward.SelectCandidate(lv2, lv3, new LuckyDrawTickets(99, index))?.Id,
+                    Is.EqualTo(lv3[index].Id));
+                Assert.That(LuckyDrawReward.SelectCandidate(lv2, Array.Empty<EquipmentCatalogEntry>(),
+                    new LuckyDrawTickets(99, index))?.Id, Is.EqualTo(lv2[index].Id));
+            }
+            Assert.That(LuckyDrawReward.SelectCandidate(Array.Empty<EquipmentCatalogEntry>(), lv3,
+                new LuckyDrawTickets(99, 0)), Is.Null);
+
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LuckyDrawPolicy-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Lucky draw candidates";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 2");
+                Assert.That(ShowLuckyDraw().interactable, Is.False);
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Formation Traits 1");
+                Assert.That(ShowLuckyDraw().interactable, Is.True);
+                ClickRosterTestButton("Test trait lucky-draw");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var farmer = encounter.Farming;
+                var crate = encounter.SupplyCrates.Single(supply => supply.Source == SupplySource.LuckyDrawQa);
+                var drop = crate.MarkerItem;
+                var catalog = drop.Definition;
+                // The batch runner supplies a seed that selects LV3. Ordinary Editor runs still exercise the same item policy.
+                string[] arguments = Environment.GetCommandLineArgs();
+                int seedFlag = Array.IndexOf(arguments, "-tfFarmSeed");
+                bool fixedSeed = seedFlag >= 0 && seedFlag + 1 < arguments.Length && arguments[seedFlag + 1] == "10";
+                Assert.That(catalog.Level, Is.InRange(fixedSeed ? 3 : 2, 3));
+                Assert.That((catalog.Level == 3 ? lv3 : lv2).Select(candidate => candidate.Id), Does.Contain(catalog.Id));
+                string cappedId = catalog.Level == 3 ? catalog.Id : lv3[0].Id;
+                Assert.That(farmer.CombinedGearTierThree(cappedId), Is.Zero);
+                Assert.That(farmer.TryDeliverGearTierThree(cappedId, () => true), Is.True);
+                Assert.That(farmer.TryDeliverGearTierThree(cappedId, () => true), Is.True);
+                Assert.That(farmer.TryDeliverGearTierThree(cappedId, () => throw new AssertionException("Already capped")), Is.False);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Farming.CombinedGearTierThree(cappedId), Is.EqualTo(2));
+                var restored = encounter.SupplyCrates.Single(supply => supply.Source == SupplySource.LuckyDrawQa).MarkerItem;
+                Assert.That((restored.InstanceId, restored.Definition.Id), Is.EqualTo((drop.InstanceId, catalog.Id)));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static Button ShowLuckyDraw()
+            {
+                while (GameObject.Find("Test trait lucky-draw") == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                return GameObject.Find("Test trait lucky-draw").GetComponent<Button>();
+            }
+        }
+
+        private sealed class LuckyDrawTickets : System.Random
+        {
+            private readonly System.Collections.Generic.Queue<int> tickets;
+            internal LuckyDrawTickets(params int[] tickets) => this.tickets = new System.Collections.Generic.Queue<int>(tickets);
+
+            public override int Next(int maxValue)
+            {
+                int ticket = tickets.Dequeue();
+                Assert.That(ticket, Is.InRange(0, maxValue - 1));
+                return ticket;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LuckyDrawDropsOneCompatibleRecordAndDoesNotReissue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LuckyDraw-" + Guid.NewGuid().ToString("N"));
@@ -7918,9 +8029,9 @@ namespace TaskForce.Rts.Tests
                 ClickRosterTestButton("Leader 1");
 
                 ClickRosterTestButton("Formation Traits 2");
-                Assert.That(FindLuckyDraw().interactable, Is.False);
-                Assert.That(LuckyDrawReward.UnavailableReason("rifleman"), Is.EqualTo("LuckyDrawMultipleCandidates"));
-                Assert.That(LuckyDrawReward.UnavailableReason("uav-operator"), Is.EqualTo("LuckyDrawMissingCandidates"));
+                Assert.That(FindLuckyDraw().interactable, Is.True);
+                Assert.That(LuckyDrawReward.UnavailableReason("rifleman"), Is.Null);
+                Assert.That(LuckyDrawReward.UnavailableReason("uav-operator"), Is.EqualTo("LuckyDrawMissingTierTwo"));
                 ClickRosterTestButton("Close Traits");
                 ClickRosterTestButton("Formation Traits 1");
                 Assert.That(FindLuckyDraw().interactable, Is.True);
