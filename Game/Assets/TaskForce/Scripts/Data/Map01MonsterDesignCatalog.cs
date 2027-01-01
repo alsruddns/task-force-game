@@ -23,12 +23,16 @@ namespace TaskForce.Rts
         internal MonsterManaProfile WithResources(int maximum, int recoveryPerSecond) =>
             new(maximum, Cost, Cooldown, recoveryPerSecond);
 
+        internal MonsterManaProfile WithAbility(int cost, int cooldown) =>
+            new(Maximum, cost, cooldown, RecoveryPerSecond);
+
         internal static bool IsPracticeProfile(string id) => id is
             Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId or Map01MonsterDesignCatalog.CreeperId;
 
         internal static MonsterManaProfile For(string id) => id switch
         {
-            Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),
+            Map01MonsterDesignCatalog.HunterId => new(150, 60, Map01MonsterDesignCatalog.HunterMobilityCooldown),
+            Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),
             Map01MonsterDesignCatalog.TitanId => new(250, 80, Map01MonsterDesignCatalog.TitanSlowCooldown),
             "hive-mother" or Map01MonsterDesignCatalog.ColossusId or Map01MonsterDesignCatalog.AlphaPredatorId => new(250, 60, 60),
             "leviathan" or "mentalis" => new(250, 90, 90),
@@ -94,7 +98,8 @@ namespace TaskForce.Rts
         internal const double TitanSlowDuration = 10;
         internal const int TitanSlowCooldown = 80;
         internal const float HunterMobilityBonus = .2f;
-        internal const double HunterMobilityDuration = 10, HunterMobilityCooldown = 60;
+        internal const double HunterMobilityDuration = 10;
+        internal const int HunterMobilityCooldown = 60;
 
         internal static (float Range, double Cooldown)? LeapMovement(string id) => id switch
         {

@@ -456,6 +456,79 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01HunterKeepsItsMobilityResourceRulesWhenTheCatalogChanges()
+        {
+            float originalScale = Time.timeScale;
+            var definition = MonsterCatalog.Live.Find(Map01MonsterDesignCatalog.HunterId);
+            var originalProfile = definition.ManaProfile;
+            var profileField = typeof(MonsterDefinition).GetField(nameof(MonsterDefinition.ManaProfile),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var profile = new TraitProfile();
+            try
+            {
+                profileField.SetValue(definition, originalProfile.WithAbility(65, 75));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman" }, 0, profile), Is.True);
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Vector3 origin = command.SquadMembers[0].transform.position;
+                var hunter = encounter.SpawnMonster(origin + Vector3.back * 40, definition.Id);
+                Assert.That(hunter, Is.Not.Null);
+                hunter.SetOrder(Order.Stop);
+                string hunterId = hunter.WorldEntityId.ToString("N");
+                Assert.That(hunter.MonsterManaStatus, Is.EqualTo((50d, 150)));
+                double now = Time.timeAsDouble;
+                hunter.AdvanceMonsterMana(16);
+                hunter.AdvanceAutomaticCreatureMovementEffects(now);
+                Assert.That(hunter.MonsterManaStatus.Current, Is.EqualTo(1));
+                Assert.That(hunter.CreatureMobilityAt(now).Remaining, Is.EqualTo(10).Within(.01));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var current = checkpoint.entities.monsters.Single(row => row.id == hunterId);
+                Assert.That(current.resources.hunterMobilityManaCost, Is.EqualTo(65));
+                Assert.That(current.hunterMobilityCooldown, Is.EqualTo(75).Within(.01));
+                string json = JsonUtility.ToJson(checkpoint);
+
+                profileField.SetValue(definition, originalProfile);
+                Assert.That(FormationPanel.MonsterEncyclopediaDetail(definition),
+                    Does.Contain(UiText.Get("EncyclopediaMonsterMana", 150, 50, 1, 60, 60)));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(MapMatchCheckpoint.DecodePayload(json), profile),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                hunter = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == hunterId);
+                Assert.That(hunter.MonsterManaStatus, Is.EqualTo((1d, 150)));
+                encounter.AddTestFlare(hunter.transform.position);
+                yield return null;
+                now = Time.timeAsDouble;
+                Assert.That(encounter.PresentedMonsterMana(hunter), Is.EqualTo(UiText.Get("DisplayCreatureMana", 1, 150)));
+                Assert.That(hunter.CreatureMobilityAt(now).Remaining, Is.EqualTo(10).Within(.02));
+
+                Time.timeScale = 1;
+                hunter.AdvanceMonsterMana(64);
+                Assert.That(hunter.MonsterManaStatus.Current, Is.EqualTo(65));
+                hunter.AdvanceEnemyMovementStatuses(now + 60);
+                Assert.That(hunter.CreatureMobilityAt(now + 60).Remaining, Is.Zero);
+                hunter.AdvanceAutomaticCreatureMovementEffects(now + 60);
+                Assert.That(hunter.MonsterManaStatus.Current, Is.EqualTo(65));
+                hunter.AdvanceAutomaticCreatureMovementEffects(now + 75.01);
+                Assert.That(hunter.MonsterManaStatus.Current, Is.Zero);
+                Assert.That(hunter.CreatureMobilityAt(now + 75.01).Remaining, Is.EqualTo(10).Within(.01));
+            }
+            finally
+            {
+                profileField.SetValue(definition, originalProfile);
+                Time.timeScale = originalScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CreatureMobilityCaptionFollowsActiveStatusAcrossContinue()
         {
             const string scene = "Map01";

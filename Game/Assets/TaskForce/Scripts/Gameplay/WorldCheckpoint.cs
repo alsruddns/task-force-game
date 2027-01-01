@@ -234,21 +234,31 @@ namespace TaskForce.Rts
     internal struct CreatureResourceCheckpoint
     {
         public int version, maximumHealth, maximumMana, manaRecoveryPerSecond;
+        [System.Runtime.Serialization.OptionalField] public int hunterMobilityManaCost, hunterMobilityCooldownSeconds;
 
-        internal CreatureResourceCheckpoint(int maximumHealth, MonsterManaProfile mana)
+        internal CreatureResourceCheckpoint(int maximumHealth, MonsterManaProfile mana, bool hunter = false)
         {
             version = 1;
             this.maximumHealth = maximumHealth;
             maximumMana = mana.Maximum;
             manaRecoveryPerSecond = mana.RecoveryPerSecond;
+            hunterMobilityManaCost = hunter ? mana.Cost : 0;
+            hunterMobilityCooldownSeconds = hunter ? mana.Cooldown : 0;
         }
 
-        internal bool Present => version != 0 || maximumHealth != 0 || maximumMana != 0 || manaRecoveryPerSecond != 0;
+        internal bool HasHunterMobility => hunterMobilityManaCost != 0 || hunterMobilityCooldownSeconds != 0;
+        internal bool Present => version != 0 || maximumHealth != 0 || maximumMana != 0 ||
+            manaRecoveryPerSecond != 0 || HasHunterMobility;
         internal bool Valid => version == 1 && maximumHealth > 0 && maximumMana >= 0 &&
-            manaRecoveryPerSecond >= 0 && (maximumMana > 0 || manaRecoveryPerSecond == 0);
+            manaRecoveryPerSecond >= 0 && (maximumMana > 0 || manaRecoveryPerSecond == 0) &&
+            (!HasHunterMobility || (maximumMana > 0 && hunterMobilityManaCost > 0 &&
+                hunterMobilityCooldownSeconds >= Map01MonsterDesignCatalog.HunterMobilityDuration));
 
-        internal MonsterManaProfile ApplyTo(MonsterManaProfile definition) =>
-            definition.WithResources(maximumMana, manaRecoveryPerSecond);
+        internal MonsterManaProfile ApplyTo(MonsterManaProfile definition)
+        {
+            var profile = definition.WithResources(maximumMana, manaRecoveryPerSecond);
+            return HasHunterMobility ? profile.WithAbility(hunterMobilityManaCost, hunterMobilityCooldownSeconds) : profile;
+        }
     }
 
     [Serializable]
@@ -295,6 +305,7 @@ namespace TaskForce.Rts
                 if (resources.Present)
                 {
                     if (entry == null || !resources.Valid || resources.maximumHealth != maximum ||
+                        (resources.HasHunterMobility && definition != Map01MonsterDesignCatalog.HunterId) ||
                         monsterManaRecorded != (resources.maximumMana > 0)) return false;
                     profile = resources.ApplyTo(profile);
                 }
@@ -367,7 +378,8 @@ namespace TaskForce.Rts
         private bool ValidHunterMobility => CheckpointNumber.Time(hunterMobilityRemaining) && CheckpointNumber.Time(hunterMobilityCooldown) &&
             (hunterMobilityCooldown == 0 ? hunterMobilityRemaining == 0 :
                 usesCatalog && definition == Map01MonsterDesignCatalog.HunterId && habitat == MonsterHabitat.Ground &&
-                hunterMobilityCooldown <= Map01MonsterDesignCatalog.HunterMobilityCooldown + .000001 &&
+                hunterMobilityCooldown <= (resources.HasHunterMobility
+                    ? resources.hunterMobilityCooldownSeconds : Map01MonsterDesignCatalog.HunterMobilityCooldown) + .000001 &&
                 hunterMobilityRemaining <= Map01MonsterDesignCatalog.HunterMobilityDuration + .000001 &&
                 hunterMobilityRemaining <= hunterMobilityCooldown);
 
