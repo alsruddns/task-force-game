@@ -27,6 +27,8 @@ namespace TaskForce.Rts
         }
 
         internal static readonly GameDamageClassification NonDamaging = new(GameDamageType.None);
+        internal static readonly GameDamageClassification SustainedSkillRecovery = new(GameDamageType.None,
+            GameDamageSource.Skill, GameDamageApplication.Sustained, GameDamageShape.Single);
         internal static readonly GameDamageClassification BasicPhysical = new(GameDamageType.Physical,
             GameDamageSource.BasicAttack, GameDamageApplication.Instant, GameDamageShape.Single, GameDamagePolicy.Standard);
     }

@@ -809,10 +809,9 @@ namespace TaskForce.Rts
             if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
                 System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
-            var recovery = new GameDamageClassification(GameDamageType.None, GameDamageSource.Skill,
-                GameDamageApplication.Sustained, GameDamageShape.Single);
+            var recovery = GameDamageClassification.SustainedSkillRecovery;
             if (medicRecoveryDelta > 0)
-                encounter.PublishHealthEffectResult(medicSource, squadMember.UnitId, ClassSkills.MedicRecoveryId,
+                encounter.PublishHealthEffectResult(medicSource, squadMember.UnitId, ClassSkills.InfectionTreatmentId,
                     recovery, medicRecoveryDelta);
             if (bioRecoveryDelta > 0)
                 encounter.PublishHealthEffectResult(squadMember.UnitId, squadMember.UnitId, ClassSkills.BioRegenerationId,

@@ -79,8 +79,6 @@ namespace TaskForce.Rts
 
     internal sealed class TimedCreatureArea
     {
-        private static readonly GameDamageClassification EnergyStatus =
-            new(GameDamageType.Energy, GameDamageSource.Skill, shape: GameDamageShape.Area);
 
         internal Combatant Owner { get; }
         internal Vector3 Position { get; }
@@ -115,7 +113,7 @@ namespace TaskForce.Rts
         internal void ApplyInitial()
         {
             if (tuning.initialLoss > 0)
-                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.initialLoss, EnergyStatus);
+                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.initialLoss, ClassSkills.EnergyAreaStatus);
         }
 
         internal void Advance(double now, Func<Vector3, double, bool> blocked)
@@ -131,7 +129,7 @@ namespace TaskForce.Rts
                 ticksLeft--;
                 nextTick += tuning.interval;
                 Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss * (1 + tuning.explosiveBonus),
-                    tuning.explosive ? ClassSkills.MortarAreaStatus : EnergyStatus,
+                    tuning.explosive ? ClassSkills.MortarAreaStatus : ClassSkills.EnergyAreaStatus,
                     blocked: IndependentPulse ? null : point => blocked(point, tickAt));
             }
         }

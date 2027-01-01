@@ -376,8 +376,7 @@ namespace TaskForce.Rts
         internal bool TryApplyInfiltrationPhase(Vector3 point, SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
             TryApplyMonsterAreaHealthStatus(point, rank, actionLockSeconds: rank.Duration,
-                classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
-                    shape: GameDamageShape.Area));
+                classification: ClassSkills.EnergyAreaStatus);
 
         internal bool CanApplyMutationFrenzy(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) && MutationFrenzyCandidates(rank).Any();
@@ -392,8 +391,7 @@ namespace TaskForce.Rts
                 .Where(creature => ids.Add(creature.WorldEntityId)).Take(rank.AreaEventCount).ToArray();
             if (recipients.Length == 0) return false;
 
-            var classification = new GameDamageClassification(GameDamageType.Physical, GameDamageSource.Skill,
-                shape: GameDamageShape.Area);
+            var classification = ClassSkills.MutationFrenzyStatus;
             int remaining = rank.AreaEventCount;
             while (remaining > 0)
             {
@@ -499,8 +497,7 @@ namespace TaskForce.Rts
             var segment = MapRoute.Flat(end) - origin;
             float lengthSquared = segment.sqrMagnitude;
             float halfWidthSquared = side.sqrMagnitude;
-            var classification = new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
-                shape: GameDamageShape.Area);
+            var classification = ClassSkills.EnergyAreaStatus;
             foreach (var creature in encounter.Actors.ToArray())
             {
                 if (!IsValidMonsterStatusTarget(creature)) continue;

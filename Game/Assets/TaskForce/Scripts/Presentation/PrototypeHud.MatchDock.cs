@@ -54,6 +54,12 @@ namespace TaskForce.Rts
                 PositionTop(slot, 10 + i % 2 * 150, 32 + i / 2 * 32, 147, 28);
             }
 
+            var inventoryTooltip = (RectTransform)inventoryDamageTooltip.transform.parent;
+            inventoryTooltip.SetParent(matchInventoryDock, false);
+            inventoryTooltip.anchorMin = inventoryTooltip.anchorMax = Vector2.up;
+            inventoryTooltip.pivot = Vector2.zero;
+            inventoryTooltip.anchoredPosition = new Vector2(6, 4);
+
             skillPanel.anchorMin = skillPanel.anchorMax = skillPanel.pivot = new Vector2(1, 0);
             skillPanel.anchoredPosition = new Vector2(-12, 12);
             skillPanel.sizeDelta = new Vector2(CommandWidth, 166);

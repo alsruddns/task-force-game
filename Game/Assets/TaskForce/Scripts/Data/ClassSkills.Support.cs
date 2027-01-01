@@ -12,6 +12,10 @@ namespace TaskForce.Rts
         internal const int BioStabilizationTrainingRank = 2, BioRecoveryTrainingRank = 3, MutationMasteryRank = 4;
         internal const string MarksmanFocusId = "marksman-focus-stance", MarksmanAuraId = "marksman-squad-aura";
         internal const int MarksmanMasteryRank = 4;
+        internal static readonly GameDamageClassification MutationFrenzyStatus =
+            new(GameDamageType.Physical, GameDamageSource.Skill, shape: GameDamageShape.Area);
+        internal static readonly GameDamageClassification EnergyAreaStatus =
+            new(GameDamageType.Energy, GameDamageSource.Skill, shape: GameDamageShape.Area);
         internal const string MutationFrenzyId = "bio-mutation-frenzy";
         internal static SkillDefinition MutationFrenzy => SkillCatalog.Find(MutationFrenzyId);
         internal const int BioRecoveryTrainingBonusPercent = 20;

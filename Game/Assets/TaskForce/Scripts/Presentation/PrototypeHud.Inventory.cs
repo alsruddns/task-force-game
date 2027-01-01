@@ -232,7 +232,8 @@ namespace TaskForce.Rts
 
         private void RefreshInventoryDamageTooltip()
         {
-            var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
+            var item = hoveredDamageSlot is int slot && inventoryButtons[slot].gameObject.activeInHierarchy &&
+                command.AcceptsWorldInput && pendingMove == null &&
                 inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.ItemForInventoryUi(slot) : null;
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);

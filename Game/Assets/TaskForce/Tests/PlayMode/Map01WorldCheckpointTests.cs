@@ -1730,7 +1730,7 @@ namespace TaskForce.Rts.Tests
                 medic.Progression.AwardExperience(10000);
                 Assert.That(command.InvestSkill(medic, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
                 var support = command.ActiveDefinition(GrowthSkill.W);
-                Assert.That(support.Id, Is.EqualTo(ClassSkills.MedicRecoveryId));
+                Assert.That(support.Id, Is.EqualTo(ClassSkills.InfectionTreatmentId));
                 Assert.That(command.UseSkill(medic, support, new SkillTarget(default, patient), false),
                     Is.EqualTo(SkillResult.Applied));
                 Assert.That(patient.IsInfected, Is.False);
@@ -1788,7 +1788,7 @@ namespace TaskForce.Rts.Tests
                 encounter.ResolveMapEvacuation();
                 Assert.That(encounter.MatchEnded, Is.True);
                 string frozen = encounter.CompletedSurvival.detailedStatistics;
-                encounter.PublishHealthEffectResult(medicId, bioId, ClassSkills.MedicRecoveryId,
+                encounter.PublishHealthEffectResult(medicId, bioId, ClassSkills.InfectionTreatmentId,
                     new GameDamageClassification(GameDamageType.None, GameDamageSource.Skill), 1);
                 Assert.That(encounter.Statistics.Capture(encounter.StatisticsTime), Is.EqualTo(frozen));
                 Assert.That(MatchStatistics.Read(frozen).team.receivedHp, Is.EqualTo(afterResume.team.receivedHp));
@@ -1805,7 +1805,7 @@ namespace TaskForce.Rts.Tests
                 static string Format(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                 void AssertCredit(MatchStatisticsSnapshot before, MatchStatisticsSnapshot after, double startingHp)
                 {
-                    var ally = amounts.Single(value => value.EffectId == ClassSkills.MedicRecoveryId);
+                    var ally = amounts.Single(value => value.EffectId == ClassSkills.InfectionTreatmentId);
                     var self = amounts.Single(value => value.EffectId == ClassSkills.BioRegenerationId);
                     Assert.That((ally.SourceEntityId, ally.TargetEntityId), Is.EqualTo((medicId, bioId)));
                     Assert.That((self.SourceEntityId, self.TargetEntityId), Is.EqualTo((bioId, bioId)));
@@ -1822,6 +1822,98 @@ namespace TaskForce.Rts.Tests
                 UnitCommand.Map01RosterTestDirectoryOverride = null;
                 Time.timeScale = scale;
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01DamageBadgesMatchRpgResultAndCompactInventoryHover()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-DamageBadges-" + Guid.NewGuid().ToString("N"));
+            string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Damage types";
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+
+                var member = command.SquadMembers.Single();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(skill.DamageClassification.Type, Is.EqualTo(GameDamageType.Physical));
+                Assert.That(ClassSkills.Overcharge.DamageClassification.Type, Is.EqualTo(GameDamageType.Energy));
+                Assert.That(input.InventoryShown, Is.False);
+                var item = InventoryCatalog.FindPickup(EquipmentContent.GrenadeId);
+                Assert.That(item?.DamageClassification.Type, Is.EqualTo(GameDamageType.Explosive));
+                Assert.That(member.Inventory.TryStore(new ItemInstance(item)), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(index => member.Inventory.At(index)?.Definition.Id == item.Id);
+                yield return new WaitForSecondsRealtime(.15f);
+
+                var skillSlot = GameObject.Find("Skill R");
+                Badge(skillSlot, GameDamageType.Physical);
+                Badge(GameObject.Find("Skill W"), GameDamageType.None);
+                Hover(skillSlot).OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain("\ud53c\ud574 \uc720\ud615: \uc77c\ubc18"));
+                Hover(skillSlot).OnPointerExit(null);
+
+                var itemSlot = GameObject.Find($"Inventory F{slot + 1}");
+                Badge(itemSlot, GameDamageType.Explosive);
+                Hover(itemSlot).OnPointerEnter(null);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
+                    Does.Contain("\ud53c\ud574 \uc720\ud615: \ud3ed\ubc1c"));
+                Hover(itemSlot).OnPointerExit(null);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip"), Is.Null);
+                Assert.That(input.InventoryShown, Is.False);
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(member.transform.position + Vector3.back * 35),
+                    out var point), Is.True);
+                var monster = encounter.SpawnMonster(point, "infected-standard");
+                Assert.That(monster, Is.Not.Null);
+                monster.SetOrder(Order.Stop);
+                HealthEffectResult result = default;
+                encounter.HealthEffectResolved += value => result = value;
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(result.EventId, Is.Not.EqualTo(Guid.Empty));
+                Assert.That(result.EffectId, Is.EqualTo(skill.Id));
+                Assert.That(result.Classification, Is.EqualTo(skill.DamageClassification));
+                Assert.That(result.TargetEntityId, Is.EqualTo(monster.WorldEntityId.ToString("N")));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UiText.SetLanguage(language, persist: false);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static UnityEngine.EventSystems.EventTrigger Hover(GameObject slot) =>
+                slot.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+
+            static void Badge(GameObject slot, GameDamageType type)
+            {
+                var badge = slot.transform.Find("Damage Type Badge").GetComponent<Text>();
+                Assert.That(badge.gameObject.activeInHierarchy, Is.EqualTo(type != GameDamageType.None));
+                Assert.That(badge.text, Is.EqualTo(UiText.DamageGlyph(type) ?? ""));
             }
         }
 

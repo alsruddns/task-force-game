@@ -73,7 +73,6 @@ namespace TaskForce.Rts
                 (target.Ally ?? actor).ApplyStimulant(rank, UnityEngine.Time.timeAsDouble));
 
         internal const string FirstAidId = "medic-first-aid";
-        internal const string MedicRecoveryId = "medic-infection-aid";
         internal static SkillDefinition FirstAid => SkillCatalog.Find(FirstAidId);
 
         internal const string InfectionTreatmentId = "medic-infection-aid";
