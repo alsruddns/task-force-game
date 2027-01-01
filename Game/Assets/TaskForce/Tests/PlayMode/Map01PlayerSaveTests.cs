@@ -6631,6 +6631,88 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterDroppedSupportGearKeepsCooldownAndRejectsResetShieldSave()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var donor = command.SquadMembers[0];
+            var receiver = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(receiver.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            selection.SelectSingle(donor, false);
+
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"));
+            var armor = new ItemInstance(InventoryCatalog.Special);
+            Assert.That(donor.Inventory.TryStore(kit), Is.True);
+            Assert.That(donor.Inventory.TryEquip(armor, out _), Is.True);
+            int kitSlot = SlotOf(donor);
+            Assert.That(command.UseInventorySlot(kitSlot), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.ShieldActivated));
+            Assert.That(command.TransferInventory(donor, receiver, kitSlot, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(command.DropInventory(donor, UnitInventory.ArmorSlot, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            selection.SelectSingle(receiver, false);
+            Assert.That(command.DropInventory(receiver, SlotOf(receiver), 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+
+            Time.timeScale = 0;
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            var armorRow = saved.entities.supplies.SelectMany(row => row.items)
+                .Single(item => item.id == armor.InstanceId.ToString("N"));
+            var kitRow = saved.entities.supplies.SelectMany(row => row.items)
+                .Single(item => item.id == kit.InstanceId.ToString("N"));
+            Assert.That(armorRow.shieldReady, Is.EqualTo(60).Within(.001));
+            Assert.That(armorRow.shieldExpires, Is.EqualTo(3).Within(.001));
+            Assert.That(kitRow.reuseRemaining, Is.EqualTo(180).Within(.001));
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Ok));
+            double cooldown = armorRow.shieldReady;
+            armorRow.shieldReady = 0;
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            armorRow.shieldReady = cooldown;
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            double resumedAt = Time.timeAsDouble;
+            Time.timeScale = 1;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            donor = command.SquadMembers[0];
+            receiver = command.SquadMembers[1];
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(receiver, false);
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            var kitCrate = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == kit.InstanceId);
+            var armorCrate = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == armor.InstanceId);
+            command.PickupSupply(kitCrate, append: false);
+            command.PickupSupply(armorCrate, append: false);
+            var restoredKit = receiver.Inventory.At(SlotOf(receiver));
+            var restoredArmor = receiver.Inventory.At(UnitInventory.ArmorSlot);
+            double now = Time.timeAsDouble;
+            Assert.That(restoredKit.Owner, Is.SameAs(receiver.Inventory));
+            Assert.That(restoredArmor.InstanceId, Is.EqualTo(armor.InstanceId));
+            Assert.That(restoredArmor.Owner, Is.SameAs(receiver.Inventory));
+            Assert.That(restoredKit.ReuseReadyAt - resumedAt, Is.EqualTo(kitRow.reuseRemaining).Within(.001));
+            Assert.That(restoredArmor.ShieldReadyAt - resumedAt, Is.EqualTo(cooldown).Within(.001));
+            Assert.That(command.UseInventorySlot(SlotOf(receiver)), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(donor.GetComponent<Combatant>().MedicalKitRemainingAt(now), Is.Positive);
+            Assert.That(receiver.GetComponent<Combatant>().MedicalKitRemainingAt(now), Is.Zero);
+            Assert.That(encounter.SupplyCrates.Any(crate =>
+                crate.MarkerItem?.InstanceId == armor.InstanceId || crate.MarkerItem?.InstanceId == kit.InstanceId), Is.False);
+
+            int SlotOf(SquadUnit unit) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Single(slot => unit.Inventory.At(slot)?.InstanceId == kit.InstanceId);
+        }
+
+        [UnityTest]
         public IEnumerator FarmedMedicalKitOnlyRecoversDuringActivePartOfFrameAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

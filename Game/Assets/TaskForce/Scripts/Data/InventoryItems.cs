@@ -195,6 +195,7 @@ namespace TaskForce.Rts
 
         internal static readonly ItemDefinition Light = ItemDefinition.Protective("armor.light", "ItemArmorLight", 1, 30, .05f, 30, .1f);
         internal static readonly ItemDefinition Reinforced = ItemDefinition.Protective("armor.reinforced", "ItemArmorReinforced", 2, 60, .1f, 60, -.05f);
+        internal const double TemporaryShieldAmount = 300, TemporaryShieldDuration = 3, TemporaryShieldCooldown = 60;
         internal static readonly ItemDefinition Special = ItemDefinition.Protective("armor.special", "ItemArmorSpecial", 2, 45, .05f, 100, 0, temporaryShield: true);
         internal static readonly ItemDefinition SpecialSuit = ItemDefinition.Protective("armor.special-suit", "ItemArmorSpecialSuit", 3, 40, .2f, 100, .15f);
 

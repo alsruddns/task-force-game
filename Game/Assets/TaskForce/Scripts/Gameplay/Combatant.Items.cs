@@ -5,7 +5,6 @@ namespace TaskForce.Rts
 {
     public sealed partial class Combatant
     {
-        private const double TemporaryShieldAmount = 300, TemporaryShieldDuration = 3, TemporaryShieldCooldown = 60;
         private readonly Dictionary<ItemEffect, (double Until, float Value, double Duration)> itemBuffs = new();
         private ItemInstance PrimaryItem => squadMember?.Inventory?.At(UnitInventory.PrimarySlot);
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
@@ -55,9 +54,9 @@ namespace TaskForce.Rts
         {
             var item = squadMember?.Inventory?.At(UnitInventory.ArmorSlot);
             if (!Alive || ActionBlocked || item?.Definition.HasTemporaryShield != true || now < item.ShieldReadyAt) return false;
-            item.ShieldReadyAt = now + TemporaryShieldCooldown;
-            item.ShieldExpiresAt = now + TemporaryShieldDuration;
-            item.ShieldRemaining = TemporaryShieldAmount;
+            item.ShieldReadyAt = now + InventoryCatalog.TemporaryShieldCooldown;
+            item.ShieldExpiresAt = now + InventoryCatalog.TemporaryShieldDuration;
+            item.ShieldRemaining = InventoryCatalog.TemporaryShieldAmount;
             HealthChanged?.Invoke();
             return true;
         }

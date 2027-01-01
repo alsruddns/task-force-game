@@ -31,6 +31,23 @@ namespace TaskForce.Rts
         public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining, malfunctionRemaining;
         public ItemCheckpoint[] parts, contents;
 
+        internal bool ValidTemporaryShield(ItemDefinition definition)
+        {
+            const double tolerance = .000001;
+            if (!CheckpointNumber.Time(shieldReady) || !CheckpointNumber.Time(shieldExpires) ||
+                !CheckpointNumber.Time(shieldRemaining)) return false;
+            if (!definition.HasTemporaryShield)
+                return shieldReady == 0 && shieldExpires == 0 && shieldRemaining == 0;
+            if (shieldReady > InventoryCatalog.TemporaryShieldCooldown + tolerance) return false;
+            if (shieldExpires == 0) return shieldRemaining == 0;
+
+            // Activation starts both timers on the same item. An active shield cannot have a reset cooldown.
+            return shieldExpires <= InventoryCatalog.TemporaryShieldDuration + tolerance &&
+                shieldRemaining <= InventoryCatalog.TemporaryShieldAmount + tolerance &&
+                Math.Abs(shieldReady - shieldExpires -
+                    (InventoryCatalog.TemporaryShieldCooldown - InventoryCatalog.TemporaryShieldDuration)) <= tolerance;
+        }
+
         internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids, bool nested = false)
         {
             if (item == null || !WorldIdentity.Add(item.id, ids) || string.IsNullOrWhiteSpace(item.definition) ||
@@ -81,9 +98,7 @@ namespace TaskForce.Rts
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
                 (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > EquipmentContent.LightToolCharges : data.charges != 0) ||
                 !CheckpointNumber.Time(data.reuseRemaining) || (definition.Reusable ? data.reuseRemaining > definition.Cooldown + .000001 : data.reuseRemaining != 0) ||
-                !CheckpointNumber.Time(data.shieldReady) || !CheckpointNumber.Time(data.shieldExpires) ||
-                !CheckpointNumber.Time(data.shieldRemaining) || (data.shieldExpires == 0 && data.shieldRemaining != 0) ||
-                (!definition.HasTemporaryShield && (data.shieldReady != 0 || data.shieldExpires != 0 || data.shieldRemaining != 0)) ||
+                !data.ValidTemporaryShield(definition) ||
                 !CheckpointNumber.Time(data.installationMaximum) || !CheckpointNumber.Time(data.installationHealth) ||
                 !CheckpointNumber.Time(data.installationEnergy) ||
                 (data.installationState ? !definition.Installation.HasValue || data.installationMaximum <= 0 ||
