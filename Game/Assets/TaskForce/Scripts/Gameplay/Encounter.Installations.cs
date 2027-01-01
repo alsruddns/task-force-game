@@ -48,9 +48,15 @@ namespace TaskForce.Rts
         internal FacilityRetrievalPolicy FacilityRetrieval { get; private set; } = FacilityRetrievalPolicy.Default;
         private const float InstallationContact = UnitInventory.TransferDistance;
         internal const double InstallationRepairHealthPerSecond = 50;
+        internal const double InstallationRepairEnergyPerSecond = 1;
 
         internal static double InstallationRepairDuration(InstalledStructure target, double availableEnergy, double seconds) =>
-            Math.Min(seconds, Math.Min(availableEnergy, (target.MaximumHealth - target.Health) / InstallationRepairHealthPerSecond));
+            Math.Min(seconds, Math.Min(availableEnergy / InstallationRepairEnergyPerSecond,
+                (target.MaximumHealth - target.Health) / InstallationRepairHealthPerSecond));
+
+        internal bool SuppressesNaturalEnergyRecoveryForRepair(Combatant actor) =>
+            installationOrders.TryGetValue(actor, out var order) && order.Action == InstallationAction.Repair &&
+            !order.Approaching && CanContinueInstallation(actor) && CanWorkOnRepair(actor, order.Target);
         internal const int BarricadeLimit = 3;
         internal const float PlacementReach = 1f;
         internal const int ReconRadarLimit = 2;
@@ -724,7 +730,8 @@ namespace TaskForce.Rts
                     }
                     double availableEnergy = order.AutomaticRepair ? AutomaticRepairEnergy(actor) : actor.Energy;
                     double duration = InstallationRepairDuration(order.Target, availableEnergy, seconds);
-                    if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
+                    if (duration <= 0 || !actor.TrySpendEnergy(InstallationRepairEnergyPerSecond * duration))
+                        installationOrders.Remove(actor);
                     else
                     {
                         double before = order.Target.Health;

@@ -42,8 +42,11 @@ namespace TaskForce.Rts
         internal double ReceivedEnergyAuraAt(double now) => EligibleForSupport && isActiveAndEnabled
             ? System.Math.Max(ActiveLeaderAura.EnergyRecovery, encounter.StaticSupportEnergyRecoveryAt(squadMember, now)) : 0;
 
+        internal bool NaturalEnergyRecoveryBlocked => encounter?.SuppressesNaturalEnergyRecoveryForRepair(this) == true;
+
         internal double RecoveryRate(GrowthAttribute attribute, double? through = null)
         {
+            if (attribute == GrowthAttribute.Energy && NaturalEnergyRecoveryBlocked) return 0;
             if (attribute != GrowthAttribute.Health) return RecoveryRateWithoutMedicalKit(attribute, through);
             double now = Time.timeAsDouble;
             double bio = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0;

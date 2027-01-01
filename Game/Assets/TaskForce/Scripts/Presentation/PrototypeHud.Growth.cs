@@ -362,6 +362,9 @@ namespace TaskForce.Rts
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
                 return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
 
+            if (subject.ClassRole == ClassSkills.Engineer && rank == ClassSkills.InstallationRepair.RequiredRank)
+                return FormatInstallationRepair(subject);
+
             if (subject.ClassRole == ClassSkills.Radio && rank == ClassSkills.EnergyTrainingRank)
                 return UiText.Get("GrowthEnergyRecoveryBonus", ClassSkills.RecoveryBonus(subject.ClassRole, rank));
 
@@ -612,8 +615,9 @@ namespace TaskForce.Rts
                 case GrowthAttribute.Health:
                 case GrowthAttribute.Energy:
                     int maximum = attribute == GrowthAttribute.Health ? actor.Maximum : actor.MaximumEnergy;
-                    double recoveryIncrease = attribute == GrowthAttribute.Health && actor.NaturalHealthRecoveryBlocked
-                        ? 0 : increase * growth.RecoveryPerRank(attribute);
+                    bool recoveryBlocked = attribute == GrowthAttribute.Health
+                        ? actor.NaturalHealthRecoveryBlocked : actor.NaturalEnergyRecoveryBlocked;
+                    double recoveryIncrease = recoveryBlocked ? 0 : increase * growth.RecoveryPerRank(attribute);
                     return UiText.Get("GrowthVital",
                         System.Math.Min(int.MaxValue, (long)maximum + increase * growth.CapacityPerRank(attribute)),
                         actor.RecoveryRate(attribute) + recoveryIncrease);

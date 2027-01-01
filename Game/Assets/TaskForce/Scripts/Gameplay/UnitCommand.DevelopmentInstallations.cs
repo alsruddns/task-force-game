@@ -282,7 +282,7 @@ namespace TaskForce.Rts
             double duration = Encounter.InstallationRepairDuration(site, Energy, seconds);
             if (duration > 0)
             {
-                RestoreDevelopmentEnergy(-duration);
+                RestoreDevelopmentEnergy(-Encounter.InstallationRepairEnergyPerSecond * duration);
                 site.Heal(Encounter.InstallationRepairHealthPerSecond * duration);
             }
             return site.Health < site.MaximumHealth && Energy > 0;

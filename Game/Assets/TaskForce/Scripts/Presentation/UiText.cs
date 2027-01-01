@@ -1169,6 +1169,8 @@ namespace TaskForce.Rts
             ["SkillBarricadeActive"] = ("Active placements {0}/{1}", "활성 설치물 {0}/{1}"),
             ["SkillBarricadeAtLimit"] = ("Placement limit reached", "설치 상한 도달"),
             ["SkillInstallationRepair"] = ("Repair structure", "설치물 수리"),
+            ["SkillInstallationRepairRates"] = ("Continuous repair: {0:0.##} HP/s for {1:0.##} MP/s · Contact {2:0.##}m · No charges · Natural MP recovery pauses",
+                "지속 수리: 초당 HP {0:0.##} 복구 · MP {1:0.##} 소모 · 접촉 {2:0.##}m · 충전 횟수 없음 · MP 자연회복 중단"),
             ["InstallationReconRadar"] = ("Recon radar", "탐색 레이더"),
             ["InstallationRadarDetail"] = ("Reveal {0}m · {1:0}s left", "공개 반경 {0}m · 남은 시간 {1:0}초"),
             ["InstallationBarricade"] = ("Barricade", "바리케이드"),

@@ -13,6 +13,124 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator Map01EngineerRepairPausesNaturalManaRecoveryThroughContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RepairRecovery-" + Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Repair recovery";
+                Click("Map01 Test Add " + ClassSkills.Engineer);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                Vector3 point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup("field-infirmary");
+                var item = new ItemInstance(definition)
+                {
+                    InstallationHealth = definition.Magnitude * .5,
+                    InstallationMaximum = definition.Magnitude
+                };
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => unit.Inventory.At(index) == item);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, slot, item, point, 0, now), Is.True);
+                encounter.AdvanceInstallations(now + definition.Duration + .01, .01f);
+                var clinic = encounter.Installations.Single();
+                var clinicId = clinic.EntityId;
+
+                yield return null;
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth Training");
+                yield return null;
+                string expectedRates = UiText.Get("SkillInstallationRepairRates", 50, 1, actor.FacilityWorkReach);
+                Assert.That(GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text, Does.Contain(expectedRates));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                command.ToggleAuxiliarySkills();
+                yield return null;
+                Hover("Skill W");
+                yield return null;
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(expectedRates));
+                Assert.That(actor.TrySpendEnergy(20), Is.True);
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.GreaterThan(0));
+
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point, structure: clinic)), Is.EqualTo(SkillResult.Applied));
+                VerifyActiveRepair(encounter, actor, clinic);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                actor = command.SquadMembers.Single().GetComponent<Combatant>();
+                clinic = encounter.Installations.Single(site => site.EntityId == clinicId);
+                VerifyActiveRepair(encounter, actor, clinic);
+                clinic.Heal(clinic.MaximumHealth - clinic.Health);
+                encounter.AdvanceInstallations(Time.timeAsDouble, .25f);
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+                double beforeRecovery = actor.Energy;
+                actor.AdvanceRecoveryFrame(Time.timeAsDouble, .25f);
+                Assert.That(actor.Energy, Is.GreaterThan(beforeRecovery));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void VerifyActiveRepair(Encounter encounter, Combatant actor, InstalledStructure clinic)
+            {
+                Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+                double beforeHealth = clinic.Health, beforeEnergy = actor.Energy;
+                double now = Time.timeAsDouble;
+                actor.AdvanceRecoveryFrame(now, .25f);
+                Assert.That(actor.Energy, Is.EqualTo(beforeEnergy));
+                encounter.AdvanceInstallations(now, .25f);
+                Assert.That(actor.Energy, Is.EqualTo(beforeEnergy - .25).Within(.001));
+                Assert.That(clinic.Health, Is.EqualTo(beforeHealth + 12.75).Within(.001));
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+
+            static void Hover(string name) => GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>()
+                .triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                .callback.Invoke(null);
+        }
+
+        [UnityTest]
         public IEnumerator Map01ScoutAndRadioShowRankDataAndRestoreThePlacedNetworkValues()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportRankData-" + Guid.NewGuid().ToString("N"));

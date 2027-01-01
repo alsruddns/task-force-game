@@ -585,6 +585,7 @@ namespace TaskForce.Rts
         private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, int level, double now)
         {
             if (definition == ClassSkills.LogisticsLoadTraining) return FormatLogisticsExpertise(level);
+            if (definition == ClassSkills.InstallationRepair) return FormatInstallationRepair(actor);
             if (definition == ClassSkills.ItemRadar)
                 return UiText.Get("SkillTooltipRadius", rank.AreaRadius) + " · " +
                     UiText.Get("SkillRadarRate", actor.ItemRadarEnergyRate);
@@ -631,6 +632,10 @@ namespace TaskForce.Rts
                 if (value != 0 || showZero) details.Add(UiText.Get(key, value));
             }
         }
+
+        private static string FormatInstallationRepair(Combatant subject) =>
+            UiText.Get("SkillInstallationRepairRates", Encounter.InstallationRepairHealthPerSecond,
+                Encounter.InstallationRepairEnergyPerSecond, subject.FacilityWorkReach);
 
         private static string FormatPyroStimulantReference(int rank) =>
             UiText.Get("SkillPyroStimulantIntervalReference", ClassSkills.StimulantIntervalReference(rank));
