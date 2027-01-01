@@ -4223,6 +4223,94 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AutomaticFirstAidCompletesAndYieldsToReservedManualItems()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01AutoAid-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Automatic first aid";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                Assert.That(Map01Probe.PlaceAutoMedicalPatients(command), Is.True);
+                var automaticUnit = command.SquadMembers[0];
+                var manualUnit = command.SquadMembers[1];
+                var reservedUnit = command.SquadMembers[2];
+                var availableUnit = command.SquadMembers[3];
+                var automatic = automaticUnit.GetComponent<Combatant>();
+                var manual = manualUnit.GetComponent<Combatant>();
+                var reserved = reservedUnit.GetComponent<Combatant>();
+                var available = availableUnit.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var definition = ClassSkills.FirstAid;
+
+                selection.SelectSingle(automaticUnit, false);
+                automaticUnit.Progression.AwardExperience(1000);
+                Assert.That(command.InvestSkill(automaticUnit, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                ClickRosterTestButton("Auto first aid");
+                Assert.That(automaticUnit.AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.FirstAid));
+
+                reserved.ReceiveDirectHealthDamage(75);
+                available.ReceiveDirectHealthDamage(80);
+                Assert.That(reserved.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+                var item = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment));
+                Assert.That(manualUnit.Inventory.TryStore(item), Is.True);
+                selection.SelectSingle(manualUnit, false);
+                manualUnit.Progression.AwardExperience(1000);
+                Assert.That(command.InvestSkill(manualUnit, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.SelectManualInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.ConfirmManualAid(manualUnit, 0, item, reservedUnit), Is.EqualTo(SupplyActionResult.Treating));
+                Assert.That(command.HasReservedManualAid(reservedUnit, infectionCare: true), Is.False);
+                Assert.That(command.HasReservedManualAid(reservedUnit, infectionCare: false), Is.True);
+
+                double now = Time.timeAsDouble + 1;
+                double automaticMp = automatic.Energy;
+                encounter.AdvanceAutoMedicine(now);
+                Assert.That(reserved.HasInjury(Injury.Minor), Is.True);
+                Assert.That(manualUnit.Inventory.HasManualAidReservation(item), Is.True);
+                Assert.That(available.CurrentHealth, Is.EqualTo(available.Maximum));
+                Assert.That(automatic.Energy, Is.EqualTo(automaticMp - 60));
+                Assert.That(automaticUnit.Navigation.HasDestination, Is.False);
+                Assert.That(automaticUnit.SkillOrders.Read(definition, now).Seconds, Is.EqualTo(20));
+
+                Assert.That(command.CancelManualAid(), Is.True);
+                Assert.That(command.HasReservedManualAid(reservedUnit, infectionCare: false), Is.False);
+                Assert.That(manualUnit.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+                yield return null;
+                double manualMp = manual.Energy;
+                Assert.That(manualUnit.SkillOrders.TryApplyAutomaticMedicine(definition,
+                    new SkillTarget(default, available), MedicalReserve.Unset, now + 2), Is.False);
+                Assert.That(manual.Energy, Is.EqualTo(manualMp));
+                Assert.That(manualUnit.SkillOrders.Read(definition, now + 2).Seconds, Is.Zero);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DemolitionTrainingConnectsSharedAidAndMissionEndurance()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionTraining-" + Guid.NewGuid().ToString("N"));

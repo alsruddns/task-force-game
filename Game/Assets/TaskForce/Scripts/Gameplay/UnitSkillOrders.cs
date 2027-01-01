@@ -361,7 +361,8 @@ namespace TaskForce.Rts
         internal bool TryApplyAutomaticMedicine(SkillDefinition skill, SkillTarget target, MedicalReserve reserve, double now)
         {
             if ((skill != ClassSkills.FirstAid && skill != ClassSkills.InfectionTreatment && skill != SkillCatalog.SelfAid) ||
-                skill?.Apply == null || skill.Delivery != SkillDelivery.Instant || Time.timeScale <= 0 || !CanAct ||
+                (skill.Apply == null && skill.ApplyPresentedSupport == null) ||
+                skill.Delivery != SkillDelivery.Instant || Time.timeScale <= 0 || !CanAct ||
                 actor.ActiveSkillSuppressed || Pending != 0 ||
                 HandledManualOrderThisFrame || (skill == ClassSkills.InfectionTreatment && target.Ally?.IsInfected != true) ||
                 !skill.TryRank(unit.Progression, out var rank) || rank.Preparation != 0 ||
@@ -369,15 +370,18 @@ namespace TaskForce.Rts
                 !AutoMedicineRules.CanSpend(reserve, actor.Energy, actor.MaximumEnergy, actor.SkillEnergyCost(rank.Energy, now)))
                 return false;
             var recharge = Recharge(skill, rank, now);
-            if (!recharge.CanSpend(now) || !SpendSkill(skill, rank, recharge, now)) return false;
+            if (!recharge.CanSpend(now)) return false;
             if (skill.ApplyPresentedSupport != null)
             {
                 var request = new Request { Skill = skill, Target = target };
                 ShowSupportPhase(request, SupportActionPhase.Preparing);
-                bool applied = skill.ApplyPresentedSupport(actor, target, rank);
+                bool applied = skill.ApplyPresentedSupport(actor, target, rank) && SpendSkill(skill, rank, recharge, now);
                 FinishSupportPresentation(applied ? SupportActionPhase.Completed : SupportActionPhase.Interrupted, now);
+                return applied;
             }
-            else skill.Apply(actor, target, rank);
+
+            if (!SpendSkill(skill, rank, recharge, now)) return false;
+            skill.Apply(actor, target, rank);
             return true;
         }
 

@@ -130,6 +130,15 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool HasReservedManualAid(SquadUnit target, bool infectionCare)
+        {
+            if (manualAid is not { } order || order.Target != target ||
+                order.Item.Definition.Id != (infectionCare ? "infection-cure" : "treatment")) return false;
+
+            return CanProvideManualAid(order.Source) && order.Source.Inventory.HasManualAidReservation(order.Item) &&
+                CanReceiveManualAid(target, order.Item.Definition) && SameManualAidFloor(order.Source, target);
+        }
+
         internal bool CancelManualAid()
         {
             if (manualAid is not { } order) return false;

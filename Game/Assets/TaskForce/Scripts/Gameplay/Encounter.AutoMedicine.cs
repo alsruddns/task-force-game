@@ -207,6 +207,9 @@ namespace TaskForce.Rts
 
         private bool IsMedicalTargetReserved(SkillDefinition skill, Combatant patient)
         {
+            if (GetComponent<UnitCommand>()?.HasReservedManualAid(patient.InstallationOwner,
+                skill == ClassSkills.InfectionTreatment) == true) return true;
+
             foreach (var caster in squadCombatants)
                 if (caster.CanUseSkill && caster.InstallationOwner.SkillOrders.HasReservedTreatment(skill, patient))
                     return true;
