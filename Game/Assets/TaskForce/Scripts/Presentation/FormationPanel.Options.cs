@@ -52,6 +52,17 @@ namespace TaskForce.Rts
             for (int index = 0; index < MinimapRows.Length; index++)
                 AddDisplayToggle(MinimapRows[index], 24 + index % 3 * 211, 268 + index / 3 * 29, 208);
 
+            var colorVision = SaveButton(saveCard, "Display Color Vision", "DisplayColorVision", 345, 239, 309, () =>
+            {
+                display.SetColorVision(display.ColorVision == ColorVisionMode.Tritan ? ColorVisionMode.Off : display.ColorVision + 1);
+                DrawDisplayOptions();
+            });
+            ((RectTransform)colorVision.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+            var colorCaption = colorVision.GetComponentInChildren<Text>();
+            colorCaption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+            colorCaption.text = UiText.Get("DisplayToggle", UiText.Get("DisplayColorVision"),
+                UiText.Get("DisplayColorVision" + display.ColorVision));
+
             var emphasis = SaveButton(saveCard, "Open Selection Emphasis", "DisplayEmphasisTitle", 446, 297, 208, () =>
             {
                 emphasisOptionsOpen = true;

@@ -21,6 +21,30 @@ namespace TaskForce.Rts
 
     internal enum GameResolution { Current, HD, FHD, QHD }
     internal enum GameWindow { Current, Windowed, Borderless }
+    internal enum ColorVisionMode { Off, Protan, Deutan, Tritan }
+
+    internal readonly struct ColorVisionPalette
+    {
+        internal readonly Color Friend, Enemy, Selected, Range, Effect;
+        internal static readonly Color Outline = new(.06f, .07f, .11f);
+
+        private ColorVisionPalette(Color friend, Color enemy, Color selected)
+        {
+            Friend = friend;
+            Enemy = enemy;
+            Selected = selected;
+            Range = friend;
+            Effect = enemy;
+        }
+
+        internal static ColorVisionPalette For(ColorVisionMode mode) => mode switch
+        {
+            ColorVisionMode.Protan => new(new Color32(105, 204, 255, 255), new Color32(255, 201, 97, 255), Color.white),
+            ColorVisionMode.Deutan => new(new Color32(119, 190, 255, 255), new Color32(255, 184, 100, 255), Color.white),
+            ColorVisionMode.Tritan => new(new Color32(110, 242, 221, 255), new Color32(255, 134, 166, 255), Color.white),
+            _ => default
+        };
+    }
 
     [Serializable]
     internal struct AutomaticPickupPreference
@@ -67,7 +91,7 @@ namespace TaskForce.Rts
         internal const string IsolatedShortcutsKey = "taskforce.map01-roster-test.shortcuts";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
         internal const string IsolatedHudKey = "taskforce.map01-roster-test.hud";
-        private const int Version = 12;
+        private const int Version = 13;
         internal static IReadOnlyList<int> MatchSpeeds { get; } = Array.AsReadOnly(new[] { 10, 13, 15, 17, 20, 30 });
         private const HudDisplay All = (HudDisplay)((1 << 23) - 1);
         private const HudDisplay NewMinimapLayers = HudDisplay.MapSupplies | HudDisplay.MapFacilities | HudDisplay.MapSurveyAreas;
@@ -76,6 +100,7 @@ namespace TaskForce.Rts
         private sealed class HudPreferences
         {
             public int scale, matchSpeedTenths;
+            public ColorVisionMode colorVision;
             public HudDisplay visible;
             public CameraSceneOptions cameraScene;
         }
@@ -84,6 +109,7 @@ namespace TaskForce.Rts
         private sealed class Settings
         {
             public int version, scale, matchSpeedTenths;
+            public ColorVisionMode colorVision;
             public HudDisplay visible;
             public GameResolution resolution;
             public GameWindow window;
@@ -108,6 +134,18 @@ namespace TaskForce.Rts
         internal bool AutomaticPickupEnabled => settings.automaticPickupEnabled;
         internal uint AutomaticPickupItems => settings.automaticPickupItems;
         internal int Scale => settings.scale;
+        internal ColorVisionMode ColorVision => settings.colorVision;
+        internal bool UsesColorVisionCues => ColorVision != ColorVisionMode.Off;
+
+        internal void SetColorVision(ColorVisionMode mode)
+        {
+            if (!Enum.IsDefined(typeof(ColorVisionMode), mode) || ColorVision == mode) return;
+            settings.colorVision = mode;
+            SaveHud();
+        }
+
+        private static ColorVisionMode ReadColorVision(ColorVisionMode mode) =>
+            Enum.IsDefined(typeof(ColorVisionMode), mode) ? mode : ColorVisionMode.Off;
         internal int MatchSpeedTenths => MatchSpeeds.Contains(settings.matchSpeedTenths) ? settings.matchSpeedTenths : 10;
         internal float MatchSpeed => MatchSpeedTenths / 10f;
 
@@ -167,6 +205,7 @@ namespace TaskForce.Rts
                 settings.visible = saved.visible;
                 settings.cameraScene = saved.cameraScene.Normalized();
                 settings.matchSpeedTenths = saved.matchSpeedTenths;
+                settings.colorVision = ReadColorVision(saved.colorVision);
             }
             catch (ArgumentException) { }
         }
@@ -191,6 +230,7 @@ namespace TaskForce.Rts
                 if (value.version < 11) value.visible |= NewMinimapLayers;
                 value.selectionEmphasis &= SelectionEmphasis.All;
                 value.automaticPickupItems &= AutomaticPickupOptions.ValidMask;
+                value.colorVision = ReadColorVision(value.colorVision);
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -277,7 +317,7 @@ namespace TaskForce.Rts
             var saved = new HudPreferences
             {
                 scale = settings.scale, visible = settings.visible, cameraScene = settings.cameraScene,
-                matchSpeedTenths = MatchSpeedTenths
+                matchSpeedTenths = MatchSpeedTenths, colorVision = ColorVision
             };
             PlayerPrefs.SetString(isolatedHudPreference, JsonUtility.ToJson(saved));
             PlayerPrefs.Save();

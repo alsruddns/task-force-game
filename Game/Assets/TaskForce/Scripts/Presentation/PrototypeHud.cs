@@ -933,6 +933,7 @@ namespace TaskForce.Rts
                     if (remaining <= 0) continue;
                     if (count++ > 0) injuryLines.AppendLine();
                     double seconds = System.Math.Ceiling(remaining);
+                    if (command.Display.UsesColorVisionCues && injury == Injury.Critical) injuryLines.Append("! ");
                     injuryLines.Append(injury == Injury.Critical ? UiText.Get("InjuryCriticalTimer", seconds)
                         : UiText.Get("InjuryTimer", UiText.Get("Injury" + injury), seconds));
                 }
@@ -941,7 +942,9 @@ namespace TaskForce.Rts
             if (count == 0) return;
             injuryPanel.sizeDelta = new Vector2(250, count * 19 + 12);
             injuryList.rectTransform.sizeDelta = new Vector2(230, count * 19);
-            injuryList.color = healthSubject.ActionBlocked ? new Color(1f, .68f, .37f) : selectedText.color;
+            injuryList.color = healthSubject.ActionBlocked
+                ? command.Display.UsesColorVisionCues ? ColorVisionPalette.For(command.Display.ColorVision).Effect : new Color(1f, .68f, .37f)
+                : selectedText.color;
             injuryList.text = injuryLines.ToString();
         }
 

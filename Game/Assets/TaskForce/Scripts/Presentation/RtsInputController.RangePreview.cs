@@ -55,8 +55,8 @@ namespace TaskForce.Rts
             Color previous = GUI.color;
             if (preview.Distance > 0)
             {
-                GUI.color = new Color(.62f, .92f, 1);
-                DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false);
+                GUI.color = RangeCueColor(effect: false);
+                DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false, outlined: command.Display.UsesColorVisionCues);
                 DrawRangeLabel(camera, preview.Origin, -30, preview.IsSelection ? "RangePreviewSelection" :
                     aimedSkill == ClassSkills.RiotBreakthrough ? "RangePreviewTravel" : "RangePreviewSkill", preview.Distance);
             }
@@ -66,16 +66,16 @@ namespace TaskForce.Rts
                 Vector2 position = pointer.ReadValue<Vector2>();
                 if (!IsOverUi(position) && TryPickGround(position, out var point))
                 {
-                    GUI.color = new Color(1, .88f, .53f);
+                    GUI.color = RangeCueColor(effect: true);
                     if (preview.Radius > 0)
                     {
                         if (aimedSkill?.Id == ClassSkills.GrenadierSequenceId)
                         {
                             if (ReadGrenadierSequencePreview(point) is { } centers)
                                 foreach (var center in centers)
-                                    DrawRangeRing(camera, center, preview.Radius, dashed: true);
+                                    DrawRangeRing(camera, center, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
                         }
-                        else DrawRangeRing(camera, point, preview.Radius, dashed: true);
+                        else DrawRangeRing(camera, point, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
                         DrawRangeLabel(camera, point, 8, "RangePreviewRadius", preview.Radius);
                     }
                     if (preview.Width > 0)
@@ -148,25 +148,34 @@ namespace TaskForce.Rts
             DrawWorldRangePreview(camera, preview);
         }
 
-        private static void DrawWorldRangePreview(Camera camera, WorldRangePreview preview)
+        private Color RangeCueColor(bool effect)
+        {
+            var mode = command.Display.ColorVision;
+            if (mode == ColorVisionMode.Off)
+                return effect ? new Color(1, .88f, .53f) : new Color(.62f, .92f, 1);
+            var palette = ColorVisionPalette.For(mode);
+            return effect ? palette.Effect : palette.Range;
+        }
+
+        private void DrawWorldRangePreview(Camera camera, WorldRangePreview preview)
         {
             Color previous = GUI.color;
             if (preview.Distance > 0)
             {
-                GUI.color = new Color(.62f, .92f, 1);
-                DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false);
+                GUI.color = RangeCueColor(effect: false);
+                DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false, outlined: command.Display.UsesColorVisionCues);
                 DrawRangeLabel(camera, preview.Origin, -30, preview.DistanceLabel, preview.Distance);
             }
             if (preview.EffectCenter is Vector3 center && preview.Radius > 0)
             {
-                GUI.color = new Color(1, .88f, .53f);
-                DrawRangeRing(camera, center, preview.Radius, dashed: true);
+                GUI.color = RangeCueColor(effect: true);
+                DrawRangeRing(camera, center, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
                 DrawRangeLabel(camera, center, 8, preview.EffectLabel, preview.Radius);
             }
             GUI.color = previous;
         }
 
-        internal static void DrawRangeRing(Camera camera, Vector3 center, float radius, bool dashed)
+        internal static void DrawRangeRing(Camera camera, Vector3 center, float radius, bool dashed, bool outlined = false)
         {
             const int segments = 64;
             center.y += .08f;
@@ -175,12 +184,12 @@ namespace TaskForce.Rts
             {
                 float angle = i * (2 * Mathf.PI / segments);
                 var next = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
-                if (!dashed || i % 2 != 0) DrawRangeSegment(camera, previous, next);
+                if (!dashed || i % 2 != 0) DrawRangeSegment(camera, previous, next, outlined);
                 previous = next;
             }
         }
 
-        private static void DrawRangeCorridor(Camera camera, Vector3 origin, Vector3 cursor, float length, float width)
+        private void DrawRangeCorridor(Camera camera, Vector3 origin, Vector3 cursor, float length, float width)
         {
             origin.y += .08f;
             if (!TryRangeCorridor(origin, cursor, length, width, out var end, out var side)) return;
@@ -189,10 +198,10 @@ namespace TaskForce.Rts
             {
                 var from = Vector3.Lerp(origin, end, i / (float)segments);
                 var to = Vector3.Lerp(origin, end, (i + 1) / (float)segments);
-                DrawRangeSegment(camera, from + side, to + side);
-                DrawRangeSegment(camera, from - side, to - side);
+                DrawRangeSegment(camera, from + side, to + side, command.Display.UsesColorVisionCues);
+                DrawRangeSegment(camera, from - side, to - side, command.Display.UsesColorVisionCues);
             }
-            DrawRangeSegment(camera, end - side, end + side);
+            DrawRangeSegment(camera, end - side, end + side, command.Display.UsesColorVisionCues);
             DrawRangeLabel(camera, Vector3.Lerp(origin, end, .5f), 8, "RangePreviewWidth", width);
         }
 
@@ -200,7 +209,7 @@ namespace TaskForce.Rts
             out Vector3 end, out Vector3 side) =>
             MapRoute.TryAreaCorridor(origin, cursor, length, width, out end, out side);
 
-        private static void DrawRangeSegment(Camera camera, Vector3 from, Vector3 to)
+        private static void DrawRangeSegment(Camera camera, Vector3 from, Vector3 to, bool outlined)
         {
             Vector3 start = camera.WorldToScreenPoint(from);
             Vector3 end = camera.WorldToScreenPoint(to);
@@ -210,6 +219,13 @@ namespace TaskForce.Rts
             var delta = b - a;
             Matrix4x4 previous = GUI.matrix;
             GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, a);
+            if (outlined)
+            {
+                Color tint = GUI.color;
+                GUI.color = ColorVisionPalette.Outline;
+                GUI.DrawTexture(new Rect(a.x - 1, a.y - 2, delta.magnitude + 2, 4), Texture2D.whiteTexture);
+                GUI.color = tint;
+            }
             GUI.DrawTexture(new Rect(a.x, a.y - 1, delta.magnitude, 2), Texture2D.whiteTexture);
             GUI.matrix = previous;
         }

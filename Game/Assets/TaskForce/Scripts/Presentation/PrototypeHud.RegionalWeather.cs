@@ -34,6 +34,7 @@ namespace TaskForce.Rts
         private static readonly Color MapSelectedColor = new(.90f, .98f, .52f);
         private static readonly Color MapActiveColor = new(1f, .76f, .40f);
         private readonly Image[] mapSquad = new Image[8];
+        private readonly Outline[] mapSquadOutline = new Outline[8];
         private readonly Image[] mapSquadCross = new Image[8];
         private readonly RectTransform[] mapHazards = new RectTransform[4];
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownRegionalWarning;
@@ -94,7 +95,7 @@ namespace TaskForce.Rts
             creatures.transform.SetParent(interior, false);
             mapCreatures = creatures.GetComponent<VisibleCreatureMapGraphic>();
             mapCreatures.raycastTarget = false;
-            mapCreatures.color = new Color(1f, .29f, .28f);
+            mapCreatures.DisplayMode = command.Display.ColorVision;
             SetMapRect(mapCreatures.rectTransform, Vector2.zero, Vector2.one);
 
             var signals = new GameObject("Minimap concealment signals", typeof(RectTransform), typeof(CanvasRenderer),
@@ -167,6 +168,11 @@ namespace TaskForce.Rts
             for (int i = 0; i < mapSquad.Length; i++)
             {
                 mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, MapFriendlyColor).GetComponent<Image>();
+                var outline = mapSquad[i].gameObject.AddComponent<Outline>();
+                outline.effectColor = ColorVisionPalette.Outline;
+                outline.effectDistance = new Vector2(1, -1);
+                outline.enabled = false;
+                mapSquadOutline[i] = outline;
                 var bar = CreateBarPart("Active friendly vertical bar", mapSquad[i].rectTransform, MapActiveColor);
                 SetMapMarker(bar, Vector2.one * .5f, new Vector2(2, MinimapEmphasizedMemberSize));
                 bar.gameObject.SetActive(false);
@@ -483,6 +489,7 @@ namespace TaskForce.Rts
                 mapSupportFacilities.Show(bounds, encounter, now);
                 mapStaticSupport.Show(bounds, encounter, now);
             }
+            mapCreatures.DisplayMode = command.Display.ColorVision;
             mapCreatures.Show(bounds, encounter, now);
             mapSurveySignals.Show(bounds, encounter, now);
             mapAbyssWorms.Show(bounds, encounter, now);
@@ -502,7 +509,9 @@ namespace TaskForce.Rts
 
             var members = command.SquadMembers;
             bool showSquad = command.Display.Shows(HudDisplay.MapSquad);
-            bool emphasize = (command.Display.Emphasis & SelectionEmphasis.Minimap) != 0;
+            bool colorCues = command.Display.UsesColorVisionCues;
+            var palette = ColorVisionPalette.For(command.Display.ColorVision);
+            bool emphasize = colorCues || (command.Display.Emphasis & SelectionEmphasis.Minimap) != 0;
             var lead = command.ActiveSkillUnit;
             for (int i = 0; i < mapSquad.Length; i++)
             {
@@ -514,7 +523,10 @@ namespace TaskForce.Rts
                 if (!show) continue;
                 bool active = member == lead;
                 bool selected = member.IsSelected;
-                marker.color = active ? MapActiveColor : selected ? MapSelectedColor : MapFriendlyColor;
+                marker.color = colorCues ? (active || selected ? palette.Selected : palette.Friend)
+                    : active ? MapActiveColor : selected ? MapSelectedColor : MapFriendlyColor;
+                mapSquadOutline[i].enabled = colorCues;
+                mapSquadCross[i].color = marker.color;
                 bool cross = emphasize && active;
                 mapSquadCross[i].gameObject.SetActive(cross);
                 var rotation = emphasize && selected && !active ? SelectedDiamond : Quaternion.identity;
@@ -616,7 +628,23 @@ namespace TaskForce.Rts
 
     internal sealed class VisibleCreatureMapGraphic : MinimapPointGraphic
     {
-        protected override float HalfSize => 1.25f;
+        private ColorVisionMode displayMode;
+        protected override float HalfSize => Triangle ? 2f : 1.25f;
+        protected override bool Triangle => displayMode != ColorVisionMode.Off;
+
+        internal ColorVisionMode DisplayMode
+        {
+            get => displayMode;
+            set
+            {
+                var tint = value == ColorVisionMode.Off ? new Color(1f, .29f, .28f) : ColorVisionPalette.For(value).Enemy;
+                if (displayMode == value && color == tint) return;
+                displayMode = value;
+                color = tint;
+                SetVerticesDirty();
+            }
+        }
+
         protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
             encounter.ReadVisibleCreatureMinimapPoints(points);
     }
@@ -628,6 +656,7 @@ namespace TaskForce.Rts
 
         internal int MarkerCount => markers.Count;
         protected virtual bool Square => false;
+        protected virtual bool Triangle => false;
         protected virtual float HalfSize => Square ? 2.5f : 2f;
         protected abstract void ReadPoints(Encounter encounter, List<Vector3> points, double now);
 
@@ -660,6 +689,13 @@ namespace TaskForce.Rts
             foreach (var point in markers)
             {
                 var center = rect.min + Vector2.Scale(MapRoute.Flat(point) - bounds.min, scale);
+                if (Triangle)
+                {
+                    AddTriangle(mesh, center, halfSize + 1, ColorVisionPalette.Outline);
+                    AddTriangle(mesh, center, halfSize, color);
+                    continue;
+                }
+
                 int index = mesh.currentVertCount;
                 mesh.AddVert(center + top * halfSize, color, Vector2.zero);
                 mesh.AddVert(center + right * halfSize, color, Vector2.zero);
@@ -668,6 +704,15 @@ namespace TaskForce.Rts
                 mesh.AddTriangle(index, index + 1, index + 2);
                 mesh.AddTriangle(index + 2, index + 3, index);
             }
+        }
+
+        private static void AddTriangle(VertexHelper mesh, Vector2 center, float halfSize, Color tint)
+        {
+            int index = mesh.currentVertCount;
+            mesh.AddVert(center + new Vector2(0, halfSize), tint, Vector2.zero);
+            mesh.AddVert(center + new Vector2(halfSize, -halfSize), tint, Vector2.zero);
+            mesh.AddVert(center + new Vector2(-halfSize, -halfSize), tint, Vector2.zero);
+            mesh.AddTriangle(index, index + 1, index + 2);
         }
     }
 

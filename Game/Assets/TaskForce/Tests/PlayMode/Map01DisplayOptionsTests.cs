@@ -602,6 +602,89 @@ namespace TaskForce.Rts.Tests
             Assert.That(UiText.Format("InventoryBoxContents", true, "탄창 박스", 2, 8), Is.EqualTo("탄창 박스 2/8"));
         }
 
+        [UnityTest]
+        public IEnumerator ColorVisionChoicesApplyFromTheMap01PauseMenuAndRestoreSeparately()
+        {
+            string key = "taskforce.color-vision-test." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            string regular = PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(command.Display.ColorVision, Is.EqualTo(ColorVisionMode.Off));
+                Click("Map01 Test Add rifleman");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var selected = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(selected, false);
+                yield return null;
+                var marker = GameObject.Find("Minimap friendly 1").GetComponent<Image>();
+                var other = GameObject.Find("Minimap friendly 2").GetComponent<Image>();
+                var enemy = Object.FindFirstObjectByType<VisibleCreatureMapGraphic>();
+                Assert.That(marker.GetComponent<Outline>().enabled, Is.False);
+                Assert.That(enemy.color, Is.EqualTo(new Color(1f, .29f, .28f)));
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Contrast");
+                foreach (var mode in new[] { ColorVisionMode.Protan, ColorVisionMode.Deutan, ColorVisionMode.Tritan, ColorVisionMode.Off })
+                {
+                    Click("Display Color Vision");
+                    Assert.That(command.Display.ColorVision, Is.EqualTo(mode));
+                    Assert.That(command.Display.Shows(HudDisplay.Contrast), Is.True);
+                    yield return null;
+                    Assert.That(enemy.DisplayMode, Is.EqualTo(mode));
+                    Assert.That(marker.GetComponent<Outline>().enabled, Is.EqualTo(mode != ColorVisionMode.Off));
+                    if (mode != ColorVisionMode.Off)
+                    {
+                        var palette = ColorVisionPalette.For(mode);
+                        Assert.That(enemy.color, Is.EqualTo(palette.Enemy));
+                        Assert.That(marker.color, Is.EqualTo(palette.Selected));
+                        Assert.That(other.color, Is.EqualTo(palette.Friend));
+                        Assert.That(marker.transform.Find("Active friendly vertical bar").gameObject.activeSelf, Is.True);
+                    }
+                }
+                Click("Display Color Vision");
+                Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Assert.That(Time.timeScale, Is.GreaterThan(0));
+                Assert.That(selected.IsSelected, Is.True);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var reopened = Object.FindFirstObjectByType<UnitCommand>().Display;
+                Assert.That(reopened.ColorVision, Is.EqualTo(ColorVisionMode.Protan));
+                Assert.That(reopened.Shows(HudDisplay.Contrast), Is.True);
+                Assert.That(PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey), Is.EqualTo(regular));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();
