@@ -184,6 +184,13 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal struct PassiveTraitCheckpoint
+    {
+        public string id;
+        public float[] values;
+    }
+
+    [Serializable]
     internal sealed class TraitCheckpoint
     {
         public string[] equipped;
@@ -195,6 +202,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] public double developmentLastStandRemaining;
         [System.Runtime.Serialization.OptionalField] public LastStandTuning lastStandTuning;
         [System.Runtime.Serialization.OptionalField] public double[] cooldownDurations;
+        [System.Runtime.Serialization.OptionalField] public PassiveTraitCheckpoint[] passiveValues;
     }
 
     [Serializable]

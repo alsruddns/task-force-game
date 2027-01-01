@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -354,8 +355,75 @@ namespace TaskForce.Rts
         private double combatInstinctExpires;
         private bool wasLow;
 
-        internal float EquippedBalanceValue(CommonTrait trait, int index) =>
-            Equipped(trait) ? ApprovedCommonTraits.Value(trait, index) : 0;
+        private readonly float[][] passiveValues = new float[CommonTraits.Slots][];
+
+        internal float EquippedBalanceValue(CommonTrait trait, int index)
+        {
+            if (!Equipped(trait)) return 0;
+            var values = passiveValues[trait == first ? 0 : 1];
+            return values != null ? values[index] : ApprovedCommonTraits.Value(trait, index);
+        }
+
+        internal string PassiveDescription(int slot, bool korean)
+        {
+            var trait = At(slot);
+            return passiveValues[slot] != null || trait is CommonTrait.AirborneTraining or CommonTrait.Vaccine
+                ? ApprovedCommonTraits.Find(trait).Details(korean, passiveValues[slot]) : null;
+        }
+
+        private static int PassiveValueCount(CommonTrait trait) => trait switch
+        {
+            CommonTrait.WeatherAdaptation or CommonTrait.SupplyManagement => 1,
+            CommonTrait.Physical or CommonTrait.EnergyCirculation or CommonTrait.LongMarch => 2,
+            CommonTrait.SteelHeart => 3,
+            _ => 0
+        };
+
+        // These values predate per-member passive snapshots.
+        private static float[] LegacyPassiveValues(CommonTrait trait) => trait switch
+        {
+            CommonTrait.WeatherAdaptation => new[] { 100f },
+            CommonTrait.SupplyManagement => new[] { 1f },
+            CommonTrait.Physical => new[] { 50f, .075f },
+            CommonTrait.EnergyCirculation => new[] { .5f, 100f },
+            CommonTrait.LongMarch => new[] { 30f, .5f },
+            CommonTrait.SteelHeart => new[] { 30f, 30f, .5f },
+            _ => null
+        };
+
+        private static bool ValidPassiveValues(CommonTrait trait, float[] values)
+        {
+            int count = PassiveValueCount(trait);
+            if (count == 0 || values?.Length != count ||
+                values.Any(value => !float.IsFinite(value) || value < 0 || value > int.MaxValue / 4)) return false;
+            return trait switch
+            {
+                CommonTrait.WeatherAdaptation => values[0] <= 100,
+                CommonTrait.EnergyCirculation or CommonTrait.SteelHeart => values[1] == MathF.Truncate(values[1]),
+                CommonTrait.Physical or CommonTrait.SupplyManagement => values[0] == MathF.Truncate(values[0]),
+                _ => true
+            };
+        }
+
+        private bool RestorePassiveValues(PassiveTraitCheckpoint[] saved)
+        {
+            if (saved == null || saved.Length == 0)
+            {
+                for (int slot = 0; slot < CommonTraits.Slots; slot++)
+                    passiveValues[slot] = LegacyPassiveValues(At(slot));
+                return true;
+            }
+            if (saved.Length != passiveValues.Count(values => values != null)) return false;
+            for (int slot = 0, index = 0; slot < CommonTraits.Slots; slot++)
+            {
+                var trait = At(slot);
+                if (passiveValues[slot] == null) continue;
+                var row = saved[index++];
+                if (row.id != CommonTraits.Id(trait) || !ValidPassiveValues(trait, row.values)) return false;
+                passiveValues[slot] = (float[])row.values.Clone();
+            }
+            return true;
+        }
 
         internal float WeatherResistance => EquippedBalanceValue(CommonTrait.WeatherAdaptation, 0) / 100;
         internal float NightExplorationSight => EquippedBalanceValue(CommonTrait.NightOwl, 0);
@@ -371,12 +439,26 @@ namespace TaskForce.Rts
         {
             this.first = first;
             this.second = second;
+            for (int slot = 0; slot < CommonTraits.Slots; slot++)
+            {
+                var trait = At(slot);
+                if (PassiveValueCount(trait) == 0) continue;
+                var values = ApprovedCommonTraits.Find(trait).values;
+                if (!ValidPassiveValues(trait, values))
+                    throw new InvalidOperationException($"Invalid passive trait balance: {trait}.");
+                passiveValues[slot] = (float[])values.Clone();
+            }
         }
 
         internal TraitCheckpoint CaptureTraits(double now) => new()
         {
             equipped = new[] { CommonTraits.Id(first), CommonTraits.Id(second) },
             cooldowns = new[] { Seconds(first, now), Seconds(second, now) },
+            passiveValues = Enumerable.Range(0, CommonTraits.Slots).Where(slot => passiveValues[slot] != null)
+                .Select(slot => new PassiveTraitCheckpoint
+                {
+                    id = CommonTraits.Id(At(slot)), values = (float[])passiveValues[slot].Clone()
+                }).ToArray(),
             cooldownDurations = new[] { ActiveCooldownDuration(first, now), ActiveCooldownDuration(second, now) },
             lastStand = savedLife, wasLow = wasLow,
             instinctStacks = now < combatInstinctExpires ? combatInstinctStacks : 0,
@@ -399,6 +481,7 @@ namespace TaskForce.Rts
             if (lastStandRemaining > 0 ? !saved.lastStand || !tuning.ValidFor(lastStandRemaining) : saved.lastStandTuning.Present)
                 return null;
             var run = new TraitRun(first, second);
+            if (!run.RestorePassiveValues(saved.passiveValues)) return null;
             if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||
                 (saved.instinctStacks != 0 && !run.Equipped(CommonTrait.CombatInstinct))) return null;
             for (int slot = 0; slot < CommonTraits.Slots; slot++)

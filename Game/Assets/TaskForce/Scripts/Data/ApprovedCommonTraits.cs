@@ -23,8 +23,9 @@ namespace TaskForce.Rts
             internal CommonTrait Trait { get; set; }
             internal float Value(int index) => values[index];
             internal string Title(bool korean) => korean ? ko : en;
-            internal string Details(bool korean) => string.Format(CultureInfo.InvariantCulture, korean ? koInfo : enInfo,
-                values.Select(value => (object)value).ToArray());
+            internal string Details(bool korean, float[] appliedValues = null) =>
+                string.Format(CultureInfo.InvariantCulture, korean ? koInfo : enInfo,
+                    (appliedValues ?? values).Select(value => (object)value).ToArray());
         }
 
         private static readonly Lazy<Dictionary<CommonTrait, Entry>> Catalog = new(Load);

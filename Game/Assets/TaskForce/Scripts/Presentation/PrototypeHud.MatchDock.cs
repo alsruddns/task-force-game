@@ -157,9 +157,21 @@ namespace TaskForce.Rts
             dockUseLabel.text = UiText.Get("HudDockUse");
             dockInvestLabel.text = UiText.Get("HudDockInvest");
             dockTraitsLabel.text = UiText.Get("HudDockTraits");
-            dockTraits.text = string.IsNullOrWhiteSpace(traitStatus.text) ? UiText.Get("HudDockNoTraits") : traitStatus.text;
             if (SkillInvestmentOpen || !command.AcceptsWorldInput) dockTraitPanel.gameObject.SetActive(false);
             var actor = healthSubject;
+            if (dockTraitPanel.gameObject.activeSelf)
+            {
+                var text = new System.Text.StringBuilder(string.IsNullOrWhiteSpace(traitStatus.text)
+                    ? UiText.Get("HudDockNoTraits") : traitStatus.text);
+                if (actor?.RunTraits is { } run)
+                    for (int slot = 0; slot < CommonTraits.Slots; slot++)
+                        if (run.PassiveDescription(slot, UiText.IsKorean) is { } description)
+                            text.AppendLine().Append(description);
+                dockTraits.text = text.ToString();
+                float height = Mathf.Max(64, dockTraits.preferredHeight);
+                dockTraits.rectTransform.sizeDelta = new Vector2(306, height);
+                dockTraitPanel.sizeDelta = new Vector2(326, height + 16);
+            }
             bool visible = actor != null && actor.Alive;
             selectedPortrait.text = visible ? $"◯ {DockPortraitText(inspectedUnit.name)}" : "◯";
             if (!visible)

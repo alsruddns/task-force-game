@@ -14,6 +14,89 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator Map01PassiveTraitsKeepTheirAppliedValuesAndHudThroughContinue()
+        {
+            var traits = new[] { CommonTrait.Physical, CommonTrait.EnergyCirculation, CommonTrait.SteelHeart,
+                CommonTrait.LongMarch, CommonTrait.WeatherAdaptation, CommonTrait.SupplyManagement };
+            var entries = traits.Select(ApprovedCommonTraits.Find).ToArray();
+            var originals = entries.Select(entry => entry.values).ToArray();
+            float[][] tuned = { new[] { 61f, .125f }, new[] { .75f, 115f }, new[] { 27f, 34f, .75f },
+                new[] { 35f, .65f }, new[] { 75f }, new[] { 2f } };
+            float originalScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                for (int index = 0; index < entries.Length; index++) entries[index].values = tuned[index];
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var loadouts = new[] { (traits[0], traits[1]), (traits[2], traits[3]), (traits[4], traits[5]) };
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "medic", "scout" }, 0, profile, loadouts),
+                    Is.True);
+                yield return null;
+                var deployed = command.SquadMembers.Select(unit => unit.GetComponent<Combatant>()).ToArray();
+                var caps = deployed.Select(actor => (actor.Maximum, actor.MaximumEnergy, actor.MaximumShield,
+                    actor.InstallationOwner.Navigation.StaminaCapacity)).ToArray();
+                Assert.That(deployed[2].InstallationOwner.Inventory.SupplyManagementStackBonus, Is.EqualTo(2));
+
+                for (int index = 0; index < entries.Length; index++) entries[index].values = originals[index];
+                yield return CheckHud(command);
+                Assert.That(deployed[0].Maximum, Is.EqualTo(caps[0].Maximum));
+                Assert.That(deployed[0].MaximumEnergy, Is.EqualTo(caps[0].MaximumEnergy));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                string json = JsonUtility.ToJson(checkpoint);
+                var legacy = MapMatchCheckpoint.DecodePayload(json).squad.members[0];
+                legacy.traits.passiveValues = null;
+                Assert.That(TraitRun.FromCheckpoint(legacy.traits, legacy.role, 0, development: true).HealthCapacityBonus,
+                    Is.EqualTo(50));
+
+                var malformed = MapMatchCheckpoint.DecodePayload(json).squad.members[0];
+                malformed.traits.passiveValues[0].id = CommonTraits.Id(CommonTrait.SupplyManagement);
+                Assert.That(TraitRun.FromCheckpoint(malformed.traits, malformed.role, 0, development: true), Is.Null);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(MapMatchCheckpoint.DecodePayload(json), profile),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 1;
+                var restored = command.SquadMembers.Select(unit => unit.GetComponent<Combatant>()).ToArray();
+                Assert.That(restored.Select(actor => (actor.Maximum, actor.MaximumEnergy, actor.MaximumShield,
+                    actor.InstallationOwner.Navigation.StaminaCapacity)), Is.EqualTo(caps));
+                Assert.That(restored[2].InstallationOwner.Inventory.SupplyManagementStackBonus, Is.EqualTo(2));
+                for (int index = 0; index < traits.Length; index++)
+                {
+                    var run = restored[index / 2].RunTraits;
+                    Assert.That(run.At(index % 2), Is.EqualTo(traits[index]));
+                    for (int value = 0; value < tuned[index].Length; value++)
+                        Assert.That(run.EquippedBalanceValue(traits[index], value), Is.EqualTo(tuned[index][value]));
+                }
+                yield return CheckHud(command);
+            }
+            finally
+            {
+                for (int index = 0; index < entries.Length; index++) entries[index].values = originals[index];
+                Time.timeScale = originalScale;
+            }
+
+            IEnumerator CheckHud(UnitCommand command)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
+                yield return new WaitForSecondsRealtime(.2f);
+                var tab = GameObject.Find("Command Traits tab");
+                Assert.That(tab, Is.Not.Null, $"Trait tab unavailable. Time scale {Time.timeScale}, world input {command.AcceptsWorldInput}.");
+                tab.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.15f);
+                string text = GameObject.Find("Current command traits").GetComponent<UnityEngine.UI.Text>().text;
+                Assert.That(text, Does.Contain(entries[0].Details(UiText.IsKorean, tuned[0])));
+                Assert.That(text, Does.Contain(entries[1].Details(UiText.IsKorean, tuned[1])));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedGameStatusUsesMutationAdaptationVaccineAndNeuralStabilization()
         {
             float previousScale = Time.timeScale;
