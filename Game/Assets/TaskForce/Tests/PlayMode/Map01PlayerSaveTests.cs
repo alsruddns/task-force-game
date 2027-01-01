@@ -17615,6 +17615,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineerRepairsOneEligibleFacilityWhenLowestHealthRatiosTie()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Tied facility repair";
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var actor = encounter.SquadCombatants.Single();
+            var unit = actor.InstallationOwner;
+            unit.Progression.AwardExperience(450);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            var point = Map01Probe.CampfirePad;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 5, out var otherPoint), Is.True);
+            var first = Install("rest-site", point);
+            var second = Install("field-infirmary", otherPoint);
+            yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            Assert.That(encounter.CanUseInstallation(actor, first), Is.True);
+            Assert.That(encounter.CanUseInstallation(actor, second), Is.True);
+            first.Heal(first.MaximumHealth * .5 - first.Health);
+            second.Heal(second.MaximumHealth * .5 - second.Health);
+            Assert.That(first.Health / first.MaximumHealth, Is.EqualTo(second.Health / second.MaximumHealth));
+
+            unit.AutoMedicalReserve = MedicalReserve.Quarter;
+            encounter.SetAutomaticFacilityRepair(unit, true);
+            double now = Time.timeAsDouble;
+            encounter.AdvanceAutomaticFacilityRepair(now + 1);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+            double before = first.Health;
+            double secondHealth = second.Health;
+            double energy = actor.Energy;
+            const float seconds = .1f;
+            encounter.AdvanceInstallations(now + 1.1, seconds);
+            double bonus = (first.Health - before) - (second.Health - secondHealth);
+            Assert.That(bonus, Is.EqualTo(Encounter.InstallationRepairHealthPerSecond * seconds).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(energy - seconds).Within(.001));
+            Assert.That(unit.Navigation.HasDestination, Is.False);
+
+            InstalledStructure Install(string id, Vector3 position)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, position, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup(id);
+                var item = new ItemInstance(definition)
+                {
+                    InstallationHealth = definition.Magnitude * .5,
+                    InstallationMaximum = definition.Magnitude
+                };
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                double time = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, 0, item, position, 0, time), Is.True);
+                encounter.AdvanceInstallations(time + definition.Duration + .01, .01f);
+                return encounter.Installations.Last();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HiveSummonFixtureKeepsExtraCreaturesSeparateAndRestoresOnce()
         {
             const string name = "Hive summons explicit plan";

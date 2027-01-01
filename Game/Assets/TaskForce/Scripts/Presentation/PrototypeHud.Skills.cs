@@ -29,6 +29,7 @@ namespace TaskForce.Rts
             if (!command.IsMapPreview) return;
             skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 142));
             var toggle = CreateHudButton(skillPanel, "Toggle Skills", 6, out skillMode, 8, 110);
+            AddSkillTooltipEvents(toggle.gameObject, GrowthSkill.Training);
             toggle.onClick.AddListener(() =>
             {
                 if (SkillInvestmentOpen) InvestFromSkillPanel(GrowthSkill.Training);
@@ -123,13 +124,23 @@ namespace TaskForce.Rts
             skillCue.gameObject.SetActive(false);
         }
 
-        private void AddSkillTooltipEvents(GameObject button, GrowthSkill slot)
+        private void AddSkillTooltipEvents(GameObject button, GrowthSkill slot, bool investment = false)
         {
             var trigger = button.AddComponent<EventTrigger>();
-            Bind(EventTriggerType.PointerEnter, () => tooltipHovered = slot);
-            Bind(EventTriggerType.PointerExit, () => { if (tooltipHovered == slot) tooltipHovered = null; });
-            Bind(EventTriggerType.Select, () => tooltipFocused = slot);
-            Bind(EventTriggerType.Deselect, () => { if (tooltipFocused == slot) tooltipFocused = null; });
+            Bind(EventTriggerType.PointerEnter, () => SetSlot(ref tooltipHovered, ref growthSkillHovered, enter: true));
+            Bind(EventTriggerType.PointerExit, () => SetSlot(ref tooltipHovered, ref growthSkillHovered, enter: false));
+            Bind(EventTriggerType.Select, () => SetSlot(ref tooltipFocused, ref growthSkillFocused, enter: true));
+            Bind(EventTriggerType.Deselect, () => SetSlot(ref tooltipFocused, ref growthSkillFocused, enter: false));
+
+            void SetSlot(ref GrowthSkill? hud, ref GrowthSkill? growth, bool enter)
+            {
+                ref GrowthSkill? state = ref (investment ? ref growth : ref hud);
+                if (enter) state = slot;
+                else if (state == slot) state = null;
+                nextSkillRefresh = 0;
+                if (SkillInvestmentOpen && inspectedUnit != null)
+                    RefreshGrowthSkillTooltip(inspectedUnit.GetComponent<Combatant>());
+            }
 
             void Bind(EventTriggerType type, Action callback)
             {
@@ -214,8 +225,14 @@ namespace TaskForce.Rts
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = auraDetails;
             bool expandedDetails = false;
-            int silenceLine = 0;
-            if (definition?.IsMarksmanship == true)
+            var progress = actor.InstallationOwner.Progression;
+            if (slot == GrowthSkill.Training && !command.AuxiliarySkills && !SkillInvestmentOpen)
+                details = FormatTrainingTooltip(actor, progress.SkillRank(GrowthSkill.Training));
+            else if (slot.HasValue && definition?.Implemented != true &&
+                (definition == null || input.DetailsPreviewSkill != definition))
+                details = definition == null ? UiText.Get("SkillTooltipUnlinked")
+                    : $"{UiText.Get(definition.LabelKey)} — {UiText.Get("SkillTooltipUnlinked")}";
+            else if (definition?.IsMarksmanship == true && definition.TryRank(progress, out _))
             {
                 var bonus = actor.MarksmanshipBonuses;
                 details = UiText.Get("TrainingTooltip", UiText.Get(definition.LabelKey),
@@ -501,26 +518,81 @@ namespace TaskForce.Rts
                     expandedDetails = true;
                 }
 
-                if (actor.ActiveSkillSuppressed && definition != SkillCatalog.SelfAid && definition.Implemented && !definition.Passive &&
-                    actor.InstallationOwner.SkillOrders.Read(definition, now).Status == SkillResult.Silenced)
+                details ??= FormatSkillRank(actor, definition, rank, now);
+                if (!definition.Implemented)
+                    details = UiText.Get("SkillTooltipUnlinked") + "\n" + details;
+                else
                 {
-                    details = details == null ? UiText.Get("SkillSilenced") : details + "\n" + UiText.Get("SkillSilenced");
-                    silenceLine = 16;
+                    if (!definition.Passive && definition != SkillCatalog.SelfAid)
+                    {
+                        var runtime = orders.Read(definition, now);
+                        details += "\n" + FormatSkillStatus(runtime.Status, runtime.Seconds);
+                    }
+                    int currentRank = definition == ClassSkills.RescueAid ? SurvivalObjectiveRules.RescueAidLevel
+                        : progress.SkillRank(definition.Investment);
+                    details = UiText.Get("SkillTooltipCurrent", currentRank) + "\n" + details;
                 }
             }
+            else if (definition != null)
+                details = UiText.Get(definition.LabelKey) + " — " + UiText.Get("SkillTooltipUnlearned");
             string damageTooltip = UiText.DamageTooltip(definition?.DamageClassification.Type);
-            int damageLine = damageTooltip == null || details == null ? 0 : 16;
             if (details != null && ClassSkills.UsesGiantSlayer(definition?.Id) && actor.GiantSlayerTuning().fraction > 0)
             {
                 details += "\n" + ApprovedCommonTraits.Find(CommonTrait.GiantSlayer).Details(UiText.IsKorean);
-                damageLine += 16;
             }
             details = UiText.AppendDamageTooltip(details, damageTooltip);
-            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
+            trainingTooltipPanel.gameObject.SetActive(details != null && !SkillInvestmentOpen &&
+                !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
-            trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine + silenceLine);
-            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, (expandedDetails ? 61 : 45) + damageLine + silenceLine);
             trainingTooltip.text = details;
+            float height = Mathf.Max(expandedDetails ? 61 : 45, trainingTooltip.preferredHeight);
+            trainingTooltipPanel.sizeDelta = new Vector2(448, height + 10);
+            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, height);
+        }
+
+        private static string FormatSkillStatus(SkillResult status, double seconds)
+        {
+            string label = UiText.Get("Skill" + status);
+            return seconds > 0 ? UiText.Get("SkillTooltipTimer", label, Math.Ceiling(seconds)) : label;
+        }
+
+        private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, double now)
+        {
+            var details = new System.Collections.Generic.List<string>();
+            if (!definition.Passive)
+            {
+                var orders = actor.InstallationOwner.SkillOrders;
+                Add("SkillTooltipMp", orders.EnergyCost(definition, rank, now), showZero: true);
+                Add("SkillTooltipCd", orders.CooldownFor(definition, rank, now));
+                if (rank.Charges > 1) Add("SkillTooltipCharges", rank.Charges);
+            }
+            else details.Add(UiText.Get("SkillPassive"));
+            Add("SkillTooltipDuration", rank.Duration);
+            Add("SkillTooltipPreparation", rank.Preparation);
+            Add("SkillTooltipDelay", rank.Delay);
+            Add("SkillTooltipRange", rank.Range);
+            Add("SkillTooltipRadius", rank.AreaRadius);
+            Add("SkillTooltipHeal", rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
+                actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)));
+            Add("SkillTooltipRecovery", rank.HealthRecovery);
+            Add("SkillTooltipRevival", rank.RevivalPercent);
+            Add("SkillTooltipShield", rank.ShieldCapacity);
+            Add("SkillTooltipFacility", rank.InstallationHealth);
+            Add("SkillTooltipMove", rank.MovementBonus);
+            Add("SkillTooltipSlow", rank.SlowFraction * 100d);
+            Add("SkillTooltipAccuracy", rank.AccuracyBonus * 100d);
+            Add("SkillTooltipCritical", rank.CriticalChanceBonus * 100d);
+            Add("SkillTooltipCriticalAmount", rank.CriticalDamageBonus * 100d);
+            Add("SkillTooltipPower", rank.PassiveEffectBonus * 100d);
+            Add("SkillTooltipEvents", rank.AreaEventCount);
+            Add("SkillTooltipGameHp", Math.Max(rank.DirectHealthLoss, Math.Max(rank.AreaHealthLoss, rank.ContactHealthLoss)));
+            Add("SkillTooltipGameMp", rank.ManaReduction);
+            return string.Join(" · ", details);
+
+            void Add(string key, double value, bool showZero = false)
+            {
+                if (value != 0 || showZero) details.Add(UiText.Get(key, value));
+            }
         }
 
         internal static string FormatRoutineSupportTooltip(Combatant actor, SkillDefinition definition,

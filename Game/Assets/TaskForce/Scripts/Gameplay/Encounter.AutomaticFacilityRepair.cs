@@ -73,7 +73,7 @@ namespace TaskForce.Rts
                 {
                     if (!CanAutoRepairSite(actor, site) || IsFacilityReservedForManualWork(site)) continue;
                     double ratio = site.Health / site.MaximumHealth;
-                    if (ratio == bestRatio) candidate = null;
+                    // Keep the first registered facility when several have the same lowest ratio.
                     if (ratio >= bestRatio) continue;
                     bestRatio = ratio;
                     candidate = site;

@@ -15,7 +15,9 @@ namespace TaskForce.Rts
             internal int Rank;
         }
 
-        private RectTransform growthPanel;
+        private RectTransform growthPanel, growthSkillTooltipPanel;
+        private Text growthSkillTooltip;
+        private GrowthSkill? growthSkillHovered, growthSkillFocused;
         private GrowthPlanPanel growthPlanPanel;
         private Text growthPlanLabel;
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
@@ -52,6 +54,14 @@ namespace TaskForce.Rts
             ap.onClick.AddListener(() => SelectGrowthTab(false));
             sp.onClick.AddListener(() => SelectGrowthTab(true));
             growthNote = CreateLabel("Growth Note", growthPanel, 12, 36, 365);
+            growthSkillTooltipPanel = CreatePanel("Investment Skill Tooltip Panel", growthPanel, new Vector2(.5f, 1),
+                new Vector2(0, 4), new Vector2(520, 95));
+            growthSkillTooltipPanel.pivot = new Vector2(.5f, 0);
+            growthSkillTooltipPanel.GetComponent<Image>().raycastTarget = false;
+            growthSkillTooltip = CreateLabel("Investment Skill Tooltip", growthSkillTooltipPanel, 10, 5, 500);
+            growthSkillTooltip.raycastTarget = false;
+            growthSkillTooltip.fontSize = 13;
+            growthSkillTooltipPanel.gameObject.SetActive(false);
             growthPlanPanel = new GrowthPlanPanel(canvas);
             var planButton = growthPlanButton = CreateHudButton(growthPanel, "Open Growth Plan", 35, out growthPlanLabel, 386, 122);
             planButton.onClick.AddListener(() =>
@@ -80,6 +90,11 @@ namespace TaskForce.Rts
                 var skill = (GrowthSkill)i;
                 var row = skillRows[i] = CreateGrowthRow(skill.ToString(), i);
                 row.Action.onClick.AddListener(() => InvestFromSkillPanel(skill));
+                row.Description.raycastTarget = true;
+                var hit = (RectTransform)row.Description.transform;
+                PositionTop(hit, 12, 66 + i * 33, 402, 29);
+                AddSkillTooltipEvents(row.Description.gameObject, skill, investment: true);
+                AddSkillTooltipEvents(row.Action.gameObject, skill, investment: true);
             }
             growthPanel.gameObject.SetActive(false);
         }
@@ -118,6 +133,7 @@ namespace TaskForce.Rts
         {
             if (growthPanel == null || !growthPanel.gameObject.activeSelf) return false;
             growthOpen = attributeInvestmentOnly = false;
+            growthSkillHovered = growthSkillFocused = null;
             command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
             command.GetComponent<RtsInputController>()?.ClearRangePreview();
             RefreshDetails();
@@ -183,7 +199,11 @@ namespace TaskForce.Rts
             growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
             growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "AttributeInvestment");
             growthPanel.gameObject.SetActive(active && growthOpen && (detailsOpen || growthSkills || attributeInvestmentOnly));
-            if (!growthPanel.gameObject.activeSelf) return;
+            if (!growthPanel.gameObject.activeSelf)
+            {
+                growthSkillHovered = growthSkillFocused = null;
+                return;
+            }
             growthApTab.gameObject.SetActive(detailsOpen);
             growthSpTab.gameObject.SetActive(detailsOpen);
             growthPlanButton.gameObject.SetActive(detailsOpen);
@@ -282,6 +302,64 @@ namespace TaskForce.Rts
                 SetRow(skillRows[i], growthSkills, rank, name, values, availability,
                     SkillInvestmentAction(availability, progress.RequiredLevel(skill, rank)));
             }
+            RefreshGrowthSkillTooltip(subject);
+        }
+
+        private void RefreshGrowthSkillTooltip(Combatant subject)
+        {
+            var slot = growthSkillHovered ?? growthSkillFocused ?? tooltipHovered ?? tooltipFocused;
+            bool show = SkillInvestmentOpen && !LiveGrowthPlanOpen && subject != null && slot.HasValue;
+            growthSkillTooltipPanel.gameObject.SetActive(show);
+            if (!show) return;
+            var progress = subject.InstallationOwner.Progression;
+            var skill = slot.Value;
+            int current = progress.SkillRank(skill);
+            var definition = ClassSkills.Resolve(subject.ClassRole, skill);
+            string label = skill == GrowthSkill.Training ? UiText.Get("GrowthTraining")
+                : definition == null ? skill.ToString() : UiText.Get(definition.LabelKey);
+            var lines = new System.Text.StringBuilder(label);
+            if (skill != GrowthSkill.Training && definition?.Implemented != true)
+                lines.Append(" — ").Append(UiText.Get("SkillTooltipUnlinked"));
+            var availability = command.CheckSkillInvestment(inspectedUnit, skill, current);
+            for (int rank = 1; rank <= GrowthInvestment.Limit; rank++)
+            {
+                string prefix = rank == current ? UiText.Get("SkillTooltipCurrent", rank)
+                    : rank == current + 1 ? UiText.Get("SkillTooltipNext", rank)
+                    : UiText.Get("SkillTooltipRank", rank);
+                string summary = skill == GrowthSkill.Training ? FormatTrainingTooltip(subject, rank)
+                    : definition != null && definition.TryGetRank(rank, out var data)
+                        ? FormatSkillRank(subject, definition, data, Time.timeAsDouble)
+                        : UiText.Get("SkillTooltipUnlinked");
+                if (rank == current + 1 && availability != InvestmentResult.Applied)
+                    summary += " · " + SkillInvestmentAction(availability, progress.RequiredLevel(skill, current));
+                lines.AppendLine().Append(prefix).Append(" — ").Append(summary);
+            }
+            growthSkillTooltip.text = lines.ToString();
+            float height = Mathf.Max(85, growthSkillTooltip.preferredHeight);
+            growthSkillTooltip.rectTransform.sizeDelta = new Vector2(500, height);
+            growthSkillTooltipPanel.sizeDelta = new Vector2(520, height + 10);
+        }
+
+        private static string FormatTrainingTooltip(Combatant subject, int rank)
+        {
+            if (rank == 0) return UiText.Get("SkillTooltipUnlearned");
+            if (subject.ClassRole == MatchCoreRules.BioEnhancedOperativeId)
+            {
+                var stabilization = MatchCoreRules.RolePassiveStats(subject.ClassRole, 0, ClassSkills.BioStabilizationTrainingRank);
+                return rank switch
+                {
+                    1 => UiText.Get("SkillTooltipBioTraining"),
+                    2 => UiText.Get("GrowthBioStabilization", stabilization.EnergyCapacity, stabilization.EnergyRecovery),
+                    3 => UiText.Get("GrowthBioRegeneration", ClassSkills.BioRecoveryTrainingBonusPercent),
+                    _ => UiText.Get("GrowthMutationMastery", SkillCatalog.MutationFrenzyTrainingCooldownReduction)
+                };
+            }
+
+            if (rank == 1 && SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.Q, auxiliary: true) == SkillCatalog.SelfAid &&
+                SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
+                return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, Time.timeAsDouble);
+
+            return TrainingValue(subject.ClassRole, rank, UiText.Get("SkillTooltipNoRankDetails"));
         }
 
         internal static string GrowthSkillSlotLabel(string name, SkillDefinition definition) =>

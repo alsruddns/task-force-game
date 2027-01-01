@@ -685,6 +685,78 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01SkillHoverComparesInvestmentRanksAndShowsCurrentCombatHudState()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-SkillHover-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                var skill = GameObject.Find("Skill Q");
+                Hover(skill);
+                yield return null;
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillTooltipUnlearned")));
+                Exit(skill);
+
+                unit.Progression.AwardExperience(450);
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                var row = GameObject.Find("Growth Q");
+                Hover(row);
+                yield return null;
+                var preview = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>();
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipNext", 1)));
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipRank", 4)));
+                Assert.That(ClassSkills.FirstAid.TryGetRank(2, out var levelTwo), Is.True);
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipHeal", (double)levelTwo.Healing)));
+                Click("Invest Q");
+                yield return null;
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipCurrent", 1)));
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipNext", 2)));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                Assert.That(preview.gameObject.activeInHierarchy, Is.False);
+
+                Hover(skill);
+                yield return null;
+                string current = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(current, Does.Contain(UiText.Get("SkillTooltipCurrent", 1)));
+                Assert.That(current, Does.Contain(UiText.Get("SkillNone")));
+                Assert.That(current, Does.Not.Contain(UiText.Get("SkillTooltipRank", 4)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Hover(GameObject go) => Pointer(go, UnityEngine.EventSystems.EventTriggerType.PointerEnter);
+            static void Exit(GameObject go) => Pointer(go, UnityEngine.EventSystems.EventTriggerType.PointerExit);
+            static void Pointer(GameObject go, UnityEngine.EventSystems.EventTriggerType type)
+            {
+                var trigger = go.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                trigger.triggers.Single(entry => entry.eventID == type).callback.Invoke(data);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();
