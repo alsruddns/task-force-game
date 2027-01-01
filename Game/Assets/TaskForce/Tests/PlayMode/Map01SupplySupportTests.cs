@@ -13,6 +13,89 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator Map01MedicSelfAidShowsTheAppliedHealingInGrowthAndCommandHud()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MedicSelfAid-" + Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Medic self aid";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth Training");
+                yield return null;
+                Assert.That(GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillTooltipHeal", 30)));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                command.ToggleAuxiliarySkills();
+                yield return null;
+                Hover("Skill Q");
+                yield return null;
+                var actor = unit.GetComponent<Combatant>();
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SelfAidTooltip", UiText.Get(SkillCatalog.SelfAid.LabelKey), 30, 20, 30)));
+                actor.ReceiveDirectHealthDamage(75);
+                Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+                double health = actor.CurrentHealth, energy = actor.Energy;
+                Click("Skill Q");
+                Assert.That(command.GetComponent<RtsInputController>().SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health + 30).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 20).Within(.001));
+                Assert.That(actor.HasInjury(Injury.Minor), Is.False);
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, new TraitProfile()), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health + 30).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 20).Within(.001));
+                Assert.That(actor.HasInjury(Injury.Minor), Is.False);
+                Assert.That(unit.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.02));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+
+            static void Hover(string name) => GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>()
+                .triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                .callback.Invoke(null);
+        }
+
+        [UnityTest]
         public IEnumerator RadioSupplyKeepsItsReservedManifestAfterSettingsChange()
         {
             string folder = Path.Combine(Path.GetTempPath(), "tf-radio-manifest-" + Guid.NewGuid().ToString("N"));

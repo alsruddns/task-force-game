@@ -749,11 +749,13 @@ namespace TaskForce.Rts
         internal InjuryTreatment SelfAidTreatment => SelfAidEffect.Treatment;
         internal int? SelfAidHealingOverride => SelfAidEffect.Healing;
 
-        internal bool ApplySelfAid(int healing)
-        {
-            var aid = SelfAidEffect;
-            return ApplySkillTreatment(this, aid.Treatment, aid.Healing ?? healing, applyTrainingMultiplier: !aid.Healing.HasValue);
-        }
+        internal int SkillTreatmentHealing(int baseHealing) =>
+            (int)Math.Round(baseHealing * ClassSkills.HealingMultiplier(ClassRole, ClassRank(GrowthSkill.Training)));
+
+        internal int SelfAidHealing(int baseHealing) => SelfAidHealingOverride ?? SkillTreatmentHealing(baseHealing);
+
+        internal bool ApplySelfAid(int healing) =>
+            ApplySkillTreatment(this, SelfAidTreatment, SelfAidHealing(healing), applyTrainingMultiplier: false);
 
         // The effect supports valid allies; the skill command owns the approved targeting/range restriction.
         internal bool ApplySkillTreatment(Combatant recipient, InjuryTreatment treatment, int healing,
@@ -761,9 +763,7 @@ namespace TaskForce.Rts
         {
             if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.NeedsSkillTreatment(treatment))
                 return false;
-            int amount = applyTrainingMultiplier
-                ? (int)Math.Round(healing * ClassSkills.HealingMultiplier(ClassRole, ClassRank(GrowthSkill.Training)))
-                : healing;
+            int amount = applyTrainingMultiplier ? SkillTreatmentHealing(healing) : healing;
             bool changed = recipient.TryHeal(amount, this);
             return recipient.TreatInjuries(treatment, this) || changed;
         }

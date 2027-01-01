@@ -269,7 +269,7 @@ namespace TaskForce.Rts
                     var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
                     var healing = actor.SelfAidHealingOverride;
                     details = UiText.Get(healing.HasValue ? "FieldMedicSelfAidTooltip" : "SelfAidTooltip",
-                        label, healing ?? rank.Healing, state.Energy, cooldown) + "\n" +
+                        label, actor.SelfAidHealing(rank.Healing), state.Energy, cooldown) + "\n" +
                         SelfAidStatus(actor, state.Status, state.Seconds);
                     if (state.Status == SkillResult.Blocked && state.Seconds > 0)
                         details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
@@ -513,8 +513,7 @@ namespace TaskForce.Rts
                         ClassSkills.RiotBreakthroughPush);
                 else if (definition.Id == ClassSkills.FirstAidId)
                     details = UiText.Get("SkillMedicAidTooltip", label,
-                        Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
-                            actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), SupportEnergy(), cooldown);
+                        actor.SkillTreatmentHealing(rank.Healing), SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.InfectionTreatmentId)
                     details = UiText.Get("SkillMedicRecoveryTooltip", label, actor.MedicRecoveryTuning(rank).rate, rank.Duration,
                         SupportEnergy(), cooldown);
@@ -599,8 +598,9 @@ namespace TaskForce.Rts
             if (UnitCommand.IsFacilityApproach(definition)) Add("SkillTooltipWorkReach", actor.FacilityWorkReach);
             else Add("SkillTooltipRange", rank.Range);
             Add("SkillTooltipRadius", rank.AreaRadius);
-            Add("SkillTooltipHeal", rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
-                actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)));
+            Add("SkillTooltipHeal", definition == SkillCatalog.SelfAid
+                ? actor.SelfAidHealing(rank.Healing)
+                : actor.SkillTreatmentHealing(rank.Healing));
             Add("SkillTooltipRecovery", definition.Id == ClassSkills.InfectionTreatmentId
                 ? actor.MedicRecoveryTuning(rank).rate : rank.HealthRecovery);
             Add("SkillTooltipRevival", rank.RevivalPercent);
