@@ -161,7 +161,7 @@ namespace TaskForce.Rts
             squadMember?.Inventory?.ReserveCount ?? 0, (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1) *
                 (BioProtectionActive ? ActiveBioProtection.moveMultiplier : 1), ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
-            MovementStatConversion;
+            MovementStatConversion * (1 - terrainContaminationSlow);
         internal float MovementStatConversion => encounter?.WalkingMetersPerSecondPerStat ?? Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical) || GameActionLockRemaining(Time.timeAsDouble) > 0;

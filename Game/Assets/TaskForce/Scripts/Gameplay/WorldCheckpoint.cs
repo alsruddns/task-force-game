@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
+        public TerrainContaminationCheckpoint terrainContamination;
         public PyroBurnStatusCheckpoint[] pyroBurns;
         // Keep the original serialized key for saves made before fields were shared.
         public TimedCreatureAreaCheckpoint[] infiltrationFields;
@@ -653,6 +654,7 @@ namespace TaskForce.Rts
         internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
         internal readonly List<(CargoCompanionCheckpoint State, UnitInventory Inventory)> CargoCompanions = new();
         internal FlareVision Flares, Radar, RadioSurveys, SupplyScans;
+        internal TerrainContamination TerrainContamination;
         internal FarmSession Farm;
         internal ScheduledLootSession ScheduledLoot;
         internal CheckpointRandom FarmPosition;

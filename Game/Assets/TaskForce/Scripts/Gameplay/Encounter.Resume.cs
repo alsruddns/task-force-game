@@ -64,6 +64,8 @@ namespace TaskForce.Rts
                 pair.Value.gameObject.SetActive(false);
             }
 
+            terrainContamination = resume.Entities.TerrainContamination;
+            if (terrainContamination.HasCells) ApplyTerrainContamination(0);
             environmentTime.World = resume.World;
             RegionalWeather = resume.Regional;
             SurvivalWaves = resume.Waves;

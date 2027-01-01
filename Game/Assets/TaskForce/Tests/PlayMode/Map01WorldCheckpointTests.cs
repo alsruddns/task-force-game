@@ -7663,6 +7663,127 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TerrainContaminationUsesClaimedDefeatsAndContinuesTheDecayPhase()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TerrainContamination-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Terrain status";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                var layout = command.MinimapLayout;
+                Vector3 center = Ground(-1045, -1195);
+                Vector3 adjacent = Ground(-1035, -1195);
+                Assert.That(unit.Navigation.Agent.Warp(center), Is.True);
+                var creature = encounter.SpawnMonster(center, "infected-standard");
+                Assert.That(creature, Is.Not.Null);
+                creature.ReceiveDirectHealthDamage(creature.CurrentHealth);
+                Assert.That(creature.TryClaimDefeat(creature.LifeGeneration), Is.False);
+                Assert.That(encounter.TerrainContaminationAt(center).Value, Is.EqualTo(.5));
+                Assert.That(encounter.TerrainContaminationAt(adjacent).Value, Is.Zero);
+
+                var floorProbe = new TerrainContamination(TerrainContaminationRules.Default, layout);
+                floorProbe.RecordClaimedDefeat(center, 2, 4);
+                Assert.That(floorProbe.At(center, 2).Value, Is.EqualTo(5));
+                Assert.That(floorProbe.At(center, 1).Value, Is.Zero);
+                floorProbe.Advance(5, _ => { });
+                Assert.That(floorProbe.At(center, 2).Value, Is.EqualTo(4));
+
+                float cleanSpeed = actor.WalkSpeed;
+                double hp = actor.CurrentHealth;
+                for (int count = 0; count < 11; count++) encounter.RecordTerrainDefeat(center, 4);
+                encounter.AdvanceTerrainContamination(1);
+                var exposure = encounter.TerrainContaminationAt(center);
+                Assert.That(exposure.Value, Is.EqualTo(55.5));
+                Assert.That(exposure.Tier, Is.EqualTo(2));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - 1).Within(.001));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(cleanSpeed * .9).Within(.001));
+                Assert.That(unit.Navigation.Agent.Warp(adjacent), Is.True);
+                encounter.AdvanceTerrainContamination(.25);
+                Assert.That(actor.WalkSpeed, Is.EqualTo(cleanSpeed).Within(.001));
+                Assert.That(unit.Navigation.Agent.Warp(center), Is.True);
+
+                for (int count = 0; count < 10; count++) encounter.RecordTerrainDefeat(center, 4);
+                Assert.That(encounter.TerrainContaminationAt(center).Value, Is.EqualTo(100));
+                // Create a second sparse cell with a fractional value that should survive this save.
+                encounter.RecordTerrainDefeat(adjacent, 1);
+                double initialPhase;
+                Assert.That(encounter.CaptureCheckpoint(out var snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var savedTerrain = snapshot.entities.terrainContamination;
+                initialPhase = savedTerrain.decayPhase;
+                Assert.That(initialPhase, Is.GreaterThan(1).And.LessThan(5));
+                var duplicate = savedTerrain;
+                duplicate.cells = savedTerrain.cells.Concat(new[] { savedTerrain.cells[0] }).ToArray();
+                snapshot.entities.terrainContamination = duplicate;
+                Assert.That(encounter.PreviewCheckpoint(snapshot, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                snapshot.entities.terrainContamination = default;
+                Assert.That(encounter.PreviewCheckpoint(snapshot, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+                ClickRosterTestButton("Pause Match");
+                Assert.That(encounter.CaptureCheckpoint(out snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                double pausedPhase = snapshot.entities.terrainContamination.decayPhase;
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(encounter.CaptureCheckpoint(out snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(snapshot.entities.terrainContamination.decayPhase, Is.EqualTo(pausedPhase));
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(encounter.TerrainContaminationAt(center).Value, Is.EqualTo(100));
+                Assert.That(encounter.TerrainContaminationAt(adjacent).Value, Is.EqualTo(.5));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(cleanSpeed * .7).Within(.001));
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("TerrainContaminationTier6")));
+                Assert.That(encounter.CaptureCheckpoint(out snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                double restoredPhase = snapshot.entities.terrainContamination.decayPhase;
+                Assert.That(restoredPhase, Is.EqualTo(initialPhase).Within(.5));
+                encounter.AdvanceTerrainContamination(5 - restoredPhase + .01);
+                Assert.That(encounter.TerrainContaminationAt(center).Value, Is.EqualTo(99));
+                Assert.That(encounter.TerrainContaminationAt(adjacent).Value, Is.Zero);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static Vector3 Ground(float x, float z)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, z), out Vector3 point), Is.True);
+                return point;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CatalogPassivesApplyOnlyWhileEquippedAndSurviveContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogPassives-" + Guid.NewGuid().ToString("N"));

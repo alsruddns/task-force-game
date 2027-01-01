@@ -79,6 +79,7 @@ namespace TaskForce.Rts
                     AdvancePyroBurns(now);
                     AdvanceSupplySharing(now);
                     AdvanceManaPractice(step);
+                    AdvanceTerrainContamination(step);
                     AdvanceInstallations(now, (float)step);
                     AdvanceNeutralCreatures((float)step);
                 }
@@ -567,6 +568,7 @@ namespace TaskForce.Rts
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            terrainContamination = coreMatch && map != null ? new TerrainContamination(map.terrainContamination, map) : null;
             // Legacy checkpoints used the original fixed conversion even after a map balance edit.
             WalkingMetersPerSecondPerStat = restoring != null
                 ? restoring.WalkingMetersPerSecondPerStat
@@ -978,6 +980,7 @@ namespace TaskForce.Rts
                 MarkFixedTreeRemoved(enemy.WorldEntityId);
                 return;
             }
+            RecordTerrainDefeat(enemy.transform.position, enemy.MonsterGrade);
             ResolveMonsterDefeatArea(enemy, Time.timeAsDouble);
 
             var recipients = new List<UnitProgression>(squad.Count);

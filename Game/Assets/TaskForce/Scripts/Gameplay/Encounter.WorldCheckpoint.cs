@@ -53,6 +53,7 @@ namespace TaskForce.Rts
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
+                terrainContamination = terrainContamination?.Capture() ?? default,
                 pyroBurns = CapturePyroBurns(now),
                 infiltrationFields = CaptureTimedCreatureAreas(now),
                 silenceAura = silenceAura,
@@ -78,6 +79,8 @@ namespace TaskForce.Rts
             {
                 Farm = Farming.RestorePreview(saved.farm), FarmPosition = CheckpointRandom.FromCheckpoint(saved.farm.position)
             };
+            if (!TerrainContamination.TryRestore(saved.terrainContamination, supportMap, checkpoint.elapsed,
+                out result.TerrainContamination)) return false;
             if (result.Farm == null || result.FarmPosition == null || (saved.scheduledLoot != null) != (ScheduledLoot != null))
                 return false;
             if (saved.scheduledLoot != null)

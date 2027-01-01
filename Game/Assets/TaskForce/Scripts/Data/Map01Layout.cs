@@ -177,6 +177,7 @@ namespace TaskForce.Rts
         public const int Width = SectorSize * SectorsPerSide;
         public const float MetersPerSecondPerStat = 10f;
 
+        public TerrainContaminationRules terrainContamination = TerrainContaminationRules.Default;
         public float movementStat = 3f;
         [Min(0), Tooltip("Meters per second per movement stat for Map01 squad members and ground creatures.")]
         public float walkingMetersPerSecondPerStat = MetersPerSecondPerStat;

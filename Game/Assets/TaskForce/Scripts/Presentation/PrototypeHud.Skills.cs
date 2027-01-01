@@ -769,6 +769,10 @@ namespace TaskForce.Rts
                 (orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result);
             if (!actor.ActiveSkillSuppressed && result == SkillResult.Silenced) result = SkillResult.None;
             string status = UiText.Get("Skill" + result);
+            var terrain = command.ActiveEncounter.TerrainContaminationAt(unit.transform.position);
+            if (terrain.Value > 0)
+                status += " · " + UiText.Get("TerrainContaminationStatus", terrain.Value,
+                    UiText.Get("TerrainContaminationTier" + terrain.Tier), terrain.HealthLossPerSecond, terrain.MovementSlow * 100);
             if (actor.ActiveSkillSuppressed && result != SkillResult.Silenced)
                 status += " · " + UiText.Get("SkillSilenced");
             double surveyRemaining = actor.ClassRole == ClassSkills.Radio ?
