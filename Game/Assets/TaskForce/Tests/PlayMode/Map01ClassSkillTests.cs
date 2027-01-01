@@ -34,7 +34,7 @@ namespace TaskForce.Rts.Tests
             Press("Skill W");
             Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             Assert.That(medic.CurrentHealth, Is.EqualTo(hp).Within(.001));
-            Assert.That(medic.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(2));
+            Assert.That(medic.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(2.4).Within(.0001));
             Assert.That(medic.Energy, Is.EqualTo(mp - 60));
             Assert.That(medic.HasInjury(Injury.AdvancedInfection), Is.False);
             Assert.That(medic.HasInjury(Injury.LegFracture), Is.True);

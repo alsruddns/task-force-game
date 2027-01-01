@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             _ => null
         };
 
-        internal (int Rate, double Remaining) DevelopmentMedicRecovery =>
+        internal (double Rate, double Remaining) DevelopmentMedicRecovery =>
             MedicRecoveryEffect.StrongestAt(medicRecovery, clock);
 
         internal (float Bonus, double Remaining) DevelopmentMedicMovement =>
@@ -61,7 +61,9 @@ namespace TaskForce.Rts
 
             if (!MedicSupportSkill(slot).TryRank(Progression, out var rank)) return SkillResult.Locked;
             int learnedRank = Progression.SkillRank(slot);
-            var result = slot == GrowthSkill.W ? target.ReceiveDevelopmentMedicRecovery(learnedRank, rank)
+            var result = slot == GrowthSkill.W
+                ? target.ReceiveDevelopmentMedicRecovery(learnedRank,
+                    ClassSkills.MedicRecoveryTuning(Member.RoleId, Progression.SkillRank(GrowthSkill.Training), rank))
                 : target.ReceiveDevelopmentMovementBoost(learnedRank, rank);
             if (result != SkillResult.Applied) return result;
 
@@ -72,20 +74,19 @@ namespace TaskForce.Rts
             return result;
         }
 
-        private SkillResult ReceiveDevelopmentMedicRecovery(int learnedRank, SkillRankData rank)
+        private SkillResult ReceiveDevelopmentMedicRecovery(int learnedRank, RecoveryTuning tuning)
         {
             if (vitals?.RecoveryActive == true) return SkillResult.Blocked;
             bool canRemoveTag = developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
-            double expires = clock + rank.Duration;
+            double expires = clock + tuning.duration;
             int index = learnedRank - 1;
-            if ((uint)index >= GrowthInvestment.Limit ||
-                !MedicRecoveryEffect.Valid(new RecoveryTuning(rank.Duration, rank.HealthRecovery), rank.Duration))
+            if ((uint)index >= GrowthInvestment.Limit || !MedicRecoveryEffect.Valid(tuning, tuning.duration))
                 return SkillResult.InvalidTarget;
             if (!canRemoveTag && (medicRecovery?[index].ExpiresAt ?? 0) >= expires) return SkillResult.NoBenefit;
 
             if (canRemoveTag) developmentInjuries.Treat(InjuryTreatment.InfectionCure);
             medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
-            MedicRecoveryEffect.Refresh(medicRecovery, index, rank, clock);
+            MedicRecoveryEffect.Refresh(medicRecovery, index, tuning, clock);
             return SkillResult.Applied;
         }
 

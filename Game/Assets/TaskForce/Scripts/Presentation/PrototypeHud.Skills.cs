@@ -498,7 +498,7 @@ namespace TaskForce.Rts
                         Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
                             actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.InfectionTreatmentId)
-                    details = UiText.Get("SkillMedicRecoveryTooltip", label, rank.HealthRecovery, rank.Duration,
+                    details = UiText.Get("SkillMedicRecoveryTooltip", label, actor.MedicRecoveryTuning(rank).rate, rank.Duration,
                         SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
@@ -575,7 +575,8 @@ namespace TaskForce.Rts
             Add("SkillTooltipRadius", rank.AreaRadius);
             Add("SkillTooltipHeal", rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
                 actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)));
-            Add("SkillTooltipRecovery", rank.HealthRecovery);
+            Add("SkillTooltipRecovery", definition.Id == ClassSkills.InfectionTreatmentId
+                ? actor.MedicRecoveryTuning(rank).rate : rank.HealthRecovery);
             Add("SkillTooltipRevival", rank.RevivalPercent);
             Add("SkillTooltipShield", rank.ShieldCapacity);
             Add("SkillTooltipFacility", rank.InstallationHealth);

@@ -288,7 +288,9 @@ namespace TaskForce.Rts
                     if (skill.TryRank(member.Progression, out var rank))
                     {
                         detail = slot == GrowthSkill.W
-                            ? UiText.Get("SkillMedicRecoveryTooltip", title, rank.HealthRecovery, rank.Duration, rank.Energy, rank.Cooldown)
+                            ? UiText.Get("SkillMedicRecoveryTooltip", title,
+                                ClassSkills.MedicRecoveryTuning(member.Member.RoleId, member.Progression.SkillRank(GrowthSkill.Training), rank).rate,
+                                rank.Duration, rank.Energy, rank.Cooldown)
                             : UiText.Get("SkillMovementBuffTooltip", title, rank.MovementBonus, rank.Duration, rank.Energy, rank.Cooldown);
                         detail += "\n" + UiText.Get("SkillMovementBuffContact", rank.Range);
                     }

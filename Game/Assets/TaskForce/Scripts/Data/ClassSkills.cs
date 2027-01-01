@@ -25,6 +25,9 @@ namespace TaskForce.Rts
         internal static double HealingMultiplier(string role, int trainingRank) =>
             role == Medic && trainingRank >= 2 ? 1.2 : 1;
 
+        internal static RecoveryTuning MedicRecoveryTuning(string role, int trainingRank, SkillRankData rank) =>
+            new(rank.Duration, (float)(rank.HealthRecovery * HealingMultiplier(role, trainingRank)));
+
         internal static double RecoveryBonus(string role, int trainingRank) =>
             trainingRank < EnergyTrainingRank ? 0 : role switch
             {

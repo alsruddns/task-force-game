@@ -152,7 +152,7 @@ namespace TaskForce.Rts
 
         internal readonly double ExpiresAt;
         internal readonly RecoveryTuning Tuning;
-        internal int Rate => (int)Tuning.rate;
+        internal double Rate => Tuning.rate;
 
         internal readonly string SourceUnitId;
 
@@ -169,9 +169,9 @@ namespace TaskForce.Rts
         internal static RecoveryTuning LegacyTuning(int index) => new(60 + index * 10, 2 + index);
 
         internal static bool Valid(RecoveryTuning tuning, double remaining) =>
-            tuning.ValidFor(remaining) && tuning.rate <= int.MaxValue && tuning.rate == System.Math.Truncate(tuning.rate);
+            tuning.ValidFor(remaining) && tuning.rate <= int.MaxValue;
 
-        internal static (int Rate, double Remaining) StrongestAt(MedicRecoveryEffect[] effects, double now)
+        internal static (double Rate, double Remaining) StrongestAt(MedicRecoveryEffect[] effects, double now)
         {
             var strongest = StrongestEffectAt(effects, now);
             return strongest.Rate > 0 ? (strongest.Rate, strongest.ExpiresAt - now) : default;
@@ -190,12 +190,12 @@ namespace TaskForce.Rts
             return strongest;
         }
 
-        internal static void Refresh(MedicRecoveryEffect[] effects, int index, SkillRankData rank, double now,
+        internal static void Refresh(MedicRecoveryEffect[] effects, int index, RecoveryTuning tuning, double now,
             string sourceUnitId = null)
         {
-            double expires = now + rank.Duration;
+            double expires = now + tuning.duration;
             if (effects[index].ExpiresAt < expires)
-                effects[index] = new MedicRecoveryEffect(expires, new RecoveryTuning(rank.Duration, rank.HealthRecovery), sourceUnitId);
+                effects[index] = new MedicRecoveryEffect(expires, tuning, sourceUnitId);
         }
     }
 

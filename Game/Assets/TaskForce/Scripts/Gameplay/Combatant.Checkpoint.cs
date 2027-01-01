@@ -194,7 +194,7 @@ namespace TaskForce.Rts
                     result.Add(new TimedSquadEffect
                     {
                         id = MedicRecoveryEffect.IdAt(index), remaining = effect.ExpiresAt - now,
-                        magnitude = effect.Rate, recoveryDuration = effect.Tuning.duration,
+                        magnitude = (float)effect.Rate, recoveryDuration = effect.Tuning.duration,
                         recoverySourceUnitId = effect.SourceUnitId
                     });
                 }

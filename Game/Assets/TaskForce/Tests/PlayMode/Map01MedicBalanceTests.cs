@@ -266,7 +266,7 @@ namespace TaskForce.Rts.Tests
             double now = Time.timeAsDouble;
             double remaining = saved.squad.members[0].deferred[0].remaining;
             Assert.That(healer.MedicRecoveryAt(now).Remaining, Is.EqualTo(saved.squad.members[0].effects[0].remaining).Within(.001));
-            Assert.That(healer.MedicRecoveryAt(now).Rate, Is.EqualTo(2));
+            Assert.That(healer.MedicRecoveryAt(now).Rate, Is.EqualTo(2.4).Within(.0001));
             Assert.That(healer.MaximumEnergy, Is.EqualTo(350));
             Assert.That(healer.Energy, Is.EqualTo(saved.squad.members[0].energy));
             Assert.That(corpse.IsSquadCorpse, Is.True);
@@ -285,6 +285,61 @@ namespace TaskForce.Rts.Tests
             Assert.That(healer.Energy, Is.EqualTo(saved.squad.members[0].energy - 80));
             var detail = MatchStatistics.Read(command.ActiveEncounter.Statistics.Capture(command.ActiveEncounter.StatisticsTime));
             Assert.That(detail.members[0].revivedOthers, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator MedicTrainingBoostsRecoveryRateAndContinuesItsFractionalSnapshot()
+        {
+            yield return Deploy();
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var medic = command.SquadMembers[0];
+            var healer = medic.GetComponent<Combatant>();
+            var skill = ClassSkills.InfectionTreatment;
+            medic.Progression.AwardExperience(450);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(skill.TryRank(medic.Progression, out var rank), Is.True);
+            double baseRate = healer.MedicRecoveryTuning(rank).rate;
+
+            for (int i = 0; i < 2; i++)
+                Assert.That(medic.Progression.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            healer.ReceiveDirectHealthDamage(50);
+            double energy = healer.Energy;
+            double ordinaryRate = healer.RecoveryRate(GrowthAttribute.Health);
+            var input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.W, append: false);
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            double trainedRate = baseRate * 1.2;
+            Assert.That(healer.Energy, Is.EqualTo(energy - rank.Energy));
+            Assert.That(healer.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(trainedRate).Within(.0001));
+            double before = healer.CurrentHealth;
+            healer.Recover(1);
+            Assert.That(healer.CurrentHealth - before, Is.EqualTo(ordinaryRate + trainedRate).Within(.0001));
+
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            var effect = saved.squad.members[0].effects.Single(row => row.id == "medic-recovery-2");
+            Assert.That(effect.magnitude, Is.EqualTo(trainedRate).Within(.0001));
+            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.slotName = "Medic trained recovery";
+            var store = new MatchCheckpointStore(Path.Combine(saveFolder, "Manual"));
+            Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(saveFolder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
+            yield return null;
+            Click("Match Save Browser");
+            if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            healer = command.SquadMembers[0].GetComponent<Combatant>();
+            double now = Time.timeAsDouble;
+            var restored = healer.MedicRecoveryAt(now);
+            Assert.That(restored.Rate, Is.EqualTo(trainedRate).Within(.0001));
+            Assert.That(restored.Remaining, Is.EqualTo(effect.remaining).Within(.01));
+            Assert.That(healer.MedicRecoveryAt(now + restored.Remaining + .01).Rate, Is.Zero);
         }
 
         private static void Click(string name)
