@@ -1826,6 +1826,124 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GiantSlayerOnlyIncreasesHighGradeSkillResultsAndResumesEquipped()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GiantSlayer-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Giant slayer";
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                Equip(1, checkRemoval: true);
+                Equip(2, checkRemoval: false);
+                Assert.That(CommonTraits.Find(CommonTrait.GiantSlayer).RuntimeAvailable, Is.False);
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var infiltrator = command.SquadMembers[0];
+                var bio = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(infiltrator, false);
+                infiltrator.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(infiltrator, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                var phase = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(phase.Id, Is.EqualTo(ClassSkills.InfiltrationPhaseId));
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(infiltrator.transform.position + Vector3.back * 40),
+                    out var center), Is.True);
+
+                Combatant low = Spawn(center + Vector3.left * 8, "infected-armored");
+                Combatant high = Spawn(center, "experiment-giant");
+                Combatant boss = Spawn(center + Vector3.right * 8, Map01MonsterDesignCatalog.TitanId);
+                Assert.That(new[] { low.MonsterGrade, high.MonsterGrade, boss.MonsterGrade }, Is.EqualTo(new[] { 2, 3, 4 }));
+                var events = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += events.Add;
+                Assert.That(command.UseSkill(infiltrator, phase, new SkillTarget(center), false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(LossFor(low, phase.Id), Is.EqualTo(1000 * (1 - low.Monster.HealthLossReduction)).Within(.001));
+                Assert.That(LossFor(high, phase.Id), Is.EqualTo(1100).Within(.001));
+                Assert.That(LossFor(boss, phase.Id), Is.EqualTo(1100).Within(.001));
+
+                selection.SelectSingle(bio, false);
+                bio.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(bio, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var mutation = command.ActiveDefinition(GrowthSkill.R);
+                command.GetComponent<RtsInputController>().PressSkill(GrowthSkill.R, false);
+                Assert.That(LossFor(boss, mutation.Id), Is.EqualTo(2200).Within(.001));
+                string bossId = boss.WorldEntityId.ToString("N");
+                double bossHealth = boss.CurrentHealth;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == bossId).CurrentHealth,
+                    Is.EqualTo(bossHealth).Within(.001));
+                bio = command.SquadMembers[1];
+                Assert.That(bio.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.GiantSlayer));
+                command.GetComponent<UnitSelection>().SelectSingle(bio, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                GameObject.Find("Skill R").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(ApprovedCommonTraits.Find(CommonTrait.GiantSlayer).Details(UiText.IsKorean)));
+
+                double LossFor(Combatant creature, string effectId) => -events.First(value =>
+                    value.TargetEntityId == creature.WorldEntityId.ToString("N") && value.EffectId == effectId).HealthDelta;
+
+                Combatant Spawn(Vector3 desired, string id)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(desired), out var point), Is.True);
+                    var creature = encounter.SpawnMonster(point, id);
+                    Assert.That(creature, Is.Not.Null, id);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Equip(int member, bool checkRemoval)
+            {
+                ClickRosterTestButton("Formation Traits " + member);
+                const string name = "Test trait giant-slayer";
+                for (int page = 0; page < 8 && GameObject.Find(name) == null; page++)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton(name);
+                if (checkRemoval)
+                {
+                    ClickRosterTestButton("Clear test trait slot");
+                    Assert.That(GameObject.Find(name).GetComponent<Button>().interactable, Is.True);
+                    ClickRosterTestButton(name);
+                }
+                ClickRosterTestButton("Close Traits");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DamageBadgesMatchRpgResultAndCompactInventoryHover()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-DamageBadges-" + Guid.NewGuid().ToString("N"));

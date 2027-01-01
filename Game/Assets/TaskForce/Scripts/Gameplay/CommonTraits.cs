@@ -122,7 +122,8 @@ namespace TaskForce.Rts
             CommonTrait.WeatherAdaptation or CommonTrait.NightOwl or CommonTrait.SupplyManagement or CommonTrait.Physical or
             CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine or
             CommonTrait.CoolJudgment or CommonTrait.InitialSupplies or CommonTrait.FieldMedic or CommonTrait.AirborneTraining or
-            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle or CommonTrait.ExplosiveAffinity;
+            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle or CommonTrait.ExplosiveAffinity or
+            CommonTrait.GiantSlayer;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
