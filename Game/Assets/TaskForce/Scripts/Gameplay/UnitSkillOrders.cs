@@ -481,7 +481,8 @@ namespace TaskForce.Rts
                 {
                     if (current == null && !pending.TryDequeue(out current)) return;
                     if (!AdvanceCurrent(now)) return;
-                    bool startedFloorMove = current.Skill == ClassSkills.InfiltrationFloorMove && Result == SkillResult.Applied;
+                    // Point contact can complete boarding and clear the order while the callback is running.
+                    bool startedFloorMove = current?.Skill == ClassSkills.InfiltrationFloorMove && Result == SkillResult.Applied;
                     FinishSupportPresentation(SupportActionPhase.Interrupted, now);
                     current = null;
                     preparing = walking = false;

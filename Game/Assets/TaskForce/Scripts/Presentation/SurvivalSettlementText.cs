@@ -42,7 +42,7 @@ namespace TaskForce.Rts
             }
             if (settlement == null) return text.Append(UiText.Get("SettlementNotRecorded")).ToString();
 
-            text.AppendLine(UiText.Get("SettlementComponents", Xp(settlement.time), Xp(settlement.boarding),
+            text.AppendLine(UiText.Get("SettlementComponents", Xp(settlement.time), Xp(settlement.boarding + settlement.rescueBoarding),
                 Xp(settlement.bonus), settlement.multiplierPercent));
             text.AppendLine(UiText.Get("SettlementAccount", Xp(settlement.earned), Xp(settlement.before), Xp(settlement.after)));
             var unlocks = new StringBuilder();
@@ -59,6 +59,10 @@ namespace TaskForce.Rts
         internal static string Member(int id, string role, string label, EvacuationMemberState state, long level,
             string name, bool leader) => UiText.Get("SettlementMember", id,
                 MemberName(role, label, name) + (leader ? " ★" : ""), UiText.Get("EvacuationState" + state), level);
+
+        internal static string TemporaryRescue(EvacuationMemberState state) => UiText.Get("SettlementTemporaryRescue",
+            UiText.Get("EvacuationState" + state), state == EvacuationMemberState.Extracted
+                ? UiText.Get("SettlementRescueBoarding", Xp(SurvivalRewards.RescueBoardingUnits)) : "");
 
         internal static string MemberName(string role, string label, string name) =>
             string.IsNullOrWhiteSpace(name) ? UiText.Role(role, label) : $"{name} / {UiText.Role(role, label)}";
@@ -160,6 +164,8 @@ namespace TaskForce.Rts
             text.AppendLine().AppendLine();
             foreach (var member in entry.match.members)
                 text.AppendLine(SurvivalSettlementText.Member(member.id, member.role, member.label, member.state, member.level, member.name, member.leader));
+            if (entry.match.RescueMember is { } rescued)
+                text.AppendLine(SurvivalSettlementText.TemporaryRescue(rescued.state));
             matchHistoryText.text = text.ToString();
         }
     }

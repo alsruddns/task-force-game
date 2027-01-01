@@ -1540,6 +1540,8 @@ namespace TaskForce.Rts
             ["SettlementNone"] = ("None", "없음"),
             ["SettlementNotRecorded"] = ("Permanent progress was not recorded for this run.", "이 경기의 영구 진행 기록은 저장되지 않았습니다."),
             ["SettlementMember"] = ("#{0} {1} · {2} · Lv {3}", "#{0} {1} · {2} · Lv {3}"),
+            ["SettlementTemporaryRescue"] = ("Temporary rescue member · {0}{1}", "임시 구출 대원 · {0}{1}"),
+            ["SettlementRescueBoarding"] = (" · +{0} base XP", " · 기본 XP +{0}"),
             ["SettlementReturn"] = ("Return to formation", "편성으로 돌아가기"),
             ["StatisticsOpen"] = ("Detailed statistics", "상세 통계"),
             ["AccountProfile"] = ("Account Profile", "계정 프로필"),

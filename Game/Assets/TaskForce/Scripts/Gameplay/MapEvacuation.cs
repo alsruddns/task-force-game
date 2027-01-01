@@ -53,12 +53,15 @@ namespace TaskForce.Rts
         internal double Elapsed { get; }
         internal IReadOnlyList<EvacuationMemberResult> Members { get; }
         internal int Extracted { get; }
+        internal EvacuationMemberResult? TemporaryRescue { get; }
         internal int Dead { get; }
         internal int Missing => Members.Count - Extracted - Dead;
 
-        internal EvacuationResult(double elapsed, IReadOnlyList<EvacuationMemberResult> roster)
+        internal EvacuationResult(double elapsed, IReadOnlyList<EvacuationMemberResult> roster,
+            EvacuationMemberResult? temporaryRescue = null)
         {
             Elapsed = elapsed;
+            TemporaryRescue = temporaryRescue;
             var members = new EvacuationMemberResult[roster.Count];
             for (int i = 0; i < members.Length; i++)
             {
@@ -127,10 +130,11 @@ namespace TaskForce.Rts
             return Elapsed - previous;
         }
 
-        internal bool TryFinish(bool hasLivingUnboarded, IReadOnlyList<EvacuationMemberResult> roster)
+        internal bool TryFinish(bool hasLivingUnboarded, IReadOnlyList<EvacuationMemberResult> roster,
+            EvacuationMemberResult? temporaryRescue = null)
         {
             if (Result != null || (hasLivingUnboarded && !DeadlineReached)) return false;
-            Result = new EvacuationResult(Elapsed, roster);
+            Result = new EvacuationResult(Elapsed, roster, temporaryRescue);
             return true;
         }
     }

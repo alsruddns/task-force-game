@@ -133,7 +133,7 @@ namespace TaskForce.Rts
         internal bool ValidForRuntimeRole(bool isolatedFixture, bool temporaryRescue = false) =>
             balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
             !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) &&
-            (temporaryRescue ? role == SurvivalObjectiveRules.RescueRoleId && !leader && life != SquadLife.Extracted :
+            (temporaryRescue ? role == SurvivalObjectiveRules.RescueRoleId && !leader :
                 MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision == CurrentBalanceRevision &&
                     MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) &&
             !string.IsNullOrWhiteSpace(label) &&

@@ -18,6 +18,7 @@ namespace TaskForce.Rts
         public EvacuationOutcome outcome;
         public int finalWave, waveCreated, waveDefeated, roamingCreated, roamingDefeated;
         public MatchMemberRecord[] members;
+        public MatchMemberRecord[] temporaryRescue;
         public string detailedStatistics;
         public string[] completedObjectives;
         public string[] registeredObjectives;
@@ -36,6 +37,15 @@ namespace TaskForce.Rts
                 completedObjectives.All(id => registeredObjectives.Contains(id, StringComparer.Ordinal))));
 
         internal int Extracted => members.Count(member => member.state == EvacuationMemberState.Extracted);
+        internal MatchMemberRecord? RescueMember => temporaryRescue is { Length: 1 } ? temporaryRescue[0] : null;
+        internal bool RescueExtracted => RescueMember?.state == EvacuationMemberState.Extracted;
+
+        private bool ValidRescue => temporaryRescue is null or { Length: 0 } ||
+            (RescueMember is { } rescue && rescue.Valid && !rescue.leader &&
+                rescue.role == SurvivalObjectiveRules.RescueRoleId &&
+                rescue.unitId == SurvivalObjectiveRules.RescueMemberId(runId) &&
+                completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) == true &&
+                members.All(member => member.id != rescue.id && member.unitId != rescue.unitId));
         internal bool Valid => Guid.TryParseExact(runId, "N", out _) && map == MapId && mode == ModeId &&
             endedUtcTicks > 0 && endedUtcTicks <= DateTime.MaxValue.Ticks && elapsedMilliseconds is >= 0 and <= 3300000 &&
             ValidObjectives && Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
@@ -43,6 +53,7 @@ namespace TaskForce.Rts
             roamingCreated >= 0 && roamingDefeated >= 0 && roamingCreated >= roamingDefeated &&
             members is { Length: > 0 and <= 8 } &&
             members.All(member => member.Valid) && members.Select(member => member.id).Distinct().Count() == members.Length &&
+            ValidRescue &&
             outcome == (Extracted == 0 ? EvacuationOutcome.Failed :
                 Extracted == members.Length ? EvacuationOutcome.All : EvacuationOutcome.Partial);
 
@@ -55,11 +66,8 @@ namespace TaskForce.Rts
                 elapsedMilliseconds = (long)Math.Floor(result.Elapsed * 1000), gameVersion = Application.version,
                 finalWave = waves?.Wave ?? 0, waveCreated = waves?.Generated.Total ?? 0, waveDefeated = waves?.Defeated.Total ?? 0,
                 roamingCreated = roam?.Created ?? 0, roamingDefeated = roam?.Defeated ?? 0,
-                members = result.Members.Select(member => new MatchMemberRecord
-                {
-                    id = member.MemberId, role = member.RoleId, label = member.RoleLabel, level = member.Level, state = member.State,
-                    name = member.Name, unitId = member.UnitId, leader = member.Leader
-                }).ToArray()
+                members = result.Members.Select(MatchMemberRecord.From).ToArray(),
+                temporaryRescue = result.TemporaryRescue is { } rescued ? new[] { MatchMemberRecord.From(rescued) } : null
             };
         }
     }
@@ -72,6 +80,13 @@ namespace TaskForce.Rts
         public string role, label, name, unitId;
         public bool leader;
         public EvacuationMemberState state;
+
+        internal static MatchMemberRecord From(EvacuationMemberResult member) => new()
+        {
+            id = member.MemberId, role = member.RoleId, label = member.RoleLabel, level = member.Level, state = member.State,
+            name = member.Name, unitId = member.UnitId, leader = member.Leader
+        };
+
         internal bool Valid => id > 0 && level is >= 1 and <= 20 && !string.IsNullOrWhiteSpace(role) &&
             Enum.IsDefined(typeof(EvacuationMemberState), state);
     }
@@ -80,7 +95,7 @@ namespace TaskForce.Rts
     internal sealed class SurvivalSettlement
     {
         public SurvivalMatchRecord match;
-        public long time, boarding, bonus, mission, earned, before, after;
+        public long time, boarding, rescueBoarding, bonus, mission, earned, before, after;
         public bool newResearchAchievement, nextMapUnlocked;
         public int multiplierPercent;
         public string[] newTraits;
@@ -88,6 +103,7 @@ namespace TaskForce.Rts
 
         internal bool Valid => match?.Valid == true && time >= 0 && boarding >= 0 && bonus >= 0 &&
             mission == SurvivalObjectiveRules.ExperienceFor(match.completedObjectives) * SurvivalRewards.UnitsPerExperience &&
+            rescueBoarding == SurvivalRewards.RescueBoardingFor(match) &&
             earned >= 0 && before >= 0 && after >= before && after - before == earned && after <= SurvivalRewards.WalletLimit &&
             multiplierPercent > 0 && newDifficulties != null && newTraits != null;
     }
@@ -100,6 +116,9 @@ namespace TaskForce.Rts
         internal const long WalletLimit = (long)int.MaxValue * UnitsPerExperience + UnitsPerExperience - 1;
         private static readonly int[] MultiplierPercent = { 80, 100, 125, 150, 200 };
 
+        internal const long RescueBoardingUnits = 10 * UnitsPerExperience;
+        internal static long RescueBoardingFor(SurvivalMatchRecord match) => match.RescueExtracted ? RescueBoardingUnits : 0;
+
         internal static SurvivalSettlement Calculate(SurvivalMatchRecord match, long before)
         {
             long time = match.elapsedMilliseconds * 20;
@@ -108,10 +127,12 @@ namespace TaskForce.Rts
                 match.outcome == EvacuationOutcome.Partial ? 50 : 0);
             int percent = MultiplierPercent[(int)match.difficulty];
             long mission = SurvivalObjectiveRules.ExperienceFor(match.completedObjectives) * UnitsPerExperience;
-            long earned = (time + boarding + bonus + mission) * percent / 100;
+            long rescueBoarding = RescueBoardingFor(match);
+            long earned = (time + boarding + rescueBoarding + bonus + mission) * percent / 100;
             return new SurvivalSettlement
             {
-                match = match, time = time, boarding = boarding, bonus = bonus, mission = mission, multiplierPercent = percent,
+                match = match, time = time, boarding = boarding, rescueBoarding = rescueBoarding, bonus = bonus,
+                mission = mission, multiplierPercent = percent,
                 before = before, earned = earned, after = before + earned,
                 newTraits = Array.Empty<string>(), newDifficulties = Array.Empty<WeatherDifficulty>()
             };

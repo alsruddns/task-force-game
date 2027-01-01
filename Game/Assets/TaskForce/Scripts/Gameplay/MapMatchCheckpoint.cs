@@ -88,7 +88,9 @@ namespace TaskForce.Rts
                     temporary.unitId != SurvivalObjectiveRules.RescueMemberId(runId) ||
                     completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) != true)) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !world.ValidOffset || !silenceEvent.Valid ||
-                evacuation.settings?.Valid != true || (extracted > 0 && (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
+                evacuation.settings?.Valid != true ||
+                ((extracted > 0 || squad?.TemporaryMember?.life == SquadLife.Extracted) &&
+                    (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
                 modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
                 !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds <= 0 ||

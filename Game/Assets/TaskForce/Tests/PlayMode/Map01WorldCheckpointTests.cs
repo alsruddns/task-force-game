@@ -14,6 +14,154 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
+        public IEnumerator Map01RescueBoardingSettlesSeparatelyFromInitialRoster()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueSettlement-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                decimal allInitialEarned = 0;
+                for (int scenario = 0; scenario < 3; scenario++)
+                {
+                    yield return SceneManager.LoadSceneAsync("Map01");
+                    yield return null;
+                    if (scenario == 0)
+                    {
+                        ClickRosterTestButton("Toggle Map01 roster test");
+                        yield return null;
+                        yield return null;
+                    }
+
+                    var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                    Assert.That(command.Map01RosterTest, Is.True);
+                    GameObject.Find("Team Name").GetComponent<InputField>().text = "Rescue settlement";
+                    ClickRosterTestButton("Map01 Test Add rifleman");
+                    ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                    ClickRosterTestButton("Leader 1");
+                    ClickRosterTestButton("Start combat");
+                    yield return null;
+                    yield return null;
+
+                    var encounter = command.ActiveEncounter;
+                    Assert.That(encounter.IsProductionSurvival, Is.True);
+                    var initial = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+                    var site = encounter.SideObjectives.Sites.Single(item => item.Id == SurvivalObjectiveRules.Rescue);
+                    encounter.Evacuation.Advance(site.AvailableAt - encounter.StatisticsTime);
+                    Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+                    Assert.That(command.InteractWithObjective(site), Is.True);
+                    var temporary = encounter.TemporaryRescueMember;
+                    Assert.That(temporary.UnitId, Is.EqualTo(SurvivalObjectiveRules.RescueMemberId(encounter.RunId)));
+                    encounter.Evacuation.Advance(3000 - encounter.StatisticsTime);
+                    string runId = encounter.RunId;
+
+                    if (scenario != 0)
+                    {
+                        Board(command, temporary);
+                        Assert.That(encounter.MatchEnded, Is.False);
+                    }
+
+                    if (scenario == 1)
+                    {
+                        Assert.That(encounter.CaptureCheckpoint(out var pending, isolatedRoster: true),
+                            Is.EqualTo(CheckpointStatus.Ok));
+                        Assert.That(pending.squad.TemporaryMember.life, Is.EqualTo(SquadLife.Extracted));
+                        ClickRosterTestButton("Pause Match");
+                        ClickRosterTestButton("Save and End Match Session");
+                        ClickRosterTestButton("Confirm Match Save");
+                        yield return null;
+                        yield return null;
+                        command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                        OpenManualSlots();
+                        ClickRosterTestButton("Continue Slot 0");
+                        yield return null;
+                        yield return null;
+                        encounter = command.ActiveEncounter;
+                        temporary = encounter.TemporaryRescueMember;
+                        Assert.That(encounter.RunId, Is.EqualTo(runId));
+                        Assert.That(temporary.HasExtracted, Is.True);
+                        Assert.That(encounter.MatchEnded, Is.False);
+                    }
+
+                    Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[0]));
+                    Assert.That(encounter.MatchEnded, Is.False);
+                    if (scenario < 2)
+                    {
+                        Board(command, command.SquadMembers.Single(unit => unit.UnitId == initial[1]));
+                        Assert.That(encounter.MatchEnded, Is.True, "The last initial boarding closes the current window.");
+                    }
+                    else
+                    {
+                        encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
+                        encounter.ResolveMapEvacuation();
+                    }
+
+                    var settlement = encounter.Settlement;
+                    Assert.That(settlement, Is.Not.Null);
+                    Assert.That(settlement.Valid, Is.True);
+                    Assert.That(settlement.match.members.Select(member => member.unitId), Is.EqualTo(initial));
+                    Assert.That(settlement.match.outcome, Is.EqualTo(scenario < 2 ? EvacuationOutcome.All : EvacuationOutcome.Partial));
+                    Assert.That(settlement.match.Extracted, Is.EqualTo(scenario < 2 ? 2 : 1));
+                    Assert.That(settlement.match.RescueMember?.unitId, Is.EqualTo(SurvivalObjectiveRules.RescueMemberId(runId)));
+                    var rescueState = scenario == 0 ? EvacuationMemberState.Missing : EvacuationMemberState.Extracted;
+                    Assert.That(settlement.match.RescueMember?.state, Is.EqualTo(rescueState));
+                    Assert.That(SurvivalRewards.Experience(settlement.mission), Is.EqualTo(30m));
+                    Assert.That(SurvivalRewards.Experience(settlement.rescueBoarding), Is.EqualTo(scenario == 0 ? 0m : 10m));
+                    decimal earnedWithoutTime = SurvivalRewards.Experience(settlement.earned - settlement.time);
+                    if (scenario == 0)
+                    {
+                        allInitialEarned = earnedWithoutTime;
+                        Assert.That(encounter.BoardRescue(temporary), Is.EqualTo(SkillResult.Blocked));
+                    }
+                    if (scenario == 1)
+                        Assert.That(earnedWithoutTime - allInitialEarned, Is.EqualTo(10m));
+                    encounter.ResolveMapEvacuation();
+                    Assert.That(encounter.Settlement, Is.SameAs(settlement));
+
+                    yield return null;
+                    Assert.That(GameObject.Find("Evacuation Result Roster").GetComponent<Text>().text,
+                        Does.Contain(SurvivalSettlementText.TemporaryRescue(rescueState)));
+                    if (scenario == 1)
+                    {
+                        ClickRosterTestButton("Return to Formation");
+                        yield return null;
+                        yield return null;
+                        command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                        Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                        Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slots.Single().Id, false,
+                            new TraitProfile(), out _), Is.EqualTo(CheckpointStatus.Ended));
+                        OpenManualSlots();
+                        Assert.That(GameObject.Find("Continue Slot 0").GetComponent<Button>().interactable, Is.False);
+                    }
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Board(UnitCommand command, SquadUnit unit)
+            {
+                var encounter = command.ActiveEncounter;
+                Assert.That(unit.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(unit.HasExtracted, Is.True);
+            }
+
+            static void OpenManualSlots()
+            {
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RosterTestMenuDeploysAndResumesMixedRoles()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTest-" + Guid.NewGuid().ToString("N"));

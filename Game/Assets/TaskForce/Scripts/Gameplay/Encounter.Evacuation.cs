@@ -56,7 +56,8 @@ namespace TaskForce.Rts
         internal SkillResult BoardRescue(SquadUnit unit)
         {
             if (Time.timeScale <= 0 || Evacuation?.CanBoard != true || unit == null || unit.HasExtracted ||
-                !squad.Contains(unit) || !unit.TryGetComponent<Combatant>(out var actor) || !actor.CanUseSkill)
+                (!squad.Contains(unit) && unit != TemporaryRescueMember) ||
+                !unit.TryGetComponent<Combatant>(out var actor) || !actor.CanUseSkill)
                 return SkillResult.Blocked;
             AnnounceRescueArrival();
             Vector3 boat = Evacuation.VisibleSite.Value;
@@ -86,18 +87,12 @@ namespace TaskForce.Rts
 
             var roster = new List<EvacuationMemberResult>(squad.Count);
             for (int i = 0; i < squad.Count; i++)
-            {
-                var unit = squad[i];
-                var member = unit.DeploymentMember;
-                var actor = squadCombatants[i];
-                var state = unit.HasExtracted ? EvacuationMemberState.Extracted :
-                    actor.CurrentHealth <= 0 ? EvacuationMemberState.Dead : EvacuationMemberState.Missing;
-                var progression = unit.Progression;
-                roster.Add(new EvacuationMemberResult(member?.Id ?? i + 1, member?.RoleId ?? MatchCoreRules.DefaultRoleId,
-                    member?.RoleLabel ?? unit.name, state, progression.Level, progression.Experience, progression.PostCapExperience,
-                    unit.name, unit.UnitId, unit.IsLeader));
-            }
-            if (!evacuation.TryFinish(hasLivingUnboarded, roster)) return;
+                roster.Add(BuildEvacuationMember(squad[i], squadCombatants[i], i + 1));
+            // The initial roster controls early departure. The rescue member gets a separate result.
+            var rescued = TemporaryRescueMember;
+            EvacuationMemberResult? rescueResult = rescued == null ? null :
+                BuildEvacuationMember(rescued, rescued.GetComponent<Combatant>(), squad.Count + 1);
+            if (!evacuation.TryFinish(hasLivingUnboarded, roster, rescueResult)) return;
             if (runId != null)
             {
                 CompletedSurvival = SurvivalMatchRecord.From(runId, Difficulty, evacuation.Result, SurvivalWaves, Roaming);
@@ -106,6 +101,8 @@ namespace TaskForce.Rts
                 CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);
                 if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))
                     Settlement = settlementProfile?.Settle(CompletedSurvival);
+                if (Settlement != null && GetComponent<UnitCommand>() is { Map01RosterTest: true, PlayerSaves: { } saves })
+                    saves.Discard(runId);
             }
             SurvivalWaves?.Stop();
             Roaming?.Stop();
@@ -113,6 +110,17 @@ namespace TaskForce.Rts
             HideRegionalWeather();
             foreach (var actor in Actors)
                 if (actor != null && actor.Alive) actor.SetOrder(Order.Stop);
+        }
+
+        private static EvacuationMemberResult BuildEvacuationMember(SquadUnit unit, Combatant actor, int fallbackId)
+        {
+            var member = unit.DeploymentMember;
+            var state = unit.HasExtracted ? EvacuationMemberState.Extracted :
+                actor.CurrentHealth <= 0 ? EvacuationMemberState.Dead : EvacuationMemberState.Missing;
+            var progression = unit.Progression;
+            return new EvacuationMemberResult(member?.Id ?? fallbackId, member?.RoleId ?? MatchCoreRules.DefaultRoleId,
+                member?.RoleLabel ?? unit.name, state, progression.Level, progression.Experience, progression.PostCapExperience,
+                unit.name, unit.UnitId, unit.IsLeader);
         }
     }
 }
