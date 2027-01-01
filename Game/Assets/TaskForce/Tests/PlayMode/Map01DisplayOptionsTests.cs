@@ -112,6 +112,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator QuickDisplayAndTerrainOverlayRespectLiveMap01Menus()
+        {
+            string preferences = "TaskForce-QuickDisplayModal-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), preferences);
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = preferences;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Quick display modal";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                var encounter = command.ActiveEncounter;
+                Click("Toggle Quick Display");
+                if (!command.Display.Shows(HudDisplay.TerrainContamination))
+                    Click("Quick Display TerrainContamination");
+                Click("Quick Display MapSupplies");
+                bool suppliesVisible = command.Display.Shows(HudDisplay.MapSupplies);
+                var edge = GameObject.Find("Quick Display Edge").GetComponent<RectTransform>();
+                var panel = GameObject.Find("Quick Display Panel");
+                var suppliesToggle = GameObject.Find("Quick Display MapSupplies").GetComponent<Button>();
+                var screenPoint = RectTransformUtility.WorldToScreenPoint(null, edge.TransformPoint(edge.rect.center));
+                Assert.That(hud.PointerOverQuickDisplay(screenPoint), Is.True);
+                Assert.That(hud.ShowsTerrainOverlay(Time.unscaledTimeAsDouble), Is.True);
+
+                double before = encounter.Evacuation.Elapsed;
+                Assert.That(command.GetComponent<FormationPanel>().OpenContextEncyclopedia(null), Is.True);
+                suppliesToggle.onClick.Invoke();
+                yield return null;
+                yield return null;
+                Assert.That(encounter.Evacuation.Elapsed, Is.GreaterThan(before));
+                Assert.That(hud.PointerOverQuickDisplay(screenPoint), Is.False);
+                Assert.That(panel.activeInHierarchy, Is.False);
+                Assert.That(hud.TerrainOverlayRequested(Time.unscaledTimeAsDouble), Is.True);
+                Assert.That(hud.ShowsTerrainOverlay(Time.unscaledTimeAsDouble), Is.False);
+                Assert.That(command.Display.Shows(HudDisplay.MapSupplies), Is.EqualTo(suppliesVisible));
+
+                Click("Encyclopedia Back");
+                yield return null;
+                yield return null;
+                Assert.That(panel.activeInHierarchy, Is.True);
+                Assert.That(hud.ShowsTerrainOverlay(Time.unscaledTimeAsDouble), Is.True);
+                Assert.That(hud.PointerOverQuickDisplay(screenPoint), Is.True);
+
+                Click("Open Map Notes");
+                yield return null;
+                yield return null;
+                Assert.That(hud.MapNotesOpen, Is.True);
+                Assert.That(panel.activeInHierarchy, Is.False);
+                Assert.That(hud.ShowsTerrainOverlay(Time.unscaledTimeAsDouble), Is.False);
+                Click("Close Map Notes");
+                yield return null;
+                yield return null;
+                Assert.That(panel.activeInHierarchy, Is.True);
+                Assert.That(hud.ShowsTerrainOverlay(Time.unscaledTimeAsDouble), Is.True);
+                Assert.That(command.Display.Shows(HudDisplay.MapSupplies), Is.EqualTo(suppliesVisible));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(preferences);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+        }
+
+        [UnityTest]
         public IEnumerator FormationAndPauseUseTheSameOptionsAndBlockWorldInput()
         {
             float originalScale = Time.timeScale;

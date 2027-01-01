@@ -238,6 +238,7 @@ namespace TaskForce.Rts
             var toggle = CreateHudButton(quickDisplay, "Toggle Quick Display", 0, out quickDisplayCaption, 0, 104);
             toggle.onClick.AddListener(() =>
             {
+                if (!ShowsQuickDisplays) return;
                 quickDisplayRows.gameObject.SetActive(!quickDisplayRows.gameObject.activeSelf);
                 UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
                 RefreshQuickDisplayCaptions();
@@ -258,6 +259,7 @@ namespace TaskForce.Rts
                 label.resizeTextMaxSize = 13;
                 row.onClick.AddListener(() =>
                 {
+                    if (!ShowsQuickDisplays) return;
                     command.Display.Toggle(layer);
                     UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
                     RefreshQuickDisplayCaptions();
@@ -282,8 +284,11 @@ namespace TaskForce.Rts
             }
         }
 
+        private bool ShowsQuickDisplays => command.AcceptsWorldInput && !MapNotesOpen &&
+            command.GetComponent<FormationPanel>()?.SaveMenuOpen != true;
+
         internal bool PointerOverQuickDisplay(Vector2 position) =>
-            quickDisplay != null && quickDisplay.gameObject.activeInHierarchy &&
+            quickDisplay != null && quickDisplay.gameObject.activeInHierarchy && ShowsQuickDisplays &&
             (RectTransformUtility.RectangleContainsScreenPoint(quickDisplay, position) ||
                 (quickDisplayRows.gameObject.activeInHierarchy &&
                     RectTransformUtility.RectangleContainsScreenPoint(quickDisplayRows, position)));
@@ -1148,10 +1153,14 @@ namespace TaskForce.Rts
             RefreshArmorStatus();
             RefreshSkills();
             RefreshMatchDock();
-            if (quickDisplay != null && quickDisplay.gameObject.activeSelf != command.AcceptsWorldInput)
+            if (quickDisplay != null)
             {
-                quickDisplay.gameObject.SetActive(command.AcceptsWorldInput);
-                if (quickDisplay.gameObject.activeSelf) RefreshQuickDisplayCaptions();
+                bool showsQuickDisplays = ShowsQuickDisplays;
+                if (quickDisplay.gameObject.activeSelf != showsQuickDisplays)
+                {
+                    quickDisplay.gameObject.SetActive(showsQuickDisplays);
+                    if (showsQuickDisplays) RefreshQuickDisplayCaptions();
+                }
             }
             RefreshTerrainDisplay();
             RefreshInstallationPanel();

@@ -30,7 +30,7 @@ namespace TaskForce.Rts
             terrainPreviewLabel.fontSize = 13;
             button.onClick.AddListener(() =>
             {
-                if (!command.AcceptsWorldInput) return;
+                if (!ShowsQuickDisplays) return;
                 terrainPreviewEncounter = command.ActiveEncounter;
                 terrainPreviewUntil = Time.unscaledTimeAsDouble + TerrainPreviewSeconds;
                 UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
@@ -49,14 +49,14 @@ namespace TaskForce.Rts
             (command.Display.Shows(HudDisplay.TerrainContamination) ||
                 (terrainPreviewEncounter == command.ActiveEncounter && now < terrainPreviewUntil));
 
+        internal bool ShowsTerrainOverlay(double now) => ShowsQuickDisplays && TerrainOverlayRequested(now);
+
         private void RefreshTerrainDisplay()
         {
             if (terrainHoverPanel == null) return;
             var encounter = command.ActiveEncounter;
             var camera = input.CameraController?.ViewCamera;
-            bool showing = command.AcceptsWorldInput && encounter != null && !encounter.MatchEnded &&
-                TerrainOverlayRequested(Time.unscaledTimeAsDouble);
-            if (!showing || camera == null)
+            if (!ShowsTerrainOverlay(Time.unscaledTimeAsDouble) || camera == null)
             {
                 terrainHoverPanel.gameObject.SetActive(false);
                 return;
