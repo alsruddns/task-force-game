@@ -6,8 +6,7 @@ namespace TaskForce.Rts
     // Isolated RPG resources for the two development roles, with no match actor or weapon bindings.
     internal sealed class DevelopmentVitals
     {
-        internal const int HeavyEquipmentAdaptationPercent = 10;
-        internal int HeavyEquipmentAdaptation => pyro && Training >= 2 ? HeavyEquipmentAdaptationPercent : 0;
+        internal int HeavyEquipmentAdaptation => pyro ? ClassSkills.PyroAdaptationPoints(Training) : 0;
         private static readonly int[] BurnValues = { 20, 25, 30, 40 };
         private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
         private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
@@ -60,7 +59,8 @@ namespace TaskForce.Rts
 
         internal double ActionLockDuration(double duration) => MatchCoreRules.GameActionLockDuration(
             pyro ? MatchCoreRules.PyroSpecialistId : MatchCoreRules.BioEnhancedOperativeId, Training, duration);
-        internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
+        internal float StaminaBonus => pyro && ClassSkills.HasEliteTraining(MatchCoreRules.PyroSpecialistId, Training)
+            ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => MoveWithBonus(0);
         internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
             (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (ProtectionActive ? protectionTuning.moveMultiplier : 1);
@@ -227,7 +227,7 @@ namespace TaskForce.Rts
         {
             int rank = Progression.SkillRank(GrowthSkill.Q);
             return target != null && pyro && rank > 0 && AdvanceTo(now) && Health > 0 &&
-                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, statusClock ?? now, stacks);
+                target.RefreshOrAdd(BurnValues[rank - 1], 15 + ClassSkills.PyroBurnTrainingExtension(Training), statusClock ?? now, stacks);
         }
 
         internal bool CommitBioExercise(double now)

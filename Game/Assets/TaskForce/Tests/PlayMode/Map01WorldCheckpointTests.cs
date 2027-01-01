@@ -1170,6 +1170,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01PyroMilitaryTrainingStatsAndLongerBurnResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PyroTraining-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Pyro military training";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                float initialStamina = member.Navigation.StaminaCapacity;
+                float initialSpeed = actor.WalkSpeed;
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.StaleRank));
+                Assert.That(actor.PyroTrainingActionSpeedPoints, Is.Zero);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.PyroTrainingActionSpeedPoints, Is.EqualTo(10));
+                Assert.That(member.Navigation.StaminaCapacity, Is.EqualTo(initialStamina));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(initialSpeed).Within(.01f));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(member.Navigation.StaminaCapacity, Is.EqualTo(initialStamina + 20));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(initialSpeed + .1f * Map01Layout.MetersPerSecondPerStat).Within(.01f));
+
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("PyroTrainingSpeedStatus", 10)));
+
+                Vector3 origin = member.transform.position;
+                member.transform.rotation = Quaternion.LookRotation(Vector3.right);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 19), out var ground), Is.True);
+                var creature = encounter.SpawnMonster(ground, Map01MonsterDesignCatalog.TitanId);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                string id = creature.WorldEntityId.ToString("N");
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(encounter.CaptureCheckpoint(out var snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var original = snapshot.entities.pyroBurns.Single(burn => burn.target == id);
+                Assert.That((original.duration, original.stacks, original.perStack), Is.EqualTo((15d, 9, 20)));
+
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(encounter.ReadPyroBurn(creature, Time.timeAsDouble).Remaining, Is.LessThanOrEqualTo(15));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(encounter.CaptureCheckpoint(out snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var extended = snapshot.entities.pyroBurns.Single(burn => burn.target == id);
+                Assert.That((extended.duration, extended.stacks, extended.perStack), Is.EqualTo((20d, 9, 20)));
+                Assert.That(extended.owner, Is.EqualTo(original.owner));
+                Assert.That(extended.nextTick, Is.EqualTo(original.nextTick).Within(.05));
+                Assert.That(ClassSkills.PyroBurnTraining.TryRank(member.Progression, out var learned), Is.True);
+                Assert.That((learned.Duration, learned.AreaHealthLoss), Is.EqualTo((20d, 25)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                encounter = command.ActiveEncounter;
+                creature = encounter.Actors.Single(target => target.WorldEntityId.ToString("N") == id);
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(actor.PyroTrainingActionSpeedPoints, Is.EqualTo(10));
+                Assert.That(member.Navigation.StaminaCapacity, Is.EqualTo(initialStamina + 20));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(initialSpeed + .1f * Map01Layout.MetersPerSecondPerStat).Within(.01f));
+                Assert.That(encounter.CaptureCheckpoint(out snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var resumed = snapshot.entities.pyroBurns.Single(burn => burn.target == id);
+                Assert.That((resumed.owner, resumed.duration, resumed.stacks, resumed.perStack),
+                    Is.EqualTo((extended.owner, 20d, 9, 20)));
+                Assert.That(resumed.remaining, Is.EqualTo(extended.remaining).Within(.5));
+                double now = Time.timeAsDouble;
+                encounter.AdvancePyroBurns(now + 16);
+                Assert.That(encounter.ReadPyroBurn(creature, now + 16).Stacks, Is.EqualTo(9));
+                encounter.AdvancePyroBurns(now + resumed.remaining + .05);
+                Assert.That(encounter.ReadPyroBurn(creature, now + resumed.remaining + .05).Stacks, Is.Zero);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01PyroReleaseChargesAndBurnCadenceContinueAcrossSave()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PyroRelease-" + Guid.NewGuid().ToString("N"));

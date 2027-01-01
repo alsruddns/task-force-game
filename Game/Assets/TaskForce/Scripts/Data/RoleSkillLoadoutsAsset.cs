@@ -53,7 +53,15 @@ namespace TaskForce.Rts
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;
         [SerializeField, Min(0)] private float overchargeTrainingCooldownReduction;
+        [SerializeField, Range(0, 100)] private int pyroTrainingActionSpeedPoints;
+        [SerializeField, Min(0)] private float pyroTrainingBurnSeconds;
         [SerializeField, Min(1)] private int pyroBurnMaximumStacks = 9;
+
+        internal int PyroTrainingActionSpeedPoints => pyroTrainingActionSpeedPoints is >= 0 and <= 100
+            ? pyroTrainingActionSpeedPoints : throw new InvalidOperationException($"Skill loadouts '{name}' have invalid pyro action speed.");
+
+        internal float PyroTrainingBurnSeconds => float.IsFinite(pyroTrainingBurnSeconds) && pyroTrainingBurnSeconds >= 0
+            ? pyroTrainingBurnSeconds : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid pyro burn duration bonus.");
         [SerializeField, Min(0)] private float mutationFrenzyTrainingCooldownReduction;
 
         [SerializeField, Min(0)] private float marksmanTrainingRangeBonus;

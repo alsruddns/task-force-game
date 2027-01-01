@@ -170,6 +170,12 @@ namespace TaskForce.Rts
                 string status = UiText.Get("MortarRecoveryStatus", recovery.fraction * 100, Math.Ceiling(recovery.remaining));
                 supportStats = supportStats == null ? status : supportStats + " | " + status;
             }
+            int pyroSpeed = actor.PyroTrainingActionSpeedPoints;
+            if (pyroSpeed > 0)
+            {
+                string status = UiText.Get("PyroTrainingSpeedStatus", pyroSpeed);
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
             bool showSupportStats = supportStats != null;
             if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {

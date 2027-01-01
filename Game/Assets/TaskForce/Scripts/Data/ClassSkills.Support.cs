@@ -41,6 +41,12 @@ namespace TaskForce.Rts
         internal static SkillDefinition InfiltrationPhase => SkillCatalog.Find(InfiltrationPhaseId);
         internal const string InfiltrationFieldId = "infiltration-energy-field";
         internal static SkillDefinition InfiltrationField => SkillCatalog.Find(InfiltrationFieldId);
+        internal const int PyroAdaptationRank = 2, PyroEliteRank = 3, PyroHeatControlRank = 4;
+        internal static int PyroAdaptationPoints(int training) =>
+            training >= PyroAdaptationRank ? SkillCatalog.PyroTrainingActionSpeedPoints : 0;
+        internal static float PyroBurnTrainingExtension(int training) =>
+            training >= PyroHeatControlRank ? SkillCatalog.PyroTrainingBurnSeconds : 0;
+
         internal const string PyroBurnTrainingId = "pyro-burn-training";
         internal const string PyroReleaseId = "pyro-release";
         internal static SkillDefinition PyroBurnTraining => SkillCatalog.Find(PyroBurnTrainingId);
@@ -274,6 +280,7 @@ namespace TaskForce.Rts
         internal static int EliteTrainingRank(string role) => role switch
         {
             Rifleman or MachineGunner or Riot or "javelin" or DevelopmentRoleCatalog.MarksmanRoleId => 3,
+            MatchCoreRules.PyroSpecialistId => PyroEliteRank,
             Scout => 4,
             _ => 0
         };

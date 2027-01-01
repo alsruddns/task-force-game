@@ -29,7 +29,8 @@ namespace TaskForce.Rts
         internal readonly BioProtectionTuning BioProtection;
         internal readonly InstallationPreviewRules? InstallationPreview;
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
-        internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
+        internal readonly double Cooldown, Preparation, Delay, Tick;
+        internal double Duration { get; private set; }
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
         internal readonly double CreatureActionSpeedBonus, ActionSpeedBonus, AreaRadiusBonus, CooldownProgressBonus;
         internal readonly float AreaWidth, AreaAngle, AreaSpacing;
@@ -41,6 +42,13 @@ namespace TaskForce.Rts
         {
             var result = this;
             result.AreaRadius *= (float)multiplier;
+            return result;
+        }
+
+        internal SkillRankData WithAdditionalDuration(double additional)
+        {
+            var result = this;
+            result.Duration += additional;
             return result;
         }
 
@@ -302,6 +310,8 @@ namespace TaskForce.Rts
             if (!TryGetRank(rank, out data)) return false;
             if (Id == ClassSkills.InfiltrationFloorMoveId && progress.SkillRank(GrowthSkill.Training) >= ClassSkills.WireMasteryRank)
                 data = data.WithAdditionalRange(SkillCatalog.InfiltrationWireRangeBonus);
+            if (Id == ClassSkills.PyroBurnTrainingId)
+                data = data.WithAdditionalDuration(ClassSkills.PyroBurnTrainingExtension(progress.SkillRank(GrowthSkill.Training)));
             if (ClassSkills.UsesMortarRadius(Id))
                 data = data.WithAreaMultiplier(1 + ClassSkills.MortarRadiusBonus(progress.SkillRank(GrowthSkill.Q)));
             return true;
@@ -333,6 +343,8 @@ namespace TaskForce.Rts
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static float OverchargeTrainingCooldownReduction => Loadouts.Value.OverchargeTrainingCooldownReduction;
+        internal static int PyroTrainingActionSpeedPoints => Loadouts.Value.PyroTrainingActionSpeedPoints;
+        internal static float PyroTrainingBurnSeconds => Loadouts.Value.PyroTrainingBurnSeconds;
         internal static int PyroBurnMaximumStacks => Loadouts.Value.PyroBurnMaximumStacks;
         internal static (float Range, double Critical) MarksmanTraining => Loadouts.Value.MarksmanTraining;
         internal static float MutationFrenzyTrainingCooldownReduction => Loadouts.Value.MutationFrenzyTrainingCooldownReduction;

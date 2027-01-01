@@ -15,6 +15,8 @@ MonoBehaviour:
   infiltrationWireRangeBonus: 50
   overchargeTrainingCooldownReduction: 10
   pyroBurnMaximumStacks: 9
+  pyroTrainingActionSpeedPoints: 10
+  pyroTrainingBurnSeconds: 5
   mutationFrenzyTrainingCooldownReduction: 15
   marksmanTrainingRangeBonus: 50
   marksmanTrainingCriticalPoints: 5

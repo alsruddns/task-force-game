@@ -325,6 +325,21 @@ namespace TaskForce.Rts
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }
 
+            if (role == MatchCoreRules.PyroSpecialistId && rank >= 1)
+            {
+                string adaptation = UiText.Get("PyroTrainingSpeedStatus", SkillCatalog.PyroTrainingActionSpeedPoints);
+                string detail = UiText.Get(rank >= ClassSkills.PyroAdaptationRank
+                    ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", adaptation);
+                if (rank >= ClassSkills.PyroAdaptationRank)
+                    detail += " \u00b7 " + UiText.Get(rank >= ClassSkills.PyroEliteRank ? "GrowthEliteActive" : "GrowthEliteNext",
+                        ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+                if (rank >= ClassSkills.PyroEliteRank)
+                    detail += " \u00b7 " + UiText.Get(rank >= ClassSkills.PyroHeatControlRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("PyroTrainingHeatControl", SkillCatalog.PyroTrainingBurnSeconds));
+                return detail;
+            }
+
             if (role == MatchCoreRules.BioEnhancedOperativeId && rank >= 1)
             {
                 var stabilization = MatchCoreRules.RolePassiveStats(role, 0, ClassSkills.BioStabilizationTrainingRank);

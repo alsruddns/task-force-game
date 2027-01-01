@@ -395,6 +395,10 @@ namespace TaskForce.Rts
             }
         }
 
+        internal int PyroTrainingActionSpeedPoints =>
+            encounter?.IsolatedRoleRoster == true && ClassRole == MatchCoreRules.PyroSpecialistId
+                ? ClassSkills.PyroAdaptationPoints(ClassRank(GrowthSkill.Training)) : 0;
+
         internal bool CanApplyPyroRelease(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) &&
             ClassSkills.PyroBurnTraining.TryRank(progression, out _) && PyroReleaseRecipients(rank).Any();
