@@ -18,7 +18,9 @@ namespace TaskForce.Rts
             weatherSeed = seed ^ WeatherSeedSalt;
             World = new WorldClock(new Random(seed ^ WorldSeedSalt), permanentNight, worldDaySeconds, daylightSchedule);
             Weather = new WeatherCycle(settings, weatherSeed, regions, regionalWarningSeconds, difficulty,
-                savedWeather?.plannedIntervalSeconds, savedWeather?.plannedWeights);
+                savedWeather is { plannedIntervalSeconds: >= 300 } plan ? plan.plannedIntervalSeconds : null,
+                savedWeather?.plannedWeights,
+                savedWeather.HasValue ? savedWeather.Value.plannedEffects ?? WeatherEffectTuning.Defaults() : null);
             wind = new WindCycle(seed, windIntervalSeconds);
         }
 

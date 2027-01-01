@@ -20,6 +20,27 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    public struct WeatherEffectTuning
+    {
+        [Min(1)] public int durationSeconds;
+        public float sight, move;
+        [Min(0)] public float healthLossPerSecond, energyLossPerSecond;
+
+        internal bool Valid(int interval) => durationSeconds > 0 && durationSeconds <= interval &&
+            float.IsFinite(sight) && float.IsFinite(move) && CheckpointNumber.Time(healthLossPerSecond) &&
+            CheckpointNumber.Time(energyLossPerSecond);
+
+        internal static WeatherEffectTuning[] Defaults() => new WeatherEffectTuning[]
+        {
+            new() { durationSeconds = 300, sight = 100 },
+            new() { durationSeconds = 300, sight = -50 },
+            new() { durationSeconds = 300, move = -.1f, healthLossPerSecond = .5f },
+            new() { durationSeconds = 180, energyLossPerSecond = 1 },
+            new() { durationSeconds = 180 }, new() { durationSeconds = 180 }, new() { durationSeconds = 180 }
+        };
+    }
+
+    [Serializable]
     public sealed class WeatherSettings
     {
         [Min(300)] public int intervalSeconds = 600;
@@ -29,6 +50,8 @@ namespace TaskForce.Rts
         public int[] hard = { 50, 20, 5, 5, 5, 5, 10 };
         public int[] hell = { 15, 25, 15, 15, 10, 10, 10 };
         public int[] impossible = { 5, 15, 15, 15, 20, 15, 15 };
+        [Tooltip("Clear, Fog, Snow, Thunderstorm, Tornado, Earthquake, Gust.")]
+        public WeatherEffectTuning[] effects = WeatherEffectTuning.Defaults();
 
         internal const int KindCount = (int)WeatherKind.Gust;
         internal const int DifficultyCount = (int)WeatherDifficulty.Impossible + 1;
@@ -43,6 +66,9 @@ namespace TaskForce.Rts
                 throw new ArgumentException("Each weather weight row must total 100 and contain only values from 0 to 100.");
             return weights;
         }
+
+        internal static bool ValidEffects(WeatherEffectTuning[] values, int interval) =>
+            values?.Length == KindCount && values.All(value => value.Valid(interval));
 
         internal static bool ValidWeights(int[] weights)
         {
@@ -87,6 +113,8 @@ namespace TaskForce.Rts
         public WeatherOptions plannedOptions;
         public WeatherPlan currentPlan, nextPlan;
         public int[] plannedWeights;
+        [System.Runtime.Serialization.OptionalField] public WeatherEffectTuning[] plannedEffects;
+        internal bool ValidEffectSnapshot => plannedEffects == null || WeatherSettings.ValidEffects(plannedEffects, plannedIntervalSeconds);
         internal bool HasWeightSnapshot => plannedWeights is { Length: > 0 };
         internal bool ValidWeightSnapshot => !HasWeightSnapshot || WeatherSettings.ValidWeights(plannedWeights);
     }
@@ -119,8 +147,10 @@ namespace TaskForce.Rts
             internal readonly double Remaining;
             internal readonly double Age;
             internal readonly int PathSeed;
+            internal readonly WeatherEffectTuning Effect;
 
-            internal WeatherEvent(WeatherKind kind, int level, string regionId, double remaining, double age, int pathSeed)
+            internal WeatherEvent(WeatherKind kind, int level, string regionId, double remaining, double age, int pathSeed,
+                WeatherEffectTuning effect = default)
             {
                 Kind = kind;
                 Level = level;
@@ -128,39 +158,13 @@ namespace TaskForce.Rts
                 Remaining = remaining;
                 Age = age;
                 PathSeed = pathSeed;
+                Effect = effect;
             }
         }
-
-        private readonly struct WeatherRule
-        {
-            internal readonly int Duration;
-            internal readonly float Sight, Move;
-            internal readonly double Accuracy, HealthLoss, EnergyLoss;
-
-            internal WeatherRule(int duration, float sight = 0, float move = 0, double accuracy = 0,
-                double healthLoss = 0, double energyLoss = 0)
-            {
-                Duration = duration;
-                Sight = sight;
-                Move = move;
-                Accuracy = accuracy;
-                HealthLoss = healthLoss;
-                EnergyLoss = energyLoss;
-            }
-        }
-
-        private static readonly WeatherRule[] Rules =
-        {
-            default,
-            new(300, sight: 100),
-            new(300, sight: -50),
-            new(300, move: -.1f, healthLoss: .5),
-            new(180, accuracy: -.20, energyLoss: 1),
-            new(180), new(180), new(180)
-        };
 
         private readonly int interval;
         private int[] weights;
+        private WeatherEffectTuning[] effects;
         private readonly string[] regions;
         private WeatherState state;
         private int intervalIndex;
@@ -168,7 +172,8 @@ namespace TaskForce.Rts
         private readonly double warningSeconds;
 
         internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10,
-            WeatherDifficulty? difficulty = null, int? savedInterval = null, int[] savedWeights = null)
+            WeatherDifficulty? difficulty = null, int? savedInterval = null, int[] savedWeights = null,
+            WeatherEffectTuning[] savedEffects = null)
         {
             var options = settings?.options ?? default;
             options.difficulty = difficulty ?? options.difficulty;
@@ -185,19 +190,24 @@ namespace TaskForce.Rts
             else weights = settings.CopyValidatedWeights();
             this.regions = (regions ?? Array.Empty<Map01Layout.Region>()).Select(region => region.id)
                 .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-            TryRestore(new WeatherState { version = WeatherState.CurrentVersion, seed = seed, options = options });
+            var startingEffects = savedEffects ?? settings.effects ?? WeatherEffectTuning.Defaults();
+            if (!TryRestore(new WeatherState { version = WeatherState.CurrentVersion, seed = seed, options = options,
+                plannedIntervalSeconds = interval, plannedEffects = startingEffects }))
+                throw new ArgumentException("Invalid weather effects. Supply seven valid entries within the weather interval.");
         }
 
         internal static bool IsRanked(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake or WeatherKind.Gust;
         private double IntervalStart => (double)intervalIndex * interval;
         internal static bool IsRegional(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake;
-        private double End => IntervalStart + Rules[(int)selected.kind].Duration;
+        private WeatherEffectTuning EffectFor(WeatherKind kind) => kind == WeatherKind.None ? default : effects[(int)kind - 1];
+        private double End => IntervalStart + EffectFor(selected.kind).durationSeconds;
         private double NextStart => IntervalStart + interval;
         internal double ToNextRoll => NextStart - state.elapsed;
         internal WeatherKind ActiveKind => state.elapsed < End ? selected.kind : WeatherKind.None;
         internal WeatherEvent Active => ActiveKind == WeatherKind.None ? default :
-            new(selected.kind, selected.level, selected.regionId, End - state.elapsed, state.elapsed - IntervalStart, selected.pathSeed);
-        private WeatherEvent Upcoming => new(next.kind, next.level, next.regionId, ToNextRoll, 0, next.pathSeed);
+            new(selected.kind, selected.level, selected.regionId, End - state.elapsed, state.elapsed - IntervalStart,
+                selected.pathSeed, EffectFor(selected.kind));
+        private WeatherEvent Upcoming => new(next.kind, next.level, next.regionId, ToNextRoll, 0, next.pathSeed, EffectFor(next.kind));
         internal WeatherEvent Warning => !state.ended && ToNextRoll <= warningSeconds &&
             IsRegional(next.kind) && next.regionId != null ? Upcoming : default;
 
@@ -215,14 +225,9 @@ namespace TaskForce.Rts
                     ? new(RadioMessageKind.Current, intervalIndex, Active) : default;
             }
         }
-        internal float Sight => Rules[(int)ActiveKind].Sight;
-        internal float Movement => Rules[(int)ActiveKind].Move;
-        internal double Accuracy => Rules[(int)ActiveKind].Accuracy;
-        internal static (double Health, double Energy) ResourceLossPerSecond(WeatherKind kind)
-        {
-            var rule = Rules[(int)kind];
-            return (rule.HealthLoss, rule.EnergyLoss);
-        }
+        internal float Sight => EffectFor(ActiveKind).sight;
+        internal float Movement => EffectFor(ActiveKind).move;
+        internal double Accuracy => ActiveKind == WeatherKind.Thunderstorm ? -.20 : 0;
         internal static GameDamageClassification DamageClassification(WeatherKind kind) => kind switch
         {
             WeatherKind.Snow or WeatherKind.Tornado or WeatherKind.Earthquake =>
@@ -246,6 +251,7 @@ namespace TaskForce.Rts
                 snapshot.currentPlan = selected;
                 snapshot.nextPlan = next;
                 snapshot.plannedWeights = CopyWeights();
+                snapshot.plannedEffects = (WeatherEffectTuning[])effects.Clone();
                 return snapshot;
             }
         }
@@ -255,7 +261,7 @@ namespace TaskForce.Rts
         internal bool TryRestore(WeatherState saved)
         {
             if (saved.version is not (1 or WeatherState.CurrentVersion) || !saved.options.IsValid ||
-                !saved.ValidWeightSnapshot ||
+                !saved.ValidWeightSnapshot || (saved.plannedEffects != null && !WeatherSettings.ValidEffects(saved.plannedEffects, interval)) ||
                 !double.IsFinite(saved.elapsed) || saved.elapsed < 0 ||
                 saved.elapsed >= (double)int.MaxValue * interval) return false;
 
@@ -276,6 +282,8 @@ namespace TaskForce.Rts
             saved.version = WeatherState.CurrentVersion;
             state = saved;
             state.plannedWeights = null;
+            state.plannedEffects = null;
+            effects = saved.plannedEffects == null ? WeatherEffectTuning.Defaults() : (WeatherEffectTuning[])saved.plannedEffects.Clone();
             intervalIndex = restoredInterval;
             selected = hasMatchingPlans ? saved.currentPlan : Choose(restoredInterval);
             next = hasMatchingPlans ? saved.nextPlan : Choose(restoredInterval + 1);
@@ -308,12 +316,12 @@ namespace TaskForce.Rts
                 double segmentEnd = Math.Min(target, NextStart);
                 double activeUntil = Math.Min(segmentEnd, End);
                 double activeSeconds = Math.Max(0, activeUntil - state.elapsed);
-                var rule = Rules[(int)selected.kind];
-                health += activeSeconds * rule.HealthLoss;
-                energy += activeSeconds * rule.EnergyLoss;
+                var effect = EffectFor(selected.kind);
+                health += activeSeconds * effect.healthLossPerSecond;
+                energy += activeSeconds * effect.energyLossPerSecond;
                 if (activeSeconds > 0 && IsRegional(selected.kind) && selected.regionId != null)
                     applyRegional?.Invoke(new(selected.kind, selected.level, selected.regionId, End - activeUntil,
-                        activeUntil - IntervalStart, selected.pathSeed), activeSeconds);
+                        activeUntil - IntervalStart, selected.pathSeed, effect), activeSeconds);
                 state.elapsed = segmentEnd;
                 if (state.elapsed == NextStart)
                 {

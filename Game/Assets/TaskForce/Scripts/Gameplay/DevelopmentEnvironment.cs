@@ -22,19 +22,20 @@ namespace TaskForce.Rts
         internal WindState Wind => time.WindAt(Elapsed);
         internal double WindRemaining => time.WindRemaining(Elapsed);
 
-        internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight, int? windIntervalSeconds = null)
+        internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight, int? windIntervalSeconds = null,
+            WeatherState? savedWeather = null)
         {
             this.seed = seed;
             Map = map;
             time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight,
                 windIntervalSeconds: windIntervalSeconds ?? map.WindPeriod, worldDaySeconds: map.WorldDayPeriod,
-                daylightSchedule: map.daylightSchedule);
+                daylightSchedule: map.daylightSchedule, savedWeather: savedWeather);
         }
 
         internal double ResourceStep(double seconds)
         {
             var weather = Weather.Active;
-            if (weather.Kind is WeatherKind.Snow or WeatherKind.Thunderstorm)
+            if (weather.Effect.healthLossPerSecond > 0 || weather.Effect.energyLossPerSecond > 0)
                 return Math.Min(seconds, Math.Min(1, weather.Remaining));
             return Math.Min(seconds, Weather.ToNextRoll);
         }
@@ -65,7 +66,8 @@ namespace TaskForce.Rts
             if (saved == null || map == null || saved.Weather.ended || !saved.Wind.ValidFor(saved.Seed, saved.Weather.elapsed) ||
                 !saved.Silence.Valid ||
                 (saved.Silence.active && !map.Bounds.Contains(MapRoute.Flat(saved.Silence.center)))) return null;
-            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight, saved.Wind.IntervalSeconds)
+            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight,
+                saved.Wind.IntervalSeconds, saved.Weather)
             {
                 silence = saved.Silence
             };

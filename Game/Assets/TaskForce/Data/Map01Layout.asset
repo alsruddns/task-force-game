@@ -58,6 +58,42 @@ MonoBehaviour:
     - 20
     - 15
     - 15
+    effects:
+    - durationSeconds: 300
+      sight: 100
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 0
+    - durationSeconds: 300
+      sight: -50
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 0
+    - durationSeconds: 300
+      sight: 0
+      move: -0.1
+      healthLossPerSecond: 0.5
+      energyLossPerSecond: 0
+    - durationSeconds: 180
+      sight: 0
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 1
+    - durationSeconds: 180
+      sight: 0
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 0
+    - durationSeconds: 180
+      sight: 0
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 0
+    - durationSeconds: 180
+      sight: 0
+      move: 0
+      healthLossPerSecond: 0
+      energyLossPerSecond: 0
   daylightSchedule:
     sunriseStartHour: 5
     sunriseEndHour: 7

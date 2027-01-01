@@ -1005,9 +1005,10 @@ namespace TaskForce.Rts
         {
             int seconds = (int)System.Math.Ceiling(active.Remaining);
             string status = UiText.Format("WeatherActive", korean, WeatherDisplayName(active, korean), seconds / 60, seconds % 60);
-            var loss = WeatherCycle.ResourceLossPerSecond(active.Kind);
-            if (loss.Health > 0) status += "\n" + UiText.Format("WeatherHealthDrain", korean, loss.Health);
-            if (loss.Energy > 0) status += "\n" + UiText.Format("WeatherEnergyDrain", korean, loss.Energy);
+            if (active.Effect.healthLossPerSecond > 0)
+                status += "\n" + UiText.Format("WeatherHealthDrain", korean, active.Effect.healthLossPerSecond);
+            if (active.Effect.energyLossPerSecond > 0)
+                status += "\n" + UiText.Format("WeatherEnergyDrain", korean, active.Effect.energyLossPerSecond);
             int supplyOffset = Encounter.SupplyGustDistance(active);
             if (supplyOffset > 0) status += "\n" + UiText.Format("WeatherSupplyGust", korean, supplyOffset);
             return status;

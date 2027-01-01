@@ -115,6 +115,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConfiguredWeatherEffectsDriveMap01AndSurviveContinue()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-WeatherEffects-" + System.Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layoutField = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.weather = new WeatherSettings { normal = new[] { 0, 0, 100, 0, 0, 0, 0 } };
+                map.weather.effects[(int)WeatherKind.Snow - 1] = new WeatherEffectTuning
+                {
+                    durationSeconds = 75, sight = -25, move = -.25f,
+                    healthLossPerSecond = 2, energyLossPerSecond = 3
+                };
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layoutField.SetValue(command, map);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Map01 weather tuning";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Snow));
+                double timeLeft = encounter.Weather.Active.Remaining;
+                Assert.That(timeLeft, Is.GreaterThan(70).And.LessThanOrEqualTo(75));
+                var wind = encounter.Wind;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.weather.effects = WeatherEffectTuning.Defaults();
+                layoutField.SetValue(command, map);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Snow));
+                Assert.That(encounter.Weather.Active.Remaining, Is.EqualTo(timeLeft).Within(.5));
+                Assert.That(encounter.Wind, Is.EqualTo(wind));
+                Assert.That(encounter.Weather.Sight, Is.EqualTo(-25));
+                Assert.That(encounter.Weather.Movement, Is.EqualTo(-.25f));
+                string status = PrototypeHud.FormatActiveWeatherStatus(encounter.Weather.Active, korean: false);
+                Assert.That(status, Does.Contain(UiText.Format("WeatherHealthDrain", false, 2f))
+                    .And.Contain(UiText.Format("WeatherEnergyDrain", false, 3f)));
+
+                var actor = command.SquadMembers[0].GetComponent<Combatant>();
+                var health = actor.Health;
+                var energy = actor.Energy;
+                var walkingSpeed = actor.WalkSpeed;
+                var beforeExposure = encounter.Weather.Snapshot;
+                var advance = typeof(Encounter).GetMethod("AdvanceWeather",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                advance.Invoke(encounter, new object[] { 1d });
+                Assert.That(actor.Health, Is.EqualTo(health - 2).Within(.01));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 3).Within(.01));
+                Assert.That(encounter.Weather.Active.Remaining, Is.EqualTo(74 - beforeExposure.elapsed).Within(.01));
+
+                beforeExposure.plannedEffects = null;
+                Assert.That(encounter.RestoreWeather(beforeExposure), Is.True);
+                Assert.That(encounter.Weather.Active.Effect.healthLossPerSecond, Is.EqualTo(.5f));
+                Assert.That(encounter.Weather.Active.Effect.energyLossPerSecond, Is.Zero);
+                Assert.That(actor.WalkSpeed - walkingSpeed,
+                    Is.EqualTo(.15f * Map01Layout.MetersPerSecondPerStat).Within(.01));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (map != null) Object.Destroy(map);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ConfiguredWindAndWorldDayKeepTheirOwnBoundariesAfterContinue()
         {
             float previousScale = Time.timeScale;

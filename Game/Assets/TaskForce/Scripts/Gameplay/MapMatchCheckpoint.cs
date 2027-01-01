@@ -101,7 +101,7 @@ namespace TaskForce.Rts
                     (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
                 modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
-                !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds < 300 || !weather.ValidWeightSnapshot ||
+                !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds < 300 || !weather.ValidWeightSnapshot || !weather.ValidEffectSnapshot ||
                 weather.plannedInterval != (int)(weather.elapsed / weather.plannedIntervalSeconds) ||
                 string.IsNullOrEmpty(waves.scheduleId) || (waves.hasSettings && waves.settings == null) ||
                 (roaming.hasSettings && roaming.settings == null) || !waves.generated.Valid || !waves.defeated.Valid ||

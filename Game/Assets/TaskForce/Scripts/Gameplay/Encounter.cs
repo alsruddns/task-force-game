@@ -126,9 +126,10 @@ namespace TaskForce.Rts
         {
             if (Weather == null) return;
             var previous = Weather.ActiveKind;
+            float previousMovement = Weather.Movement;
             var exposure = Weather.Advance(delta, applyRegionalDamage);
             SyncRegionalWeather();
-            RefreshWeather(previous);
+            RefreshWeather(previous, previousMovement);
             if (exposure.HealthLoss <= 0 && exposure.EnergyLoss <= 0) return;
             foreach (var unit in squad)
                 if (unit != null && !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive)
@@ -139,9 +140,12 @@ namespace TaskForce.Rts
         {
             if (Weather == null) return false;
             var previous = Weather.ActiveKind;
+            float previousMovement = Weather.Movement;
+            float previousSight = Weather.Sight;
             if (!Weather.TryRestore(snapshot)) return false;
             SyncRegionalWeather();
-            RefreshWeather(previous);
+            if (previousSight != Weather.Sight) InvalidateCarriedSight();
+            RefreshWeather(previous, previousMovement);
             return true;
         }
 
@@ -190,12 +194,10 @@ namespace TaskForce.Rts
             }
         }
 
-        private void RefreshWeather(WeatherKind previous)
+        private void RefreshWeather(WeatherKind previous, float previousMovement)
         {
-            var current = Weather.ActiveKind;
-            if (previous == current) return;
-            nextMarkerScan = 0;
-            if (previous != WeatherKind.Snow && current != WeatherKind.Snow) return;
+            if (previous != Weather.ActiveKind) InvalidateCarriedSight();
+            if (previousMovement == Weather.Movement) return;
             foreach (var unit in squad)
                 if (unit != null && !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive)
                     actor.RefreshWeatherMovement();
