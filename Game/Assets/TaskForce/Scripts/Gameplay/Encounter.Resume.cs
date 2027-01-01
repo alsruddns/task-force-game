@@ -208,6 +208,8 @@ namespace TaskForce.Rts
             RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
             RegionalWeatherVisible = true;
             SyncRegionalWeather();
+            // Rebuild passive exposure from the restored positions without applying another environmental tick.
+            AdvanceWyvernEnvironment(0);
             return CheckpointStatus.Ok;
         }
 

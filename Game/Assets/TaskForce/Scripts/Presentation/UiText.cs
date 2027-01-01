@@ -921,6 +921,8 @@ namespace TaskForce.Rts
             ["ReceivedAuraDefense"] = ("Receiving defense aura", "방어 오라 수신 중"),
             ["ReceivedAuraSilence"] = ("Silence: new active skills are restricted. Recovery and support already in progress can finish.",
                 "침묵 오라 수신 중 · 새 액티브 스킬 사용이 제한됩니다. 이미 시작한 회복·지원은 완료할 수 있습니다."),
+            ["ReceivedAuraWyvernStorm"] = ("Storm Wyvern aura: {0} HP/s",
+                "\ud3ed\ud48d \uc640\uc774\ubc88 \uc624\ub77c: \ucd08\ub2f9 HP {0} \uc190\uc2e4"),
             ["PreReleaseLeaderAuraTraining"] = ("Leader aura ({0} m) · {1} · active in QA16", "대장 오라 ({0}m) · {1} · QA16 적용"),
             ["PreReleaseLeaderAuraReference"] = ("Leader aura ({0} m) · {1} · reference only", "대장 오라 ({0}m) · {1} · 표시 전용"),
             ["LeaderAuraEffect.MagazineCapacity"] = ("Magazine capacity +{0:0}", "탄창 용량 +{0:0}"),

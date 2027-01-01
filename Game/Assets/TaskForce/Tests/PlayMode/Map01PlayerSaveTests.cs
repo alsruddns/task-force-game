@@ -17329,6 +17329,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterWyvernBadgeShowsOnlyCurrentExposureAndRestoresWhilePaused()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.StormWyvernId,
+                allowAirFixtureReplacement: true);
+            foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
+            var sources = encounter.Actors.Where(actor => actor.Alive && actor.SpawnWave == wave &&
+                actor.Monster?.Id == Map01MonsterDesignCatalog.StormWyvernId).ToArray();
+            Assert.That(sources, Is.Not.Empty);
+            var source = sources[0];
+            string sourceId = source.WorldEntityId.ToString("N");
+            var clinic = GameObject.Find("Civilian Clinic").transform;
+            var entrance = clinic.Find("Clinic Passage");
+            Vector3 outside = entrance.position - clinic.forward * 4;
+            Vector3 inside = entrance.position + clinic.forward * 4;
+            Vector3 away = outside - clinic.forward * 180;
+            var outdoor = command.SquadMembers[0];
+            var indoor = command.SquadMembers[1];
+            Warp(outdoor, outside);
+            Warp(indoor, inside);
+            Assert.That(encounter.ReadMapExposure(outdoor.transform.position), Is.EqualTo(MapExposure.Outdoor));
+            Assert.That(encounter.ReadMapExposure(indoor.transform.position), Is.EqualTo(MapExposure.Indoor));
+            foreach (var other in sources.Skip(1)) MoveSource(other, away);
+            MoveSource(source, outside);
+            Assert.That(source.transform.position.y, Is.GreaterThan(outdoor.transform.position.y));
+
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(outdoor, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(HasBadge(outdoor), Is.True);
+            Assert.That(HasBadge(indoor), Is.False);
+            Assert.That(GameObject.Find("ReceivedAuraWyvernStorm"), Is.Not.Null);
+
+            Time.timeScale = 0;
+            var actorBefore = outdoor.GetComponent<Combatant>();
+            double healthBefore = actorBefore.CurrentHealth;
+            double shieldBefore = actorBefore.Shield;
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            Time.timeScale = 0;
+            encounter = command.ActiveEncounter;
+            outdoor = command.SquadMembers[0];
+            indoor = command.SquadMembers[1];
+            var restored = outdoor.GetComponent<Combatant>();
+            Assert.That(HasBadge(outdoor), Is.True);
+            Assert.That(HasBadge(indoor), Is.False);
+            Assert.That(restored.CurrentHealth, Is.EqualTo(healthBefore).Within(.000001));
+            Assert.That(restored.Shield, Is.EqualTo(shieldBefore).Within(.000001));
+            Assert.That(Time.timeScale, Is.Zero);
+
+            source = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == sourceId);
+            MoveSource(source, away);
+            Time.timeScale = 1;
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(HasBadge(outdoor), Is.False);
+            Assert.That(GameObject.Find("ReceivedAuraWyvernStorm"), Is.Null);
+
+            bool HasBadge(SquadUnit unit) =>
+                (ReceivedAuraIcons.ReadMatch(unit.GetComponent<Combatant>(), unit.Navigation, encounter,
+                    Time.timeAsDouble) & ReceivedAura.WyvernStorm) != 0;
+
+            static void Warp(SquadUnit unit, Vector3 point)
+            {
+                Assert.That(unit.Navigation.TrySpawnPosition(point, 2, out var position), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(position), Is.True);
+            }
+
+            static void MoveSource(Combatant actor, Vector3 point)
+            {
+                var movement = actor.GetComponent<CreatureNavigation>();
+                var state = movement.Snapshot;
+                state.anchor = point;
+                movement.RestoreDirectMovement(state);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StormWyvernAreasFollowLiveWaveSourcesAndRebuildOnContinue()
         {
             const string name = "Storm wyvern environment area";
@@ -18798,7 +18889,8 @@ namespace TaskForce.Rts.Tests
             }
         }
 
-        private static (int Wave, List<SurvivalWaveRun.SpawnRequest> Selected) SpawnRegularWaveFixture(UnitCommand command, string requiredId)
+        private static (int Wave, List<SurvivalWaveRun.SpawnRequest> Selected) SpawnRegularWaveFixture(
+            UnitCommand command, string requiredId, bool allowAirFixtureReplacement = false)
         {
             var encounter = command.ActiveEncounter;
             var waves = encounter.SurvivalWaves;
@@ -18811,6 +18903,8 @@ namespace TaskForce.Rts.Tests
             var selected = new List<SurvivalWaveRun.SpawnRequest>();
             int wave = 0;
             double finish = 0;
+            var fixtureDefinition = allowAirFixtureReplacement ? MonsterCatalog.Live.Find(requiredId) : null;
+            bool replaceAirSlot = false;
             for (int current = 1; current < settings.waves.Length; current++)
             {
                 before = plan.Snapshot;
@@ -18819,7 +18913,13 @@ namespace TaskForce.Rts.Tests
                 plan.Advance(finish - before.elapsed, Record);
                 for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < current; frame++) plan.Advance(.001, Record);
                 Assert.That(plan.Snapshot.nextRow, Is.EqualTo(current));
-                if (!selected.Any(row => row.Monster.Id == requiredId)) continue;
+                if (!selected.Any(row => row.Monster.Id == requiredId))
+                {
+                    if (fixtureDefinition?.Habitat != MonsterHabitat.Air ||
+                        !waves.AllowsDirectWaveCreature(before, current, fixtureDefinition) ||
+                        !selected.Any(row => row.Grade == fixtureDefinition.Grade)) continue;
+                    replaceAirSlot = true;
+                }
                 wave = current;
                 break;
             }
@@ -18827,11 +18927,33 @@ namespace TaskForce.Rts.Tests
             before.defeated = before.generated;
             Assert.That(waves.TryRestore(before), Is.True);
             encounter.Evacuation.Advance(finish + 1 - encounter.StatisticsTime);
-            encounter.AdvanceSurvivalWaves(finish - waves.Snapshot.elapsed);
-            for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++) encounter.AdvanceSurvivalWaves(.001);
+            if (replaceAirSlot)
+            {
+                // Use an eligible authored slot while preserving its grade and spawn-point identity.
+                waves.Advance(finish - waves.Snapshot.elapsed, SpawnFixture);
+                for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++)
+                    waves.Advance(.001, SpawnFixture);
+            }
+            else
+            {
+                encounter.AdvanceSurvivalWaves(finish - waves.Snapshot.elapsed);
+                for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++)
+                    encounter.AdvanceSurvivalWaves(.001);
+            }
             Assert.That(waves.Snapshot.nextRow, Is.EqualTo(wave));
+            Assert.That(replaceAirSlot, Is.False);
 
             return (wave, selected);
+
+            bool SpawnFixture(SurvivalWaveRun.SpawnRequest request)
+            {
+                if (!replaceAirSlot || request.Grade != fixtureDefinition.Grade)
+                    return encounter.SpawnSurvivalWaveMonster(request);
+                var replacement = new SurvivalWaveRun.SpawnRequest(request.Wave, request.Grade, request.Point, fixtureDefinition);
+                if (!encounter.SpawnSurvivalWaveMonster(replacement)) return false;
+                replaceAirSlot = false;
+                return true;
+            }
 
             bool Record(SurvivalWaveRun.SpawnRequest request)
             {

@@ -30,6 +30,11 @@ namespace TaskForce.Rts
 
         internal MapExposure ReadMapExposure(Vector3 point) => mapEnvironmentExposure?.Read(point) ?? MapExposure.Unknown;
 
+        internal bool ReceivesWyvernStorm(Combatant actor) =>
+            !MatchEnded && CanReceiveWyvernEnvironment(actor) &&
+            wyvernExposureStates.TryGetValue(actor.InstallationOwner, out var exposure) &&
+            exposure == WyvernExposureState.Active;
+
         private void AdvanceWyvernEnvironment(double seconds)
         {
             wyvernExposureStates.Clear();

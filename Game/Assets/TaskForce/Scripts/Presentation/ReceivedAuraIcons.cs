@@ -8,7 +8,7 @@ namespace TaskForce.Rts
     {
         None = 0, Health = 1, Energy = 2, Movement = 4, Sight = 8, Cooldown = 16, Stamina = 32, Defense = 64,
         Silence = 128, MarksmanCritical = 256, FireEffect = 512, ExplosiveEffect = 1024,
-        LeaderCriticalStat = 2048, LeaderMagazineStat = 4096
+        LeaderCriticalStat = 2048, LeaderMagazineStat = 4096, WyvernStorm = 8192
     }
 
     // Icons describe active effects. Runtime sources retain their own priorities.
@@ -28,7 +28,8 @@ namespace TaskForce.Rts
             (ReceivedAura.FireEffect, "[FI]", "ReceivedAuraFire"),
             (ReceivedAura.ExplosiveEffect, "[EX]", "ReceivedAuraExplosive"),
             (ReceivedAura.LeaderCriticalStat, "[LC]", "ReceivedAuraLeaderCriticalStat"),
-            (ReceivedAura.LeaderMagazineStat, "[MC]", "ReceivedAuraLeaderMagazineStat")
+            (ReceivedAura.LeaderMagazineStat, "[MC]", "ReceivedAuraLeaderMagazineStat"),
+            (ReceivedAura.WyvernStorm, "[HP-]", "ReceivedAuraWyvernStorm")
         };
 
         internal static ReceivedAura ReadMatch(Combatant actor, UnitNavigation navigation, Encounter encounter, double now)
@@ -45,6 +46,7 @@ namespace TaskForce.Rts
                 receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
             if (leader.FireEffectBonus > 0) state |= ReceivedAura.FireEffect;
             if (leader.ExplosiveEffectBonus > 0) state |= ReceivedAura.ExplosiveEffect;
+            if (encounter?.ReceivesWyvernStorm(actor) == true) state |= ReceivedAura.WyvernStorm;
             if (leader.CriticalChanceStatBonus > 0) state |= ReceivedAura.LeaderCriticalStat;
             if (leader.MagazineCapacityStatBonus > 0) state |= ReceivedAura.LeaderMagazineStat;
             return actor.ReceivedMarksmanAuraAt(now) > 0 ? state | ReceivedAura.MarksmanCritical : state;

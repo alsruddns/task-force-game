@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus, combatStats, supportStatStatus, trainingTooltip, silenceAuraBadge;
+        private Text traitStatus, combatStats, supportStatStatus, trainingTooltip, silenceAuraBadge, wyvernStormBadge;
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
@@ -48,6 +48,7 @@ namespace TaskForce.Rts
                 badge.gameObject.SetActive(false);
                 receivedAuraBadges[i] = badge;
                 if (icon.Effect == ReceivedAura.Silence) silenceAuraBadge = badge;
+                if (icon.Effect == ReceivedAura.WyvernStorm) wyvernStormBadge = badge;
             }
             CreateCompanionWorkPanel();
             for (int i = 0; i < skillSlots.Length; i++)
@@ -139,12 +140,12 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool SilenceAuraHovered()
+        private bool AuraBadgeHovered(Text badge)
         {
-            if (silenceAuraBadge == null || !silenceAuraBadge.isActiveAndEnabled || Mouse.current == null) return false;
+            if (badge == null || !badge.isActiveAndEnabled || Mouse.current == null) return false;
             var canvas = GameplayCanvas;
             var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            return RectTransformUtility.RectangleContainsScreenPoint(silenceAuraBadge.rectTransform,
+            return RectTransformUtility.RectangleContainsScreenPoint(badge.rectTransform,
                 Mouse.current.position.ReadValue(), camera);
         }
 
@@ -201,10 +202,12 @@ namespace TaskForce.Rts
                 if (detailsOpen) RefreshDetails();
             }
             if (showSupportStats) supportStatStatus.text = supportStats;
-            bool showSilence = SilenceAuraHovered();
-            var slot = showSilence ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
+            string auraDetails = AuraBadgeHovered(silenceAuraBadge) ? UiText.Get("ReceivedAuraSilence") :
+                AuraBadgeHovered(wyvernStormBadge) ? UiText.Get("ReceivedAuraWyvernStorm",
+                    Map01MonsterDesignCatalog.StormWyvernHealthPerSecond) : null;
+            var slot = auraDetails != null ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
-            string details = showSilence ? UiText.Get("ReceivedAuraSilence") : null;
+            string details = auraDetails;
             bool expandedDetails = false;
             int silenceLine = 0;
             if (definition?.IsMarksmanship == true)
