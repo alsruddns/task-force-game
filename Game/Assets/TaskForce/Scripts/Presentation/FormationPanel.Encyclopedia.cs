@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         private const int BasicsTab = 5;
         private const string RecoveryGuide = "basics.recovery", GrowthGuide = "basics.growth", ControlsGuide = "basics.controls";
         private const string InjuryGuide = "basics.injuries", WeatherOddsGuide = "basics.weather-odds";
+        private const string WaveGuide = "basics.wave-plan", RoamingGuide = "basics.roaming-plan";
         private const int EntriesPerPage = 8;
         private Button formationEncyclopedia;
         private bool encyclopediaOpen;
@@ -227,6 +228,34 @@ namespace TaskForce.Rts
             yield return new EncyclopediaEntry(UiText.Get("EncyclopediaWeatherOddsTitle"),
                 UiText.Get("EncyclopediaWeatherOddsScope") + "\n\n" + string.Join(" / ", kinds) + "\n\n" +
                 string.Join("\n", rows), WeatherOddsGuide);
+
+            var encounter = command.ActiveEncounter;
+            var wavePlan = encounter?.SurvivalWaves?.SettingsSnapshot() ?? command.MinimapLayout?.survivalWaves;
+            if (wavePlan?.waves is { Length: > 0 } && wavePlan.intervalSeconds > 0)
+            {
+                var waveRows = wavePlan.waves.Select((row, index) =>
+                {
+                    long seconds = (index + 1L) * wavePlan.intervalSeconds;
+                    return UiText.Get("EncyclopediaWavePlanRow", seconds / 60, seconds % 60,
+                        row.level1, row.level2, row.level3, row.level4);
+                });
+                yield return new EncyclopediaEntry(UiText.Get("EncyclopediaWavePlanTitle"),
+                    UiText.Get("EncyclopediaWavePlanScope") + "\n\n" + string.Join("\n", waveRows), WaveGuide);
+            }
+            var roaming = encounter?.Roaming;
+            var roamingPlan = roaming?.SettingsSnapshot() ?? command.MinimapLayout?.roaming;
+            if (roamingPlan?.weights is { Length: > 0 })
+            {
+                string schedule = UiText.Get("EncyclopediaRoamingPlanSchedule", roamingPlan.initialCount,
+                    roamingPlan.periodicCount, UiText.MinutesSeconds(roamingPlan.intervalSeconds));
+                if (roaming?.Snapshot.mixedGroundPool ?? (roamingPlan.levelTwoPercent == 50))
+                    schedule += "\n" + UiText.Get("EncyclopediaRoamingPlanGrades",
+                        UiText.MinutesSeconds(roamingPlan.levelTwoUnlockSeconds));
+                var regions = roamingPlan.weights.Select(row => UiText.Get("EncyclopediaRoamingPlanRegion",
+                    PrototypeHud.WeatherRegionName(row.id, UiText.IsKorean), row.percent));
+                yield return new EncyclopediaEntry(UiText.Get("EncyclopediaRoamingPlanTitle"),
+                    schedule + "\n\n" + UiText.Get("EncyclopediaRoamingPlanScope") + "\n" + string.Join("\n", regions), RoamingGuide);
+            }
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaItems()

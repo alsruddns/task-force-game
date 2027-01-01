@@ -628,8 +628,8 @@ namespace TaskForce.Rts
             installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };
             if (coreMatch && map != null)
             {
-                StartSurvivalWaves(map);
-                if (enableRoaming) StartRoaming(map);
+                StartSurvivalWaves(map, restoring?.waves.hasSettings == true ? restoring.waves.settings : null);
+                if (enableRoaming) StartRoaming(map, restoring?.roaming.hasSettings == true ? restoring.roaming.settings : null);
                 if (enableEvacuation)
                 {
                     StartMapEvacuation(map);

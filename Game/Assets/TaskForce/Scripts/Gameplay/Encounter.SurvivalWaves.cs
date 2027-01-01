@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         internal CreatureLifetimes CreatureLives { get; } = new();
         private Func<SurvivalWaveRun.SpawnRequest, bool> survivalSpawn;
 
-        private void StartSurvivalWaves(Map01Layout map)
+        private void StartSurvivalWaves(Map01Layout map, SurvivalWaveSettings savedSettings = null)
         {
             var candidates = new List<SurvivalWaveRun.SpawnPoint>();
             var unique = new HashSet<Vector3>();
@@ -25,7 +25,7 @@ namespace TaskForce.Rts
             if (ValidSurvivalPoints != SurvivalWaveRun.CandidateCount) return;
             try
             {
-                SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ WaveSeedSalt,
+                SurvivalWaves = new SurvivalWaveRun(savedSettings ?? map.survivalWaves, matchSeed ^ WaveSeedSalt,
                     candidates.ToArray(), MonsterCatalog.Live, enableExtendedLiveAir: true, enableLiveUnderground: true);
                 survivalSpawn = SpawnSurvivalWaveMonster;
             }

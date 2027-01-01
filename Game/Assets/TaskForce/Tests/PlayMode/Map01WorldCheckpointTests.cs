@@ -5850,6 +5850,127 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SpawnSchedulesResumeFromSavedPlansAfterLayoutEdit()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SpawnPolicy-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            Map01Layout layout = null;
+            RoamingSettings previousRoaming = null;
+            SurvivalWaveSettings previousWaves = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                layout = command.MinimapLayout;
+                previousRoaming = layout.roaming;
+                previousWaves = layout.survivalWaves;
+                layout.roaming = RoamingFixture("forest-checkpoint", 30);
+                layout.survivalWaves = WaveFixture(60, 4);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Spawn schedules";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                encounter.Evacuation.Advance(62);
+                encounter.Roaming.Advance(62 - encounter.Roaming.Elapsed, _ => RoamingBlock.Visible);
+                encounter.SurvivalWaves.Advance(62 - encounter.SurvivalWaves.Snapshot.elapsed, _ => false);
+                var savedRoaming = encounter.Roaming.Snapshot;
+                var savedWaves = encounter.SurvivalWaves.Snapshot;
+                Assert.That(savedRoaming.processed, Is.GreaterThan(0).And.LessThan(encounter.Roaming.Planned));
+                Assert.That(encounter.SurvivalWaves.Wave, Is.EqualTo(1));
+                Assert.That(savedWaves.issued, Is.Zero);
+
+                var expectedRoaming = NextRoaming(encounter.Roaming);
+                var expectedWave = NextWave(encounter.SurvivalWaves);
+                layout.roaming = RoamingFixture("port", 44);
+                layout.survivalWaves = WaveFixture(120, 37);
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Open Encyclopedia");
+                var panel = command.GetComponent<FormationPanel>();
+                Assert.That(panel.TryFollowEncyclopediaEntry(5, "basics.wave-plan"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaWavePlanRow", 1, 0, 4, 0, 0, 0)), Is.True);
+                Assert.That(panel.TryFollowEncyclopediaEntry(5, "basics.roaming-plan"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaRoamingPlanRegion",
+                    PrototypeHud.WeatherRegionName("forest-checkpoint", UiText.IsKorean), 100)), Is.True);
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+
+                // The menu restores synchronously. Compare the cursor before the first resumed update.
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(command.MinimapLayout.roaming.intervalSeconds, Is.EqualTo(44));
+                Assert.That(command.MinimapLayout.survivalWaves.intervalSeconds, Is.EqualTo(120));
+                Assert.That(encounter.Roaming.SettingsSnapshot().Matches(savedRoaming.settings), Is.True);
+                Assert.That(encounter.SurvivalWaves.SettingsSnapshot().Matches(savedWaves.settings), Is.True);
+                Assert.That(encounter.Roaming.Snapshot.processed, Is.EqualTo(savedRoaming.processed));
+                Assert.That(encounter.SurvivalWaves.Snapshot.issued, Is.EqualTo(savedWaves.issued));
+                Assert.That(NextRoaming(encounter.Roaming), Is.EqualTo(expectedRoaming));
+                Assert.That(NextWave(encounter.SurvivalWaves), Is.EqualTo(expectedWave));
+            }
+            finally
+            {
+                if (layout != null)
+                {
+                    layout.roaming = previousRoaming;
+                    layout.survivalWaves = previousWaves;
+                }
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static RoamingSettings RoamingFixture(string region, int interval) => new()
+            {
+                initialCount = 4, intervalSeconds = interval, periodicCount = 8, slotsPerFrame = 1,
+                levelTwoUnlockSeconds = 30, levelTwoPercent = 50,
+                weights = new[] { new RoamingSettings.RegionWeight { id = region, percent = 100 } }
+            };
+
+            static SurvivalWaveSettings WaveFixture(int interval, int firstCount) => new()
+            {
+                intervalSeconds = interval, spreadSeconds = 30, spawnsPerFrame = 1,
+                waves = new[] { new WaveGradeCounts(firstCount, 0, 0, 0), new WaveGradeCounts(20, 0, 0, 0) }
+            };
+
+            static (string Region, int SiteSeed, string Monster) NextRoaming(RoamingRun run)
+            {
+                RoamingRun.Request request = default;
+                run.PreviewCopy().Advance(.001, planned => { request = planned; return RoamingBlock.Visible; });
+                Assert.That(request.Monster, Is.Not.Null);
+                return (request.Region, request.SiteSeed, request.Monster.Id);
+            }
+
+            static (int Wave, string Point, string Monster) NextWave(SurvivalWaveRun run)
+            {
+                SurvivalWaveRun.SpawnRequest request = default;
+                run.PreviewCopy().Advance(.001, planned => { request = planned; return false; });
+                Assert.That(request.Monster, Is.Not.Null);
+                return (request.Wave, request.Point.Id, request.Monster.Id);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01WeatherKeepsSavedWeightsAndCadenceAfterLayoutChanges()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-WeatherWeights-" + Guid.NewGuid().ToString("N"));

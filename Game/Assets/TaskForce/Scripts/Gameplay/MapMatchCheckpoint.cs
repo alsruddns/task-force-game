@@ -103,7 +103,8 @@ namespace TaskForce.Rts
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
                 !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds < 300 || !weather.ValidWeightSnapshot ||
                 weather.plannedInterval != (int)(weather.elapsed / weather.plannedIntervalSeconds) ||
-                string.IsNullOrEmpty(waves.scheduleId) || !waves.generated.Valid || !waves.defeated.Valid ||
+                string.IsNullOrEmpty(waves.scheduleId) || (waves.hasSettings && waves.settings == null) ||
+                (roaming.hasSettings && roaming.settings == null) || !waves.generated.Valid || !waves.defeated.Valid ||
                 !waves.generated.Subtract(waves.defeated).Valid || roaming.blocked == null ||
                 MatchStatistics.Read(statistics) is not MatchStatisticsSnapshot detail ||
                 surviving + extracted > detail.members.Length || (includesSquad && (!squad.ValidForRoster(isolatedRoster) ||

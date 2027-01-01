@@ -50,6 +50,21 @@ namespace TaskForce.Rts
         public WaveGradeCounts[] waves = Array.Empty<WaveGradeCounts>();
         // Per-wave grade budgets for future air substitutions within the existing totals.
         public WaveGradeCounts[] airReplacements = Array.Empty<WaveGradeCounts>();
+
+        internal SurvivalWaveSettings Copy()
+        {
+            var copy = (SurvivalWaveSettings)MemberwiseClone();
+            copy.waves = (WaveGradeCounts[])waves.Clone();
+            copy.airReplacements = airReplacements == null ? Array.Empty<WaveGradeCounts>() :
+                (WaveGradeCounts[])airReplacements.Clone();
+            return copy;
+        }
+
+        internal bool Matches(SurvivalWaveSettings other) => other != null && other.waves != null &&
+            (id, intervalSeconds, spreadSeconds, spawnsPerFrame) ==
+            (other.id, other.intervalSeconds, other.spreadSeconds, other.spawnsPerFrame) &&
+            waves.SequenceEqual(other.waves) &&
+            airReplacements.SequenceEqual(other.airReplacements ?? Array.Empty<WaveGradeCounts>());
     }
 
     [Serializable]
@@ -62,6 +77,8 @@ namespace TaskForce.Rts
         public string scheduleId;
         public bool compositionPreview, liveAirEnabled, extendedLiveAirEnabled, liveUndergroundEnabled;
         public WaveGradeCounts generated, defeated;
+        public bool hasSettings;
+        public SurvivalWaveSettings settings;
     }
 
     internal sealed class SurvivalWaveRun
@@ -126,6 +143,7 @@ namespace TaskForce.Rts
         }
 
         private readonly WaveGradeCounts[] rows, prefixes;
+        private readonly SurvivalWaveSettings matchSettings;
         private readonly LevelFourPlan groundLevelFour, airLevelFour, directLevelFour;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
@@ -169,7 +187,8 @@ namespace TaskForce.Rts
             interval = settings.intervalSeconds;
             spread = settings.spreadSeconds;
             budget = settings.spawnsPerFrame;
-            rows = (WaveGradeCounts[])settings.waves.Clone();
+            matchSettings = settings.Copy();
+            rows = matchSettings.waves;
             candidates = (SpawnPoint[])points.Clone();
             prefixes = new WaveGradeCounts[rows.Length + 1];
             for (int i = 0; i < rows.Length; i++)
@@ -224,7 +243,17 @@ namespace TaskForce.Rts
             return copy;
         }
 
-        internal SurvivalWaveState Snapshot => state;
+        internal SurvivalWaveSettings SettingsSnapshot() => matchSettings.Copy();
+        internal SurvivalWaveState Snapshot
+        {
+            get
+            {
+                var saved = state;
+                saved.hasSettings = true;
+                saved.settings = SettingsSnapshot();
+                return saved;
+            }
+        }
         internal bool Complete => state.nextRow == rows.Length;
         internal bool Spawning => state.nextRow < Wave;
         internal bool Stopped => state.stopped;
@@ -298,6 +327,7 @@ namespace TaskForce.Rts
             var savedRows = RowsFor(saved);
             var savedPrefixes = PrefixesFor(saved);
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
+                (saved.hasSettings && !matchSettings.Matches(saved.settings)) ||
                 saved.compositionPreview != compositionPreview ||
                 (saved.extendedLiveAirEnabled && !saved.liveAirEnabled) ||
                 (saved.liveUndergroundEnabled && !saved.extendedLiveAirEnabled) ||
@@ -319,6 +349,7 @@ namespace TaskForce.Rts
             if (!expected.Equals(saved.generated) || !saved.defeated.Valid ||
                 !saved.generated.Subtract(saved.defeated).Valid) return false;
             state = saved;
+            state.settings = null;
             selected = null;
             return true;
         }

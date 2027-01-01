@@ -20,11 +20,11 @@ namespace TaskForce.Rts
         private NavMeshPath roamingPatrolPath;
         private int roamingPhysicsFrame = -1, patrolFrame = -1, patrolChecks;
 
-        private void StartRoaming(Map01Layout map)
+        private void StartRoaming(Map01Layout map, RoamingSettings savedSettings = null)
         {
             try
             {
-                var settings = map.roaming;
+                var settings = savedSettings ?? map.roaming;
                 var run = new RoamingRun(settings, matchSeed ^ RoamingSeedSalt, MonsterCatalog.Live);
                 roamingPlacement = new MapSupplyPlacement(map);
                 roamingPatrolPath = new NavMeshPath();

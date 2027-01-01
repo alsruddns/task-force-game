@@ -21,6 +21,21 @@ namespace TaskForce.Rts
         public int levelTwoUnlockSeconds = 900, levelTwoPercent;
         [Tooltip("Weights choose how many spawn requests go to each region. All regions share each grade's uniform creature pool.")]
         public RegionWeight[] weights = Array.Empty<RegionWeight>();
+
+        internal RoamingSettings Copy()
+        {
+            var copy = (RoamingSettings)MemberwiseClone();
+            copy.weights = (RegionWeight[])weights.Clone();
+            return copy;
+        }
+
+        internal bool Matches(RoamingSettings other) => other != null && other.weights != null &&
+            (initialCount, intervalSeconds, periodicCount, lastAt, slotsPerFrame, attemptsPerSlot, regionWidth,
+                minimumSquadDistance, levelTwoUnlockSeconds, levelTwoPercent) ==
+            (other.initialCount, other.intervalSeconds, other.periodicCount, other.lastAt, other.slotsPerFrame,
+                other.attemptsPerSlot, other.regionWidth, other.minimumSquadDistance,
+                other.levelTwoUnlockSeconds, other.levelTwoPercent) &&
+            weights.SequenceEqual(other.weights);
     }
 
     internal enum RoamingBlock { None, Terrain, Collision, Unreachable, NearSquad, Visible, OutsideRegion }
@@ -33,6 +48,8 @@ namespace TaskForce.Rts
         public double elapsed;
         public bool stopped, mixedGroundPool;
         public int[] blocked;
+        public bool hasSettings;
+        public RoamingSettings settings;
     }
 
     internal sealed class RoamingRun
@@ -53,6 +70,7 @@ namespace TaskForce.Rts
         private readonly int initial, interval, increase, lastAt, budget, levelTwoUnlockSeconds;
         private readonly bool mixedGroundEnabled;
         private readonly RoamingSettings.RegionWeight[] regionSpawnWeights;
+        private readonly RoamingSettings matchSettings;
         private readonly MonsterDefinition[] levelOneGround, levelTwoGround, legacyLevelOneGround;
         private RoamingState state;
 
@@ -79,7 +97,8 @@ namespace TaskForce.Rts
             increase = settings.periodicCount;
             lastAt = settings.lastAt;
             budget = settings.slotsPerFrame;
-            regionSpawnWeights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
+            matchSettings = settings.Copy();
+            regionSpawnWeights = matchSettings.weights;
             levelTwoUnlockSeconds = settings.levelTwoUnlockSeconds;
             mixedGroundEnabled = settings.levelTwoPercent == 50;
             var ground = catalog.Definitions.Where(monster => monster.CanSpawn && monster.Habitat == MonsterHabitat.Ground)
@@ -120,13 +139,18 @@ namespace TaskForce.Rts
             {
                 var copy = state;
                 copy.blocked = (int[])state.blocked.Clone();
+                copy.hasSettings = true;
+                copy.settings = SettingsSnapshot();
                 return copy;
             }
         }
 
+        internal RoamingSettings SettingsSnapshot() => matchSettings.Copy();
+
         internal bool TryRestore(RoamingState saved)
         {
-            if (saved.version != RoamingState.CurrentVersion || (saved.mixedGroundPool && !mixedGroundEnabled) ||
+            if (saved.version != RoamingState.CurrentVersion || (saved.hasSettings && !matchSettings.Matches(saved.settings)) ||
+                (saved.mixedGroundPool && !mixedGroundEnabled) ||
                 !double.IsFinite(saved.elapsed) ||
                 saved.elapsed < 0 || saved.elapsed > lastAt || saved.processed < 0 ||
                 saved.processed > DueAt(saved.elapsed) || saved.spawned < 0 || saved.spawned > saved.processed ||
@@ -135,6 +159,7 @@ namespace TaskForce.Rts
                 saved.blocked[0] != 0 || saved.blocked.Any(count => count < 0) ||
                 saved.blocked.Sum(count => (long)count) != saved.processed - saved.spawned) return false;
             state = saved;
+            state.settings = null;
             state.blocked = (int[])saved.blocked.Clone();
             return true;
         }
