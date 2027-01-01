@@ -1087,6 +1087,15 @@ namespace TaskForce.Rts
                 command.RejectInvalidDestination();
         }
 
+        internal bool TryTerrainInspectionPoint(out Vector2 screen, out Vector3 point)
+        {
+            screen = default;
+            point = default;
+            if (Mouse.current == null || !command.AcceptsWorldInput || HasWorldPointerGesture) return false;
+            screen = Mouse.current.position.ReadValue();
+            return !IsOverUi(screen) && TryPickGround(screen, out point);
+        }
+
         private bool TryPickGround(Vector2 position, out Vector3 point) =>
             TryPickGround(cameraController.ViewCamera.ScreenPointToRay(position), out point);
 

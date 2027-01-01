@@ -88,7 +88,8 @@ namespace TaskForce.Rts
             (HudDisplay.Minimap, "DisplayMinimap"), (HudDisplay.MapSquad, "DisplayMapSquad"),
             (HudDisplay.MapObjectives, "DisplayMapObjectives"), (HudDisplay.MapNotes, "DisplayMapNotes"),
             (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSupplies, "DisplayMapSupplies"),
-            (HudDisplay.MapFacilities, "DisplayMapFacilities"), (HudDisplay.MapSurveyAreas, "DisplayMapSurveyAreas")
+            (HudDisplay.MapFacilities, "DisplayMapFacilities"), (HudDisplay.MapSurveyAreas, "DisplayMapSurveyAreas"),
+            (HudDisplay.TerrainContamination, "DisplayTerrainContamination")
         };
 
         private RectTransform quickDisplay, quickDisplayRows;
@@ -242,7 +243,7 @@ namespace TaskForce.Rts
                 RefreshQuickDisplayCaptions();
             });
             quickDisplayRows = CreatePanel("Quick Display Panel", quickDisplay, Vector2.one, new Vector2(0, -28),
-                new Vector2(width, QuickDisplayRows.Length * rowHeight + 8));
+                new Vector2(width, (QuickDisplayRows.Length + 1) * rowHeight + 8));
             quickDisplayLabels = new Text[QuickDisplayRows.Length];
             for (int i = 0; i < QuickDisplayRows.Length; i++)
             {
@@ -262,6 +263,7 @@ namespace TaskForce.Rts
                     RefreshQuickDisplayCaptions();
                 });
             }
+            CreateTerrainDisplay(canvas, width, 4 + QuickDisplayRows.Length * rowHeight, rowHeight);
             quickDisplayRows.gameObject.SetActive(false);
             quickDisplay.gameObject.SetActive(false);
             RefreshQuickDisplayCaptions();
@@ -270,6 +272,7 @@ namespace TaskForce.Rts
         private void RefreshQuickDisplayCaptions()
         {
             if (quickDisplay == null) return;
+            terrainPreviewLabel.text = UiText.Get("DisplayTerrainContaminationPreview");
             quickDisplayCaption.text = (quickDisplayRows.gameObject.activeSelf ? "› " : "☰ ") + UiText.Get("QuickDisplay");
             for (int i = 0; i < QuickDisplayRows.Length; i++)
             {
@@ -632,6 +635,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             UiText.Changed -= RefreshLanguage;
+            ReleaseTerrainDisplay();
             selection.SelectionChanged -= RefreshSelection;
             UnbindSupportSources();
             supportResult = null;
@@ -1148,6 +1152,7 @@ namespace TaskForce.Rts
                 quickDisplay.gameObject.SetActive(command.AcceptsWorldInput);
                 if (quickDisplay.gameObject.activeSelf) RefreshQuickDisplayCaptions();
             }
+            RefreshTerrainDisplay();
             RefreshInstallationPanel();
             RefreshRosterStrip();
             if (Time.unscaledTime >= nextSelectionFloorRefresh)

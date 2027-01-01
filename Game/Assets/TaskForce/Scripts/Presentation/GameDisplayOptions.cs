@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
         MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12, WaveRadio = 1 << 13,
         Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17, Memorial = 1 << 18, MapNotes = 1 << 19,
-        MapSupplies = 1 << 20, MapFacilities = 1 << 21, MapSurveyAreas = 1 << 22
+        MapSupplies = 1 << 20, MapFacilities = 1 << 21, MapSurveyAreas = 1 << 22, TerrainContamination = 1 << 23
     }
 
     [Flags]
@@ -93,7 +93,7 @@ namespace TaskForce.Rts
         internal const string IsolatedHudKey = "taskforce.map01-roster-test.hud";
         private const int Version = 13;
         internal static IReadOnlyList<int> MatchSpeeds { get; } = Array.AsReadOnly(new[] { 10, 13, 15, 17, 20, 30 });
-        private const HudDisplay All = (HudDisplay)((1 << 23) - 1);
+        private const HudDisplay All = (HudDisplay)((1 << 24) - 1);
         private const HudDisplay NewMinimapLayers = HudDisplay.MapSupplies | HudDisplay.MapFacilities | HudDisplay.MapSurveyAreas;
 
         [Serializable]
@@ -164,7 +164,7 @@ namespace TaskForce.Rts
             settings = new Settings
             {
                 version = Version, scale = 100, cameraScene = CameraSceneOptions.Defaults,
-                visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels)) & (showRoster ? All : ~HudDisplay.Roster)
+                visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels | HudDisplay.TerrainContamination)) & (showRoster ? All : ~HudDisplay.Roster)
             };
             Shortcuts = new ShortcutBindings(save: Save);
         }

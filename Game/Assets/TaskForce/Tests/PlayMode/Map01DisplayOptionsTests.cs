@@ -231,6 +231,98 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator TerrainDisplayUsesLiveVisibilityAndKeepsPreviewSeparateFromPreferences()
+        {
+            string key = "taskforce.qa-terrain-display." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            string regular = PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Contamination display";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var view = command.GetComponent<RtsInputController>().CameraController;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(MapRoute.TryGround(new Vector2(-1045, -1195), out var near), Is.True);
+                Assert.That(command.SquadMembers[0].Navigation.Agent.Warp(near), Is.True);
+                view.FocusMapPoint(near);
+                yield return null;
+                Assert.That(encounter.TryReadVisibleTerrainContamination(near, out var zero), Is.True);
+                Assert.That(zero.Value, Is.Zero);
+                var bounds = encounter.ExplorationShadeBounds;
+                Vector3 far = default;
+                bool hiddenGround = Enumerable.Range(0, 144).Any(cell =>
+                {
+                    var sample = Encounter.GroundExplorationSamplePoint(bounds, 12, cell % 12, cell / 12);
+                    return Vector3.Distance(sample, near) > 350 && MapRoute.TryGround(MapRoute.Flat(sample), out far) &&
+                        !encounter.CanExploreMapPoint(far);
+                });
+                Assert.That(hiddenGround, Is.True);
+                encounter.RecordTerrainDefeat(far, 4);
+                Assert.That(encounter.TerrainContaminationAt(far).Value, Is.Positive);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(far, out _), Is.False);
+                Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.False);
+                encounter.RecordTerrainDefeat(near, 1);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(near, out var visible), Is.True);
+                Assert.That(visible.Value, Is.EqualTo(.5));
+                Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.True);
+
+                Assert.That(command.Display.Shows(HudDisplay.TerrainContamination), Is.False);
+                Click("Toggle Quick Display");
+                double now = Time.unscaledTimeAsDouble;
+                string storedBeforePreview = PlayerPrefs.GetString(key);
+                Click("Preview Terrain Contamination");
+                Assert.That(hud.TerrainOverlayRequested(now + 9.99), Is.True);
+                Assert.That(hud.TerrainOverlayRequested(now + 10.01), Is.False);
+                yield return new WaitForSecondsRealtime(.15f);
+                Click("Preview Terrain Contamination");
+                Assert.That(hud.TerrainOverlayRequested(now + 10.01), Is.True);
+                Assert.That(command.Display.Shows(HudDisplay.TerrainContamination), Is.False);
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(storedBeforePreview));
+                Assert.That(Time.timeScale, Is.EqualTo(1));
+
+                Click("Quick Display TerrainContamination");
+                Assert.That(hud.TerrainOverlayRequested(now + 20), Is.True);
+                var stored = new GameDisplayOptions();
+                stored.UseIsolatedHudPreferences(key);
+                Assert.That(stored.Shows(HudDisplay.TerrainContamination), Is.True);
+                Assert.That(PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey), Is.EqualTo(regular));
+
+                encounter.AdvanceTerrainContamination(5);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(near, out zero), Is.True);
+                Assert.That(zero.Value, Is.Zero);
+                Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.False);
+                Click("Quick Display TerrainContamination");
+                Assert.That(hud.TerrainOverlayRequested(now + 20), Is.False);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01InvestsWithoutOpeningDetailsAndPersistsPanSpeedAndResolvedBundles()
         {
             string key = "taskforce.qa-fixes." + System.Guid.NewGuid().ToString("N");

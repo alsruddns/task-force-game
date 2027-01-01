@@ -88,6 +88,17 @@ namespace TaskForce.Rts
         internal Vector3 DisplayedExplorationPoint(Vector3 point) =>
             TryDisplayedExplorationSurface(point, out var hit) ? hit.point : point;
 
+        internal bool TryDisplayedTerrainSurface(Vector2 flat, out Vector3 point, out int floor)
+        {
+            point = default;
+            floor = 0;
+            if (!layout.Bounds.Contains(flat) ||
+                !TryDisplayedExplorationSurface(new Vector3(flat.x, 0, flat.y), out var hit)) return false;
+            point = hit.point;
+            floor = SurfaceFloor(hit);
+            return true;
+        }
+
         internal bool IsExplorationFloorDisplayed(Vector3 point) => IsExplorationFloorDisplayed(point, FloorAt(point));
 
         internal bool IsExplorationFloorDisplayed(Vector3 point, int floor) =>

@@ -1,0 +1,186 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private const double TerrainPreviewSeconds = 10;
+        private static readonly Color SafeTerrainTint = new(.28f, .65f, .39f);
+        private static readonly Color CriticalTerrainTint = new(.92f, .29f, .20f);
+        private readonly List<(Rect Area, int Floor, float Strength, int Tier)> terrainDisplayCells = new();
+        private readonly Plane[] terrainFrustum = new Plane[6];
+        private readonly List<Vector3> terrainVertices = new();
+        private readonly List<Color> terrainColors = new();
+        private readonly List<int> terrainTriangles = new();
+        private Mesh terrainMesh;
+        private Material terrainMaterial;
+        private Text terrainPreviewLabel, terrainHoverLabel;
+        private RectTransform terrainHoverPanel;
+        private Encounter terrainPreviewEncounter;
+        private double terrainPreviewUntil;
+
+        private void CreateTerrainDisplay(Transform canvas, float width, float top, float rowHeight)
+        {
+            var button = CreateHudButton(quickDisplayRows, "Preview Terrain Contamination", top,
+                out terrainPreviewLabel, 4, width - 8);
+            ((RectTransform)button.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight - 2);
+            terrainPreviewLabel.fontSize = 13;
+            button.onClick.AddListener(() =>
+            {
+                if (!command.AcceptsWorldInput) return;
+                terrainPreviewEncounter = command.ActiveEncounter;
+                terrainPreviewUntil = Time.unscaledTimeAsDouble + TerrainPreviewSeconds;
+                UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            });
+
+            terrainHoverPanel = CreatePanel("Terrain Contamination Hover", canvas, new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(324, 54));
+            terrainHoverPanel.GetComponent<Image>().raycastTarget = false;
+            terrainHoverLabel = CreateLabel("Terrain Contamination Hover Text", terrainHoverPanel, 10, 6, 304);
+            terrainHoverLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 42);
+            terrainHoverLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            terrainHoverPanel.gameObject.SetActive(false);
+        }
+
+        internal bool TerrainOverlayRequested(double now) => command.ActiveEncounter != null &&
+            (command.Display.Shows(HudDisplay.TerrainContamination) ||
+                (terrainPreviewEncounter == command.ActiveEncounter && now < terrainPreviewUntil));
+
+        private void RefreshTerrainDisplay()
+        {
+            if (terrainHoverPanel == null) return;
+            var encounter = command.ActiveEncounter;
+            var camera = input.CameraController?.ViewCamera;
+            bool showing = command.AcceptsWorldInput && encounter != null && !encounter.MatchEnded &&
+                TerrainOverlayRequested(Time.unscaledTimeAsDouble);
+            if (!showing || camera == null)
+            {
+                terrainHoverPanel.gameObject.SetActive(false);
+                return;
+            }
+
+            if (BuildTerrainDisplay(encounter, camera) && EnsureTerrainMaterial())
+                Graphics.DrawMesh(terrainMesh, Matrix4x4.identity, terrainMaterial, 0, camera,
+                    0, null, ShadowCastingMode.Off, false);
+
+            bool hovering = input.TryTerrainInspectionPoint(out var screen, out var point) &&
+                ShowTerrainHover(encounter, point, screen);
+            terrainHoverPanel.gameObject.SetActive(hovering);
+        }
+
+        private bool ShowTerrainHover(Encounter encounter, Vector3 point, Vector2 screen)
+        {
+            if (!encounter.TryReadVisibleTerrainContamination(point, out var cell)) return false;
+            var canvasRect = (RectTransform)terrainHoverPanel.parent;
+            var canvas = GameplayCanvas;
+            var eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, eventCamera, out var local))
+                return false;
+
+            terrainHoverLabel.text = UiText.Get("TerrainContaminationStatus", cell.Value,
+                UiText.Get("TerrainContaminationTier" + cell.Tier), cell.HealthLossPerSecond, cell.MovementSlow * 100);
+            var half = terrainHoverPanel.sizeDelta / 2;
+            var bounds = canvasRect.rect;
+            terrainHoverPanel.anchoredPosition = new Vector2(
+                Mathf.Clamp(local.x + half.x + 14, bounds.xMin + half.x, bounds.xMax - half.x),
+                Mathf.Clamp(local.y + half.y + 14, bounds.yMin + half.y, bounds.yMax - half.y));
+            return true;
+        }
+
+        internal bool BuildTerrainDisplay(Encounter encounter, Camera camera)
+        {
+            encounter.ReadTerrainDisplayCells(terrainDisplayCells);
+            if (terrainDisplayCells.Count == 0) return false;
+            GeometryUtility.CalculateFrustumPlanes(camera, terrainFrustum);
+            terrainVertices.Clear();
+            terrainColors.Clear();
+            terrainTriangles.Clear();
+            var layout = command.MinimapLayout;
+            if (layout == null) return false;
+            int displayedFloor = command.FloorRules?.DisplayedFloor ?? 1;
+            foreach (var cell in terrainDisplayCells)
+            {
+                var area = cell.Area;
+                var center = new Vector3(area.center.x, 0, area.center.y);
+                // Broad height bounds keep stacked and sloped surfaces eligible for the precise surface query.
+                var bounds = new Bounds(center, new Vector3(area.width, layout.Bounds.width, area.height));
+                if (cell.Floor > displayedFloor || !GeometryUtility.TestPlanesAABB(terrainFrustum, bounds)) continue;
+                float inset = Mathf.Min(.18f, Mathf.Min(area.width, area.height) * .05f);
+                var bottomLeft = area.min + Vector2.one * inset;
+                var topRight = area.max - Vector2.one * inset;
+                if (!encounter.TryVisibleTerrainSurface(area.center, cell.Floor, out var middle) ||
+                    !encounter.TryVisibleTerrainSurface(bottomLeft, cell.Floor, out var a) ||
+                    !encounter.TryVisibleTerrainSurface(new Vector2(bottomLeft.x, topRight.y), cell.Floor, out var b) ||
+                    !encounter.TryVisibleTerrainSurface(topRight, cell.Floor, out var c) ||
+                    !encounter.TryVisibleTerrainSurface(new Vector2(topRight.x, bottomLeft.y), cell.Floor, out var d)) continue;
+
+                var tint = TerrainDisplayTint(cell.Tier, cell.Strength);
+                int index = terrainVertices.Count;
+                AddVertex(a, tint);
+                AddVertex(b, tint);
+                AddVertex(c, tint);
+                AddVertex(d, tint);
+                AddVertex(middle, tint);
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    terrainTriangles.Add(index + corner);
+                    terrainTriangles.Add(index + (corner + 1) % 4);
+                    terrainTriangles.Add(index + 4);
+                }
+            }
+
+            if (terrainVertices.Count == 0) return false;
+            if (terrainMesh == null)
+            {
+                terrainMesh = new Mesh { name = "Visible terrain contamination", indexFormat = IndexFormat.UInt32 };
+                terrainMesh.MarkDynamic();
+            }
+            terrainMesh.Clear();
+            terrainMesh.SetVertices(terrainVertices);
+            terrainMesh.SetColors(terrainColors);
+            terrainMesh.SetTriangles(terrainTriangles, 0);
+            return true;
+        }
+
+        private void AddVertex(Vector3 point, Color tint)
+        {
+            terrainVertices.Add(point + Vector3.up * .045f);
+            terrainColors.Add(tint);
+        }
+
+        private Color TerrainDisplayTint(int tier, float strength)
+        {
+            Color low = SafeTerrainTint, high = CriticalTerrainTint;
+            if (command.Display.UsesColorVisionCues)
+            {
+                var palette = ColorVisionPalette.For(command.Display.ColorVision);
+                low = palette.Friend;
+                high = palette.Effect;
+            }
+            var tint = Color.Lerp(low, high, tier / 6f);
+            tint.a = strength * .48f;
+            return tint;
+        }
+
+        private bool EnsureTerrainMaterial()
+        {
+            if (terrainMaterial != null) return true;
+            var shader = Resources.Load<Shader>("Map01TerrainContamination");
+            if (shader == null || !shader.isSupported) return false;
+            terrainMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            return true;
+        }
+
+        private void ReleaseTerrainDisplay()
+        {
+            if (terrainMesh != null) Destroy(terrainMesh);
+            if (terrainMaterial != null) Destroy(terrainMaterial);
+            terrainMesh = null;
+            terrainMaterial = null;
+            if (terrainHoverPanel != null) terrainHoverPanel.gameObject.SetActive(false);
+        }
+    }
+}

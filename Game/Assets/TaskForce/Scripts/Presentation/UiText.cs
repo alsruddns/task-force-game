@@ -1332,6 +1332,8 @@ namespace TaskForce.Rts
             ["SkillLogisticsShare"] = ("Magazine share", "탄창 분배"),
             ["SkillLogisticsShareDetails"] = ("{0} ({1}) · 1 loose item every {2:0.##}s within {3:0.##}m · keep {4}, give up to {5} · MP 0",
                 "{0} ({1}) · {3:0.##}m 내 {2:0.##}초마다 낱개 1개 · 본인 {4}개 유지 · 아군 {5}개까지 · MP 0"),
+            ["DisplayTerrainContamination"] = ("Terrain contamination", "오염도 표시"),
+            ["DisplayTerrainContaminationPreview"] = ("Show contamination (10s)", "오염도 보기(10초)"),
             ["TerrainContaminationStatus"] = ("Cell {0:0.##} · {1} · HP loss {2:0.##}/s · Slow {3:0.##}%", "구획 오염도 {0:0.##} · {1} · 초당 HP 감소 {2:0.##} · 이동 감소 {3:0.##}%"),
             ["TerrainContaminationTier0"] = ("SAFE", "안전"),
             ["TerrainContaminationTier1"] = ("LOW", "하"),

@@ -120,10 +120,16 @@ namespace TaskForce.Rts
         {
             if (!HasCells || !bounds.Contains(MapRoute.Flat(position)) ||
                 !cells.TryGetValue(Key(position, floor), out double value)) return default;
-            int index = rules.tiers.Length - 1;
-            while (value < rules.tiers[index].minimum) index--;
+            int index = TierAt(value);
             var tier = rules.tiers[index];
             return (value, index, tier.healthLossPerSecond, tier.movementSlow);
+        }
+
+        private int TierAt(double value)
+        {
+            int index = rules.tiers.Length - 1;
+            while (value < rules.tiers[index].minimum) index--;
+            return index;
         }
 
         internal bool Advance(double seconds, Action<double> applyExposure)
@@ -151,6 +157,19 @@ namespace TaskForce.Rts
             }
             if (!HasCells && seconds > 0) decayPhase = (decayPhase + seconds) % rules.decayInterval;
             return decayed;
+        }
+
+        internal void ReadDisplayCells(List<(Rect Area, int Floor, float Strength, int Tier)> result)
+        {
+            result.Clear();
+            foreach (var pair in cells)
+            {
+                var area = Rect.MinMaxRect(Mathf.Max(pair.Key.X * rules.cellSize, bounds.xMin),
+                    Mathf.Max(pair.Key.Z * rules.cellSize, bounds.yMin),
+                    Mathf.Min((pair.Key.X + 1) * rules.cellSize, bounds.xMax),
+                    Mathf.Min((pair.Key.Z + 1) * rules.cellSize, bounds.yMax));
+                result.Add((area, pair.Key.Floor, (float)(pair.Value / rules.maximum), TierAt(pair.Value)));
+            }
         }
 
         internal TerrainContaminationCheckpoint Capture() => new()
@@ -204,6 +223,30 @@ namespace TaskForce.Rts
 
         internal (double Value, int Tier, double HealthLossPerSecond, float MovementSlow) TerrainContaminationAt(Vector3 position) =>
             terrainContamination?.HasCells == true ? terrainContamination.At(position, CheckpointFloor(position)) : default;
+
+        internal void ReadTerrainDisplayCells(List<(Rect Area, int Floor, float Strength, int Tier)> result)
+        {
+            if (terrainContamination != null) terrainContamination.ReadDisplayCells(result);
+            else result.Clear();
+        }
+
+        internal bool TryVisibleTerrainSurface(Vector2 position, int floor, out Vector3 surface)
+        {
+            surface = default;
+            return !MatchEnded && squadVision != null && supportFloors != null &&
+                supportFloors.TryDisplayedTerrainSurface(position, out surface, out int displayedFloor) &&
+                floor == displayedFloor && CanExploreMapPoint(surface);
+        }
+
+        internal bool TryReadVisibleTerrainContamination(Vector3 point,
+            out (double Value, int Tier, double HealthLossPerSecond, float MovementSlow) sample)
+        {
+            sample = default;
+            if (terrainContamination == null || !TryVisibleTerrainSurface(MapRoute.Flat(point), CheckpointFloor(point),
+                out var surface) || Mathf.Abs(surface.y - point.y) > .25f) return false;
+            sample = TerrainContaminationAt(surface);
+            return true;
+        }
 
         internal void AdvanceTerrainContamination(double seconds)
         {
