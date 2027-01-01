@@ -19,6 +19,10 @@ namespace TaskForce.Rts
         private AbyssWormMapGraphic mapAbyssWorms;
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
+        private RectTransform mapStaticSupportSelection;
+        private Text mapStaticSupportDetails;
+        private System.Guid? selectedStaticSupport;
+        private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> mapStaticSupportEntries = new();
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
@@ -114,6 +118,19 @@ namespace TaskForce.Rts
             mapStaticSupport.raycastTarget = false;
             mapStaticSupport.color = new Color(.74f, .63f, 1f);
             SetMapRect(mapStaticSupport.rectTransform, Vector2.zero, Vector2.one);
+            mapStaticSupportSelection = CreateBarPart("Minimap selected support marker", disasterMap, MapSelectedColor);
+            mapStaticSupportSelection.pivot = Vector2.one * .5f;
+            mapStaticSupportSelection.localRotation = SelectedDiamond;
+            mapStaticSupportSelection.gameObject.SetActive(false);
+            var supportDetails = CreatePanel("Minimap support details", disasterMap, Vector2.up,
+                new Vector2(-6, 0), new Vector2(212, 48));
+            supportDetails.pivot = Vector2.one;
+            supportDetails.GetComponent<Image>().raycastTarget = false;
+            mapStaticSupportDetails = CreateLabel("Minimap support information", supportDetails, 6, 4, 200);
+            mapStaticSupportDetails.supportRichText = false;
+            mapStaticSupportDetails.raycastTarget = false;
+            PositionTop(mapStaticSupportDetails.rectTransform, 6, 4, 200, 40);
+            supportDetails.gameObject.SetActive(false);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -275,9 +292,51 @@ namespace TaskForce.Rts
                 TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world, input.QueueModifierHeld);
         }
 
+        private void SelectStaticSupportOnMap(Vector2 point)
+        {
+            var encounter = command.ActiveEncounter;
+            var bounds = command.MinimapLayout.Bounds;
+            var normalized = MapCoordinates(bounds, point);
+            encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble);
+            float distance = 7 * 7;
+            selectedStaticSupport = null;
+            foreach (var entry in mapStaticSupportEntries)
+            {
+                var offset = MapCoordinates(bounds, MapRoute.Flat(entry.Position)) - normalized;
+                float squared = Vector2.Scale(offset, disasterMap.rect.size).sqrMagnitude;
+                if (squared >= distance) continue;
+                selectedStaticSupport = entry.Id;
+                distance = squared;
+            }
+            RefreshStaticSupportSelection(bounds, encounter);
+        }
+
+        private void RefreshStaticSupportSelection(Rect bounds, Encounter encounter)
+        {
+            if (selectedStaticSupport is System.Guid id)
+            {
+                encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble);
+                foreach (var entry in mapStaticSupportEntries)
+                {
+                    if (entry.Id != id) continue;
+                    SetMapMarker(mapStaticSupportSelection, MapCoordinates(bounds, MapRoute.Flat(entry.Position)), 8);
+                    mapStaticSupportSelection.gameObject.SetActive(true);
+                    mapStaticSupportDetails.text = UiText.Get("MinimapStaticSupportSelected",
+                        entry.Owner.DeploymentMember?.Name ?? entry.Owner.name, entry.Radius,
+                        System.Math.Ceiling(entry.Remaining), ClassSkills.StaticSupportRules.movementReference);
+                    mapStaticSupportDetails.transform.parent.gameObject.SetActive(true);
+                    return;
+                }
+                selectedStaticSupport = null;
+            }
+            mapStaticSupportSelection.gameObject.SetActive(false);
+            mapStaticSupportDetails.transform.parent.gameObject.SetActive(false);
+        }
+
         internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)
         {
             if (MapNotesOpen || !TryMinimapClickPoint(screen, eventCamera, out var world)) return false;
+            SelectStaticSupportOnMap(world);
             cameraController.FocusMapPoint(new Vector3(world.x, 0f, world.y));
             return true;
         }
@@ -382,6 +441,7 @@ namespace TaskForce.Rts
             mapAbyssWorms.Show(bounds, encounter, Time.timeAsDouble);
             mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
             mapStaticSupport.Show(bounds, encounter, Time.timeAsDouble);
+            RefreshStaticSupportSelection(bounds, encounter);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)

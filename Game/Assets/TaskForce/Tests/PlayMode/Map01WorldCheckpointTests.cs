@@ -3711,6 +3711,100 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MinimapInspectsStaticSupportWithoutChangingItsOwnerOrPosition()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportInspection-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support marker";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var owner = command.SquadMembers[1];
+                var selector = command.GetComponent<UnitSelection>();
+                selector.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
+                var encounter = command.ActiveEncounter;
+                var markers = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                var initial = markers.Single();
+                string ownerId = owner.UnitId;
+                Vector3 location = initial.Position;
+                Assert.That(initial.Owner, Is.SameAs(owner));
+                Assert.That(ClassSkills.StaticSupportRules.movementReference, Is.EqualTo(3.3f));
+                selector.SelectSingle(command.SquadMembers[0], false);
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(ClickMap(location), Is.True);
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(command.SquadMembers[0]));
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Not.Null);
+                Assert.That(GameObject.Find("Minimap support information").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("MinimapStaticSupportSelected", owner.DeploymentMember.Name,
+                        initial.Radius, Math.Ceiling(initial.Remaining), 3.3f)));
+
+                Assert.That(ClickMap(location + Vector3.right * 400), Is.True);
+                Assert.That(GameObject.Find("Minimap support information"), Is.Null);
+                Assert.That(ClickMap(location), Is.True);
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                encounter = command.ActiveEncounter;
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                var restored = markers.Single();
+                Assert.That((restored.Id, restored.Owner.UnitId, restored.Position, restored.Radius),
+                    Is.EqualTo((initial.Id, ownerId, location, initial.Radius)));
+                Assert.That(restored.Remaining, Is.EqualTo(initial.Remaining).Within(.5));
+                Assert.That(GameObject.Find("Minimap support information"), Is.Null);
+                Assert.That(ClickMap(location), Is.True);
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Not.Null);
+                encounter.AdvanceStaticSupport(Time.timeAsDouble + restored.Remaining + .1);
+                yield return null;
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Null);
+                Assert.That(GameObject.Find("Minimap support information"), Is.Null);
+
+                bool ClickMap(Vector3 point)
+                {
+                    var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                    var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(point));
+                    var local = map.rect.min + Vector2.Scale(map.rect.size, uv);
+                    var screen = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(local));
+                    return hud.HandleMinimapClick(screen, null, UnityEngine.EventSystems.PointerEventData.InputButton.Left, focused: true);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticSupportSharesExplorationShadeAndSupplyVisibilityAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01StaticExploration-" + Guid.NewGuid().ToString("N"));

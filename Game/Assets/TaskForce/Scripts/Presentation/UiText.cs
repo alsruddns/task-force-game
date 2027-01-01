@@ -438,6 +438,8 @@ namespace TaskForce.Rts
             ["EncyclopediaSkills"] = ("Assigned skills", "배정 스킬"),
             ["DisplayRadio"] = ("Weather radio", "기상 통신"),
             ["DisplayMinimap"] = ("Minimap", "미니맵"),
+            ["MinimapStaticSupportSelected"] = ("Fixed exploration marker \u00b7 {0}\nSight {1:0}m \u00b7 {2}s left\nMove stat reference {3:0.##}",
+                "\uace0\uc815 \ud0d0\uc0ac \ud45c\uc2dd \u00b7 {0}\n\uacf5\uc720 \uc2dc\uc57c {1:0}m \u00b7 {2}\ucd08 \ub0a8\uc74c\n\uc774\ub3d9 \uc2a4\ud0ef \ucc38\uace0 {3:0.##}"),
             ["MinimapTitle"] = ("Schematic · N ↑", "개략도 · 북 ↑"),
             ["DisplayMapObjectives"] = ("Map objectives & rescue", "미니맵 임무·구조선"),
             ["DisplayMapWeather"] = ("Minimap weather", "미니맵 기상"),

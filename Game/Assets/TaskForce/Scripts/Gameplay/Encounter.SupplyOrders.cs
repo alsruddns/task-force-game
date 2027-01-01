@@ -192,6 +192,16 @@ namespace TaskForce.Rts
             return best;
         }
 
+        internal void ReadStaticSupportDetails(List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> results,
+            double now)
+        {
+            results.Clear();
+            if (MatchEnded) return;
+            foreach (var marker in staticSupport)
+                if (marker.ExpiresAt > now && marker.Owner != null)
+                    results.Add((marker.Id, marker.Owner, marker.Sight.Origin, marker.Sight.Radius, marker.ExpiresAt - now));
+        }
+
         internal void ReadStaticSupportMarkers(List<Vector3> points, double now)
         {
             points.Clear();
