@@ -71,6 +71,103 @@ namespace TaskForce.Rts.Tests
             finally { Time.timeScale = originalScale; }
         }
 
+        [UnityTest]
+        public IEnumerator RosterTestMinimapFiltersHideOnlyPresentationAndPersistAcrossContinue()
+        {
+            string key = "taskforce.hud-filters-test." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float originalScale = Time.timeScale;
+            string regularPreferences = PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Minimap filters";
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.SupplyScanRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("energy"))), Is.True);
+                Assert.That(command.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                yield return null;
+
+                var supplies = Object.FindFirstObjectByType<SupplyScanMapGraphic>();
+                var facilities = GameObject.Find("Minimap general support facilities");
+                var survey = GameObject.Find("Minimap supply survey");
+                var shade = GameObject.Find("Minimap exploration shade").GetComponent<RawImage>();
+                Assert.That(supplies.MarkerCount, Is.GreaterThan(0));
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Open Minimap Filters");
+                Click("Display MapSupplies");
+                Click("Display MapFacilities");
+                Click("Display MapSurveyAreas");
+                yield return null;
+                Assert.That(supplies.gameObject.activeInHierarchy, Is.False);
+                Assert.That(facilities.activeInHierarchy, Is.False);
+                Assert.That(survey.activeInHierarchy, Is.False);
+                Assert.That(shade.gameObject.activeInHierarchy, Is.True);
+                var markers = new System.Collections.Generic.List<Vector3>();
+                command.ActiveEncounter.ReadSupplyScanMarkers(markers, Time.timeAsDouble);
+                Assert.That(markers, Is.Not.Empty);
+
+                Click("Back from Minimap Filters");
+                Click("Back from Display Options");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                Assert.That(GameObject.Find("Minimap scanned supplies"), Is.Null);
+                Assert.That(GameObject.Find("Minimap general support facilities"), Is.Null);
+                Assert.That(GameObject.Find("Minimap supply survey"), Is.Null);
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Open Minimap Filters");
+                Click("Display MapSupplies");
+                yield return null;
+                supplies = Object.FindFirstObjectByType<SupplyScanMapGraphic>();
+                Assert.That(supplies.MarkerCount, Is.GreaterThan(0));
+                Assert.That(PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey), Is.EqualTo(regularPreferences));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

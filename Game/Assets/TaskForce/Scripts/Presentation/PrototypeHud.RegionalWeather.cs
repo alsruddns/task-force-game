@@ -298,6 +298,7 @@ namespace TaskForce.Rts
 
         private void SelectStaticSupportOnMap(Vector2 point)
         {
+            if (!command.Display.Shows(HudDisplay.MapFacilities)) return;
             var encounter = command.ActiveEncounter;
             var bounds = command.MinimapLayout.Bounds;
             var normalized = MapCoordinates(bounds, point);
@@ -317,7 +318,7 @@ namespace TaskForce.Rts
 
         private void RefreshStaticSupportSelection(Rect bounds, Encounter encounter)
         {
-            if (selectedStaticSupport is System.Guid id)
+            if (command.Display.Shows(HudDisplay.MapFacilities) && selectedStaticSupport is System.Guid id)
             {
                 encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble);
                 foreach (var entry in mapStaticSupportEntries)
@@ -456,13 +457,25 @@ namespace TaskForce.Rts
                         (area.min - bounds.min) / bounds.size, (area.max - bounds.min) / bounds.size);
                 }
             }
-            mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
-            mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
-            mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
-            mapSurveySignals.Show(bounds, encounter, Time.timeAsDouble);
-            mapAbyssWorms.Show(bounds, encounter, Time.timeAsDouble);
-            mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
-            mapStaticSupport.Show(bounds, encounter, Time.timeAsDouble);
+            double now = Time.timeAsDouble;
+            bool showSupplies = command.Display.Shows(HudDisplay.MapSupplies);
+            bool showSurveyAreas = command.Display.Shows(HudDisplay.MapSurveyAreas);
+            bool showFacilities = command.Display.Shows(HudDisplay.MapFacilities);
+            mapSupplyScan.gameObject.SetActive(showSupplies);
+            mapSurvey.gameObject.SetActive(showSurveyAreas);
+            mapSurveyFacilities.gameObject.SetActive(showFacilities);
+            mapSupportFacilities.gameObject.SetActive(showFacilities);
+            mapStaticSupport.gameObject.SetActive(showFacilities);
+            if (showSupplies) mapSupplyScan.Show(bounds, encounter, now);
+            if (showSurveyAreas) mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(now));
+            if (showFacilities)
+            {
+                mapSurveyFacilities.Show(bounds, encounter, now);
+                mapSupportFacilities.Show(bounds, encounter, now);
+                mapStaticSupport.Show(bounds, encounter, now);
+            }
+            mapSurveySignals.Show(bounds, encounter, now);
+            mapAbyssWorms.Show(bounds, encounter, now);
             RefreshStaticSupportSelection(bounds, encounter);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);

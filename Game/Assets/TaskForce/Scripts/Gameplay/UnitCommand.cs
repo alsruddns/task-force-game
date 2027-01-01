@@ -80,6 +80,7 @@ namespace TaskForce.Rts
         private static bool openMap01RosterTest;
         internal static string Map01RosterTestDirectoryOverride { get; set; }
         internal static string Map01RosterTestShortcutPreferenceOverride { get; set; }
+        internal static string Map01RosterTestHudPreferenceOverride { get; set; }
         internal bool Map01RosterTestAvailable => Application.isEditor && HasMapSettlement && !QaRolePreview &&
             !DevelopmentQaRequested;
         internal bool Map01RosterTest { get; private set; }
@@ -102,7 +103,7 @@ namespace TaskForce.Rts
             Map01RosterTest = Map01RosterTestAvailable && openMap01RosterTest;
             if (HasMapSettlement && !DevelopmentQaRequested)
             {
-                bool regular = TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
+                bool regular = !Map01RosterTest && TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
                 Display = GameDisplayOptions.Open(GameDisplayOptions.PreferenceKey, regular, migrateRoster: regular);
                 if (Map01RosterTest)
                 {
@@ -112,6 +113,9 @@ namespace TaskForce.Rts
                     string shortcutKey = Map01RosterTestShortcutPreferenceOverride ??
                         (!Application.isBatchMode ? GameDisplayOptions.IsolatedShortcutsKey : null);
                     if (shortcutKey != null) Display.UseShortcutPreferences(shortcutKey);
+                    string hudKey = Map01RosterTestHudPreferenceOverride ??
+                        (!Application.isBatchMode ? GameDisplayOptions.IsolatedHudKey : null);
+                    if (hudKey != null) Display.UseIsolatedHudPreferences(hudKey);
                 }
                 else if (regular) PlayerSaves = PlayerMatchSaves.ForPlayer();
             }

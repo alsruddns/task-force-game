@@ -172,6 +172,7 @@ namespace TaskForce.Rts
             else if (cameraOptionsOpen) CloseCameraOptions();
             else if (graphicsOptionsOpen) CloseGraphicsOptions();
             else if (helpOptionsOpen) CloseContextHelpOptions();
+            else if (minimapFiltersOpen) CloseMinimapFilters();
             else if (emphasisOptionsOpen) CloseSelectionEmphasis();
             else if (optionsOpen) CloseDisplayOptions();
             else if (paused)
@@ -186,7 +187,7 @@ namespace TaskForce.Rts
         private void CloseSaveMenu()
         {
             SuppressWorldInputForFrame();
-            helpOptionsOpen = graphicsOptionsOpen = cameraOptionsOpen = emphasisOptionsOpen = false;
+            helpOptionsOpen = graphicsOptionsOpen = cameraOptionsOpen = emphasisOptionsOpen = minimapFiltersOpen = false;
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             recoveryPresetMember = null;
@@ -228,6 +229,7 @@ namespace TaskForce.Rts
             else if (cameraOptionsOpen) DrawCameraOptions();
             else if (graphicsOptionsOpen) DrawGraphicsOptions();
             else if (helpOptionsOpen) DrawContextHelpOptions();
+            else if (minimapFiltersOpen) DrawMinimapFilters();
             else if (emphasisOptionsOpen) DrawSelectionEmphasis();
             else if (optionsOpen) DrawDisplayOptions();
             else if (cameraBookmarksOpen) DrawCameraBookmarks();

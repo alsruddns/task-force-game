@@ -24,7 +24,7 @@ namespace TaskForce.Rts
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
-        private bool optionsOpen, emphasisOptionsOpen;
+        private bool optionsOpen, emphasisOptionsOpen, minimapFiltersOpen;
         private GameResolution pendingResolution;
         private GameWindow pendingWindow;
 
@@ -96,7 +96,12 @@ namespace TaskForce.Rts
                 display.SetWindow(pendingResolution, pendingWindow);
                 DrawDisplayOptions();
             }).interactable = pendingResolution != display.Resolution || pendingWindow != display.Window;
-            Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 630, 36, 14);
+            Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 394, 36, 14);
+            SaveButton(saveCard, "Open Minimap Filters", "DisplayMinimapFilters", 430, 410, 224, () =>
+            {
+                minimapFiltersOpen = true;
+                DrawMinimapFilters();
+            });
             SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 143, CloseDisplayOptions);
             SaveButton(saveCard, "Open Graphics Options", "GraphicsOptions", 177, 448, 145, OpenGraphicsOptions);
             SaveButton(saveCard, "Open Keyboard Shortcuts", "ShortcutsTitle", 332, 448, 164, OpenShortcuts);
@@ -107,13 +112,29 @@ namespace TaskForce.Rts
             });
         }
 
-        private void AddDisplayToggle((HudDisplay Layer, string Key) row, float x, float y, float width)
+        private void DrawMinimapFilters()
+        {
+            StartSavePage("DisplayMinimapFilters");
+            AddDisplayToggle((HudDisplay.MapSupplies, "DisplayMapSupplies"), 24, 65, 309, DrawMinimapFilters);
+            AddDisplayToggle((HudDisplay.MapFacilities, "DisplayMapFacilities"), 24, 94, 309, DrawMinimapFilters);
+            AddDisplayToggle((HudDisplay.MapSurveyAreas, "DisplayMapSurveyAreas"), 24, 123, 309, DrawMinimapFilters);
+            SaveButton(saveCard, "Back from Minimap Filters", "SaveBack", 24, 448, 143, CloseMinimapFilters);
+        }
+
+        private void CloseMinimapFilters()
+        {
+            minimapFiltersOpen = false;
+            DrawDisplayOptions();
+        }
+
+        private void AddDisplayToggle((HudDisplay Layer, string Key) row, float x, float y, float width,
+            System.Action redraw = null)
         {
             var display = command.Display;
             var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, width, () =>
             {
                 display.Toggle(row.Layer);
-                DrawDisplayOptions();
+                (redraw ?? DrawDisplayOptions)();
             });
             ((RectTransform)button.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
             var caption = button.GetComponentInChildren<Text>();

@@ -10,7 +10,8 @@ namespace TaskForce.Rts
         Roster = 1 << 0, Names = 1 << 1, Health = 1 << 2, Levels = 1 << 3, Identity = 1 << 4,
         Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
         MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12, WaveRadio = 1 << 13,
-        Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17, Memorial = 1 << 18, MapNotes = 1 << 19
+        Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17, Memorial = 1 << 18, MapNotes = 1 << 19,
+        MapSupplies = 1 << 20, MapFacilities = 1 << 21, MapSurveyAreas = 1 << 22
     }
 
     [Flags]
@@ -63,8 +64,17 @@ namespace TaskForce.Rts
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string IsolatedShortcutsKey = "taskforce.map01-roster-test.shortcuts";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 10;
-        private const HudDisplay All = (HudDisplay)((1 << 20) - 1);
+        internal const string IsolatedHudKey = "taskforce.map01-roster-test.hud";
+        private const int Version = 11;
+        private const HudDisplay All = (HudDisplay)((1 << 23) - 1);
+        private const HudDisplay NewMinimapLayers = HudDisplay.MapSupplies | HudDisplay.MapFacilities | HudDisplay.MapSurveyAreas;
+
+        [Serializable]
+        private sealed class HudPreferences
+        {
+            public int scale;
+            public HudDisplay visible;
+        }
 
         [Serializable]
         private sealed class Settings
@@ -83,7 +93,7 @@ namespace TaskForce.Rts
         }
 
         private Settings settings;
-        private string preference;
+        private string preference, isolatedHudPreference;
         private Action<GameGraphicsOptions> applyGraphics;
         internal GameGraphicsOptions Graphics => settings.graphics;
         internal CameraSceneOptions CameraScene => settings.cameraScene;
@@ -132,6 +142,20 @@ namespace TaskForce.Rts
             });
         }
 
+        internal void UseIsolatedHudPreferences(string key)
+        {
+            isolatedHudPreference = key;
+            if (!PlayerPrefs.HasKey(key)) return;
+            try
+            {
+                var saved = JsonUtility.FromJson<HudPreferences>(PlayerPrefs.GetString(key));
+                if (saved == null || saved.scale is < 80 or > 120 || (saved.visible & ~All) != 0) return;
+                settings.scale = saved.scale;
+                settings.visible = saved.visible;
+            }
+            catch (ArgumentException) { }
+        }
+
         private bool TryRead(string json)
         {
             try
@@ -149,6 +173,7 @@ namespace TaskForce.Rts
                 if (value.version < 8) value.visible |= HudDisplay.Minimap;
                 if (value.version < 9) value.visible |= HudDisplay.Memorial;
                 if (value.version < 10) value.visible |= HudDisplay.MapNotes;
+                if (value.version < 11) value.visible |= NewMinimapLayers;
                 value.selectionEmphasis &= SelectionEmphasis.All;
                 value.automaticPickupItems &= AutomaticPickupOptions.ValidMask;
                 value.version = Version;
@@ -162,7 +187,7 @@ namespace TaskForce.Rts
         internal void Toggle(HudDisplay layer)
         {
             settings.visible ^= layer & All;
-            Save();
+            SaveHud();
         }
 
         internal void SetSelectionEmphasis(SelectionEmphasis emphasis)
@@ -194,7 +219,7 @@ namespace TaskForce.Rts
         internal void ChangeScale(int step)
         {
             settings.scale = Mathf.Clamp(settings.scale + step, 80, 120);
-            Save();
+            SaveHud();
         }
 
         internal void SetWindow(GameResolution resolution, GameWindow window)
@@ -225,6 +250,18 @@ namespace TaskForce.Rts
             if (settings.cameraScene.Equals(options)) return;
             settings.cameraScene = options;
             Save();
+        }
+
+        private void SaveHud()
+        {
+            if (isolatedHudPreference == null)
+            {
+                Save();
+                return;
+            }
+            var saved = new HudPreferences { scale = settings.scale, visible = settings.visible };
+            PlayerPrefs.SetString(isolatedHudPreference, JsonUtility.ToJson(saved));
+            PlayerPrefs.Save();
         }
 
         private void Save()
