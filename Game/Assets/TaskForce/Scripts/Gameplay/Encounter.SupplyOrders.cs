@@ -75,13 +75,28 @@ namespace TaskForce.Rts
             return (count, current, maximum);
         }
 
-        internal bool ReducePracticeMana(Vector3 origin, float radius, int amount)
+        internal bool HasManaInReductionArea(Vector3 origin, float radius)
+        {
+            foreach (var actor in Actors)
+                if (HasCreatureManaInArea(actor, origin, radius)) return true;
+            foreach (var marker in manaPractice)
+                if (marker.Current > 0 && InManaPracticeRange(marker.Position, origin, radius)) return true;
+            return false;
+        }
+
+        internal bool ReduceManaInArea(Vector3 origin, float radius, int amount)
         {
             bool changed = false;
+            foreach (var actor in Actors)
+                if (HasCreatureManaInArea(actor, origin, radius)) changed |= actor.TryReduceMonsterMana(amount);
             foreach (var marker in manaPractice)
                 if (InManaPracticeRange(marker.Position, origin, radius)) changed |= marker.Reduce(amount);
             return changed;
         }
+
+        private bool HasCreatureManaInArea(Combatant actor, Vector3 origin, float radius) =>
+            actor != null && actor.isActiveAndEnabled && actor.Monster != null && actor.MonsterManaStatus.Current > 0 &&
+            InManaPracticeRange(actor.transform.position, origin, radius) && SameSupportFloor(origin, actor.transform.position);
 
         private static bool InManaPracticeRange(Vector3 point, Vector3 origin, float radius) =>
             (MapRoute.Flat(point) - MapRoute.Flat(origin)).sqrMagnitude <= radius * radius;

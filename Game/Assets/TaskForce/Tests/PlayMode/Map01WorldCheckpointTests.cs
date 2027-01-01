@@ -189,6 +189,144 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01EmpChangesOnlyCreatureManaAndRestoresResources()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01CreatureMana-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Creature mana";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add electronic-warfare-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(skill, Is.SameAs(ClassSkills.ManaPractice));
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+                member.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var data), Is.True);
+                    Assert.That((data.ManaReduction, data.AreaRadius, data.Energy, data.Cooldown),
+                        Is.EqualTo((50 + 50 * rank, 100f, 60, 120d)));
+                }
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill E").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillManaPracticeTooltip", 100, 100, 54, 120)));
+
+                Vector3 origin = member.transform.position;
+                var otherFloor = SpawnGround(origin + Vector3.right * 40, Map01MonsterDesignCatalog.HunterId);
+                // Supply a test-only logical floor tag while keeping the actual Map01 creature and NavMesh.
+                var floorTag = new GameObject("EMP fixture upper floor") { layer = LayerMask.NameToLayer("Ground") };
+                floorTag.transform.position = otherFloor.transform.position + Vector3.up * .15f;
+                floorTag.AddComponent<BoxCollider>().size = new Vector3(.5f, .1f, .5f);
+                var taggedSurface = floorTag.AddComponent<MapFloorSurface>();
+                typeof(MapFloorSurface).GetField("floor", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(taggedSurface, 2);
+                Physics.SyncTransforms();
+                Assert.That(encounter.SameSupportFloor(origin, otherFloor.transform.position), Is.False);
+                Assert.That(Vector2.Distance(MapRoute.Flat(origin), MapRoute.Flat(otherFloor.transform.position)), Is.LessThan(100));
+                var distant = SpawnGround(origin + Vector3.right * 140, Map01MonsterDesignCatalog.HunterId);
+                var passive = SpawnGround(origin + Vector3.back * 34, "infected-standard");
+                Assert.That(passive.MonsterManaStatus.Maximum, Is.Zero);
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                var hunter = SpawnGround(origin + Vector3.back * 40, Map01MonsterDesignCatalog.HunterId);
+                var titan = SpawnGround(origin + Vector3.right * 65, Map01MonsterDesignCatalog.TitanId);
+                Assert.That(encounter.SameSupportFloor(origin, titan.transform.position), Is.True);
+                titan.AdvanceMonsterMana(100);
+                Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(150));
+                double hunterHp = hunter.CurrentHealth, titanHp = titan.CurrentHealth;
+                Guid hunterId = hunter.WorldEntityId, titanId = titan.WorldEntityId;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 54));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.02));
+                Assert.That((hunter.MonsterManaStatus.Current, titan.MonsterManaStatus.Current), Is.EqualTo((0d, 50d)));
+                Assert.That((hunter.CurrentHealth, titan.CurrentHealth), Is.EqualTo((hunterHp, titanHp)));
+                Assert.That((otherFloor.MonsterManaStatus.Current, distant.MonsterManaStatus.Current, passive.MonsterManaStatus.Current),
+                    Is.EqualTo((50d, 50d, 0d)));
+                floorTag.SetActive(false);
+                UnityEngine.Object.Destroy(floorTag);
+                Physics.SyncTransforms();
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                hunter = encounter.Actors.Single(value => value.WorldEntityId == hunterId);
+                titan = encounter.Actors.Single(value => value.WorldEntityId == titanId);
+                Assert.That(hunter.MonsterManaStatus.Current, Is.EqualTo(0).Within(.4));
+                Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(50).Within(.4));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 54).Within(.4));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.4));
+                double remainingMana = titan.MonsterManaStatus.Current;
+                titan.AdvanceMonsterMana(1);
+                Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(remainingMana + 1));
+
+                Combatant SpawnGround(Vector3 point, string definition)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                    return Spawn(ground, definition);
+                }
+
+                Combatant Spawn(Vector3 point, string definition)
+                {
+                    var creature = encounter.SpawnMonster(point, definition);
+                    Assert.That(creature, Is.Not.Null, definition);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01WireMasteryExtendsThePaidRouteAndRangeHudAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01WireMastery-" + Guid.NewGuid().ToString("N"));

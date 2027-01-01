@@ -25,7 +25,7 @@ namespace TaskForce.Rts
 
     internal struct SkillRankData
     {
-        internal readonly int VirtualInventoryUnits, AreaEventCount, ShieldCapacity;
+        internal readonly int VirtualInventoryUnits, AreaEventCount, ShieldCapacity, ManaReduction;
         internal readonly BioProtectionTuning BioProtection;
         internal readonly InstallationPreviewRules? InstallationPreview;
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
@@ -47,13 +47,14 @@ namespace TaskForce.Rts
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
             double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
             int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null,
-            int shieldCapacity = 0, BioProtectionTuning bioProtection = default)
+            int shieldCapacity = 0, BioProtectionTuning bioProtection = default, int manaReduction = 0)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
             AreaEventCount = areaEventCount;
             ShieldCapacity = shieldCapacity;
             BioProtection = bioProtection;
+            ManaReduction = manaReduction;
             InstallationPreview = installationPreview;
             Cooldown = cooldown;
             Charges = charges;
@@ -187,7 +188,7 @@ namespace TaskForce.Rts
                 if (rank.InstallationPreview is { } preview &&
                     ((!detailsOnlyPreview && target != SkillTargetKind.Placement) || preview.SimultaneousLimit <= 0 || preview.ResourceCeiling <= 0))
                     throw new ArgumentException("Invalid installation preview metadata.");
-                if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.AreaEventCount < 0 || rank.ShieldCapacity < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
+                if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.AreaEventCount < 0 || rank.ShieldCapacity < 0 || rank.ManaReduction < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||

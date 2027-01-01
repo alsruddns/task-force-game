@@ -72,6 +72,9 @@ namespace TaskForce.Rts
             if (Enemy && CanReceiveMatchEffects && Time.timeScale > 0) monsterMana.Recover(gameSeconds);
         }
 
+        internal bool TryReduceMonsterMana(double amount) =>
+            Enemy && Monster != null && CanReceiveMatchEffects && monsterMana.TryReduce(amount);
+
         internal bool CanSpendMonsterMana => monsterMana.CanSpend;
         internal bool TrySpendMonsterMana() => monsterMana.TrySpend();
         internal string SizeTypeId => Monster == null ? stats.sizeTypeId : Monster.SizeTypeId;

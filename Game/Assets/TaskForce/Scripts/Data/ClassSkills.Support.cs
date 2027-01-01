@@ -442,9 +442,10 @@ namespace TaskForce.Rts
             private static readonly DevelopmentManaExerciseRules Rules = SurveyFacilityRules.manaExercise;
             internal static readonly SkillDefinition Value = new(ManaPracticeId, GrowthSkill.E, 1,
                 SkillDelivery.Instant, SkillTargetKind.Self,
-                new[] { new SkillRankData(Rules.energy, Rules.cooldown, areaRadius: Rules.radius) }, null,
-                (actor, _, data) => actor.CanUseManaPractice(data.AreaRadius), labelKey: "SkillManaPractice",
-                tryCommit: (actor, _, data) => actor.UseManaPractice(data.AreaRadius));
+                System.Array.ConvertAll(Rules.drain, amount => new SkillRankData(Rules.energy, Rules.cooldown,
+                    areaRadius: Rules.radius, manaReduction: amount)), null,
+                (actor, _, data) => actor.CanUseManaReduction(data.AreaRadius), labelKey: "SkillManaPractice",
+                tryCommit: (actor, _, data) => actor.UseManaReduction(data));
         }
 
         internal const string SurveyFacilityId = "field-survey-facility";

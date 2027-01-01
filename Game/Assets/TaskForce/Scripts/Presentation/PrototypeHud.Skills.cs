@@ -257,8 +257,7 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
                 else if (definition.Id == ClassSkills.ManaPracticeId)
-                    details = UiText.Get("SkillManaPracticeTooltip", ClassSkills.SurveyFacilityRules.manaExercise.drain[
-                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E) - 1], rank.AreaRadius,
+                    details = UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
