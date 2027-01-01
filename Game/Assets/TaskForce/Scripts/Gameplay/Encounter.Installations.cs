@@ -96,7 +96,17 @@ namespace TaskForce.Rts
                     LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore);
         }
 
-        internal Vector3 InstallationWorkEdge(Vector3 point, InstallationKind? kind, float yaw, Vector3 toward, bool outside)
+        internal IEnumerable<Vector3> InstallationApproaches(Vector3 origin, Vector3 point, InstallationKind? kind, float yaw)
+        {
+            var direction = origin - point;
+            direction.y = 0;
+            if (direction.sqrMagnitude < .0001f) direction = Vector3.forward;
+            for (int i = 0; i < 8; i++)
+                yield return InstallationWorkEdge(point, kind, yaw,
+                    point + Quaternion.Euler(0, 45 * i, 0) * direction, outside: true);
+        }
+
+        private Vector3 InstallationWorkEdge(Vector3 point, InstallationKind? kind, float yaw, Vector3 toward, bool outside)
         {
             float width = supportFloors.PlacementWidth;
             Vector2 half = kind == InstallationKind.Barricade
@@ -612,7 +622,7 @@ namespace TaskForce.Rts
                 {
                     InstallationAction.Place => order.Approaching ? "InstallationApproaching" : "InventoryInstalling",
                     InstallationAction.Recover => "InstallationRecovering",
-                    _ => "InstallationRepairing"
+                    _ => order.Approaching ? "InstallationApproachingRepair" : "InstallationRepairing"
                 };
             foreach (var value in installations)
                 if (value.Charging.Contains(actor)) return "InstallationCharging";
@@ -676,7 +686,7 @@ namespace TaskForce.Rts
                     InstallationAction.Place => CanContinueSupportPlacement(actor, order, now),
                     InstallationAction.Recover => CanContinueRecovery(actor, order.Target),
                     InstallationAction.Repair => order.AutomaticRepair
-                        ? CanContinueAutomaticRepair(actor, order.Target)
+                        ? CanContinueAutomaticRepair(actor, order)
                         : CanWorkOnRepair(actor, order.Target),
                     _ => true
                 };
@@ -688,11 +698,13 @@ namespace TaskForce.Rts
 
                 if (order.Approaching)
                 {
-                    if (CanWorkAtInstallation(actor.transform.position, order.Point, order.Item.Definition.Installation, order.Yaw))
+                    bool inContact = order.Action == InstallationAction.Repair ? CanWorkOnRepair(actor, order.Target)
+                        : CanWorkAtInstallation(actor.transform.position, order.Point, order.Item.Definition.Installation, order.Yaw);
+                    if (inContact)
                     {
                         actor.ApplyOrder(Order.Stop, null);
                         order.Approaching = false;
-                        order.EndsAt = now + order.Item.Definition.Duration;
+                        if (order.Item != null) order.EndsAt = now + order.Item.Definition.Duration;
                     }
                     else if (actor.InstallationOwner.Navigation.PathFinished(out _)) CancelInstallationOrder(actor);
                     continue;
@@ -700,6 +712,12 @@ namespace TaskForce.Rts
 
                 if (order.Action == InstallationAction.Repair)
                 {
+                    if (!CanWorkOnRepair(actor, order.Target))
+                    {
+                        if (!order.AutomaticRepair || !StartAutomaticRepairApproach(actor, order))
+                            CancelInstallationOrder(actor);
+                        continue;
+                    }
                     double availableEnergy = order.AutomaticRepair ? AutomaticRepairEnergy(actor) : actor.Energy;
                     double duration = InstallationRepairDuration(order.Target, availableEnergy, seconds);
                     if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);

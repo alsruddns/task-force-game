@@ -270,20 +270,13 @@ namespace TaskForce.Rts
                 : TryInstallationApproach(unit, point, PlacementKind(skill), yaw);
 
         internal bool TryInstallationApproach(SquadUnit unit, Vector3 point, InstallationKind? kind, float yaw,
-            Encounter restoring = null)
+            Encounter encounter = null)
         {
-            var encounter = restoring ?? ActiveEncounter;
+            encounter ??= ActiveEncounter;
             if (encounter?.PlacementFloors == null || !encounter.SameSupportFloor(unit.transform.position, point)) return false;
-            Vector3 direction = unit.transform.position - point;
-            direction.y = 0;
-            if (direction.sqrMagnitude < .0001f) direction = Vector3.forward;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 sample = encounter.InstallationWorkEdge(point, kind, yaw,
-                    point + Quaternion.Euler(0, 45 * i, 0) * direction, outside: true);
+            foreach (var sample in encounter.InstallationApproaches(unit.transform.position, point, kind, yaw))
                 if (TryQueuedMove(unit.Navigation, sample, 0, requireContact: true,
                     canWorkFrom: candidate => encounter.CanWorkAtInstallation(candidate, point, kind, yaw))) return true;
-            }
             return false;
         }
 

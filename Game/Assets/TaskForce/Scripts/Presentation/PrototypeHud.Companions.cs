@@ -68,7 +68,8 @@ namespace TaskForce.Rts
 
             companionPrevious.interactable = companionNext.interactable =
                 command.ActiveEncounter.RepairCompanions.Count + command.ActiveEncounter.CargoCompanions.Count > 1;
-            string notice = input.CompanionNotice ?? (repair?.Installation != null ? "CompanionRepairStarted" : null);
+            string notice = input.CompanionNotice ?? (repair?.Approaching == true ? "InstallationApproachingRepair" :
+                repair?.Installation != null ? "CompanionRepairStarted" : null);
             companionWorkNotice.text = notice == null ? "" : UiText.Get(notice);
             string owner = (repair != null ? repair.Owner : cargo.Owner).name;
             companionWorkTitle.text = repair != null

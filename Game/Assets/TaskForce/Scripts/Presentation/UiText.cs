@@ -1173,6 +1173,7 @@ namespace TaskForce.Rts
             ["InstallationWorkPlaced"] = ("Installation complete", "설치 완료"),
             ["InstallationWorkRecovered"] = ("Recovery complete", "회수 완료"),
             ["InstallationWorkInterrupted"] = ("Installation work interrupted", "설치물 작업 중단"),
+            ["InstallationApproachingRepair"] = ("Walking to facility for repair", "수리할 시설로 이동 중"),
             ["InstallationApproaching"] = ("Walking to installation site", "설치 지점으로 이동 중"),
             ["InventoryInstalling"] = ("Installing…", "설치 중…"),
             ["Engineer"] = ("Engineer", "공병"),

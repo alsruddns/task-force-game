@@ -128,12 +128,22 @@ namespace TaskForce.Rts
         }
         private readonly List<(Guid Id, SquadUnit Owner, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
 
+        internal bool TrySupportSummonPoint(SquadUnit owner, double now, out Vector3 point)
+        {
+            point = default;
+            if (!IsolatedRoleRoster || MatchEnded || owner == null || supportFloors == null ||
+                !supportFloors.TryFrontSupportPlacement(owner.transform, now, out point)) return false;
+            float spacing = supportFloors.PlacementWidth;
+            foreach (var marker in staticSupport)
+                if (marker.ExpiresAt > now && SameSupportFloor(marker.Sight.Origin, point) &&
+                    (MapRoute.Flat(marker.Sight.Origin - point)).sqrMagnitude < spacing * spacing) return false;
+            return true;
+        }
+
         internal bool PlaceStaticSupport(SquadUnit owner, float radius)
         {
-            var point = owner.transform.position;
             double now = Time.timeAsDouble;
-            if (!IsolatedRoleRoster || MatchEnded || supportMap == null || !CheckpointNumber.Vector(point) ||
-                !supportMap.Bounds.Contains(MapRoute.Flat(point)) || StaticSupportRemaining(owner, now) > 0) return false;
+            if (StaticSupportRemaining(owner, now) > 0 || !TrySupportSummonPoint(owner, now, out var point)) return false;
             double duration = ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progression.SkillRank(GrowthSkill.Q));
             AddStaticSupport(Guid.NewGuid(), owner, point, radius, duration, now + duration);
             return true;

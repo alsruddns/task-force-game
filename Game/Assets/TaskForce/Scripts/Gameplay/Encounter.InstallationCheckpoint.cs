@@ -18,7 +18,7 @@ namespace TaskForce.Rts
 
         internal bool ValidFor(FacilityRetrievalPolicy retrieval) => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
-            (!automaticRepair || repair) && (!approaching || (!recover && !repair && remaining == 0)) && (repair ? !recover && slot == -1 && remaining == 0 :
+            (!automaticRepair || repair) && (!approaching || (!recover && (!repair || automaticRepair) && remaining == 0)) && (repair ? !recover && slot == -1 && remaining == 0 :
                 recover ? slot == -1 && retrieval.AllowsRemaining(remaining) :
                 slot >= 0 && slot < UnitInventory.GeneralSlots);
     }
@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 bool repair = order.Action == InstallationAction.Repair;
                 if (recover && !CanContinueRecovery(actor, order.Target)) continue;
                 if (repair && !(order.AutomaticRepair ? CanRepairInstallation(actor, order.Target) : CanWorkOnRepair(actor, order.Target))) continue;
-                if (order.AutomaticRepair && !CanContinueAutomaticRepair(actor, order.Target, checkManualFrame: false)) continue;
+                if (order.AutomaticRepair && !CanContinueAutomaticRepair(actor, order, checkManualFrame: false)) continue;
                 rows.Add(new InstallationOrderCheckpoint
                 {
                     unit = actor.InstallationOwner.UnitId,
@@ -90,11 +90,20 @@ namespace TaskForce.Rts
                 var target = Find(structures, row.reference);
                 if (!SupportsRepairCheckpoint(target?.Kind) ||
                     !(row.automaticRepair ? CanRepairInstallation(actor, target) : CanWorkOnRepair(actor, target))) return false;
-                // Automatic work can yield to an already-restored manual order or an invalid target.
-                if (row.automaticRepair && !CanContinueAutomaticRepair(actor, target, checkManualFrame: false)) return true;
                 order.Action = InstallationAction.Repair;
                 order.Target = target;
                 order.AutomaticRepair = row.automaticRepair;
+                if (order.AutomaticRepair)
+                {
+                    // Legacy reservations can be outside the new contact distance.
+                    if (!CanWorkOnRepair(actor, target) && !StartAutomaticRepairApproach(actor, order)) return false;
+                    if (!order.Approaching && actor.Current == Order.Move) actor.ApplyOrder(Order.Stop, null);
+                    if (!CanContinueAutomaticRepair(actor, order, checkManualFrame: false))
+                    {
+                        if (order.Approaching) actor.ApplyOrder(Order.Stop, null);
+                        return true;
+                    }
+                }
             }
             else if (row.recover)
             {
@@ -123,7 +132,7 @@ namespace TaskForce.Rts
                     else
                     {
                         if (GetComponent<UnitCommand>()?.TryInstallationApproach(actor.InstallationOwner, row.point,
-                                item.Definition.Installation, row.yaw, restoring: this) != true)
+                                item.Definition.Installation, row.yaw, encounter: this) != true)
                         {
                             actor.ApplyOrder(Order.Stop, null);
                             return false;

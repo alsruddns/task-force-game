@@ -415,6 +415,24 @@ namespace TaskForce.Rts
         internal MapPlacementResult CheckTrainingLandSupportPlacement(Vector3 point, double now) =>
             CheckPlacement(point, now, out _, trainingLandSupport: true);
 
+        internal bool TryFrontSupportPlacement(Transform owner, double now, out Vector3 point)
+        {
+            point = default;
+            Vector3 forward = owner.forward;
+            forward.y = 0;
+            if (forward.sqrMagnitude < .0001f) return false;
+            var requested = owner.position + forward.normalized * (PlacementWidth + FacilityWorkReach);
+            if (!TrySurface(requested, out var surface) || FloorAt(owner.position) != FloorAt(surface.point) ||
+                CheckPlacement(surface.point, now) != MapPlacementResult.Placed ||
+                Physics.Linecast(owner.position + Vector3.up * .45f, surface.point + Vector3.up * .45f,
+                    LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore)) return false;
+            Vector3 half = new(PlacementWidth * .325f, .5f, PlacementWidth * .325f);
+            if (Physics.CheckBox(surface.point + Vector3.up * .5f, half, Quaternion.identity,
+                barricadeObstacles, QueryTriggerInteraction.Ignore)) return false;
+            point = surface.point;
+            return true;
+        }
+
         internal MapPlacementResult CheckBarricadePlacement(Vector3 point, float yaw, double now) =>
             CheckPlacement(point, now, out _, barricade: true, yaw: yaw);
 

@@ -259,9 +259,11 @@ namespace TaskForce.Rts
         internal bool HasTankSupport => encounter?.TankSupportFor(squadMember) != null;
 
         internal bool CanSummonTankSupport() => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.TankSupportRoleId) &&
-            !HasTankSupport && encounter.CanPlaceInstallation(this, transform.position);
+            !HasTankSupport && encounter.TrySupportSummonPoint(squadMember, Time.timeAsDouble, out _);
 
-        internal bool SummonTankSupport() => CanSummonTankSupport() && encounter.CreateTankSupport(this, transform.position);
+        internal bool SummonTankSupport() => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.TankSupportRoleId) &&
+            !HasTankSupport && encounter.TrySupportSummonPoint(squadMember, Time.timeAsDouble, out var point) &&
+            encounter.CreateTankSupport(this, point);
 
         internal bool CanRepairTankSupport() => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.TankSupportRoleId) &&
             encounter.TankSupportFor(squadMember)?.CanBeginTrainingTankRepair(Time.timeAsDouble) == true;

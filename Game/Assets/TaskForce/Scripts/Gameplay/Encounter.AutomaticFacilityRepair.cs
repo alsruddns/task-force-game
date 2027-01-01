@@ -24,12 +24,14 @@ namespace TaskForce.Rts
             return percent < 0 ? 0 : Math.Max(0, actor.Energy - actor.MaximumEnergy * (percent / 100d));
         }
 
-        private bool CanAutoRepairActor(Combatant actor, bool checkManualFrame)
+        private bool CanAutoRepairActor(Combatant actor, bool checkManualFrame, bool approaching = false)
         {
             var unit = actor.InstallationOwner;
-            bool idle = actor.Current == Order.Stop && !unit.Navigation.HasDestination ||
-                actor.Current == Order.Move && unit.Navigation.PathFinished(out bool arrived) && arrived;
-            return unit.AutomaticFacilityRepair && actor.CanUseSkill && !unit.HasExtracted && idle &&
+            bool available = approaching
+                ? actor.Current == Order.Move && unit.Navigation.HasDestination
+                : actor.Current == Order.Stop && !unit.Navigation.HasDestination ||
+                    actor.Current == Order.Move && unit.Navigation.PathFinished(out bool arrived) && arrived;
+            return unit.AutomaticFacilityRepair && actor.CanUseSkill && !unit.HasExtracted && available &&
                 actor.CanRepairInstallations && !actor.ActiveSkillSuppressed && !unit.Inventory.IsUsing &&
                 unit.SkillOrders.Pending == 0 && (!checkManualFrame || !unit.SkillOrders.HandledManualOrderThisFrame) &&
                 unit.Navigation.OccupiedStation == null &&
@@ -49,10 +51,19 @@ namespace TaskForce.Rts
             return false;
         }
 
-        private bool CanContinueAutomaticRepair(Combatant actor, InstalledStructure site, bool checkManualFrame = true) =>
-            CanAutoRepairActor(actor, checkManualFrame) && CanAutoRepairSite(actor, site) &&
-            !IsFacilityReservedForManualWork(site) &&
+        private bool CanContinueAutomaticRepair(Combatant actor, InstallationOrder order, bool checkManualFrame = true) =>
+            CanAutoRepairActor(actor, checkManualFrame, order.Approaching) &&
+            CanAutoRepairSite(actor, order.Target) &&
+            !IsFacilityReservedForManualWork(order.Target) &&
             GetComponent<RtsInputController>()?.HasManualAimFor(actor.InstallationOwner) != true;
+
+        private bool StartAutomaticRepairApproach(Combatant actor, InstallationOrder order)
+        {
+            var target = order.Target;
+            order.Approaching = GetComponent<UnitCommand>()?.TryInstallationApproach(actor.InstallationOwner,
+                target.transform.position, target.Kind, target.transform.eulerAngles.y, encounter: this) == true;
+            return order.Approaching;
+        }
 
         internal void AdvanceAutomaticFacilityRepair(double now)
         {
@@ -80,13 +91,18 @@ namespace TaskForce.Rts
                 }
 
                 if (candidate == null) continue;
-                if (actor.Current == Order.Move) actor.ApplyOrder(Order.Stop, null);
-                installationOrders.Add(actor, new InstallationOrder
+                var order = new InstallationOrder
                 {
                     Action = InstallationAction.Repair,
                     Target = candidate,
                     AutomaticRepair = true
-                });
+                };
+                if (!CanWorkOnRepair(actor, candidate))
+                {
+                    if (!StartAutomaticRepairApproach(actor, order)) continue;
+                }
+                else if (actor.Current == Order.Move) actor.ApplyOrder(Order.Stop, null);
+                installationOrders.Add(actor, order);
             }
         }
     }

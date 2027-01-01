@@ -4894,6 +4894,115 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NeutralSupportSummonsAheadWithoutMovingAndKeepsSavedOwnership()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-FrontSupport-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Front support";
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var tankOwner = command.SquadMembers[0];
+                var reconOwner = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                var encounter = command.ActiveEncounter;
+                Vector3 camp = Map01Probe.CampfirePad;
+                Assert.That(tankOwner.Navigation.TrySpawnPosition(camp + Vector3.back * 3, .6f, out var first), Is.True);
+                Assert.That(reconOwner.Navigation.TrySpawnPosition(camp + Vector3.right * 8, .6f, out var second), Is.True);
+                Assert.That(tankOwner.Navigation.Agent.Warp(first), Is.True);
+                Assert.That(reconOwner.Navigation.Agent.Warp(second), Is.True);
+                tankOwner.transform.rotation = Quaternion.identity;
+                reconOwner.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+                Physics.SyncTransforms();
+                Assert.That(encounter.TrySupportSummonPoint(tankOwner, Time.timeAsDouble, out var tankPoint), Is.True);
+
+                foreach (var unit in command.SquadMembers)
+                {
+                    unit.Progression.AwardExperience(3000);
+                    selection.SelectSingle(unit, false);
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+                selection.SelectSingle(tankOwner, false);
+                var tankActor = tankOwner.GetComponent<Combatant>();
+                var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                blocker.transform.position = tankPoint + Vector3.up * .5f;
+                Physics.SyncTransforms();
+                double energy = tankActor.Energy;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.Not.EqualTo(SkillResult.Applied));
+                Assert.That(tankActor.Energy, Is.EqualTo(energy));
+                Assert.That(encounter.TankSupportFor(tankOwner), Is.Null);
+                blocker.SetActive(false);
+                UnityEngine.Object.Destroy(blocker);
+                Physics.SyncTransforms();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var support = encounter.TankSupportFor(tankOwner);
+                Assert.That(support.transform.position, Is.EqualTo(tankPoint));
+                Assert.That(tankOwner.Navigation.HasDestination, Is.False);
+                Assert.That(tankActor.Energy, Is.LessThan(energy));
+                Assert.That(Vector3.Dot(tankOwner.transform.forward, tankPoint - first), Is.GreaterThan(0));
+                energy = tankActor.Energy;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(tankActor.Energy, Is.EqualTo(energy));
+                Assert.That(encounter.TankSupportFor(tankOwner), Is.SameAs(support));
+
+                selection.SelectSingle(reconOwner, false);
+                Assert.That(encounter.TrySupportSummonPoint(reconOwner, Time.timeAsDouble, out var reconPoint), Is.True);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(reconOwner.Navigation.HasDestination, Is.False);
+                var markers = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                Assert.That(markers.Single().Owner, Is.SameAs(reconOwner));
+                Assert.That(markers.Single().Position, Is.EqualTo(reconPoint));
+                Assert.That(Vector3.Dot(reconOwner.transform.forward, reconPoint - second), Is.GreaterThan(0));
+                Guid supportId = support.EntityId;
+                Guid markerId = markers.Single().Id;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(encounter.TankSupportFor(command.SquadMembers[0]).EntityId, Is.EqualTo(supportId));
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                Assert.That(markers.Single().Id, Is.EqualTo(markerId));
+                Assert.That(markers.Single().Position, Is.EqualTo(reconPoint));
+                Assert.That(markers.Single().Owner, Is.SameAs(command.SquadMembers[1]));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MinimapInspectsStaticSupportWithoutChangingItsOwnerOrPosition()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportInspection-" + Guid.NewGuid().ToString("N"));
@@ -8513,7 +8622,7 @@ namespace TaskForce.Rts.Tests
                 typeof(InstalledStructure).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic)
                     .SetValue(support, support.MaximumHealth * .4);
 
-                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 5, out var lightPoint), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(support.transform.position) + Vector2.right * 5, out var lightPoint), Is.True);
                 Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, lightPoint, Vector3.back), Is.True);
                 var definition = InventoryCatalog.FindPickup("placed-light");
                 var item = new ItemInstance(definition)
@@ -8545,15 +8654,27 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.CaptureCheckpoint(out var manual, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
                 Assert.That(manual.installationOrders.Single().reference, Is.EqualTo(lightId.ToString("N")));
                 Assert.That(manual.installationOrders.Single().automaticRepair, Is.False);
-                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.HandleEscape(), Is.True); // Close the auxiliary skill row.
+                Assert.That(input.HandleEscape(), Is.True); // Cancel the active manual work.
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
                 yield return null;
 
+                Assert.That(encounter.CanUseInstallation(actor, support), Is.True,
+                    $"Support at {support.transform.position}; engineer at {actor.transform.position}.");
+                Assert.That(support.Health / support.MaximumHealth, Is.LessThan(light.Health / light.MaximumHealth));
                 encounter.AdvanceAutomaticFacilityRepair(Time.timeAsDouble + 3);
                 Assert.That(encounter.CaptureCheckpoint(out var automatic, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
                 Assert.That(automatic.installationOrders.Single().reference, Is.EqualTo(supportId.ToString("N")));
-                Assert.That(automatic.installationOrders.Single().automaticRepair, Is.True);
-                Assert.That(engineer.Navigation.HasDestination, Is.False);
+                Assert.That(automatic.installationOrders.Single().automaticRepair && automatic.installationOrders.Single().approaching, Is.True);
+                Assert.That(engineer.Navigation.HasDestination, Is.True);
                 Assert.That(encounter.BeginCompanionRepair(companion, support), Is.True);
+                yield return null;
+                Assert.That(engineer.Navigation.Agent.Warp(engineer.Navigation.Destination), Is.True);
+                encounter.AdvanceInstallations(Time.timeAsDouble, .01f);
+                for (int i = 0; i < 300 && companion.Approaching; i++) companion.Advance(.1f);
+                Assert.That(companion.Installation, Is.SameAs(support));
+                Assert.That(companion.Approaching, Is.False);
+                yield return null;
                 double supportHealth = support.Health;
                 double engineerEnergy = actor.Energy;
                 double companionEnergy = companion.Energy;
