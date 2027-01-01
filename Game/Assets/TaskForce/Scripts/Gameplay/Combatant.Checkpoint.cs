@@ -22,7 +22,8 @@ namespace TaskForce.Rts
                 automaticFacilityRepair = squadMember.AutomaticFacilityRepair,
                 life = squadMember.HasExtracted ? SquadLife.Extracted : health > 0 ? SquadLife.Active : SquadLife.Dead,
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
-                order = Current, hasDestination = navigation.HasDestination, destination = navigation.Destination,
+                order = Current, explicitlyStopped = explicitlyStopped,
+                hasDestination = navigation.HasDestination, destination = navigation.Destination,
                 automaticPickupTravel = navigation.AutomaticPickupTravel,
                 targetUnit = Target?.squadMember?.UnitId, targetGeneration = Target != null ? targetGeneration : 0,
                 worldTargetId = Target?.Enemy == true ? Target.WorldEntityId.ToString("N") : null,
@@ -118,6 +119,7 @@ namespace TaskForce.Rts
             lastReconAttack = now + saved.stealthRecovery - ClassSkills.ReconStealthRecoverySeconds;
             nextHit = (float)(now + saved.attackRemaining);
             Current = saved.order;
+            explicitlyStopped = saved.explicitlyStopped;
             CurrentMagazineAction = saved.magazineAction;
             magazineActionItem = saved.magazineAction == MagazineAction.None ? null : PrimaryItem;
             magazineActionCapacity = saved.magazineCapacity;

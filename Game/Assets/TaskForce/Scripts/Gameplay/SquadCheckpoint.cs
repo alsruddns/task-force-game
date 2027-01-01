@@ -103,6 +103,7 @@ namespace TaskForce.Rts
         public bool machineSecondaryHealth;
         public SniperSpecialMode sniperMode;
         public Order order;
+        public bool explicitlyStopped;
         public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
         public int externalHealth, externalEnergy;
         public float stamina, staminaCapacity;
@@ -149,7 +150,8 @@ namespace TaskForce.Rts
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&
             (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid && automaticPickup.Valid &&
             !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&
-            Enum.IsDefined(typeof(Order), order) && Enum.IsDefined(typeof(MagazineAction), magazineAction) &&
+            Enum.IsDefined(typeof(Order), order) && (!explicitlyStopped || order == Order.Stop) &&
+            Enum.IsDefined(typeof(MagazineAction), magazineAction) &&
             (life == SquadLife.Dead ? health == 0 : health > 0) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Vector(targetPoint) &&
             (!automaticPickupTravel || hasDestination) &&

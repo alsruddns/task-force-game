@@ -247,6 +247,13 @@ namespace TaskForce.Rts
         public int Health => (int)System.Math.Ceiling(health);
         public Combatant Target { get; private set; }
         public Order Current { get; private set; }
+        private bool explicitlyStopped;
+
+        internal static bool IsExplicitStopAfterOrder(Order order, bool wasExplicitlyStopped, bool playerIssued) =>
+            order == Order.Stop && (playerIssued || wasExplicitlyStopped);
+
+        internal static bool AllowsDefaultActionForOrder(Order order, bool stopped, bool ordinaryActionAvailable) =>
+            !stopped && (order == Order.Hold || (ordinaryActionAvailable && order != Order.Attack));
         public bool Enemy => navigation == null;
         public bool Alive => Health > 0 && isActiveAndEnabled;
         public int Requests { get; private set; }
@@ -369,6 +376,7 @@ namespace TaskForce.Rts
                 squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
             nextHit = nextPath = Requests = 0;
+            explicitlyStopped = false;
             ApplyOrder(Enemy && !UsesDirectCreatureMovement && Monster?.CanSpawnSpecialEvent != true &&
                 Monster?.CanSpawnFixedTree != true ? Order.Hunt : Order.Stop,
                 null, replaceSkillOrders: true,
@@ -418,7 +426,7 @@ namespace TaskForce.Rts
             squadMember?.Navigation is { HasDestination: true, AutomaticPickupTravel: true };
 
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
-            bool preserveAutomaticRecovery = false, bool ordinaryTravel = false)
+            bool preserveAutomaticRecovery = false, bool ordinaryTravel = false, bool playerIssued = false)
         {
             if (!Alive || (squadMember?.IsTemporaryRescueMember == true && order is not (Order.Stop or Order.Move)) ||
                 (order != Order.Stop && (!CanUseSkill || Monster?.CanSpawnFixedTree == true ||
@@ -443,6 +451,7 @@ namespace TaskForce.Rts
             if (order != Order.Move) Halt();
             else if (!ordinaryTravel) CancelMagazineAction();
             Current = order;
+            explicitlyStopped = IsExplicitStopAfterOrder(order, explicitlyStopped, playerIssued);
             if (order != Order.Stop) RecordCreatureActivity(Time.timeAsDouble);
             Target = target;
             targetGeneration = target != null ? target.generation : 0;
@@ -896,12 +905,19 @@ namespace TaskForce.Rts
                 return;
             }
             if (Time.deltaTime > 0 && TryAdvanceCreatureLeap(Time.timeAsDouble)) return;
-            if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;
+            if (!Alive || ActionBlocked || Time.deltaTime <= 0) return;
             if (!Enemy)
             {
-                UpdatePlayerAttack();
+                bool ordinaryActionAvailable = encounter.IsProductionSurvival &&
+                    squadMember is { IsTemporaryRescueMember: false } &&
+                    squadMember.Inventory?.IsUsing != true && navigation?.OccupiedStation == null &&
+                    squadMember.SkillOrders?.HasNonMovementInteraction != true;
+                bool automatic = AllowsDefaultActionForOrder(Current, explicitlyStopped, ordinaryActionAvailable);
+                if (automatic || Current == Order.Attack || (!encounter.IsProductionSurvival && Current == Order.Hunt))
+                    UpdatePlayerAttack(automatic);
                 return;
             }
+            if (Current is Order.Stop or Order.Move) return;
             double now = Time.timeAsDouble;
             if (IsStunned(now)) return;
             bool wavePursuit = SpawnWave > 0 && Current == Order.Hunt;
@@ -969,7 +985,7 @@ namespace TaskForce.Rts
             }
         }
 
-        private void UpdatePlayerAttack()
+        private void UpdatePlayerAttack(bool automatic)
         {
             if (Time.time < nextHit || CurrentMagazineAction != MagazineAction.None) return;
 
@@ -984,7 +1000,7 @@ namespace TaskForce.Rts
                 }
             }
 
-            if (Current == Order.Hold && Target == null)
+            if (automatic && Target == null)
             {
                 if (Time.time < nextHoldScan) return;
                 nextHoldScan = Time.time + encounter.VisionSettings.scanInterval;

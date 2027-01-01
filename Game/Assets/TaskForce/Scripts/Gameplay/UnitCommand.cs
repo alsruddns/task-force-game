@@ -502,7 +502,7 @@ namespace TaskForce.Rts
             if (DevelopmentMode || ActiveEncounter?.MatchEnded == true) return;
             foreach (var unit in selection.Selected)
                 if (unit.Navigation.TankSeat == null || order == Order.Stop)
-                    unit.GetComponent<Combatant>().SetOrder(order, target);
+                    unit.GetComponent<Combatant>().ApplyOrder(order, target, replaceSkillOrders: true, playerIssued: true);
         }
 
         public MoveCommandResult RejectInvalidDestination()

@@ -90,6 +90,7 @@ namespace TaskForce.Rts
         internal bool IsApproachingRescue => walking && current?.PointContact != null && current.ObjectiveId == null;
         internal string CurrentObjectiveId => current?.ObjectiveId;
         internal SkillDefinition CurrentSkill => current?.Skill;
+        internal bool HasNonMovementInteraction => current != null && !IsPlainMove(current);
         internal SupplyCrate GroundSupplyBeingCleared => current?.ClearsGroundSupply == true ? current.Supply : null;
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
