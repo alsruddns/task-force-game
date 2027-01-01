@@ -8345,20 +8345,23 @@ namespace TaskForce.Rts.Tests
                 ClickRosterTestButton("Map01 Test Add rifleman");
                 ClickRosterTestButton("Leader 1");
                 ClickRosterTestButton("Start combat");
-                yield return null;
-                yield return null;
-
                 var encounter = command.ActiveEncounter;
                 Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                encounter.Roaming.Stop();
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers.Single(), false);
+                command.Issue(Order.Stop);
+                yield return null;
+
                 var pad = MapRoute.Flat(Map01Probe.CampfirePad);
-                Assert.That(MapRoute.TryGround(pad, out var origin), Is.True);
-                var walker = encounter.SpawnResolved(origin);
+                Assert.That(MapRoute.TryGround(pad, out var ground), Is.True);
+                var walker = encounter.SpawnResolved(ground);
                 Assert.That(walker, Is.Not.Null);
                 walker.SetOrder(Order.Stop);
                 var movement = walker.GetComponent<CreatureNavigation>();
                 var agent = walker.GetComponent<UnityEngine.AI.NavMeshAgent>();
                 Assert.That(agent.isOnNavMesh, Is.True);
                 agent.isStopped = false;
+                Vector3 origin = agent.nextPosition;
                 Vector3 waypoint = GroundAt(7);
                 Assert.That(movement.SetDestination(waypoint), Is.True);
                 yield return WaitUntil(() => agent.hasPath && !agent.pathPending && agent.velocity.x > .1f,
@@ -8399,9 +8402,10 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(agent.velocity.x, Is.GreaterThan(.01f));
                 yield return WaitUntil(() => walker.transform.position.x > origin.x + 2 && agent.velocity.x > .1f,
-                    "The ground walker advances on the old route before the waypoint reverses.");
+                    "The ground walker advances on the old route before the waypoint reverses.", DescribeAgent);
                 float beforeTurn = walker.transform.position.x;
-                Assert.That(movement.SetMovingGroundDestination(origin), Is.True);
+                now = Time.time;
+                Assert.That(movement.TryRefreshMovingGroundGoal(origin, now, now + .25f), Is.True);
                 Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
                 float furthestOldDirection = beforeTurn;
                 yield return WaitUntil(() =>
@@ -8411,12 +8415,18 @@ namespace TaskForce.Rts.Tests
                 }, "The next route turns back toward the new waypoint.");
                 Assert.That(furthestOldDirection, Is.LessThan(beforeTurn + agent.radius),
                     "The walker should not carry its old forward momentum into the reversed route.");
+                TestContext.WriteLine($"Forward travel after reversal: {furthestOldDirection - beforeTurn:0.###} m; previous waypoint: {nextWaypoint.x - beforeTurn:0.###} m ahead.");
                 waypoint = origin;
                 yield return WaitUntil(() => !agent.pathPending && agent.velocity.sqrMagnitude < .01f &&
-                    (walker.transform.position - waypoint).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .2f, 2),
-                    "Stop at the final reachable waypoint.");
+                    (MapRoute.Flat(walker.transform.position) - MapRoute.Flat(waypoint)).sqrMagnitude <=
+                    Mathf.Pow(agent.stoppingDistance + .2f, 2), "Stop at the final reachable waypoint.", DescribeAgent);
                 walker.SetOrder(Order.Stop);
                 Assert.That(agent.hasPath || agent.pathPending, Is.False);
+
+                string DescribeAgent() =>
+                    $"Position {walker.transform.position}, waypoint {waypoint}, destination {agent.destination}, " +
+                    $"remaining {agent.remainingDistance}, velocity {agent.velocity}, path {agent.pathStatus}, " +
+                    $"stopped {agent.isStopped}, speed {agent.speed}.";
 
                 Vector3 GroundAt(float meters)
                 {
@@ -8432,11 +8442,11 @@ namespace TaskForce.Rts.Tests
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
 
-            static IEnumerator WaitUntil(Func<bool> ready, string message)
+            static IEnumerator WaitUntil(Func<bool> ready, string message, Func<string> details = null)
             {
                 float deadline = Time.realtimeSinceStartup + 8;
                 while (!ready() && Time.realtimeSinceStartup < deadline) yield return null;
-                Assert.That(ready(), Is.True, message);
+                Assert.That(ready(), Is.True, details == null ? message : message + " " + details());
             }
         }
 

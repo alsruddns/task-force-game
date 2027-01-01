@@ -16792,6 +16792,61 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExplicitStopAndHoldKeepDifferentCommandStatesAcrossContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 3), Is.True);
+            Click("Start combat");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            var selection = command.GetComponent<UnitSelection>();
+            var members = command.SquadMembers.ToArray();
+            string ordinaryId = members[0].UnitId, stoppedId = members[1].UnitId, holdingId = members[2].UnitId;
+            selection.SelectSingle(members[1], false);
+            command.Issue(Order.Stop);
+            selection.SelectSingle(members[2], false);
+            command.Issue(Order.Stop);
+            command.Issue(Order.Hold);
+            Assert.That(encounter.CaptureCheckpoint(out var before), Is.EqualTo(CheckpointStatus.Ok));
+            CheckOrders(before);
+
+            const string slot = "Stop and hold command state";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            (command, _) = ContinueGeneratorSave(profile, slot);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.CaptureCheckpoint(out var after), Is.EqualTo(CheckpointStatus.Ok));
+            CheckOrders(after);
+
+            var stopped = command.SquadMembers.Single(unit => unit.UnitId == stoppedId);
+            command.GetComponent<UnitSelection>().SelectSingle(stopped, false);
+            command.Issue(Order.Hold);
+            Assert.That(encounter.CaptureCheckpoint(out var changed), Is.EqualTo(CheckpointStatus.Ok));
+            AssertOrder(changed, stoppedId, Order.Hold, explicitStop: false, ordinaryAllowed: true);
+
+            void CheckOrders(MapMatchCheckpoint state)
+            {
+                AssertOrder(state, ordinaryId, Order.Stop, explicitStop: false, ordinaryAllowed: true);
+                AssertOrder(state, stoppedId, Order.Stop, explicitStop: true, ordinaryAllowed: false);
+                AssertOrder(state, holdingId, Order.Hold, explicitStop: false, ordinaryAllowed: true);
+            }
+
+            static void AssertOrder(MapMatchCheckpoint state, string id, Order order, bool explicitStop, bool ordinaryAllowed)
+            {
+                var row = state.squad.members.Single(member => member.unitId == id);
+                Assert.That(row.order, Is.EqualTo(order));
+                Assert.That(row.explicitlyStopped, Is.EqualTo(explicitStop));
+                Assert.That(Combatant.AllowsDefaultActionForOrder(row.order, row.explicitlyStopped, ordinaryActionAvailable: true),
+                    Is.EqualTo(ordinaryAllowed));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ContaminationRechecksEscapeAfterSameFrameHealingAndSavesLastStand()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
