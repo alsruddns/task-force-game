@@ -20,7 +20,7 @@ namespace TaskForce.Rts
         private Button[] testTraitSlots;
         private Button testTraitsPrevious, testTraitsNext, testTraitClear;
         private Text testTraitPageLabel;
-        private int testTraitSlot, testTraitPage;
+        private int testTraitReplaceSlot = -1, testTraitPage;
 
         internal void UseTraitProfile(TraitProfile profile)
         {
@@ -79,7 +79,7 @@ namespace TaskForce.Rts
                 int index = slot;
                 testTraitSlots[index] = ActionButton(card, "Test trait slot " + (index + 1), 16 + 252 * index, 89, 242, () =>
                 {
-                    testTraitSlot = index;
+                    testTraitReplaceSlot = testTraitReplaceSlot == index ? -1 : index;
                     RefreshTraits();
                 });
             }
@@ -88,7 +88,9 @@ namespace TaskForce.Rts
             testTraitPageLabel = Label(card, "", 119, 423, 88, 30, 15);
             testTraitClear = ActionButton(card, "Clear test trait slot", 324, 423, 190, () =>
             {
-                traitMember.TrySetTraitSelection(testTraitSlot, CommonTrait.None);
+                if (testTraitReplaceSlot >= 0)
+                    traitMember.TrySetTraitSelection(testTraitReplaceSlot, CommonTrait.None);
+                testTraitReplaceSlot = -1;
                 RefreshTraits();
             });
         }
@@ -110,27 +112,39 @@ namespace TaskForce.Rts
         private void ChooseTestTrait(int row)
         {
             var entry = TestTraitAt(row);
-            if (entry != null && UnitCommand.CanEquipIsolatedTrait(entry.Trait, traitMember.RoleId) &&
-                traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait))
-                traitMember.TrySetTraitSelection(testTraitSlot, entry.Trait);
+            if (entry == null || !UnitCommand.CanEquipIsolatedTrait(entry.Trait, traitMember.RoleId) ||
+                traitMember.TraitSlotOf(entry.Trait) >= 0) return;
+
+            int slot = TestTraitEquipSlot(entry.Trait);
+            if (traitMember.TrySetTraitSelection(slot, entry.Trait)) testTraitReplaceSlot = -1;
+        }
+
+        private int TestTraitEquipSlot(CommonTrait trait)
+        {
+            if (testTraitReplaceSlot < 0) return traitMember.FindAvailableTraitSlot(trait);
+            return traitMember.CanSetTraitSelection(testTraitReplaceSlot, trait) ? testTraitReplaceSlot : -1;
         }
 
         private void RefreshTestTraits()
         {
-            traitBalance.text = UiText.Get("TraitTestSelectSlot");
+            bool full = traitMember.TraitSlotOf(CommonTrait.None) < 0;
+            traitBalance.text = testTraitReplaceSlot >= 0
+                ? UiText.Get("TraitTestEditingSlot", testTraitReplaceSlot + 1)
+                : UiText.Get(full ? "TraitTestSlotsFull" : "TraitTestEquipFirstFree");
             SetCaption(testTraitsPrevious, "SavePrevious");
             SetCaption(testTraitsNext, "SaveNext");
             SetCaption(testTraitClear, "TraitTestClearSlot");
             testTraitsPrevious.interactable = testTraitPage > 0;
             testTraitsNext.interactable = testTraitPage + 1 < TestTraitPageCount;
             testTraitPageLabel.text = UiText.Get("TraitTestPage", testTraitPage + 1, TestTraitPageCount);
-            testTraitClear.interactable = traitMember.TraitAt(testTraitSlot) != CommonTrait.None;
+            testTraitClear.interactable = testTraitReplaceSlot >= 0 &&
+                traitMember.TraitAt(testTraitReplaceSlot) != CommonTrait.None;
             for (int slot = 0; slot < testTraitSlots.Length; slot++)
             {
                 var entry = ApprovedCommonTraits.Find(traitMember.TraitAt(slot));
-                testTraitSlots[slot].GetComponentInChildren<Text>().text = UiText.Get("TraitTestSlot", slot + 1,
+                testTraitSlots[slot].GetComponentInChildren<Text>().text = UiText.Get(
+                    slot == testTraitReplaceSlot ? "TraitTestSlotEditing" : "TraitTestSlot", slot + 1,
                     entry?.Title(UiText.IsKorean) ?? UiText.Get("SettlementNone"));
-                testTraitSlots[slot].interactable = slot != testTraitSlot;
             }
             for (int row = 0; row < traitDescriptions.Length; row++)
             {
@@ -144,12 +158,19 @@ namespace TaskForce.Rts
                 bool available = UnitCommand.CanEquipIsolatedTrait(entry.Trait, traitMember.RoleId);
                 if (entry.Trait == CommonTrait.LuckyDraw && !available)
                     traitDescriptions[row].text += "\n" + UiText.Get(LuckyDrawReward.UnavailableReason(traitMember.RoleId));
-                bool equipped = traitMember.TraitAt(0) == entry.Trait || traitMember.TraitAt(1) == entry.Trait;
-                button.interactable = available && !equipped && traitMember.CanSetTraitSelection(testTraitSlot, entry.Trait);
-                SetCaption(button, !available
-                    ? entry.Trait == CommonTrait.LuckyDraw ? "LuckyDrawIneligible" :
-                        entry.Trait == CommonTrait.Adrenaline ? "TraitTestPending" : "TraitTestUnconnected"
-                    : equipped ? "TraitTestEquipped" : "TraitEquip");
+                bool equipped = traitMember.TraitSlotOf(entry.Trait) >= 0;
+                bool canEquip = available && !equipped && TestTraitEquipSlot(entry.Trait) >= 0;
+                button.interactable = canEquip;
+                string actionLabel = "TraitEquip";
+                if (!available)
+                    actionLabel = entry.Trait == CommonTrait.LuckyDraw ? "LuckyDrawIneligible" :
+                        entry.Trait == CommonTrait.Adrenaline ? "TraitTestPending" : "TraitTestUnconnected";
+                else if (equipped) actionLabel = "TraitTestEquipped";
+                else if (!canEquip)
+                    actionLabel = full && testTraitReplaceSlot < 0 ? "TraitTestNoEmptySlot" : "TraitTestIncompatible";
+                else if (testTraitReplaceSlot >= 0 && traitMember.TraitAt(testTraitReplaceSlot) != CommonTrait.None)
+                    actionLabel = "TraitTestReplace";
+                SetCaption(button, actionLabel);
             }
         }
 
@@ -160,7 +181,7 @@ namespace TaskForce.Rts
             System.Array.Clear(visibleTraits, 0, visibleTraits.Length);
             if (command.Map01RosterTest)
             {
-                testTraitSlot = 0;
+                testTraitReplaceSlot = -1;
                 testTraitPage = 0;
             }
             else
@@ -176,10 +197,9 @@ namespace TaskForce.Rts
 
         private void ToggleTrait(CommonTrait trait)
         {
-            if (traitMember.TraitAt(0) == trait) traitMember.TrySetTrait(0, CommonTrait.None, traitProfile);
-            else if (traitMember.TraitAt(1) == trait) traitMember.TrySetTrait(1, CommonTrait.None, traitProfile);
-            else if (traitMember.TraitAt(0) == CommonTrait.None) traitMember.TrySetTrait(0, trait, traitProfile);
-            else if (traitMember.TraitAt(1) == CommonTrait.None) traitMember.TrySetTrait(1, trait, traitProfile);
+            int equippedSlot = traitMember.TraitSlotOf(trait);
+            if (equippedSlot >= 0) traitMember.TrySetTrait(equippedSlot, CommonTrait.None, traitProfile);
+            else traitMember.TrySetTrait(traitMember.FindAvailableTraitSlot(trait), trait, traitProfile);
         }
 
         private void RefreshTraits()
@@ -211,11 +231,14 @@ namespace TaskForce.Rts
                     traitProfile.Experience >= definition.UnlockExperience;
                 traitPurchases[i].GetComponentInChildren<Text>().text = unlocked ? UiText.Get("TraitUnlocked") :
                     definition.RequiresHellClear ? UiText.Get("TraitHellClear") : UiText.Get("TraitUnlock", definition.UnlockExperience);
-                int emptySlot = traitMember.TraitAt(0) == CommonTrait.None ? 0 :
-                    traitMember.TraitAt(1) == CommonTrait.None ? 1 : -1;
+                int emptySlot = traitMember.FindAvailableTraitSlot(definition.Trait);
                 traitEquips[i].interactable = equipped || traitMember.CanSetTrait(emptySlot, definition.Trait, traitProfile);
-                traitEquips[i].GetComponentInChildren<Text>().text = UiText.Get(
-                    equipped ? "TraitUnequip" : definition.RuntimeAvailable ? "TraitEquip" : "TraitPending");
+                string actionLabel = "TraitEquip";
+                if (equipped) actionLabel = "TraitUnequip";
+                else if (!definition.RuntimeAvailable) actionLabel = "TraitPending";
+                else if (unlocked && emptySlot < 0)
+                    actionLabel = traitMember.TraitSlotOf(CommonTrait.None) < 0 ? "TraitTestNoEmptySlot" : "TraitTestIncompatible";
+                traitEquips[i].GetComponentInChildren<Text>().text = UiText.Get(actionLabel);
             }
         }
     }

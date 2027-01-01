@@ -39,6 +39,14 @@ namespace TaskForce.Rts
             private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
             private readonly bool developmentTraits;
             internal CommonTrait TraitAt(int slot) => traits[slot];
+            internal int TraitSlotOf(CommonTrait trait) => Array.IndexOf(traits, trait);
+
+            internal int FindAvailableTraitSlot(CommonTrait trait)
+            {
+                for (int slot = 0; slot < traits.Length; slot++)
+                    if (traits[slot] == CommonTrait.None && CanSetTraitSelection(slot, trait)) return slot;
+                return -1;
+            }
 
             internal bool ValidTraits => CommonTraits.ValidLoadout(RoleId, traits[0], traits[1], developmentTraits);
 
