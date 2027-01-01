@@ -183,6 +183,9 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationMovement)
                     details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
+                else if (definition.Id == ClassSkills.MutationFrenzyId)
+                    details = UiText.Get("SkillMutationFrenzyTooltip", rank.AreaRadius, rank.AreaEventCount,
+                        rank.AreaHealthLoss, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.PyroBurnTrainingId)
                     details = UiText.Get("SkillPyroBurnTrainingTooltip", rank.AreaHealthLoss, rank.Duration,
                         SkillCatalog.PyroBurnMaximumStacks);

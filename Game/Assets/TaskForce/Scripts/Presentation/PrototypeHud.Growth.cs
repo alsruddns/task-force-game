@@ -333,6 +333,10 @@ namespace TaskForce.Rts
                     detail += " · " + UiText.Get(rank >= ClassSkills.BioRecoveryTrainingRank
                         ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", recovery);
                 }
+                if (rank >= ClassSkills.BioRecoveryTrainingRank)
+                    detail += " \u00b7 " + UiText.Get(rank >= ClassSkills.MutationMasteryRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthMutationMastery", SkillCatalog.MutationFrenzyTrainingCooldownReduction));
                 return detail;
             }
 

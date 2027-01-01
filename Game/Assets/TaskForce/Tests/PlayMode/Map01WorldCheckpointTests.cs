@@ -327,6 +327,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MutationFrenzyFillsRemainingSlotsWithGradeOne()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MutationFrenzy-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Mutation frenzy";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(skill, Is.SameAs(ClassSkills.MutationFrenzy));
+                int[] caps = { 5, 7, 9, 12 };
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var data), Is.True);
+                    Assert.That((data.AreaRadius, data.AreaEventCount, data.AreaHealthLoss, data.Energy, data.Cooldown),
+                        Is.EqualTo((100f, caps[rank - 1], 1000 + 1000 * rank, 100, 90d)));
+                }
+                Assert.That(skill.TryRank(member.Progression, out var learned), Is.True);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(member.SkillOrders.CooldownFor(skill, learned, Time.timeAsDouble), Is.EqualTo(90));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill R").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillMutationFrenzyTooltip", 100, 5, 2000, 100, 75)));
+
+                Vector3 origin = member.transform.position;
+                // Register grade-one creatures first to distinguish priority from encounter order.
+                var first = SpawnGround(Vector3.back * 31, "infected-standard");
+                var second = SpawnGround(Vector3.back * 39, "infected-standard");
+                var third = SpawnGround(Vector3.back * 47, "infected-standard");
+                var gradeTwo = SpawnGround(Vector3.right * 40, "infected-armored");
+                var gradeThree = SpawnGround(Vector3.right * 52, Map01MonsterDesignCatalog.HunterId);
+                var gradeFour = SpawnGround(Vector3.right * 68, Map01MonsterDesignCatalog.TitanId);
+                var outside = SpawnGround(Vector3.right * 126, Map01MonsterDesignCatalog.TitanId);
+                var creatures = new[] { first, second, third, gradeTwo, gradeThree, gradeFour, outside };
+                Guid[] ids = creatures.Select(creature => creature.WorldEntityId).ToArray();
+                Assert.That(ids.Distinct().Count(), Is.EqualTo(creatures.Length));
+                Assert.That(creatures.Select(creature => creature.MonsterGrade), Is.EqualTo(new[] { 1, 1, 1, 2, 3, 4, 4 }));
+                double[] expected = creatures.Select(creature => creature.CurrentHealth).ToArray();
+                foreach (int index in new[] { 0, 1, 3, 4, 5 }) expected[index] = Math.Max(0, expected[index] - 2000);
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 100));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(75).Within(.05));
+                for (int i = 0; i < creatures.Length; i++)
+                    Assert.That(creatures[i].CurrentHealth, Is.EqualTo(expected[i]), $"Creature {ids[i]} grade {creatures[i].MonsterGrade}");
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[1];
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(member.GetComponent<Combatant>().Energy, Is.EqualTo(mp - 100).Within(.5));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(75).Within(.5));
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    var restored = encounter.Actors.SingleOrDefault(creature => creature.WorldEntityId == ids[i]);
+                    if (expected[i] == 0) Assert.That(restored, Is.Null, ids[i].ToString());
+                    else Assert.That(restored?.CurrentHealth, Is.EqualTo(expected[i]), ids[i].ToString());
+                }
+
+                Combatant SpawnGround(Vector3 offset, string definition)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + offset), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, definition);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    Assert.That(encounter.SameSupportFloor(origin, creature.transform.position), Is.True);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01PyroReleaseChargesAndBurnCadenceContinueAcrossSave()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PyroRelease-" + Guid.NewGuid().ToString("N"));

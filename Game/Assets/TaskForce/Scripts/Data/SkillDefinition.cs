@@ -317,6 +317,7 @@ namespace TaskForce.Rts
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static float OverchargeTrainingCooldownReduction => Loadouts.Value.OverchargeTrainingCooldownReduction;
         internal static int PyroBurnMaximumStacks => Loadouts.Value.PyroBurnMaximumStacks;
+        internal static float MutationFrenzyTrainingCooldownReduction => Loadouts.Value.MutationFrenzyTrainingCooldownReduction;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);

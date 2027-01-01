@@ -277,6 +277,42 @@ namespace TaskForce.Rts
                 classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
                     shape: GameDamageShape.Area));
 
+        internal bool CanApplyMutationFrenzy(SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) && MutationFrenzyCandidates(rank).Any();
+
+        internal bool TryApplyMutationFrenzy(SkillRankData rank)
+        {
+            if (!CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId)) return false;
+
+            // OrderByDescending keeps the existing encounter order for creatures of the same grade.
+            var ids = new System.Collections.Generic.HashSet<Guid>();
+            var recipients = MutationFrenzyCandidates(rank).OrderByDescending(creature => creature.MonsterGrade)
+                .Where(creature => ids.Add(creature.WorldEntityId)).Take(rank.AreaEventCount).ToArray();
+            if (recipients.Length == 0) return false;
+
+            var classification = new GameDamageClassification(GameDamageType.Physical, GameDamageSource.Skill,
+                shape: GameDamageShape.Area);
+            foreach (var creature in recipients)
+                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
+                    classification: classification);
+            return true;
+        }
+
+        private System.Collections.Generic.IEnumerable<Combatant> MutationFrenzyCandidates(SkillRankData rank)
+        {
+            Vector3 origin = transform.position;
+            var center = MapRoute.Flat(origin);
+            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            foreach (var creature in encounter.Actors)
+            {
+                if (!IsValidMonsterStatusTarget(creature) || creature.WorldEntityId == Guid.Empty ||
+                    creature.MonsterGrade is < 1 or > 4) continue;
+                Vector3 point = creature.transform.position;
+                if ((MapRoute.Flat(point) - center).sqrMagnitude <= radiusSquared && encounter.SameSupportFloor(origin, point))
+                    yield return creature;
+            }
+        }
+
         internal bool CanApplyPyroRelease(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) &&
             ClassSkills.PyroBurnTraining.TryRank(progression, out _) && PyroReleaseRecipients(rank).Any();

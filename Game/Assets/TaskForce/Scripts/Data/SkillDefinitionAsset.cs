@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease, MutationFrenzy }
 
         [Serializable]
         internal struct Rank
@@ -17,7 +17,7 @@ namespace TaskForce.Rts
             public int charges;
             public float preparation, duration;
             public int revivalPercent, healthRecovery;
-            public int healing, shieldCapacity, areaHealthLoss, directHealthLoss;
+            public int healing, shieldCapacity, areaHealthLoss, directHealthLoss, areaEventCount;
             public float tick;
             public float range, areaRadius, areaWidth, areaAngle, movementBonus;
             public double protectionReduction, protectionUpkeep;
@@ -30,7 +30,7 @@ namespace TaskForce.Rts
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration, tick: tick,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
-                    directHealthLoss: directHealthLoss, areaWidth: areaWidth, areaAngle: areaAngle,
+                    directHealthLoss: directHealthLoss, areaEventCount: areaEventCount, areaWidth: areaWidth, areaAngle: areaAngle,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection);
         }
@@ -93,6 +93,12 @@ namespace TaskForce.Rts
                     rank.Range <= 0 || rank.AreaAngle <= 0 || rank.AreaHealthLoss <= 0 || rank.Preparation != 0)))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid fan area ranks.");
 
+            if (effect == Effect.MutationFrenzy && (investment != GrowthSkill.R || requiredRank != 1 ||
+                data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>
+                    rank.AreaRadius <= 0 || rank.AreaHealthLoss <= 0 || rank.AreaEventCount <= 0 ||
+                    rank.Charges != 1 || rank.Preparation != 0)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four valid mutation frenzy ranks.");
+
             return effect switch
             {
                 Effect.SelfAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
@@ -149,6 +155,10 @@ namespace TaskForce.Rts
                     SkillTargetKind.Self, data, null,
                     (actor, _, rank) => actor.CanApplyPyroRelease(rank), labelKey: labelKey, icon: icon,
                     tryCommit: (actor, _, rank) => actor.TryApplyPyroRelease(rank)),
+                Effect.MutationFrenzy => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data, null,
+                    (actor, _, rank) => actor.CanApplyMutationFrenzy(rank), labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, _, rank) => actor.TryApplyMutationFrenzy(rank)),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }
