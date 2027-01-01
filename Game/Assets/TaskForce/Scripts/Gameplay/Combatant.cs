@@ -138,7 +138,7 @@ namespace TaskForce.Rts
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 (progression?.MovementBonus ?? 0) + increase +
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move + isolatedLeaderMovement +
-                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
+                (EquippedArmor?.Armor.MoveStat ?? 0) + (squadMember?.Inventory?.FrameMovementBonus ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (traits?.EquippedBalanceValue(CommonTrait.Physical, 1) ?? 0) +
                 (traits?.LastStandMove(Time.timeAsDouble) ?? 0) +

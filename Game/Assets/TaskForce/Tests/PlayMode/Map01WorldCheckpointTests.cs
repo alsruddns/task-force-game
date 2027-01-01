@@ -189,6 +189,116 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MixedRosterMountsTheFarmedLightFrameOnACatalogLoadout()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01LightFrame-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Light frame support";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var bearer = command.SquadMembers[0];
+                var collector = command.SquadMembers[1];
+                var actor = bearer.GetComponent<Combatant>();
+                Assert.That(collector.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+                Assert.That(encounter.ScheduledLoot, Is.Null);
+                encounter.AdvanceFarm(3299);
+                var drops = encounter.SupplyCrates.Where(crate =>
+                    crate.Source == SupplySource.Farm && !crate.IsEmpty && crate.Equipment != null).ToArray();
+                var catalogCrate = drops.FirstOrDefault(crate => crate.Equipment.IsDisplayEquipment &&
+                    crate.Equipment.Compatible(bearer.DeploymentMember.RoleId));
+                var frames = drops.Where(crate => crate.Equipment.Id == EquipmentContent.LightFrameId).ToArray();
+                Assert.That(catalogCrate, Is.Not.Null);
+                Assert.That(frames.Length, Is.InRange(1, 2));
+                var frameCrate = frames[0];
+
+                Take(bearer, catalogCrate);
+                int slot = FindSlot(bearer, null, display: true);
+                Assert.That(command.MoveInventory(bearer, slot, UnitInventory.PrimarySlot, 1),
+                    Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Guid catalogId = bearer.Inventory.DisplayEquipment.InstanceId;
+                Take(collector, frameCrate);
+                int collectorSlot = FindSlot(collector, EquipmentContent.LightFrameId);
+                Guid frameId = collector.Inventory.At(collectorSlot).InstanceId;
+                Assert.That(bearer.Navigation.Agent.Warp(frameCrate.Position), Is.True);
+                Assert.That(command.TransferInventory(collector, bearer, collectorSlot, 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                command.GetComponent<UnitSelection>().SelectSingle(bearer, false);
+                int frameSlot = FindSlot(bearer, EquipmentContent.LightFrameId);
+                Assert.That(bearer.Inventory.At(frameSlot).InstanceId, Is.EqualTo(frameId));
+                float originalSpeed = actor.WalkSpeed;
+                Assert.That(command.MoveInventory(bearer, frameSlot, UnitInventory.PrimarySlot, 1),
+                    Is.EqualTo(SupplyActionResult.Treating));
+                bearer.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+                Assert.That(bearer.Inventory.DisplayEquipment.Attached(PartClass.Frame)?.InstanceId, Is.EqualTo(frameId));
+                Assert.That(actor.WalkSpeed - originalSpeed, Is.EqualTo(1f).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                bearer = command.SquadMembers[0];
+                actor = bearer.GetComponent<Combatant>();
+                Assert.That(bearer.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(catalogId));
+                Assert.That(bearer.Inventory.DisplayEquipment.Attached(PartClass.Frame)?.InstanceId, Is.EqualTo(frameId));
+                Assert.That(actor.WalkSpeed - originalSpeed, Is.EqualTo(1f).Within(.001));
+                command.GetComponent<UnitSelection>().SelectSingle(bearer, false);
+                command.GetComponent<RtsInputController>().ToggleInventory();
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Mounted parts")?.GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("PartFrame")));
+                ClickRosterTestButton("Detach Mounted Part");
+                bearer.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+                Assert.That(bearer.Inventory.DisplayEquipment.Attached(PartClass.Frame), Is.Null);
+                Assert.That(bearer.Inventory.At(FindSlot(bearer, EquipmentContent.LightFrameId)).InstanceId, Is.EqualTo(frameId));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(originalSpeed).Within(.001));
+
+                void Take(SquadUnit member, SupplyCrate crate)
+                {
+                    Assert.That(member.Navigation.Agent.Warp(crate.Position), Is.True);
+                    command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                    command.PickupSupply(crate, false);
+                    Assert.That(crate.IsEmpty, Is.True);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int FindSlot(SquadUnit unit, string itemId, bool display = false) =>
+                Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot =>
+                    unit.Inventory.At(slot) is { } item &&
+                    (display ? item.Definition.IsDisplayEquipment : item.Definition.Id == itemId));
+        }
+
+        [UnityTest]
         public IEnumerator Map01WalkingCreatureReplacesAStaleRouteWithoutStopping()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GroundRoute-" + Guid.NewGuid().ToString("N"));

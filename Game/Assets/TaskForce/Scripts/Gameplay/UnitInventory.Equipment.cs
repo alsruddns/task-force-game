@@ -76,7 +76,11 @@ namespace TaskForce.Rts
         private static bool IsDisplayPart(PartClass part) => part is PartClass.Reload or PartClass.AmmoModifier;
 
         private ItemInstance HostForPart(PartClass part) =>
-            IsDisplayPart(part) ? ItemForInventoryUi(PrimarySlot) : At(PrimarySlot);
+            part == PartClass.Frame || IsDisplayPart(part) ? ItemForInventoryUi(PrimarySlot) : At(PrimarySlot);
+
+        internal float FrameMovementBonus =>
+            DisplayEquipment?.Attached(PartClass.Frame)?.Definition.Part?.Move ??
+            At(PrimarySlot)?.Attached(PartClass.Frame)?.Definition.Part?.Move ?? 0;
 
         internal SupplyActionResult DetachPart(Combatant actor, PartClass part)
         {
@@ -118,7 +122,8 @@ namespace TaskForce.Rts
                 var previous = primary.ExchangePart(part, incoming);
                 if (previous != null) StoreAt(slot, previous);
             }
-            if (!IsDisplayPart(part)) EquipmentChanged?.Invoke();
+            if (!IsDisplayPart(part) && !(part == PartClass.Frame && primary.Definition.IsDisplayEquipment))
+                EquipmentChanged?.Invoke();
             Changed?.Invoke();
             return SupplyActionResult.PartChanged;
         }

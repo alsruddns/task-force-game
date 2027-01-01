@@ -104,6 +104,7 @@ namespace TaskForce.Rts
             if ((Weapon == null && !IsDisplayEquipment) || part?.Part is not PartStats stats) return false;
             return stats.Class switch
             {
+                PartClass.Frame when IsDisplayEquipment => part.Id == EquipmentContent.LightFrameId,
                 PartClass.Reload => true,
                 PartClass.AmmoModifier => part.Id switch
                 {
