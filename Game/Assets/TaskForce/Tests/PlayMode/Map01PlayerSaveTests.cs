@@ -16792,6 +16792,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReceivedAuraBadgeUsesWinningCooldownSourceAndClearsWithSelection()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Aura display";
+            Click("Add Radio Operator (4 max)");
+            Click("Add Scout (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            var owner = command.SquadMembers[0];
+            var receiver = command.SquadMembers[1];
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(receiver, pad + Vector3.right * 6, Vector3.forward), Is.True);
+            Assert.That(owner.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(encounter.PlaceRadioNetwork(owner.GetComponent<Combatant>(), pad, 1, Time.timeAsDouble), Is.True);
+
+            var originalLanguage = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(receiver, false);
+                yield return HoverCooldownBadge();
+                Assert.That(Tooltip(), Does.Contain("Radio CD −10%").And.Not.Contain("Cooldown −5%"));
+                selection.Clear();
+                yield return null;
+                Assert.That(GameObject.Find("ReceivedAuraCooldown"), Is.Null);
+                selection.SelectSingle(receiver, false);
+
+                const string slot = "Receiving cooldown aura";
+                yield return SaveGeneratorAndReturn(profile, slot);
+                MapMatchCheckpoint saved;
+                (command, saved) = ContinueGeneratorSave(profile, slot);
+                encounter = command.ActiveEncounter;
+                receiver = command.SquadMembers[1];
+                selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(receiver, false);
+
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    yield return HoverCooldownBadge();
+                    var active = receiver.GetComponent<Combatant>().RadioNetworkEffectAt(Time.timeAsDouble);
+                    var label = UiText.Get("SkillNetworkRemaining", 10, Math.Ceiling(active.Remaining));
+                    Assert.That(Tooltip(), Does.Contain(label).Or.Contain(
+                        UiText.Get("SkillNetworkRemaining", 10, Math.Ceiling(active.Remaining) + 1)));
+                }
+
+                var network = saved.entities.radioNetworks.Single();
+                encounter.AdvanceInstallations(Time.timeAsDouble + network.remaining + 1, .01f);
+                yield return HoverCooldownBadge();
+                Assert.That(Tooltip(), Does.Contain(UiText.Get("AuraCooldownValue", 5)));
+                Assert.That(Tooltip(), Does.Not.Contain(UiText.Get("AuraCooldownValue", 10)));
+
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 220, out var outside), Is.True);
+                Assert.That(receiver.Navigation.Agent.Warp(outside), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraCooldown"), Is.Null);
+                Assert.That(GameObject.Find("Training Tooltip"), Is.Null);
+            }
+            finally
+            {
+                UiText.SetLanguage(originalLanguage, persist: false);
+            }
+
+            IEnumerator HoverCooldownBadge()
+            {
+                yield return new WaitForSecondsRealtime(.15f);
+                var badge = GameObject.Find("ReceivedAuraCooldown");
+                Assert.That(badge, Is.Not.Null);
+                Assert.That(ExecuteEvents.Execute(badge, new PointerEventData(EventSystem.current),
+                    ExecuteEvents.pointerEnterHandler), Is.True);
+                yield return null;
+                Assert.That(Tooltip(), Is.Not.Null);
+            }
+
+            static string Tooltip() => GameObject.Find("Training Tooltip")?.GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator ExplicitStopAndHoldKeepDifferentCommandStatesAcrossContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -204,8 +204,11 @@ namespace TaskForce.Rts
         {
             if (!EligibleForSupport || !CanReceiveMatchEffects || !isActiveAndEnabled) return default;
             var installed = encounter?.RadioNetworkAt(transform.position, now) ?? default;
-            return (Mathf.Max(now < radioNetworkUntil ? radioNetworkReduction : 0, installed.Reduction),
-                System.Math.Max(radioNetworkUntil - now, installed.Remaining));
+            float applied = now < radioNetworkUntil ? radioNetworkReduction : 0;
+            if (applied > installed.Reduction) return (applied, radioNetworkUntil - now);
+            if (applied == installed.Reduction && applied > 0)
+                return (applied, System.Math.Max(radioNetworkUntil - now, installed.Remaining));
+            return installed;
         }
 
         internal bool CanPlaceRadioNetwork(Vector3 point) => encounter.CanPlaceRadioNetwork(this, point, Time.timeAsDouble);

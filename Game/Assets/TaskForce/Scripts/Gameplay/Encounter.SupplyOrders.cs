@@ -243,21 +243,27 @@ namespace TaskForce.Rts
             return 0;
         }
 
-        internal double StaticSupportEnergyRecoveryAt(SquadUnit recipient, double now)
+        internal double StaticSupportEnergyRecoveryAt(SquadUnit recipient, double now) =>
+            StaticSupportEnergyEffectAt(recipient, now).Rate;
+
+        internal (double Rate, double Remaining) StaticSupportEnergyEffectAt(SquadUnit recipient, double now)
         {
             if (!IsolatedRoleRoster || MatchEnded || staticSupport.Count == 0 ||
-                recipient == null || !recipient.isActiveAndEnabled || recipient.HasExtracted) return 0;
+                recipient == null || !recipient.isActiveAndEnabled || recipient.HasExtracted) return default;
             var rules = ClassSkills.StaticSupportRules;
-            double best = 0;
+            double best = 0, remaining = 0;
             foreach (var marker in staticSupport)
             {
                 var owner = marker.Site.Owner;
                 if (marker.ExpiresAt <= now || owner == null || owner == recipient || !owner.isActiveAndEnabled ||
                     owner.HasExtracted || !owner.TryGetComponent<Combatant>(out var source) || !source.Alive) continue;
-                best = Math.Max(best, rules.EnergyRecoveryAt(owner.Progression.SkillRank(GrowthSkill.Training),
-                    owner.transform.position, recipient.transform.position));
+                double rate = rules.EnergyRecoveryAt(owner.Progression.SkillRank(GrowthSkill.Training),
+                    owner.transform.position, recipient.transform.position);
+                if (rate <= 0 || rate < best) continue;
+                remaining = rate == best ? Math.Max(remaining, marker.ExpiresAt - now) : marker.ExpiresAt - now;
+                best = rate;
             }
-            return best;
+            return (best, remaining);
         }
 
         internal void ReadStaticSupportDetails(List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> results,

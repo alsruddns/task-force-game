@@ -15,9 +15,10 @@ namespace TaskForce.Rts
         private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus, combatStats, supportStatStatus, trainingTooltip, silenceAuraBadge, wyvernStormBadge;
+        private Text traitStatus, combatStats, supportStatStatus, trainingTooltip;
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
+        private int? hoveredAuraBadge;
         private readonly Text[] skillSlots = new Text[4];
         private readonly Text[] skillDamageBadges = new Text[4];
         private readonly Text[] receivedAuraBadges = new Text[ReceivedAuraIcons.Badges.Length];
@@ -43,13 +44,15 @@ namespace TaskForce.Rts
                 var badge = CreateLabel(icon.LabelKey, skillPanel, 12, 137, 44);
                 badge.text = icon.Badge;
                 badge.fontSize = 10;
+                badge.resizeTextForBestFit = true;
+                badge.resizeTextMinSize = 7;
+                badge.resizeTextMaxSize = 10;
                 badge.fontStyle = FontStyle.Bold;
                 badge.alignment = TextAnchor.MiddleCenter;
-                badge.raycastTarget = false;
+                badge.raycastTarget = true;
                 badge.gameObject.SetActive(false);
                 receivedAuraBadges[i] = badge;
-                if (icon.Effect == ReceivedAura.Silence) silenceAuraBadge = badge;
-                if (icon.Effect == ReceivedAura.WyvernStorm) wyvernStormBadge = badge;
+                AddAuraBadgeEvents(badge, i);
             }
             CreateCompanionWorkPanel();
             for (int i = 0; i < skillSlots.Length; i++)
@@ -152,14 +155,30 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool AuraBadgeHovered(Text badge)
+        private void AddAuraBadgeEvents(Text badge, int index)
         {
-            if (badge == null || !badge.isActiveAndEnabled || Mouse.current == null) return false;
-            var canvas = GameplayCanvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            return RectTransformUtility.RectangleContainsScreenPoint(badge.rectTransform,
-                Mouse.current.position.ReadValue(), camera);
+            var trigger = badge.gameObject.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            enter.callback.AddListener(_ =>
+            {
+                hoveredAuraBadge = index;
+                nextSkillRefresh = 0;
+            });
+            exit.callback.AddListener(_ =>
+            {
+                if (hoveredAuraBadge != index) return;
+                hoveredAuraBadge = null;
+                nextSkillRefresh = 0;
+            });
+            trigger.triggers.Add(enter);
+            trigger.triggers.Add(exit);
         }
+
+        private string ReadHoveredAuraDetails(Combatant actor, double now) =>
+            hoveredAuraBadge is int index && receivedAuraBadges[index].isActiveAndEnabled
+                ? ReceivedAuraIcons.DescribeMatch(ReceivedAuraIcons.Badges[index], actor, command.ActiveEncounter, now)
+                : null;
 
         private void RefreshCombatStats(Combatant actor, double now)
         {
@@ -220,9 +239,7 @@ namespace TaskForce.Rts
                 if (detailsOpen) RefreshDetails();
             }
             if (showSupportStats) supportStatStatus.text = supportStats;
-            string auraDetails = AuraBadgeHovered(silenceAuraBadge) ? UiText.Get("ReceivedAuraSilence") :
-                AuraBadgeHovered(wyvernStormBadge) ? UiText.Get("ReceivedAuraWyvernStorm",
-                    Map01MonsterDesignCatalog.StormWyvernHealthPerSecond) : null;
+            string auraDetails = ReadHoveredAuraDetails(actor, now);
             var slot = auraDetails != null ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = auraDetails;
@@ -673,7 +690,11 @@ namespace TaskForce.Rts
                 var badge = receivedAuraBadges[i];
                 bool visible = (state & ReceivedAuraIcons.Badges[i].Effect) != 0;
                 badge.gameObject.SetActive(visible);
-                if (!visible) continue;
+                if (!visible)
+                {
+                    if (hoveredAuraBadge == i) hoveredAuraBadge = null;
+                    continue;
+                }
                 PositionTop(badge.rectTransform, left, matchInventoryDock == null ? 137 : 80,
                     matchInventoryDock == null ? 44 : 21, 14);
                 left += matchInventoryDock == null ? 44 : 21;
@@ -722,10 +743,15 @@ namespace TaskForce.Rts
 
             bool visibleNow = unit != null && command.AcceptsWorldInput;
             if (skillPanel.gameObject.activeSelf != visibleNow) skillPanel.gameObject.SetActive(visibleNow);
+            if (!visibleNow)
+            {
+                if (previousSkillStatusUnit != null) RefreshReceivedAuraIcons(ReceivedAura.None);
+                previousSkillStatusUnit = null;
+                return;
+            }
             if (unit == previousSkillStatusUnit && Time.unscaledTimeAsDouble < nextSkillRefresh) return;
             previousSkillStatusUnit = unit;
             nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
-            if (unit == null) return;
             RefreshCompanionWorkPanel();
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
