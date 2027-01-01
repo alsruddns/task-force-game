@@ -343,6 +343,9 @@ namespace TaskForce.Rts
                     detail += "\n\n" + EquipmentDesignDetail(values);
                     detail += "\n\n" + UiText.Get("EncyclopediaCompatible", string.Join(", ", settings.roles
                         .Where(role => entry.RoleIds.Contains(role.id)).Select(role => UiText.Role(role.id, role.label))));
+                    if (entry.Status is EquipmentCatalogStatus.FarmDisplay or EquipmentCatalogStatus.LuckyDrawOnly)
+                        detail += "\n" + UiText.Get("EncyclopediaLuckyDrawClasses",
+                            string.Join(", ", entry.LuckyDrawRoleIds.Select(role => UiText.Role(role, role))));
                     yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
                 }
                 else if (entry.ReviewValues is EquipmentReviewValues review)

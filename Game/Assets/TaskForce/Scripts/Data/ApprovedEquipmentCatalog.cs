@@ -96,6 +96,8 @@ namespace TaskForce.Rts
 
         internal bool IsPart => Category >= EquipmentCatalogCategory.Optic && Category <= EquipmentCatalogCategory.AmmoFlame;
         internal IReadOnlyList<string> RoleIds => ApprovedEquipmentCatalog.RolesFor(Category);
+        internal IReadOnlyList<string> LuckyDrawRoleIds => Category == EquipmentCatalogCategory.Automatic &&
+            Status == EquipmentCatalogStatus.FarmDisplay ? ApprovedEquipmentCatalog.AutomaticLuckyDrawRoles : RoleIds;
 
         internal EquipmentCatalogCategory? PartSlot => Category switch
         {
@@ -110,6 +112,13 @@ namespace TaskForce.Rts
     {
         private static readonly IReadOnlyList<string> AutomaticRoles = Array.AsReadOnly(new[]
             { "rifleman", "medic", "scout", "radio-operator" });
+        internal static IReadOnlyList<string> AutomaticLuckyDrawRoles { get; } = Array.AsReadOnly(AutomaticRoles.Concat(new[]
+        {
+            DevelopmentRoleCatalog.LogisticsRoleId, MatchCoreRules.InfiltrationSpecialistId, DevelopmentDemolition.RoleId,
+            DevelopmentRoleCatalog.ElectronicWarfareRoleId, DevelopmentRoleCatalog.SupplyScanRoleId,
+            DevelopmentRoleCatalog.TankSupportRoleId
+        }).ToArray());
+        private static readonly IReadOnlyList<string> MarksmanRoles = Array.AsReadOnly(new[] { DevelopmentRoleCatalog.MarksmanRoleId });
         private static readonly IReadOnlyList<string> SniperRoles = Array.AsReadOnly(new[] { "sniper" });
         private static readonly IReadOnlyList<string> ShotgunRoles = Array.AsReadOnly(new[]
             { "engineer", "riot-control", "javelin" });
@@ -125,6 +134,7 @@ namespace TaskForce.Rts
         internal static IReadOnlyList<string> RolesFor(EquipmentCatalogCategory category) => category switch
         {
             EquipmentCatalogCategory.Automatic => AutomaticRoles,
+            EquipmentCatalogCategory.SemiAuto => MarksmanRoles,
             EquipmentCatalogCategory.Sniper => SniperRoles,
             EquipmentCatalogCategory.Shotgun => ShotgunRoles,
             EquipmentCatalogCategory.Machine => MachineRoles,
@@ -157,10 +167,14 @@ namespace TaskForce.Rts
             new("primary.tempest", "Tempest", "Tempest", 2, EquipmentCatalogCategory.Machine, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(110, 130, .3f, 250, 100, 3f, move: .05f)),
             new("primary.cyclone", "Cyclone", "Cyclone", 3, EquipmentCatalogCategory.Machine, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(140, 190, .25f, 300, 150, 2.5f, criticalPoints: 10)),
             new("primary.semi-basic", "Basic semi-auto rifle", "기본 반자동소총", 1, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
-            new("primary.dusk", "Dusk", "Dusk", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
-            new("primary.kestrel", "Kestrel", "Kestrel", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
-            new("primary.warden", "Warden", "Warden", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
-            new("primary.solstice", "Solstice", "Solstice", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
+            new("primary.dusk", "Dusk", "Dusk", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,
+                designValues: new EquipmentDesignValues(210, 230, .7f, 450, 25, 1.5f)),
+            new("primary.kestrel", "Kestrel", "Kestrel", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,
+                designValues: new EquipmentDesignValues(125, 145, .5f, 450, 30, 1.5f)),
+            new("primary.warden", "Warden", "Warden", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,
+                designValues: new EquipmentDesignValues(260, 310, .4f, 500, 20, 1.5f, criticalPoints: 15)),
+            new("primary.solstice", "Solstice", "Solstice", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,
+                designValues: new EquipmentDesignValues(390, 420, .7f, 550, 20, 1.5f, criticalPoints: 15)),
             // GDD v333 names the starter; ITEM_DESIGN v16 §3 identifies its LV1 basic form.
             new("primary.grenade-launcher-basic", "Basic grenade launcher", "기본 유탄발사기", 1,
                 EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,

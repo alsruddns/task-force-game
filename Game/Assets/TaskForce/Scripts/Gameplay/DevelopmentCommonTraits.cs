@@ -25,7 +25,7 @@ namespace TaskForce.Rts
         internal static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
             ApprovedEquipmentCatalog.Entries.Where(entry => entry.Tier == tier && !entry.IsPart &&
                 (entry.Status is EquipmentCatalogStatus.FarmDisplay or EquipmentCatalogStatus.LuckyDrawOnly) &&
-                entry.RoleIds.Contains(role));
+                entry.LuckyDrawRoleIds.Contains(role));
 
         internal static string UnavailableReason(string role) =>
             Candidates(role, TierTwo).Any() ? null : "LuckyDrawMissingTierTwo";

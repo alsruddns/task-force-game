@@ -433,6 +433,7 @@ namespace TaskForce.Rts
             ["EncyclopediaCure"] = ("Clears game infection status.", "게임 내 감염 상태를 해제합니다."),
             ["EncyclopediaInstallation"] = ("Place on valid terrain · {0} HP · {1} s to place", "유효 지형에 설치 · HP {0} · 설치 {1}초"),
             ["EncyclopediaPartNote"] = ("Requires compatible game equipment.", "호환되는 게임 장비가 필요합니다."),
+            ["EncyclopediaLuckyDrawClasses"] = ("Lucky Draw inventory records: {0}", "럭키 드로우 소지 기록 대상: {0}"),
             ["EncyclopediaCompatible"] = ("Compatible classes: {0}", "호환 병과: {0}"),
             ["EncyclopediaConcealmentRevealRadius"] = ("Concealment reveal radius {0:0.#} m", "은신 공개 반경 {0:0.#}m"),
             ["EncyclopediaMonsterClassification"] = ("Habitat {0} · Size {1}", "이동 유형 {0} · 크기 {1}"),
