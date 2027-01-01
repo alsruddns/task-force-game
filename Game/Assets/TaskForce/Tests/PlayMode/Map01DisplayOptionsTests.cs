@@ -345,6 +345,114 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator CompactInventoryDragTransfersAndDropsWithoutOpeningDetails()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-ItemDrag-" + System.Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Item drag";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var source = command.SquadMembers[0];
+                var receiver = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var camera = input.CameraController.ViewCamera;
+                var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+                Assert.That(source.Inventory.TryStore(item), Is.True);
+                selection.SelectSingle(source, false);
+                input.CameraController.FocusMapPoint(receiver.transform.position);
+                yield return null;
+
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                {
+                    button = UnityEngine.EventSystems.PointerEventData.InputButton.Left
+                };
+                int sourceSlot = FindSlot(source, item);
+                var drag = DragSource(sourceSlot);
+                drag.OnBeginDrag(pointer);
+                pointer.position = new Vector2(-100, -100);
+                drag.OnEndDrag(pointer);
+                Assert.That(source.Inventory.At(sourceSlot), Is.SameAs(item));
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+
+                Vector2 recipientPoint = camera.WorldToScreenPoint(receiver.transform.position + Vector3.up);
+                Assert.That(input.TryReadInventoryDropPoint(recipientPoint, out var picked, out _), Is.True);
+                Assert.That(picked, Is.EqualTo(receiver));
+                drag.OnBeginDrag(pointer);
+                pointer.position = recipientPoint;
+                drag.OnEndDrag(pointer);
+                Assert.That(source.Inventory.At(sourceSlot), Is.Not.SameAs(item));
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+
+                int receiverSlot = FindSlot(receiver, item);
+                selection.SelectSingle(receiver, false);
+                yield return null;
+                Vector2 groundScreen = default;
+                Vector3 resolved = default;
+                bool found = false;
+                foreach (var direction in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                {
+                    Vector3 near = receiver.transform.position + 2f * direction;
+                    Vector2 screenPoint = camera.WorldToScreenPoint(near);
+                    if (!input.TryReadInventoryDropPoint(screenPoint, out picked, out var ground) ||
+                        picked != null || !command.ActiveEncounter.TryResolveInventoryDrop(receiver, ground, out resolved)) continue;
+                    groundScreen = screenPoint;
+                    found = true;
+                    break;
+                }
+                Assert.That(found, Is.True);
+                drag = DragSource(receiverSlot);
+                drag.OnBeginDrag(pointer);
+                pointer.position = groundScreen;
+                drag.OnEndDrag(pointer);
+                Assert.That(receiver.Inventory.At(receiverSlot), Is.Not.SameAs(item));
+                var dropped = command.ActiveEncounter.SupplyCrates.Single(crate => crate.MarkerItem == item);
+                Assert.That(Vector3.Distance(resolved, dropped.Position), Is.LessThan(.05f));
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static int FindSlot(SquadUnit unit, ItemInstance item) =>
+                Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot => unit.Inventory.At(slot) == item);
+
+            static InventoryDragSource DragSource(int slot) =>
+                GameObject.Find("Inventory F" + (slot + 1)).GetComponent<InventoryDragSource>();
+        }
+
+        [Test]
+        public void MagazineLabelsAreLocalizedAndQuantitiesStaySeparate()
+        {
+            Assert.That(UiText.ItemName(ItemDefinition.Magazine, false), Is.EqualTo("Magazine"));
+            Assert.That(UiText.ItemName(ItemDefinition.Magazine, true), Is.EqualTo("탄창"));
+            Assert.That(UiText.ItemName(ItemDefinition.MagazineBox, false), Is.EqualTo("Magazine Box"));
+            Assert.That(UiText.ItemName(ItemDefinition.MagazineBox, true), Is.EqualTo("탄창 박스"));
+            Assert.That(UiText.English("InventoryBoxContents", "Magazine Box", 2, 8), Is.EqualTo("Magazine Box 2/8"));
+            Assert.That(UiText.Format("InventoryBoxContents", true, "탄창 박스", 2, 8), Is.EqualTo("탄창 박스 2/8"));
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

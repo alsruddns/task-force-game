@@ -11,11 +11,14 @@ namespace TaskForce.Rts
             internal ItemInstance Item;
             internal int Slot, TargetSlot = -1;
             internal bool SelectQuantity, IsTransfer;
+            internal Vector3? Ground;
         }
 
         private SquadUnit recipient;
         private InventoryMove inventoryDrag, pendingMove;
         private int lastDragFrame = -1;
+        private Text inventoryDragCaption;
+        internal bool BlocksWorldInventoryDragInput => inventoryDrag != null || lastDragFrame == Time.frameCount;
 
         private static bool EligibleRecipient(SquadUnit unit) => unit != null && !unit.HasExtracted &&
             unit.Inventory != null && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
@@ -59,14 +62,45 @@ namespace TaskForce.Rts
         {
             lastDragFrame = Time.frameCount;
             var item = inventorySubject?.ItemForInventoryUi(slot);
-            if (item == null || pendingMove != null || healthSubject.ActionBlocked || inventorySubject.IsUsing) return;
+            if (item == null || pendingMove != null || healthSubject?.ActionBlocked != false ||
+                inventorySubject.IsUsing || !command.AcceptsWorldInput) return;
             bool split = input.QueueModifierHeld;
             inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
-            if (matchInventoryDock != null && !input.InventoryShown)
+            ShowInventoryDragCaption("InventoryWorldDragTarget");
+        }
+
+        private void ShowInventoryDragCaption(string label)
+        {
+            if (inventoryDragCaption == null) return;
+            inventoryDragCaption.gameObject.SetActive(label != null);
+            if (label != null) inventoryDragCaption.text = UiText.Get(label);
+        }
+
+        internal bool CancelInventoryDrag()
+        {
+            if (inventoryDrag == null) return false;
+            inventoryDrag = null;
+            lastDragFrame = Time.frameCount;
+            ShowInventoryDragCaption(null);
+            return true;
+        }
+
+        private void PreviewInventoryDrag(Vector2 position)
+        {
+            var request = inventoryDrag;
+            if (request == null || request.Source != inspectedUnit) return;
+            if (!input.TryReadInventoryDropPoint(position, out var target, out var ground))
             {
-                input.OpenDetailedInventory();
-                RefreshInventoryVisibility();
+                ShowInventoryDragCaption("InventoryWorldDragTarget");
+                return;
             }
+            bool valid = target == null
+                ? command.ActiveEncounter.TryResolveInventoryDrop(request.Source, ground, out _)
+                : command.ActiveEncounter.InventoryTransferAccess(request.Source, target, request.Slot) == null &&
+                    inventorySubject.CanTransferTo(target.Inventory, request.Slot, request.SelectQuantity ? 1 :
+                        request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot));
+            ShowInventoryDragCaption(!valid ? "InventoryWorldDragUnavailable" :
+                target == null ? "InventoryWorldDragDrop" : "InventoryWorldDragTransfer");
         }
 
         private void EndInventoryDrag(Vector2 position)
@@ -74,6 +108,7 @@ namespace TaskForce.Rts
             lastDragFrame = Time.frameCount;
             var request = inventoryDrag;
             inventoryDrag = null;
+            ShowInventoryDragCaption(null);
             if (request == null || request.Source != inspectedUnit) return;
             if (Contains(recipientZone, position))
             {
@@ -88,13 +123,34 @@ namespace TaskForce.Rts
                     request.TargetSlot = UnitInventory.PrimarySlot;
                 for (int i = 0; i < UnitInventory.GeneralSlots; i++)
                     if (Contains(inventoryButtons[i], position)) { request.TargetSlot = i; break; }
-                if (request.TargetSlot < 0 || request.TargetSlot == request.Slot) return;
+                if (request.TargetSlot == request.Slot) return;
+                if (request.TargetSlot < 0)
+                {
+                    if (!input.TryReadInventoryDropPoint(position, out var target, out var ground)) return;
+                    if (target != null)
+                    {
+                        request.Recipient = target;
+                        request.IsTransfer = true;
+                    }
+                    else if (command.ActiveEncounter.TryResolveInventoryDrop(request.Source, ground, out _))
+                        request.Ground = ground;
+                    else
+                    {
+                        ShowSupplyResult(SupplyActionResult.TransferUnavailable);
+                        return;
+                    }
+                }
             }
             pendingMove = request;
             int quantity = request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot);
             if (!request.SelectQuantity || quantity == 1) FinishInventoryMove(quantity);
             else
             {
+                if (matchInventoryDock != null && !input.InventoryShown)
+                {
+                    input.OpenDetailedInventory();
+                    RefreshInventoryVisibility();
+                }
                 quantityField.SetTextWithoutNotify("1");
                 RefreshInventoryPanel();
                 quantityField.ActivateInputField();
@@ -129,6 +185,9 @@ namespace TaskForce.Rts
                 };
             }
 
+            if (request.Ground is Vector3 point && !command.ActiveEncounter.TryResolveInventoryDrop(request.Source, point, out _))
+                return "InventoryWorldDragUnavailable";
+
             return request.TargetSlot is >= 0 and < UnitInventory.GeneralSlots &&
                 !inventorySubject.CanMoveGeneral(request.Slot, request.TargetSlot, quantity)
                 ? "InventoryConfirmStack" : null;
@@ -158,7 +217,7 @@ namespace TaskForce.Rts
                 ? command.TransferInventory(request.Source, request.Recipient, request.Slot, quantity)
                 : request.TargetSlot >= 0
                     ? command.MoveInventory(request.Source, request.Slot, request.TargetSlot, quantity)
-                    : command.DropInventory(request.Source, request.Slot, quantity);
+                    : command.DropInventory(request.Source, request.Slot, quantity, request.Ground);
             ShowSupplyResult(result);
             RefreshInventoryPanel();
         }

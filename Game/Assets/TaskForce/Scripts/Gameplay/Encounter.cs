@@ -753,12 +753,35 @@ namespace TaskForce.Rts
             !unit.HasExtracted && unit.Inventory?.HasEquipmentSlots == true &&
             unit.TryGetComponent<Combatant>(out var actor) && actor.Alive && !actor.ActionBlocked;
 
-        internal SupplyActionResult DropInventory(SquadUnit unit, int slot, int quantity)
+        internal bool TryResolveInventoryDrop(SquadUnit unit, Vector3 requested, out Vector3 point)
         {
-            if (slot is UnitInventory.PrimarySlot or UnitInventory.ArmorSlot)
+            point = default;
+            if (!CanHandleInventory(unit) || supportMap == null || !supportMap.Bounds.Contains(MapRoute.Flat(requested)) ||
+                !TryResolveSpawnPoint(requested, out var resolved)) return false;
+
+            Vector3 origin = unit.transform.position;
+            float rangeSquared = equipmentPickupDistance * equipmentPickupDistance;
+            if ((origin - requested).sqrMagnitude > rangeSquared || (origin - resolved).sqrMagnitude > rangeSquared ||
+                !OnSameSupplyFloor(origin, requested) || !OnSameSupplyFloor(origin, resolved) ||
+                !CanExploreMapPoint(resolved) || !unit.Navigation.CanReachDirectly(resolved)) return false;
+            point = resolved;
+            return true;
+        }
+
+        internal SupplyActionResult DropInventory(SquadUnit unit, int slot, int quantity, Vector3? requested = null)
+        {
+            if (!requested.HasValue && slot is (UnitInventory.PrimarySlot or UnitInventory.ArmorSlot))
                 return quantity == 1 ? DropEquipment(unit, slot) : SupplyActionResult.TransferUnavailable;
-            if (!CanHandleInventory(unit) || !TryResolveSpawnPoint(unit.transform.position, out var point))
+            Vector3 point;
+            if (requested.HasValue)
+            {
+                if (!TryResolveInventoryDrop(unit, requested.Value, out point)) return SupplyActionResult.TransferUnavailable;
+            }
+            else if (!CanHandleInventory(unit) || !TryResolveSpawnPoint(unit.transform.position, out point))
                 return SupplyActionResult.TransferUnavailable;
+
+            if (slot is UnitInventory.PrimarySlot or UnitInventory.ArmorSlot)
+                return quantity == 1 ? DropEquipmentAt(unit, slot, point) : SupplyActionResult.TransferUnavailable;
             var items = unit.Inventory.Drop(slot, quantity);
             if (items == null) return SupplyActionResult.TransferUnavailable;
             supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance, SupplySource.Dropped));
@@ -772,6 +795,11 @@ namespace TaskForce.Rts
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
             if (!TryResolveSpawnPoint(unit.transform.position, out var point))
                 return SupplyActionResult.EquipmentUnavailable;
+            return DropEquipmentAt(unit, slot, point);
+        }
+
+        private SupplyActionResult DropEquipmentAt(SquadUnit unit, int slot, Vector3 point)
+        {
             var item = unit.Inventory?.RemoveEquipmentFromUi(slot);
             if (item == null) return SupplyActionResult.EquipmentUnavailable;
             var crate = item.Definition.IsDisplayEquipment

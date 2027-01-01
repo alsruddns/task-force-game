@@ -11,6 +11,7 @@ namespace TaskForce.Rts
 
         internal bool CloseInventoryInteraction()
         {
+            if (CancelInventoryDrag()) return true;
             if (IsInventoryQuantityField(quantityField))
             {
                 CancelInventoryQuantity();
@@ -90,6 +91,7 @@ namespace TaskForce.Rts
                 AddInventoryDamageHover(button.gameObject, slot);
                 var drag = button.gameObject.AddComponent<InventoryDragSource>();
                 drag.Begin = () => BeginInventoryDrag(slot);
+                drag.Move = PreviewInventoryDrag;
                 drag.End = EndInventoryDrag;
             }
             dropPrimary = CreateHudButton(inventoryPanel, "Drop Primary Button", 204, out dropPrimaryLabel, 12, 162);
@@ -256,6 +258,8 @@ namespace TaskForce.Rts
         private void RefreshInventoryVisibility()
         {
             if (inventoryPanel == null) return;
+            if (inventoryDrag != null && (!command.AcceptsWorldInput || inventoryDrag.Source != inspectedUnit ||
+                !EligibleRecipient(inspectedUnit))) CancelInventoryDrag();
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
             if (matchInventoryDock != null)

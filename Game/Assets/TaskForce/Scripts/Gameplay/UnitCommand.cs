@@ -370,9 +370,9 @@ namespace TaskForce.Rts
             IsMapPreview && TryGetSingleLivingMember(out var selected, out _) && selected == source
                 ? ActiveEncounter.TransferInventory(source, target, slot, quantity) : SupplyActionResult.SelectOneLivingMember;
 
-        internal SupplyActionResult DropInventory(SquadUnit source, int slot, int quantity) =>
+        internal SupplyActionResult DropInventory(SquadUnit source, int slot, int quantity, Vector3? point = null) =>
             IsMapPreview && TryGetSingleLivingMember(out var selected, out _) && selected == source
-                ? ActiveEncounter.DropInventory(source, slot, quantity) : SupplyActionResult.SelectOneLivingMember;
+                ? ActiveEncounter.DropInventory(source, slot, quantity, point) : SupplyActionResult.SelectOneLivingMember;
 
         internal SupplyActionResult MoveInventory(SquadUnit source, int slot, int targetSlot, int quantity)
         {

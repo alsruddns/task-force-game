@@ -158,6 +158,8 @@ namespace TaskForce.Rts
         private void Awake()
         {
             cameraController.BindDisplay(command);
+            if (Application.platform == RuntimePlatform.WindowsPlayer && command.HasMapSettlement)
+                Application.runInBackground = true;
             activeActions = Instantiate(inputActions);
             InputActionMap map = activeActions.FindActionMap("RTS", true);
             pan = map.FindAction("Pan", true);
@@ -224,6 +226,7 @@ namespace TaskForce.Rts
             if (!focused)
             {
                 SetCursorConfinement(false);
+                cameraHud?.CancelInventoryDrag();
                 ClearGroupTap();
                 CancelGesture();
             }
@@ -410,7 +413,11 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (Application.platform == RuntimePlatform.WindowsPlayer && !Application.isBatchMode)
-                SetCursorConfinement(Application.isFocused && command.HasMapSettlement && command.AcceptsWorldInput);
+            {
+                bool focused = Application.isFocused;
+                SetCursorConfinement(focused && command.HasMapSettlement && command.AcceptsWorldInput);
+                if (!focused) return;
+            }
             var keys = Keyboard.current;
             if (command.DevelopmentMode)
             {
@@ -432,6 +439,7 @@ namespace TaskForce.Rts
                 return;
             }
             menuWasOpen = false;
+            if (cameraHud?.BlocksWorldInventoryDragInput == true) return;
             if (cameraHud?.MapNotesOpen == true || menu?.BlocksWorldInput == true)
             {
                 CancelGesture();
@@ -773,6 +781,17 @@ namespace TaskForce.Rts
             menuWasOpen = true;
             CancelGesture();
             cameraHud?.CloseSkillInvestment();
+            cameraHud?.CancelInventoryDrag();
+        }
+
+        internal bool TryReadInventoryDropPoint(Vector2 position, out SquadUnit recipient, out Vector3 ground)
+        {
+            recipient = null;
+            ground = default;
+            if (!command.AcceptsWorldInput || !cameraController.ViewCamera.pixelRect.Contains(position) ||
+                IsOverUi(position)) return false;
+            recipient = PickUnit(position);
+            return recipient != null || TryPickGround(position, out ground);
         }
 
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&

@@ -86,10 +86,9 @@ namespace TaskForce.Rts.Tests
                 var drag = GameObject.Find("Inventory F1").GetComponent<InventoryDragSource>();
                 var pointer = new PointerEventData(EventSystem.current) { position = new Vector2(-100, -100) };
                 drag.OnBeginDrag(pointer);
-                Assert.That(GameObject.Find("Inventory Panel"), Is.Not.Null);
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
                 drag.OnEndDrag(pointer);
                 Assert.That(unit.Inventory.ItemForInventoryUi(0), Is.SameAs(practiceItem));
-                Click("Combat Inventory Details");
                 Click("Command Traits tab");
                 Assert.That(GameObject.Find("Read-only command traits"), Is.Not.Null);
                 Click("Command Use tab");

@@ -54,6 +54,10 @@ namespace TaskForce.Rts
                 PositionTop(slot, 10 + i % 2 * 150, 32 + i / 2 * 32, 147, 28);
             }
 
+            inventoryDragCaption = CreateLabel("Inventory World Drop Preview", matchInventoryDock, 8, -30, 300);
+            inventoryDragCaption.raycastTarget = false;
+            inventoryDragCaption.gameObject.SetActive(false);
+
             var inventoryTooltip = (RectTransform)inventoryDamageTooltip.transform.parent;
             inventoryTooltip.SetParent(matchInventoryDock, false);
             inventoryTooltip.anchorMin = inventoryTooltip.anchorMax = Vector2.up;
