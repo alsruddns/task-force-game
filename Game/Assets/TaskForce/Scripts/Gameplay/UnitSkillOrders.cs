@@ -176,6 +176,17 @@ namespace TaskForce.Rts
         internal Vector3? VisualPoint(double now) =>
             current?.Skill?.Delivery == SkillDelivery.VisualTravel && timing?.Complete == false ? timing.VisualPosition(now) : null;
 
+        internal bool BlocksNewSkill(SkillDefinition skill)
+        {
+            if (skill?.Implemented != true || skill.Passive || !actor.ActiveSkillSuppressed) return false;
+
+            // Turning off an active support effect does not start a new one.
+            return !(skill == ClassSkills.BioProtection && actor.BioProtectionActive ||
+                skill == ClassSkills.LogisticsSupplyShare && actor.SupplyShareEnabled ||
+                skill == ClassSkills.ReconStealth && actor.StealthEnabled ||
+                skill == ClassSkills.ItemRadar && actor.ItemRadarActive);
+        }
+
         internal (SkillResult Status, int Energy, int Charges, int Maximum, double Seconds) Read(SkillDefinition skill, double now)
         {
             if (skill?.Implemented != true) return (SkillResult.Unsupported, 0, 0, 0, 0);
@@ -183,13 +194,14 @@ namespace TaskForce.Rts
                 (skill.Id == ClassSkills.PyroReleaseId && unit.Progression.SkillRank(GrowthSkill.Q) == 0))
                 return (SkillResult.Locked, 0, 0, 0, 0);
             if (skill.Id == ClassSkills.StaticSupportId) actor.AdvanceStaticSupport(now);
-            if (skill.Id == ClassSkills.TankSupportSummonId && actor.HasTankSupport ||
-                skill.Id == ClassSkills.StaticSupportId && actor.HasStaticSupport(now))
-                return (SkillResult.Blocked, EnergyCost(skill, data, now), 0, data.Charges, 0);
             if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
+            bool silenced = BlocksNewSkill(skill);
+            if (!silenced && (skill.Id == ClassSkills.TankSupportSummonId && actor.HasTankSupport ||
+                skill.Id == ClassSkills.StaticSupportId && actor.HasStaticSupport(now)))
+                return (SkillResult.Blocked, EnergyCost(skill, data, now), 0, data.Charges, 0);
             var state = Recharge(skill, data, now);
             int energy = EnergyCost(skill, data, now);
-            return (!CanAct ? SkillResult.Blocked : actor.ActiveSkillSuppressed ? SkillResult.Silenced :
+            return (!CanAct ? SkillResult.Blocked : silenced ? SkillResult.Silenced :
                 !state.CanSpend(now) ? SkillResult.Cooldown :
                 actor.Energy < energy || (skill == ClassSkills.BioProtection && !actor.BioProtectionActive && actor.Energy <= 0) ||
                 (skill.Id == ClassSkills.ResonanceId && !actor.ResonanceEnabled && actor.Energy <= 0)
@@ -316,7 +328,7 @@ namespace TaskForce.Rts
             if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
             if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);
             if (!CanAct) return Fail(SkillResult.Blocked);
-            if (actor.ActiveSkillSuppressed) return Fail(SkillResult.Silenced);
+            if (BlocksNewSkill(skill)) return Fail(SkillResult.Silenced);
             if (!append)
             {
                 LastFailure = SkillResult.None;
@@ -651,7 +663,7 @@ namespace TaskForce.Rts
             }
 
             // Approaching is still a reservation. An action already preparing or running may finish.
-            if (!preparing && timing == null && actor.ActiveSkillSuppressed) return RejectCurrent(SkillResult.Silenced);
+            if (!preparing && timing == null && BlocksNewSkill(skill)) return RejectCurrent(SkillResult.Silenced);
 
             SkillRankData rank = default;
             if (timing == null && !skill.TryRank(unit.Progression, out rank)) return RejectCurrent(SkillResult.Locked);

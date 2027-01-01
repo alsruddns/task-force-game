@@ -103,8 +103,7 @@ namespace TaskForce.Rts
                 }
                 return;
             }
-            if (definition?.Implemented == true && !definition.Passive &&
-                source != null && source.GetComponent<Combatant>().ActiveSkillSuppressed)
+            if (source?.SkillOrders?.BlocksNewSkill(definition) == true)
             {
                 SkillInputResult = SkillResult.Silenced;
                 return;

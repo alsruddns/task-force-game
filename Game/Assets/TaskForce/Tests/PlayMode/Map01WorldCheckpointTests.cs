@@ -2973,6 +2973,84 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SilenceBlocksNewSupportButAllowsShutdownAndReservedCompletion()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { MatchCoreRules.BioEnhancedOperativeId,
+                DevelopmentRoleCatalog.ElectronicWarfareRoleId }, 0, profile), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var bio = command.SquadMembers[0];
+            var survey = command.SquadMembers[1];
+            var bioActor = bio.GetComponent<Combatant>();
+            var surveyActor = survey.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(bio, pad, Vector3.right), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(survey, pad, Vector3.back), Is.True);
+            bio.Progression.AwardExperience(3000);
+            survey.Progression.AwardExperience(3000);
+            selection.SelectSingle(bio, false);
+            Assert.That(command.InvestSkill(bio, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            input.PressSkill(GrowthSkill.E, false);
+            Assert.That(bioActor.BioProtectionActive, Is.True);
+            selection.SelectSingle(survey, false);
+            Assert.That(command.InvestSkill(survey, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            var facilitySkill = command.ActiveDefinition(GrowthSkill.W);
+            input.PressSkill(GrowthSkill.W, false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Preparing));
+            double surveyEnergy = surveyActor.Energy;
+
+            Assert.That(encounter.SetSilenceAuraMarker(pad), Is.True);
+            selection.SelectSingle(bio, false);
+            double bioEnergy = bioActor.Energy;
+            Assert.That(bio.SkillOrders.Read(ClassSkills.BioProtection, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));
+            input.PressSkill(GrowthSkill.E, false);
+            Assert.That(bioActor.BioProtectionActive, Is.False);
+            input.PressSkill(GrowthSkill.E, false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Silenced));
+            Assert.That(bioActor.Energy, Is.EqualTo(bioEnergy));
+            var blocked = bio.SkillOrders.Read(ClassSkills.BioProtection, Time.timeAsDouble);
+            Assert.That((blocked.Status, blocked.Charges, blocked.Seconds), Is.EqualTo((SkillResult.Silenced, 1, 0d)));
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            survey = command.SquadMembers[1];
+            surveyActor = survey.GetComponent<Combatant>();
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(survey, false);
+            input = command.GetComponent<RtsInputController>();
+            Assert.That(surveyActor.ActiveSkillSuppressed, Is.True);
+            Assert.That(survey.SkillOrders.Result, Is.EqualTo(SkillResult.Preparing));
+            double finish = Time.timeAsDouble + 2.1;
+            survey.SkillOrders.Advance(finish);
+            survey.SkillOrders.Advance(finish);
+            Assert.That(encounter.Installations.Count(site => site.Kind == InstallationKind.SurveyFacility), Is.EqualTo(1));
+            Assert.That(surveyActor.Energy, Is.EqualTo(surveyEnergy - 30));
+            Assert.That(survey.SkillOrders.Read(facilitySkill, finish).Status, Is.EqualTo(SkillResult.Silenced));
+
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("ReceivedAuraSilence"), Is.Not.Null);
+            var outside = surveyActor.transform.position + Vector3.forward * (SilenceAuraMarker.Radius + 1);
+            Assert.That(encounter.SetSilenceAuraMarker(outside), Is.True);
+            Assert.That(surveyActor.ActiveSkillSuppressed, Is.False);
+            Assert.That(survey.SkillOrders.Read(facilitySkill, finish).Status, Is.EqualTo(SkillResult.Cooldown));
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("ReceivedAuraSilence"), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator Map01SurveyConcealmentSignalsFollowFacilityAndContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SurveySignal-" + Guid.NewGuid().ToString("N"));

@@ -55,8 +55,7 @@ namespace TaskForce.Rts
         {
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
                 return SkillResult.Blocked;
-            if (skill?.Implemented == true && !skill.Passive && source.GetComponent<Combatant>().ActiveSkillSuppressed)
-                return SkillResult.Silenced;
+            if (source.SkillOrders.BlocksNewSkill(skill)) return SkillResult.Silenced;
             if (ClassSkills.IsLogisticsSupply(skill?.Id))
             {
                 if (!skill.TryRank(source.Progression, out var rank)) return SkillResult.Locked;
