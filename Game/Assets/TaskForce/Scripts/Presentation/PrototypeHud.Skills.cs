@@ -360,8 +360,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.PyroMovement)
                     details = UiText.Get("SkillPyroMovementTooltip", label, rank.MovementBonus, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
-                    details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
-                        rank.Duration, SupportEnergy(), cooldown);
+                    details = FormatBinocularsTooltip(definition, rank, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.ReconRadar)
                 {
                     expandedDetails = true;
@@ -622,6 +621,10 @@ namespace TaskForce.Rts
                 if (value != 0 || showZero) details.Add(UiText.Get(key, value));
             }
         }
+
+        private static string FormatBinocularsTooltip(SkillDefinition definition, SkillRankData rank, int energy, double cooldown) =>
+            UiText.Get("SkillBinocularsTooltip", UiText.Get(definition.LabelKey), rank.Range, rank.AreaRadius,
+                rank.Duration, energy, cooldown);
 
         internal static string FormatRoutineSupportTooltip(Combatant actor, SkillDefinition definition,
             SkillRankData rank, double now)

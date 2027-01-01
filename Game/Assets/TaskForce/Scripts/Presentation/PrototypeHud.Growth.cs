@@ -359,6 +359,20 @@ namespace TaskForce.Rts
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
                 return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
 
+            var stealth = SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.W, auxiliary: true);
+            if (stealth == ClassSkills.ReconStealth && rank == stealth.RequiredRank)
+                return $"{UiText.Get(stealth.LabelKey)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
+
+            var binoculars = SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.E, auxiliary: true);
+            if (binoculars?.Id == ClassSkills.TrainingBinoculars.Id && rank == binoculars.RequiredRank &&
+                binoculars.TryGetRank(rank, out var sight))
+            {
+                double now = Time.timeAsDouble;
+                var orders = subject.InstallationOwner.SkillOrders;
+                return FormatBinocularsTooltip(binoculars, sight, orders.EnergyCost(binoculars, sight, now),
+                    orders.CooldownFor(binoculars, sight, now));
+            }
+
             return TrainingValue(subject.ClassRole, rank, UiText.Get("SkillTooltipNoRankDetails"));
         }
 

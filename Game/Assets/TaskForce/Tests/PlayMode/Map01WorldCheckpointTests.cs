@@ -5428,6 +5428,137 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TrainingShowsAndRestoresThreeBinocularBindingsAndScoutStealth()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TrainingSight-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Training sight";
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Map01 Test Add sniper");
+                ClickRosterTestButton("Map01 Test Add javelin");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var centerPoints = new Vector3[3];
+                var activeIds = new Guid[3];
+                for (int i = 0; i < command.SquadMembers.Count; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    var actor = member.GetComponent<Combatant>();
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(450);
+                    int required = i == 0 ? 3 : 2;
+                    for (int rank = 0; rank < required - 1; rank++)
+                        Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                    GameObject.Find("Growth Training").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                    yield return null;
+                    string preview = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                    Assert.That(preview, Does.Contain(UiText.Get("SkillBinocularsTooltip",
+                        UiText.Get("SkillTrainingBinoculars"), 600f, 100f, 5d, 20, 20d)));
+                    if (i == 0)
+                    {
+                        Assert.That(preview, Does.Contain(UiText.Get("SkillReconStealth")));
+                        Assert.That(preview, Does.Contain(UiText.Get("SkillRadarRate", 1d)));
+                    }
+                    Assert.That(hud.CloseSkillInvestment(), Is.True);
+                    if (!command.AuxiliarySkills) input.ToggleSkillPanel();
+                    var binoculars = command.ActiveDefinition(GrowthSkill.E);
+                    Assert.That(binoculars.Id, Is.EqualTo(ClassSkills.TrainingBinoculars.Id));
+                    Assert.That(binoculars.RequiredRank, Is.EqualTo(required));
+                    input.PressSkill(GrowthSkill.E, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, required - 1), Is.EqualTo(InvestmentResult.Applied));
+
+                    if (i == 0)
+                    {
+                        Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.SameAs(ClassSkills.ReconStealth));
+                        input.PressSkill(GrowthSkill.W, false);
+                        Assert.That(actor.IsConcealed(Time.timeAsDouble), Is.True);
+                        double beforeUpkeep = actor.Energy;
+                        actor.AdvanceClassSkills(Time.timeAsDouble, 1);
+                        Assert.That(actor.Energy, Is.EqualTo(beforeUpkeep - 1).Within(.001));
+                    }
+                    else Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.Null);
+
+                    var point = actor.transform.position + Vector3.right * (125 + i * 20);
+                    double beforeCast = actor.Energy;
+                    input.PressSkill(GrowthSkill.E, false);
+                    Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+                    Assert.That(actor.Energy, Is.EqualTo(beforeCast - 20).Within(.001));
+                    var reveal = encounter.FlareVision.Areas.Last();
+                    centerPoints[i] = point;
+                    activeIds[i] = reveal.Id;
+                    Assert.That(reveal.Radius, Is.EqualTo(100));
+                    Assert.That(reveal.ExpiresAt - Time.timeAsDouble, Is.EqualTo(5).Within(.01));
+                    Assert.That(reveal.Covers(point, Time.timeAsDouble), Is.True);
+                    Assert.That(reveal.Covers(point, reveal.ExpiresAt), Is.False);
+                    Assert.That(member.SkillOrders.Read(binoculars, Time.timeAsDouble).Seconds, Is.EqualTo(20).Within(.05));
+                }
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                for (int i = 0; i < centerPoints.Length; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    var binoculars = SkillCatalog.Resolve(member.DeploymentMember.RoleId, GrowthSkill.E, auxiliary: true);
+                    Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(i == 0 ? 3 : 2));
+                    Assert.That(member.SkillOrders.Read(binoculars, Time.timeAsDouble).Seconds, Is.InRange(18, 20));
+                    var reveal = encounter.FlareVision.Areas.Single(area => area.Id == activeIds[i]);
+                    Assert.That(reveal.Covers(centerPoints[i], Time.timeAsDouble), Is.True);
+                }
+                var scout = command.SquadMembers[0];
+                var scoutActor = scout.GetComponent<Combatant>();
+                Assert.That(scoutActor.IsConcealed(Time.timeAsDouble), Is.True);
+                selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(scout, false);
+                input = command.GetComponent<RtsInputController>();
+                if (!command.AuxiliarySkills) input.ToggleSkillPanel();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(scoutActor.StealthEnabled, Is.False);
+                double offEnergy = scoutActor.Energy;
+                scoutActor.AdvanceClassSkills(Time.timeAsDouble, 1);
+                Assert.That(scoutActor.Energy, Is.EqualTo(offEnergy));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RadioSurveyBrightensOnlyEligibleTerrainAndResumesUntilExpiry()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RadioShade-" + Guid.NewGuid().ToString("N"));
