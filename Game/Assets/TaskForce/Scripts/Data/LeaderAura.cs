@@ -11,12 +11,15 @@ namespace TaskForce.Rts
         internal readonly float BasicDamage, HealthRecovery, SkillDamage;
         internal readonly float EnergyRecovery, Movement;
         internal readonly double InstallationHealth, FireEffectBonus, ExplosiveEffectBonus;
+        internal readonly double CriticalChanceStatBonus;
+        internal readonly int MagazineCapacityStatBonus;
         internal readonly float CriticalChance, CriticalDamage, Sight, CooldownReduction, ReloadReduction, Defense;
 
         private LeaderAura(string role, float basicDamage = 0, float healthRecovery = 0, float skillDamage = 0,
             double installationHealth = 0, float criticalChance = 0, float criticalDamage = 0, float sight = 0,
             float cooldownReduction = 0, float reloadReduction = 0, float defense = 0,
-            float energyRecovery = 0, float movement = 0, double fireEffectBonus = 0, double explosiveEffectBonus = 0)
+            float energyRecovery = 0, float movement = 0, double fireEffectBonus = 0, double explosiveEffectBonus = 0,
+            double criticalChanceStatBonus = 0, int magazineCapacityStatBonus = 0)
         {
             Role = role;
             BasicDamage = basicDamage;
@@ -33,6 +36,8 @@ namespace TaskForce.Rts
             Movement = movement;
             FireEffectBonus = fireEffectBonus;
             ExplosiveEffectBonus = explosiveEffectBonus;
+            CriticalChanceStatBonus = criticalChanceStatBonus;
+            MagazineCapacityStatBonus = magazineCapacityStatBonus;
         }
 
         internal static LeaderAura ForRole(string role) => role switch
@@ -60,6 +65,8 @@ namespace TaskForce.Rts
                 DevelopmentLeaderEffect.Movement => new(role, movement: amount),
                 DevelopmentLeaderEffect.FirePercent => new(role, fireEffectBonus: amount / 100d),
                 DevelopmentLeaderEffect.ExplosivePercent => new(role, explosiveEffectBonus: amount / 100d),
+                DevelopmentLeaderEffect.CriticalChancePoints => new(role, criticalChanceStatBonus: amount / 100d),
+                DevelopmentLeaderEffect.MagazineCapacity => new(role, magazineCapacityStatBonus: Mathf.RoundToInt(amount)),
                 _ => default
             };
         }

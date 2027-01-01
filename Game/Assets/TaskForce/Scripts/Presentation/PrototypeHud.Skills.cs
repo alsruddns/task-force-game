@@ -183,6 +183,17 @@ namespace TaskForce.Rts
                     : UiText.Get("GrenadierEquipmentTrainingStatus", actor.GrenadierTrainingRadiusBonus);
                 supportStats = supportStats == null ? status : supportStats + " | " + status;
             }
+            if (actor.LeaderCriticalChanceStatBonus > 0)
+            {
+                string status = UiText.Get("LeaderCriticalStatStatus", actor.LeaderCriticalChanceStatBonus * 100);
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
+            if (actor.LeaderMagazineCapacityStatBonus > 0)
+            {
+                string status = UiText.Get("LeaderMagazineStatStatus", actor.VirtualMagazineCapacityStat,
+                    actor.LeaderMagazineCapacityStatBonus);
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
             bool showSupportStats = supportStats != null;
             if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {

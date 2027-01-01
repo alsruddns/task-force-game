@@ -587,6 +587,134 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LeaderCriticalAndCapacityStatsRemainSeparateAndResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01LeaderCharacterStats-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Leader character stats";
+                ClickRosterTestButton("Map01 Test Add designated-marksman");
+                ClickRosterTestButton("Map01 Test Add designated-marksman");
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var marksmanLeader = command.SquadMembers[0];
+                var marksman = command.SquadMembers[1];
+                var logistics = command.SquadMembers[2];
+                var rifleman = command.SquadMembers[3];
+                var actor = marksman.GetComponent<Combatant>();
+                var rifleActor = rifleman.GetComponent<Combatant>();
+                var logisticsActor = logistics.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+
+                selection.SelectSingle(marksman, false);
+                marksman.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(marksman, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(marksman, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.EqualTo(.05));
+                Assert.That(marksmanLeader.GetComponent<Combatant>().LeaderCriticalChanceStatBonus, Is.Zero);
+                Assert.That(actor.MarksmanMastery.Critical, Is.EqualTo(.05));
+                Vector3 start = marksman.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(marksmanLeader.transform.position + Vector3.right * 205),
+                    out var outside), Is.True);
+                Assert.That(marksman.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.Zero);
+                Assert.That(marksman.Navigation.Agent.Warp(start), Is.True);
+
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.ReceivedMarksmanAuraAt(Time.timeAsDouble), Is.EqualTo(.10));
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.EqualTo(.05));
+                Assert.That(actor.MarksmanMastery.Critical, Is.EqualTo(.05));
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraLeaderCriticalStat"), Is.Not.Null);
+                Assert.That(GameObject.Find("ReceivedAuraMarksman"), Is.Not.Null);
+                string stats = GameObject.Find("Support stat status").GetComponent<Text>().text;
+                Assert.That(stats, Does.Contain(UiText.Get("LeaderCriticalStatStatus", 5)));
+                Assert.That(stats, Does.Contain(UiText.Get("MarksmanStatusStats", 50, 0, 5, 10)));
+
+                int capacity = rifleActor.GameMagazineCapacity;
+                int loaded = rifleActor.LoadedRounds;
+                int reserve = rifleman.Inventory.ReserveCount, reserveLimit = rifleman.Inventory.ReserveLimit;
+                int spares = rifleActor.SpareMagazines;
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(logistics), Is.True);
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.Zero);
+                Assert.That(logisticsActor.LeaderMagazineCapacityStatBonus, Is.Zero);
+                Assert.That(rifleActor.LeaderMagazineCapacityStatBonus, Is.EqualTo(10));
+                Assert.That(rifleActor.VirtualMagazineCapacityStat, Is.EqualTo(capacity + 10));
+                AssertInventory();
+                selection.SelectSingle(rifleman, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraLeaderMagazineStat"), Is.Not.Null);
+                Assert.That(GameObject.Find("ReceivedAuraLeaderCriticalStat"), Is.Null);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("LeaderMagazineStatStatus", capacity + 10, 10)));
+
+                logisticsActor.ReceiveDirectHealthDamage(logisticsActor.CurrentHealth, allowLastStand: false);
+                Assert.That(logisticsActor.Alive, Is.False);
+                Assert.That(rifleActor.VirtualMagazineCapacityStat, Is.EqualTo(capacity));
+                Assert.That(logisticsActor.Revive(25), Is.True);
+                Assert.That(rifleActor.VirtualMagazineCapacityStat, Is.EqualTo(capacity + 10));
+                AssertInventory();
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                rifleman = command.SquadMembers[3];
+                rifleActor = rifleman.GetComponent<Combatant>();
+                actor = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(command.SquadMembers[2].IsLeader, Is.True);
+                Assert.That(rifleActor.VirtualMagazineCapacityStat, Is.EqualTo(capacity + 10));
+                AssertInventory();
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(command.SquadMembers[0]), Is.True);
+                Assert.That(rifleActor.VirtualMagazineCapacityStat, Is.EqualTo(capacity));
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.EqualTo(.05));
+                Assert.That(actor.ReceivedMarksmanAuraAt(Time.timeAsDouble), Is.EqualTo(.10));
+                Assert.That(actor.MarksmanMastery.Critical, Is.EqualTo(.05));
+
+                void AssertInventory() => Assert.That(
+                    (rifleActor.GameMagazineCapacity, rifleActor.LoadedRounds, rifleActor.SpareMagazines,
+                        rifleman.Inventory.ReserveCount, rifleman.Inventory.ReserveLimit),
+                    Is.EqualTo((capacity, loaded, spares, reserve, reserveLimit)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TypedLeaderAurasApplyToRpgStatusEffectsAndResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TypedLeaderAura-" + Guid.NewGuid().ToString("N"));

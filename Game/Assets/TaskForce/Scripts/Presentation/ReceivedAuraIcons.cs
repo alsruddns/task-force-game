@@ -7,7 +7,8 @@ namespace TaskForce.Rts
     internal enum ReceivedAura
     {
         None = 0, Health = 1, Energy = 2, Movement = 4, Sight = 8, Cooldown = 16, Stamina = 32, Defense = 64,
-        Silence = 128, MarksmanCritical = 256, FireEffect = 512, ExplosiveEffect = 1024
+        Silence = 128, MarksmanCritical = 256, FireEffect = 512, ExplosiveEffect = 1024,
+        LeaderCriticalStat = 2048, LeaderMagazineStat = 4096
     }
 
     // Icons describe active effects. Runtime sources retain their own priorities.
@@ -25,7 +26,9 @@ namespace TaskForce.Rts
             (ReceivedAura.Silence, "[SIL]", "ReceivedAuraSilence"),
             (ReceivedAura.MarksmanCritical, "[CR]", "ReceivedAuraMarksman"),
             (ReceivedAura.FireEffect, "[FI]", "ReceivedAuraFire"),
-            (ReceivedAura.ExplosiveEffect, "[EX]", "ReceivedAuraExplosive")
+            (ReceivedAura.ExplosiveEffect, "[EX]", "ReceivedAuraExplosive"),
+            (ReceivedAura.LeaderCriticalStat, "[LC]", "ReceivedAuraLeaderCriticalStat"),
+            (ReceivedAura.LeaderMagazineStat, "[MC]", "ReceivedAuraLeaderMagazineStat")
         };
 
         internal static ReceivedAura ReadMatch(Combatant actor, UnitNavigation navigation, Encounter encounter, double now)
@@ -42,6 +45,8 @@ namespace TaskForce.Rts
                 receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
             if (actor.ReceivesLeaderTypedHpEffect(leader, Encounter.PyroFireStatus)) state |= ReceivedAura.FireEffect;
             if (actor.ReceivesLeaderTypedHpEffect(leader, ClassSkills.MortarAreaStatus)) state |= ReceivedAura.ExplosiveEffect;
+            if (leader.CriticalChanceStatBonus > 0) state |= ReceivedAura.LeaderCriticalStat;
+            if (leader.MagazineCapacityStatBonus > 0) state |= ReceivedAura.LeaderMagazineStat;
             return actor.ReceivedMarksmanAuraAt(now) > 0 ? state | ReceivedAura.MarksmanCritical : state;
         }
 

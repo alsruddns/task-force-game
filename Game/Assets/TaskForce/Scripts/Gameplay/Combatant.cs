@@ -33,6 +33,9 @@ namespace TaskForce.Rts
                 ? MatchCoreRules.ElectronicWarfareEnergyRecovery(ClassRank(GrowthSkill.Training)) : 0;
 
         internal LeaderAura ActiveLeaderAura => roleStats.HasValue && EligibleForSupport ? encounter.AuraFor(this) : default;
+        internal double LeaderCriticalChanceStatBonus => ActiveLeaderAura.CriticalChanceStatBonus;
+        internal int LeaderMagazineCapacityStatBonus => ActiveLeaderAura.MagazineCapacityStatBonus;
+        internal int VirtualMagazineCapacityStat => GameMagazineCapacity + LeaderMagazineCapacityStatBonus;
         internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
 
         internal double ReceivedEnergyAuraAt(double now) => EligibleForSupport && isActiveAndEnabled
