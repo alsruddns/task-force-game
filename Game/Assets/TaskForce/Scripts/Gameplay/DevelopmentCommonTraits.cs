@@ -22,6 +22,11 @@ namespace TaskForce.Rts
         internal static bool IsExclusiveRecord(ItemDefinition item) =>
             item?.Kind == ItemKind.InventoryOnly && ExclusiveRecords.TryGetValue(item.Id, out var saved) && item == saved;
 
+        // A single catalog ID can have a distinct definition for each saved reward source.
+        internal static bool IsSeparateSupplyRecord(ItemDefinition first, ItemDefinition second) =>
+            (IsExclusiveRecord(first) && DevelopmentSupplySchedule.IsCatalogSupplyRecord(second)) ||
+            (IsExclusiveRecord(second) && DevelopmentSupplySchedule.IsCatalogSupplyRecord(first));
+
         internal static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
             ApprovedEquipmentCatalog.Entries.Where(entry => entry.Tier == tier && !entry.IsPart &&
                 (entry.Status is EquipmentCatalogStatus.FarmDisplay or EquipmentCatalogStatus.LuckyDrawOnly) &&

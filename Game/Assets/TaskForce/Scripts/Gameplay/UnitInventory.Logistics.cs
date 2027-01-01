@@ -276,7 +276,11 @@ namespace TaskForce.Rts
                 if (existing == null) space += limit;
                 else if (existing.Id == definition.Id)
                 {
-                    if (!existing.SameDefinition(definition)) return 0;
+                    if (!existing.SameDefinition(definition))
+                    {
+                        if (LuckyDrawReward.IsSeparateSupplyRecord(existing, definition)) continue;
+                        return 0;
+                    }
                     space += Math.Max(0, limit - Quantity(slot));
                 }
             }

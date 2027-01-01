@@ -193,7 +193,11 @@ namespace TaskForce.Rts
                     continue;
                 }
                 if (current.Id != definition.Id) continue;
-                if (!current.SameDefinition(definition)) return -1;
+                if (!current.SameDefinition(definition))
+                {
+                    if (LuckyDrawReward.IsSeparateSupplyRecord(current, definition)) continue;
+                    return -1;
+                }
                 if (stack < 0 && slots[i].Count < GeneralStackLimit(definition)) stack = i;
             }
             return stack >= 0 ? stack : open;

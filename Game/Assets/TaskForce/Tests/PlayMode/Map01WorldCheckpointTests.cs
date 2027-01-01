@@ -5850,6 +5850,135 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SameCatalogIdFromTwoSourcesRetainsDistinctOwners()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogOwners-" + Guid.NewGuid().ToString("N"));
+            float savedTimeScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Catalog ownership";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                const string catalogId = "primary.havoc";
+                var regularDefinition = DevelopmentSupplySchedule.CatalogSupplyRecord(catalogId);
+                var luckyDefinition = LuckyDrawReward.ResolveExclusiveRecord(LuckyDrawReward.ExclusiveSavePrefix + catalogId);
+                var regular = new ItemInstance(regularDefinition);
+                var lucky = new ItemInstance(luckyDefinition);
+                var medic = command.SquadMembers[0];
+                var bearer = command.SquadMembers[1];
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                Assert.That(medic.Inventory.TryStore(regular), Is.True);
+                Assert.That(bearer.Inventory.TryStore(lucky), Is.True);
+
+                var storageKit = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(bearer.Inventory.TryStore(storageKit), Is.True);
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(bearer, pad, Vector3.back), Is.True);
+                Assert.That(medic.Navigation.Agent.Warp(bearer.transform.position + Vector3.right), Is.True);
+                selection.SelectSingle(medic, false);
+                Assert.That(command.TransferInventory(medic, bearer, SlotOf(medic.Inventory, regular.InstanceId), 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(regular.Owner, Is.SameAs(bearer.Inventory));
+                Assert.That(Enumerable.Range(0, UnitInventory.GeneralSlots).SelectMany(medic.Inventory.ItemsAt)
+                    .Any(item => item.InstanceId == regular.InstanceId), Is.False);
+
+                selection.SelectSingle(bearer, false);
+                Assert.That(command.PlaceInventoryFlare(bearer, SlotOf(bearer.Inventory, storageKit.InstanceId), storageKit, pad),
+                    Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+                var locker = encounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+                var bearerActor = bearer.GetComponent<Combatant>();
+                Assert.That(encounter.TransferInstallationStorage(bearerActor, locker, true,
+                    SlotOf(bearer.Inventory, regular.InstanceId)), Is.True);
+                Assert.That(encounter.TransferInstallationStorage(bearerActor, locker, true,
+                    SlotOf(bearer.Inventory, lucky.InstanceId)), Is.True);
+                Assert.That(regular.Owner, Is.SameAs(locker.Storage));
+                Assert.That(lucky.Owner, Is.SameAs(locker.Storage));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                locker = encounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+                int regularSlot = SlotOf(locker.Storage, regular.InstanceId);
+                int luckySlot = SlotOf(locker.Storage, lucky.InstanceId);
+                Assert.That(luckySlot, Is.Not.EqualTo(regularSlot));
+                regular = locker.Storage.At(regularSlot);
+                lucky = locker.Storage.At(luckySlot);
+                Assert.That(regular.Definition, Is.SameAs(regularDefinition));
+                Assert.That(lucky.Definition, Is.SameAs(luckyDefinition));
+
+                medic = command.SquadMembers[0];
+                bearer = command.SquadMembers[1];
+                bearerActor = bearer.GetComponent<Combatant>();
+                selection = command.GetComponent<UnitSelection>();
+                Assert.That(encounter.TransferInstallationStorage(bearerActor, locker, false, regularSlot), Is.True);
+                Assert.That(encounter.TransferInstallationStorage(bearerActor, locker, false, luckySlot), Is.True);
+                Assert.That(locker.Storage.Quantity(regularSlot) + locker.Storage.Quantity(luckySlot), Is.Zero);
+
+                selection.SelectSingle(bearer, false);
+                Assert.That(command.DropInventory(bearer, SlotOf(bearer.Inventory, lucky.InstanceId), 1),
+                    Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var dropped = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Dropped && crate.MarkerItem == lucky);
+                Assert.That(lucky.Owner, Is.Null);
+                command.PickupSupply(dropped, false);
+                Assert.That(dropped.IsEmpty, Is.True);
+                Assert.That(lucky.Owner, Is.SameAs(bearer.Inventory));
+
+                Assert.That(command.TransferInventory(bearer, medic, SlotOf(bearer.Inventory, regular.InstanceId), 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                bearerActor.ReceiveDirectHealthDamage(10000);
+                Assert.That(bearerActor.IsSquadCorpse, Is.True);
+                selection.SelectSingle(medic, false);
+                command.RecoverCorpse(bearerActor, false);
+                for (float end = Time.time + 3; medic.SkillOrders.Pending > 0 && Time.time < end;) yield return null;
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(bearerActor.Revive(25), Is.True);
+                Assert.That(Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .SelectMany(bearer.Inventory.ItemsAt).Any(item => item.Definition.Id == catalogId), Is.False);
+                Assert.That(medic.Inventory.At(SlotOf(medic.Inventory, lucky.InstanceId)), Is.SameAs(lucky));
+                Assert.That(medic.Inventory.At(SlotOf(medic.Inventory, regular.InstanceId)), Is.SameAs(regular));
+                Assert.That(lucky.Owner, Is.SameAs(medic.Inventory));
+                Assert.That(regular.Owner, Is.SameAs(medic.Inventory));
+            }
+            finally
+            {
+                Time.timeScale = savedTimeScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int SlotOf(UnitInventory inventory, Guid itemId) => Enumerable.Range(0, inventory.Capacity)
+                .Single(index => inventory.At(index)?.InstanceId == itemId);
+        }
+
+        [UnityTest]
         public IEnumerator Map01NineCatalogWeightsShareWorldAndLogisticsLedger()
         {
             var weights = FarmCatalogWeights.Default;
