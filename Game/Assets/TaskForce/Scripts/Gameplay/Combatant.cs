@@ -137,7 +137,7 @@ namespace TaskForce.Rts
         private float CalculateWalkSpeed(float penalty, float increase = 0) => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 (progression?.MovementBonus ?? 0) + increase +
-                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move + isolatedLeaderMovement +
+                VeteranMoveBonus + RolePassives.Move + isolatedLeaderMovement +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (squadMember?.Inventory?.FrameMovementBonus ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (traits?.EquippedBalanceValue(CommonTrait.Physical, 1) ?? 0) +

@@ -189,6 +189,168 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SupplySharingMovesOnlyLooseOwnedItemsInFormationOrderAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupplyShare-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Supply sharing";
+                foreach (string role in new[] { "logistics-specialist", "rifleman", "engineer", "medic", "scout" })
+                    ClickRosterTestButton("Map01 Test Add " + role);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var donor = command.SquadMembers[0];
+                var first = command.SquadMembers[1];
+                var second = command.SquadMembers[2];
+                var busy = command.SquadMembers[3];
+                var distant = command.SquadMembers[4];
+                var origin = donor.transform.position;
+                Assert.That(first.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(second.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(busy.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(UnityEngine.AI.NavMesh.SamplePosition(origin + Vector3.right * 30, out var farGround,
+                    15, UnityEngine.AI.NavMesh.AllAreas), Is.True);
+                var distantPoint = farGround.position;
+                Assert.That(distant.Navigation.Agent.Warp(distantPoint), Is.True);
+                Assert.That(Vector3.Distance(distant.transform.position, origin), Is.GreaterThan(9));
+                SetReserve(donor, 6);
+                SetReserve(first, 2);
+                SetReserve(second, 2);
+                SetReserve(busy, 0);
+                SetReserve(distant, 0);
+                var donorBox = new ItemInstance(ItemDefinition.MagazineBox);
+                var firstBox = new ItemInstance(ItemDefinition.MagazineBox);
+                while (firstBox.BoxCount < 8) firstBox.PutMagazine(new ItemInstance(ItemDefinition.Magazine));
+                Assert.That(donor.Inventory.TryStore(donorBox) && first.Inventory.TryStore(firstBox), Is.True);
+                Assert.That(firstBox.BoxCount, Is.GreaterThan(0));
+                Assert.That(donorBox.BoxCount, Is.GreaterThan(0));
+                int donorBoxCount = donorBox.BoxCount;
+                int firstBoxCount = firstBox.BoxCount;
+                var sourceIds = LooseIds(donor);
+                var busyItem = new ItemInstance(ItemDefinition.MagazineBox);
+                Assert.That(busy.Inventory.TryStore(busyItem), Is.True);
+                int busySlot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot => busy.Inventory.At(slot) == busyItem);
+                Assert.That(busy.Inventory.ReserveManualAid(busySlot, busyItem), Is.True);
+
+                var actor = donor.GetComponent<Combatant>();
+                float stamina = donor.Navigation.StaminaCapacity;
+                float speed = actor.WalkSpeed;
+                donor.Progression.AwardExperience(450);
+                Assert.That(donor.Progression.InvestSkill(GrowthSkill.Training, 1), Is.Not.EqualTo(InvestmentResult.Applied));
+                Assert.That(donor.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(donor.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(donor.Navigation.StaminaCapacity, Is.EqualTo(stamina));
+                Assert.That(donor.Progression.InvestSkill(GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(donor.Navigation.StaminaCapacity, Is.EqualTo(stamina + 20));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed + .1f * Map01Layout.MetersPerSecondPerStat).Within(.002));
+                command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Toggle Skills");
+                Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.EqualTo(ClassSkills.LogisticsSupplyShare));
+                double energy = actor.Energy;
+                ClickRosterTestButton("Skill W");
+                Assert.That(actor.SupplyShareEnabled && actor.Energy == energy, Is.True);
+                Assert.That(donor.Inventory.ReserveCount, Is.EqualTo(6));
+                yield return new WaitForSeconds(1.1f);
+                Assert.That((donor.Inventory.ReserveCount, first.Inventory.ReserveCount, second.Inventory.ReserveCount,
+                    busy.Inventory.ReserveCount, distant.Inventory.ReserveCount), Is.EqualTo((5, 3, 2, 0, 0)));
+                Assert.That(LooseIds(first).Intersect(sourceIds).Count(), Is.EqualTo(1));
+                busy.Inventory.CommitManualAid(busySlot, busyItem, _ => false);
+                Assert.That(busy.Navigation.Agent.Warp(distantPoint), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(before.squad.members[0].supplyShare.remaining, Is.InRange(.3, 1));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                donor = command.SquadMembers[0];
+                first = command.SquadMembers[1];
+                second = command.SquadMembers[2];
+                actor = donor.GetComponent<Combatant>();
+                Assert.That(actor.SupplyShareEnabled, Is.True);
+                Assert.That(donor.Navigation.StaminaCapacity, Is.EqualTo(stamina + 20));
+                Assert.That((donor.Inventory.ReserveCount, first.Inventory.ReserveCount, second.Inventory.ReserveCount),
+                    Is.EqualTo((5, 3, 2)));
+                Assert.That(encounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(restored.squad.members[0].supplyShare.remaining,
+                    Is.EqualTo(before.squad.members[0].supplyShare.remaining).Within(.2));
+                yield return new WaitForSeconds(1f);
+                Assert.That((donor.Inventory.ReserveCount, first.Inventory.ReserveCount, second.Inventory.ReserveCount),
+                    Is.EqualTo((4, 3, 3)));
+                Assert.That(LooseIds(second).Intersect(sourceIds).Count(), Is.EqualTo(1));
+
+                command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                if (!command.AuxiliarySkills) ClickRosterTestButton("Toggle Skills");
+                ClickRosterTestButton("Skill W");
+                yield return new WaitForSeconds(1.1f);
+                Assert.That(donor.Inventory.ReserveCount, Is.EqualTo(4));
+                Assert.That(GameObject.Find("Skill W").GetComponentInChildren<Text>().text, Does.Contain("OFF"));
+                SetReserve(first, 5);
+                SetReserve(second, 5);
+                ClickRosterTestButton("Skill W");
+                yield return new WaitForSeconds(1.1f);
+                Assert.That(donor.Inventory.ReserveCount, Is.EqualTo(4));
+                SetReserve(first, 4);
+                SetReserve(second, 4);
+                yield return new WaitForSeconds(2.1f);
+                Assert.That((donor.Inventory.ReserveCount, first.Inventory.ReserveCount, second.Inventory.ReserveCount),
+                    Is.EqualTo((3, 5, 4)));
+                Assert.That(LooseIds(donor).Concat(LooseIds(first)).Concat(LooseIds(second)).Distinct().Count(), Is.EqualTo(12));
+                Assert.That(Box(donor).BoxCount, Is.EqualTo(donorBoxCount));
+                Assert.That(Box(first).BoxCount, Is.EqualTo(firstBoxCount));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static Guid[] LooseIds(SquadUnit member) => member.Inventory.ItemsAt(UnitInventory.ReserveSlot)
+                .Select(item => item.InstanceId).ToArray();
+
+            static ItemInstance Box(SquadUnit member) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Select(member.Inventory.At).Single(item => item?.Definition.Kind == ItemKind.MagazineBox);
+
+            static void SetReserve(SquadUnit member, int count)
+            {
+                var inventory = member.Inventory;
+                if (inventory.ReserveCount > count)
+                    Assert.That(inventory.Drop(UnitInventory.ReserveSlot, inventory.ReserveCount - count), Is.Not.Null);
+                while (inventory.ReserveCount < count)
+                {
+                    var fixture = UnitInventory.CreateDevelopmentPack("rifleman");
+                    Assert.That(fixture.TryStore(new ItemInstance(ItemDefinition.Magazine)), Is.True);
+                    Assert.That(fixture.TransferLooseMagazineTo(inventory), Is.True);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SupportAssetsRetuneNewCastsAndPreserveActiveEffects()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupportTuning-" + Guid.NewGuid().ToString("N"));

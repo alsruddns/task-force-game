@@ -183,6 +183,12 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationFloorMove)
                     details = UiText.Get("SkillFloorMoveTooltip", label, rank.Range, SupportEnergy(), cooldown);
+                else if (definition == ClassSkills.LogisticsSupplyShare)
+                {
+                    var rules = SkillCatalog.SupplySharing;
+                    details = UiText.Get("SkillLogisticsShareDetails", label, actor.SupplyShareEnabled ? "ON" : "OFF",
+                        rules.interval, rules.radius, rules.donorMinimum, rules.recipientMaximum);
+                }
                 else if (definition == ClassSkills.BioProtection)
                     details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
                         ClassSkills.BioProtectionReduction(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E)) * 100,
@@ -610,6 +616,8 @@ namespace TaskForce.Rts
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillSilenced")}";
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
+                else if (definition == ClassSkills.LogisticsSupplyShare)
+                    skillSlots[i].text = $"{key} {label}\n{(actor.SupplyShareEnabled ? "ON" : "OFF")}";
                 else if (definition == ClassSkills.SniperModeSelector)
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get(ClassSkills.SniperModeLabel(actor.SniperMode))}";
                 else if (definition == ClassSkills.ReconStealth)

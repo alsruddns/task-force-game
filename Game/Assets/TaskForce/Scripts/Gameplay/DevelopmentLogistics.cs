@@ -7,10 +7,10 @@ namespace TaskForce.Rts
     // Explicit development entry point, without a playable role, starting loadout or match UI binding.
     internal sealed partial class DevelopmentLogistics
     {
-        private const double TransferInterval = 1, SupplyDelay = ClassSkills.LogisticsSupplyDelay;
+        private const double SupplyDelay = ClassSkills.LogisticsSupplyDelay;
         private const float SupplyRange = ClassSkills.LogisticsSupplyRange;
         private readonly double[] readyAt = new double[GrowthInvestment.SkillCount];
-        private double nextTransfer;
+        private SupplyShareTimer supplyShare;
         private PendingSupply pending;
         private bool delivering;
 
@@ -52,7 +52,7 @@ namespace TaskForce.Rts
             Progression.RecoveryBonus(GrowthAttribute.Health);
         private SkillRecharge selfAid = new();
         internal double SelfAidRemaining(double now) => CheckpointNumber.Remaining(selfAid.ReadyAt, now);
-        internal bool AutoTransferEnabled { get; private set; }
+        internal bool AutoTransferEnabled => supplyShare.Enabled;
         internal bool SupplyPending => pending != null;
         internal double SupplyRemaining(double now) => pending == null ? 0 : CheckpointNumber.Remaining(pending.Due, now);
         internal double SupplyCooldown(GrowthSkill slot, double now) =>
@@ -117,7 +117,8 @@ namespace TaskForce.Rts
             Health = Math.Min(MaximumHealth, Health + (healing ?? aid.Healing));
             return true;
         }
-        internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
+        internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= SupplyShareRules.VeteranRank
+            ? (SkillCatalog.SupplySharing.veteranStamina, SkillCatalog.SupplySharing.veteranMove) : default;
 
         internal DevelopmentLogistics(UnitProgression progression = null)
         {
@@ -129,44 +130,15 @@ namespace TaskForce.Rts
 
         internal bool SetAutoTransfer(bool enabled, double now)
         {
-            if (!double.IsFinite(now) || (enabled && Progression.SkillRank(GrowthSkill.Training) < 2)) return false;
-            if (AutoTransferEnabled == enabled) return true;
-            AutoTransferEnabled = enabled;
-            nextTransfer = enabled ? now + TransferInterval : 0;
+            if (!double.IsFinite(now) || (enabled && Progression.SkillRank(GrowthSkill.Training) < SupplyShareRules.RequiredRank))
+                return false;
+            supplyShare.Set(enabled, now);
             return true;
         }
 
-        // The caller supplies eligible allies and their current ordinary world floor.
         internal bool AdvanceAutoTransfer(double now, Vector3 origin, int floor,
-            IReadOnlyList<(UnitInventory Inventory, Vector3 Position, int Floor)> allies)
-        {
-            if (!AutoTransferEnabled || !double.IsFinite(now) || now < nextTransfer) return false;
-            nextTransfer = now + TransferInterval;
-            if (Inventory.ReserveCount <= 3 || Inventory.IsUsing) return false;
-
-            UnitInventory recipient = null;
-            int lowestCount = 5;
-            bool tied = false;
-            foreach (var ally in allies)
-            {
-                var inventory = ally.Inventory;
-                if (inventory == null || inventory == Inventory || !inventory.HasEquipmentSlots || inventory.IsUsing ||
-                    ally.Floor != floor || !UnitInventory.InTransferRange(origin, ally.Position)) continue;
-                int count = inventory.StoredSupplyCount;
-                if (count >= 5 || count > lowestCount) continue;
-                if (count == lowestCount)
-                {
-                    tied |= inventory != recipient;
-                    continue;
-                }
-                recipient = inventory;
-                lowestCount = count;
-                tied = false;
-            }
-
-            // No tie-breaker is approved. Retry on the next interval if a unique recipient is available.
-            return !tied && recipient != null && Inventory.TransferTo(recipient, UnitInventory.ReserveSlot, 1);
-        }
+            IReadOnlyList<(UnitInventory Inventory, Vector3 Position, int Floor)> allies) =>
+            supplyShare.Advance(now) && SkillCatalog.SupplySharing.Transfer(Inventory, origin, floor, allies);
 
         private sealed class PendingSupply
         {

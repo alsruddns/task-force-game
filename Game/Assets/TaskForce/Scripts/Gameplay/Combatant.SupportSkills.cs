@@ -31,11 +31,35 @@ namespace TaskForce.Rts
 
         private float ActiveFirepowerBonus => FirepowerSeconds(Time.timeAsDouble) > 0 ? firepowerBonus : 0;
         private bool EliteTraining => ClassSkills.HasEliteTraining(ClassRole, trainingRank);
+        private bool LogisticsVeteran => encounter?.IsolatedRoleRoster == true &&
+            ClassRole == DevelopmentRoleCatalog.LogisticsRoleId && trainingRank >= SupplyShareRules.VeteranRank;
+        private float VeteranMoveBonus => LogisticsVeteran ? SkillCatalog.SupplySharing.veteranMove :
+            EliteTraining ? ClassSkills.EliteMoveBonus : 0;
+        private float VeteranStaminaBonus => LogisticsVeteran ? SkillCatalog.SupplySharing.veteranStamina :
+            EliteTraining ? ClassSkills.EliteStaminaBonus : 0;
+
+        private SupplyShareTimer supplyShare;
+        internal bool SupplyShareEnabled => supplyShare.Enabled && CanReceiveMatchEffects;
+        internal bool CanToggleSupplyShare => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.LogisticsRoleId) &&
+            ClassRank(GrowthSkill.Training) >= SupplyShareRules.RequiredRank;
+
+        internal bool ToggleSupplyShare(double now)
+        {
+            if (!CanToggleSupplyShare) return false;
+            supplyShare.Set(!supplyShare.Enabled, now);
+            return true;
+        }
+
+        internal bool SupplyShareDue(double now)
+        {
+            if (!CanReceiveMatchEffects || !isActiveAndEnabled) supplyShare.Set(false, now);
+            return supplyShare.Advance(now);
+        }
         private float TrainedShieldCapacity => MatchCoreRules.RuntimeShieldCapacity(ClassRole, trainingRank,
             EquippedArmor?.Armor.Shield ?? 0) + (traits?.ShieldCapacityBonus ?? 0);
 
         private void RefreshStaminaCapacity() => navigation.SetStaminaBonus(
-            (EliteTraining ? ClassSkills.EliteStaminaBonus : 0) + (traits?.StaminaCapacityBonus ?? 0));
+            VeteranStaminaBonus + (traits?.StaminaCapacityBonus ?? 0));
 
         internal void ApplyFirepower(SkillRankData rank, double now)
         {

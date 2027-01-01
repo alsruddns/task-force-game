@@ -119,6 +119,17 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TransferLooseMagazineTo(UnitInventory target)
+        {
+            if (!CanTransferTo(target, ReserveSlot, 1)) return false;
+            var item = At(ReserveSlot);
+            RemoveFrom(ReserveSlot, item);
+            target.StoreAt(ReserveSlot, item);
+            target.Changed?.Invoke();
+            NotifyMoved(ReserveSlot);
+            return true;
+        }
+
         internal bool CanTransferStorageItem(UnitInventory target, int slot) =>
             target != null && isStorage != target.isStorage && !IsUsing &&
             (uint)slot < generalCount && At(slot) is ItemInstance item &&

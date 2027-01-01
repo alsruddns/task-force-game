@@ -104,6 +104,7 @@ namespace TaskForce.Rts
         public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
         public int externalHealth, externalEnergy;
         public float stamina, staminaCapacity;
+        public SupplyShareCheckpoint supplyShare;
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public ShieldSupportTuning plasmaTuning;
         public bool bioProtection;

@@ -9,11 +9,12 @@ namespace TaskForce.Rts
         internal DevelopmentLogisticsCheckpoint Capture(double now)
         {
             var order = pending;
+            var sharing = supplyShare.Capture(now);
             return new DevelopmentLogisticsCheckpoint
             {
                 Progress = Progression.CaptureProgress(), Energy = Energy, Health = Health,
                 SelfAid = selfAid.Capture("self-aid", now), Transfer = AutoTransferEnabled,
-                TransferRemaining = CheckpointNumber.Remaining(nextTransfer, now),
+                TransferRemaining = sharing.remaining, TransferInterval = sharing.interval,
                 WRemaining = SupplyCooldown(GrowthSkill.W, now), ERemaining = SupplyCooldown(GrowthSkill.E, now),
                 RRemaining = SupplyCooldown(GrowthSkill.R, now),
                 Pending = order == null ? null : new DevelopmentSupplyOrderCheckpoint
@@ -34,10 +35,14 @@ namespace TaskForce.Rts
         internal static DevelopmentLogistics Restore(DevelopmentLogisticsCheckpoint saved,
             UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, double trainingElapsed = 0, FarmTierPolicy? tiers = null)
         {
-            if (saved == null || !CheckpointNumber.Time(saved.Energy) ||
-                !CheckpointNumber.Time(saved.TransferRemaining) || saved.TransferRemaining > TransferInterval ||
-                (!saved.Transfer && saved.TransferRemaining != 0) ||
-                (saved.Transfer && progress.SkillRank(GrowthSkill.Training) < 2) ||
+            if (saved == null) return null;
+            var sharing = new SupplyShareCheckpoint
+            {
+                enabled = saved.Transfer, remaining = saved.TransferRemaining,
+                interval = saved.Transfer && saved.TransferInterval == 0 ? 1 : saved.TransferInterval
+            };
+            if (!CheckpointNumber.Time(saved.Energy) || !sharing.Valid ||
+                (saved.Transfer && progress.SkillRank(GrowthSkill.Training) < SupplyShareRules.RequiredRank) ||
                 !CheckpointNumber.Time(saved.WRemaining) || saved.WRemaining > 180 ||
                 !CheckpointNumber.Time(saved.ERemaining) || saved.ERemaining > 180 ||
                 (saved.WRemaining > 0 && progress.SkillRank(GrowthSkill.W) == 0) ||
@@ -48,7 +53,7 @@ namespace TaskForce.Rts
             var state = new DevelopmentLogistics(progress, inventory)
             {
                 Energy = saved.Energy, Health = saved.Health, HealthEnhancement = healthEnhancement, energyGear = gear,
-                AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
+                supplyShare = SupplyShareTimer.Restore(sharing, 0)
             };
             if (!CheckpointNumber.Time(saved.Health) || saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
@@ -102,6 +107,7 @@ namespace TaskForce.Rts
         internal double Energy, Health, WRemaining, ERemaining, RRemaining, TransferRemaining;
         internal RechargeCheckpoint SelfAid;
         internal bool Transfer;
+        [System.Runtime.Serialization.OptionalField] internal double TransferInterval;
         internal DevelopmentSupplyOrderCheckpoint Pending;
     }
 

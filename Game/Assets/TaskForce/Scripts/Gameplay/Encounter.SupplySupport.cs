@@ -78,6 +78,80 @@ namespace TaskForce.Rts
             bundles is { Length: > 0 } ? (LogisticsSupplyBundle[])bundles.Clone() : Capture(null, training);
     }
 
+    [System.Serializable]
+    internal struct SupplyShareRules
+    {
+        internal const int RequiredRank = 2, VeteranRank = 3;
+        public float radius, veteranMove;
+        public double interval;
+        public int donorMinimum, recipientMaximum, veteranStamina;
+
+        internal bool Valid => float.IsFinite(radius) && radius > 0 &&
+            CheckpointNumber.Time(interval) && interval > 0 && donorMinimum >= 0 && recipientMaximum > 0 &&
+            veteranStamina >= 0 && float.IsFinite(veteranMove) && veteranMove >= 0;
+
+        // Candidates arrive in initial formation order, with later additions at the end.
+        internal bool Transfer(UnitInventory donor, Vector3 origin, int floor,
+            System.Collections.Generic.IReadOnlyList<(UnitInventory Inventory, Vector3 Position, int Floor)> allies)
+        {
+            if (donor.ReserveCount <= donorMinimum || donor.IsUsing) return false;
+            UnitInventory recipient = null;
+            int lowestCount = recipientMaximum;
+            foreach (var ally in allies)
+            {
+                var inventory = ally.Inventory;
+                if (inventory == null || inventory == donor || inventory.ReserveCount >= lowestCount ||
+                    ally.Floor != floor || (origin - ally.Position).sqrMagnitude > radius * radius ||
+                    !donor.CanTransferTo(inventory, UnitInventory.ReserveSlot, 1)) continue;
+                recipient = inventory;
+                lowestCount = inventory.ReserveCount;
+            }
+            return recipient != null && donor.TransferLooseMagazineTo(recipient);
+        }
+    }
+
+    [System.Serializable]
+    internal struct SupplyShareCheckpoint
+    {
+        public bool enabled;
+        public double remaining, interval;
+
+        internal bool Valid => enabled
+            ? CheckpointNumber.Time(interval) && interval > 0 && CheckpointNumber.Time(remaining) && remaining <= interval
+            : remaining == 0 && interval == 0;
+    }
+
+    internal struct SupplyShareTimer
+    {
+        private double next, interval;
+        internal bool Enabled => interval > 0;
+
+        internal void Set(bool enabled, double now)
+        {
+            if (Enabled == enabled) return;
+            interval = enabled ? SkillCatalog.SupplySharing.interval : 0;
+            next = enabled ? now + interval : 0;
+        }
+
+        internal bool Advance(double now)
+        {
+            if (!Enabled || !double.IsFinite(now) || now < next) return false;
+            interval = SkillCatalog.SupplySharing.interval;
+            next = now + interval;
+            return true;
+        }
+
+        internal SupplyShareCheckpoint Capture(double now) => new()
+        {
+            enabled = Enabled, interval = interval, remaining = CheckpointNumber.Remaining(next, now)
+        };
+
+        internal static SupplyShareTimer Restore(SupplyShareCheckpoint state, double now) => new()
+        {
+            interval = state.interval, next = state.enabled ? now + state.remaining : 0
+        };
+    }
+
     public sealed partial class Encounter
     {
         private const int SupplyGustMetersPerLevel = 15;
@@ -100,6 +174,28 @@ namespace TaskForce.Rts
                 _ => Vector3.right
             };
             return Quaternion.Euler(0, yaw, 0) * direction * distance;
+        }
+
+        private void AdvanceSupplySharing(double now)
+        {
+            if (!IsolatedRoleRoster || supportFloors == null) return;
+            System.Collections.Generic.List<(UnitInventory Inventory, Vector3 Position, int Floor)> allies = null;
+            foreach (var source in squadCombatants)
+            {
+                if (source == null || !source.SupplyShareDue(now) || !CanHandleInventory(source.InstallationOwner)) continue;
+                if (allies == null)
+                {
+                    allies = new(squadCombatants.Count);
+                    foreach (var ally in squadCombatants)
+                    {
+                        if (ally == null || !ally.isActiveAndEnabled || !CanHandleInventory(ally.InstallationOwner)) continue;
+                        var point = ally.transform.position;
+                        allies.Add((ally.InstallationOwner.Inventory, point, supportFloors.FloorAt(point)));
+                    }
+                }
+                var origin = source.transform.position;
+                SkillCatalog.SupplySharing.Transfer(source.InstallationOwner.Inventory, origin, supportFloors.FloorAt(origin), allies);
+            }
         }
 
         internal bool TryAimSupply(SkillTarget target, out SkillTarget landing)

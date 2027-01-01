@@ -32,6 +32,7 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
                 plasmaTuning = plasmaWindow.IsActive(now) ? plasmaTuning : default,
+                supplyShare = SupplyShareEnabled ? supplyShare.Capture(now) : default,
                 bioRecoveryRate = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0,
                 bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
                 bioRecoveryDuration = bioRecoveryWindow.IsActive(now) ? bioRecoveryDuration : 0,
@@ -86,6 +87,7 @@ namespace TaskForce.Rts
             bioRecoveryDuration = saved.bioRecoveryDuration == 0 ? ClassSkills.LegacyBioRecoveryDuration : saved.bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
             BioProtectionActive = saved.bioProtection;
+            supplyShare = SupplyShareTimer.Restore(saved.supplyShare, now);
             gameActionLockUntil = CheckpointNumber.Deadline(saved.gameActionLockRemaining, now);
             shield = restored.Shield;
             traits = restored.Traits;

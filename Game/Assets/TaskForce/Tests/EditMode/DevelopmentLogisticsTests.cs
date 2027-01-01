@@ -176,7 +176,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
-        public void AutoTransferMovesOneOwnedItemOnlyWhenTheLowestEligibleAllyIsUnique()
+        public void AutoTransferMovesOneOwnedItemToFirstAmongLowestEligibleAllies()
         {
             var state = new DevelopmentLogistics();
             var first = AllyWith(2);
@@ -192,9 +192,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(state.SetAutoTransfer(true, 0), Is.True);
             var allies = new[] { (first, Vector3.right * 9, 1), (second, Vector3.left * 8, 1) };
             Assert.That(state.AdvanceAutoTransfer(.99, Vector3.zero, 1, allies), Is.False);
-            Assert.That(state.AdvanceAutoTransfer(1, Vector3.zero, 1, allies), Is.False, "No approved tie-breaker.");
-            allies[1] = (second, Vector3.left * 8, 2);
-            Assert.That(state.AdvanceAutoTransfer(2, Vector3.zero, 1, allies), Is.True);
+            Assert.That(state.AdvanceAutoTransfer(1, Vector3.zero, 1, allies), Is.True);
             Assert.That(first.ItemsAt(UnitInventory.ReserveSlot), Does.Contain(item));
             Assert.That((source.ReserveCount, first.ReserveCount, second.ReserveCount), Is.EqualTo((3, 3, 2)));
             Assert.That(state.AdvanceAutoTransfer(3, Vector3.zero, 1, allies), Is.False);

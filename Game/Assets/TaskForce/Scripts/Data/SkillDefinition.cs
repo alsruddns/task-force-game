@@ -288,16 +288,18 @@ namespace TaskForce.Rts
     internal static class SkillCatalog
     {
         internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
-        private static readonly Lazy<SkillRegistry> Catalog = new(Load);
+        private static readonly Lazy<RoleSkillLoadoutsAsset> Loadouts = new(Load);
+        private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
+        internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);
 
-        private static SkillRegistry Load()
+        private static RoleSkillLoadoutsAsset Load()
         {
             var asset = Resources.Load<RoleSkillLoadoutsAsset>(LoadoutsPath);
             if (asset == null) throw new InvalidOperationException("Role skill loadouts resource is missing.");
-            return asset.Build();
+            return asset;
         }
 
         internal static SkillDefinition Assigned(string role, string id)
@@ -317,6 +319,7 @@ namespace TaskForce.Rts
         internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary)
         {
             if (!auxiliary) return ClassSkills.IsolatedSupportSkill(role, slot) ?? Catalog.Value.Resolve(role, slot, false);
+            if (role == DevelopmentRoleCatalog.LogisticsRoleId && slot == GrowthSkill.W) return ClassSkills.LogisticsSupplyShare;
             if (role == DevelopmentRoleCatalog.MarksmanRoleId && slot == GrowthSkill.E) return ClassSkills.TrainingBinoculars;
             if (slot == GrowthSkill.Q && DevelopmentRoleCatalog.Find(role)?.CommonSelfAid == true) return SelfAid;
             return Catalog.Value.Resolve(role, slot, true);

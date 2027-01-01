@@ -305,6 +305,15 @@ namespace TaskForce.Rts
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }
 
+            if (role == DevelopmentRoleCatalog.LogisticsRoleId && rank >= 1)
+            {
+                var rules = SkillCatalog.SupplySharing;
+                if (rank < SupplyShareRules.RequiredRank)
+                    return UiText.Get("GrowthTrainingPassiveNext", UiText.Get("SkillLogisticsShare"));
+                return UiText.Get(rank >= SupplyShareRules.VeteranRank ? "GrowthEliteActive" : "GrowthEliteNext",
+                    rules.veteranStamina, rules.veteranMove);
+            }
+
             int eliteRank = ClassSkills.EliteTrainingRank(role);
             if (eliteRank > 0 && rank >= eliteRank - 1)
                 return UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",

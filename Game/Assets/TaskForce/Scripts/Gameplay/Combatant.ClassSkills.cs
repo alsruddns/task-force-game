@@ -88,6 +88,7 @@ namespace TaskForce.Rts
         private void ClearIsolatedVitalEffects()
         {
             BioProtectionActive = false;
+            supplyShare = default;
             gameActionLockUntil = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
             plasmaTuning = default;

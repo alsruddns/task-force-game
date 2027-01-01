@@ -12,6 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ae8c8414d7644dcbab00bd0c61860d1, type: 3}
   m_Name: RoleSkillLoadouts
   m_EditorClassIdentifier:
+  supplySharing:
+    radius: 9
+    interval: 1
+    donorMinimum: 3
+    recipientMaximum: 5
+    veteranStamina: 20
+    veteranMove: 0.1
   definitions:
   - {fileID: 11400000, guid: 7825a6fd0d134330b11268fc9b440635, type: 2}
   - {fileID: 11400000, guid: 86fbc9f70ef44ab2800d6c136a51d079, type: 2}

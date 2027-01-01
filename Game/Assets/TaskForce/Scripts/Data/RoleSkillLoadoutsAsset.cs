@@ -30,6 +30,11 @@ namespace TaskForce.Rts
             public string definitionId;
         }
 
+        [SerializeField] private SupplyShareRules supplySharing;
+
+        internal SupplyShareRules SupplySharing => supplySharing.Valid ? supplySharing :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have invalid supply sharing rules.");
+
         [SerializeField] private SkillDefinitionAsset[] definitions;
         [SerializeField] private Alias[] aliases;
         [SerializeField] private Role[] roles;

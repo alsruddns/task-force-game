@@ -542,6 +542,11 @@ namespace TaskForce.Rts
             GrowthSkill.W, "SkillLogisticsBasicSupply", 60);
         internal static readonly SkillDefinition LogisticsSpecialSupply = LogisticsSupply(LogisticsSpecialSupplyId,
             GrowthSkill.E, "SkillLogisticsSpecialSupply", 70);
+        internal static readonly SkillDefinition LogisticsSupplyShare = new("logistics-supply-share", GrowthSkill.Training,
+            SupplyShareRules.RequiredRank, SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
+            null, (actor, _, _) => actor.CanToggleSupplyShare, labelKey: "SkillLogisticsShare",
+            tryCommit: (actor, _, _) => actor.ToggleSupplyShare(UnityEngine.Time.timeAsDouble));
+
         internal static readonly SkillDefinition LogisticsLoadTraining = new("logistics-load-training", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Self,
             new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
