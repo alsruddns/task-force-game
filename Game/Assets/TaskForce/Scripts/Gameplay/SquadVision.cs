@@ -59,21 +59,28 @@ namespace TaskForce.Rts
             return false;
         }
 
-        internal void CopyExplorationObservers(List<ObserverSight> observers, float weatherSight, WorldClock clock)
+        internal void CopyObservers(List<ObserverSight> observers, float weatherSight, bool isNight = false,
+            WorldClock explorationClock = null)
         {
             observers.Clear();
             foreach (var unit in selection.Units)
-                if (TryReadObserver(unit, false, weatherSight, clock, out var sight)) observers.Add(sight);
+                if (TryReadObserver(unit, isNight, weatherSight, explorationClock, out var sight)) observers.Add(sight);
         }
 
-        internal bool CanSeeExplorationSample(Vector3 point, List<ObserverSight> observers)
+        internal bool CanSeeDuringPresentation(Vector3 point, double now, List<ObserverSight> observers) =>
+            Flares.Covers(point, now) || CanSeeFromObservers(point, observers, exploration: false);
+
+        internal bool CanSeeExplorationSample(Vector3 point, List<ObserverSight> observers) =>
+            CanSeeFromObservers(point, observers, exploration: true);
+
+        private bool CanSeeFromObservers(Vector3 point, List<ObserverSight> observers, bool exploration)
         {
             int? targetFloor = null;
             foreach (var sight in observers)
             {
                 if (!sight.InRange(point)) continue;
                 targetFloor ??= floors != null ? floors.FloorAt(point) : 1;
-                if (targetFloor <= sight.Floor && HasSightLine(sight.Origin, point, exploration: true)) return true;
+                if (targetFloor <= sight.Floor && HasSightLine(sight.Origin, point, exploration)) return true;
             }
             return false;
         }

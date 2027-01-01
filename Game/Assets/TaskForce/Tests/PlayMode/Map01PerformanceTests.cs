@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -11,6 +12,57 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01PerformanceTests
     {
+        [UnityTest]
+        public IEnumerator DenseCreaturePresentationMatchesLiveVisibilityAtEachPopulation()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+            var encounter = command.ActiveEncounter;
+            encounter.Roaming.Stop();
+            var center = MapRoute.Flat(command.SquadMembers[0].transform.position);
+            var creatures = new List<Combatant>(300);
+            int candidate = 0;
+
+            foreach (int population in new[] { 50, 100, 300 })
+            {
+                while (creatures.Count < population && candidate < 1000)
+                {
+                    // Use the authored map and NavMesh. The first creature is a distant visibility control.
+                    Vector2 start = creatures.Count == 0 ? center + Vector2.up * 650 : center;
+                    Vector2 flat = start + new Vector2((candidate % 25 - 12) * 7, (candidate / 25 - 8) * 7);
+                    candidate++;
+                    if (!MapRoute.TryGround(flat, out var ground)) continue;
+                    var creature = encounter.SpawnResolved(ground);
+                    if (creature != null) creatures.Add(creature);
+                }
+                Assert.That(creatures.Count, Is.EqualTo(population));
+
+                double now = Time.timeAsDouble;
+                encounter.RefreshCreaturePresentation(now);
+                encounter.RefreshCreaturePresentation(now);
+                const int scans = 20;
+                long memoryBefore = GC.GetAllocatedBytesForCurrentThread();
+                long startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (int scan = 0; scan < scans; scan++) encounter.RefreshCreaturePresentation(now);
+                long elapsedTicks = System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - memoryBefore;
+                double microseconds = elapsedTicks * 1000000d / System.Diagnostics.Stopwatch.Frequency / scans;
+
+                int visible = 0;
+                foreach (var creature in creatures)
+                {
+                    bool expected = encounter.IsCreaturePresented(creature);
+                    Assert.That(creature.GetComponentInChildren<Renderer>().forceRenderingOff, Is.EqualTo(!expected));
+                    if (expected) visible++;
+                }
+                Assert.That(visible, Is.InRange(1, population - 1));
+                TestContext.WriteLine($"{population} creatures, {visible} visible: {microseconds:0.0} us/scan, {bytes / (double)scans:0.0} bytes/scan.");
+            }
+        }
+
         [UnityTest]
         public IEnumerator ObserverRecordsActualAlertAndSettlementWithIndependentClocks()
         {

@@ -250,23 +250,24 @@ namespace TaskForce.Rts
 
         internal bool IsCreaturePresented(Combatant enemy) => IsCreaturePresented(enemy, Time.timeAsDouble);
 
-        private bool IsCreaturePresented(Combatant enemy, double now)
+        private bool IsCreaturePresented(Combatant enemy, double now, List<SquadVision.ObserverSight> observers = null)
         {
-            if (enemy == null || enemy.CreatureConcealed || squadVision == null) return false;
-            if (!enemy.IsAbyssWorm) return IsSpotted(enemy);
-            if (!enemy.Alive || !enemy.isActiveAndEnabled) return false;
+            if (enemy == null || enemy.CreatureConcealed || squadVision == null || !enemy.Enemy || !enemy.Alive ||
+                (enemy.IsAbyssWorm && !enemy.isActiveAndEnabled)) return false;
 
             Vector3 point = enemy.CreatureMarkerPosition;
             if (enemy.IsBuriedAbyssWormAt(now))
                 return FlareVision.Covers(point, now, RevealSource.InventoryIllumination);
-            return reconRadar.Covers(point, now) || CanSquadSeeAt(point, now);
+            return reconRadar.Covers(point, now) || CanSquadSeeAt(point, now, observers);
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
         internal bool CanSquadSee(Vector3 point) => CanSquadSeeAt(point, Time.timeAsDouble);
 
-        private bool CanSquadSeeAt(Vector3 point, double now) =>
-            InstallationLightCovers(point) || squadVision.CanSee(point, now, PlayerCombatAtNight, Weather?.Sight ?? 0);
+        private bool CanSquadSeeAt(Vector3 point, double now, List<SquadVision.ObserverSight> observers = null) =>
+            InstallationLightCovers(point) || (observers != null
+                ? squadVision.CanSeeDuringPresentation(point, now, observers)
+                : squadVision.CanSee(point, now, PlayerCombatAtNight, Weather?.Sight ?? 0));
 
         // Supplies and neutral map objectives opt into continuous exploration visibility.
         internal bool CanExploreMapPoint(Vector3 point) =>
@@ -275,6 +276,7 @@ namespace TaskForce.Rts
         private bool CanExploreBaseMapPoint(Vector3 point) => ExplorationLightCovers(point, installations) ||
             squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
 
+        private readonly List<SquadVision.ObserverSight> creaturePresentationObservers = new();
         private readonly List<SquadVision.ObserverSight> explorationObservers = new();
         private readonly List<FlareVision.RevealArea> explorationReveals = new();
         private readonly List<InstalledStructure> explorationLights = new();
@@ -282,7 +284,7 @@ namespace TaskForce.Rts
         private void SampleExploration(Rect bounds, int size, bool[] samples, Rect detail, Vector3[] detailPoints,
             bool[] detailSamples, double now)
         {
-            squadVision.CopyExplorationObservers(explorationObservers, Weather?.Sight ?? 0, WorldTime);
+            squadVision.CopyObservers(explorationObservers, Weather?.Sight ?? 0, explorationClock: WorldTime);
             if (!MatchEnded)
                 foreach (var marker in staticSupport)
                     if (marker.ExpiresAt > now) explorationObservers.Add(marker.Sight);
@@ -333,12 +335,18 @@ namespace TaskForce.Rts
             ExpireMonsterDefeatFields(now);
             if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
-            FlareVision.RemoveExpired(Time.timeAsDouble);
-            reconRadar.RemoveExpired(Time.timeAsDouble);
+            RefreshCreaturePresentation(now);
+        }
+
+        internal void RefreshCreaturePresentation(double now)
+        {
+            FlareVision.RemoveExpired(now);
+            reconRadar.RemoveExpired(now);
             spottedEnemies.Clear();
+            squadVision.CopyObservers(creaturePresentationObservers, Weather?.Sight ?? 0, PlayerCombatAtNight);
             foreach (var actor in Actors)
             {
-                bool presented = IsCreaturePresented(actor, now);
+                bool presented = IsCreaturePresented(actor, now, creaturePresentationObservers);
                 if (actor != null && actor.Enemy && actor.Alive && !actor.IsAbyssWorm)
                     actor.SetCreaturePresentationVisible(presented);
                 if (!presented) continue;
