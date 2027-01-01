@@ -401,8 +401,12 @@ namespace TaskForce.Rts
                 foreach (var creature in recipients)
                 {
                     if (!IsValidMonsterStatusTarget(creature)) continue;
+                    double before = creature.CurrentHealth;
                     creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
                         classification: classification);
+                    double delta = creature.CurrentHealth - before;
+                    encounter.PublishHealthEffectResult(squadMember.UnitId, creature.WorldEntityId.ToString("N"),
+                        ClassSkills.MutationFrenzyId, classification, delta, blocked: delta == 0 && rank.AreaHealthLoss > 0);
                     if (--remaining == 0) return true;
                 }
                 if (remaining == beforePass) break;

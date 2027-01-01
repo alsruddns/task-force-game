@@ -31,7 +31,8 @@ namespace TaskForce.Rts
                 new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0)
             }, null, passive: true, labelKey: "SkillBioAdaptation");
 
-        internal static SkillDefinition BioRegeneration => SkillCatalog.Find("bio-self-regeneration");
+        internal const string BioRegenerationId = "bio-self-regeneration";
+        internal static SkillDefinition BioRegeneration => SkillCatalog.Find(BioRegenerationId);
 
         internal static SkillDefinition BioProtection => SkillCatalog.Find("bio-mutation-protection");
 

@@ -1693,6 +1693,127 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01HealthEffectResultsReportResolvedChangesFromTwoRpgSkills()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-HealthEffectResults-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "HP results";
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                string caster = member.UnitId;
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                var results = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += results.Add;
+                int hudChanges = 0;
+                actor.HealthChanged += () => hudChanges++;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(results, Is.Empty);
+
+                var healthField = typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic);
+                healthField.SetValue(actor, 50d);
+                double ordinaryRecovery = actor.RecoveryRate(GrowthAttribute.Health);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(results, Is.Empty, "Starting a recovery window does not itself change HP.");
+                double now = Time.timeAsDouble;
+                double beforeRecovery = actor.CurrentHealth;
+                actor.Recover(.5f, now + .5);
+                actor.Recover(.5f, now + 1);
+                Assert.That(results.Count, Is.EqualTo(2));
+                Assert.That(results.All(value => value.SourceEntityId == caster && value.TargetEntityId == caster &&
+                    value.EffectId == ClassSkills.BioRegenerationId && value.HealthDelta > 0 && !value.Blocked &&
+                    value.Classification.Type == GameDamageType.None &&
+                    value.Classification.Application == GameDamageApplication.Sustained), Is.True);
+                Assert.That(results.Sum(value => value.HealthDelta),
+                    Is.EqualTo(actor.CurrentHealth - beforeRecovery - ordinaryRecovery).Within(.001));
+                Assert.That(hudChanges, Is.Positive);
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(results.Count, Is.EqualTo(2));
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(member.transform.position + Vector3.right * 68),
+                    out var ground), Is.True);
+                var monster = encounter.SpawnMonster(ground, Map01MonsterDesignCatalog.TitanId);
+                Assert.That(monster, Is.Not.Null);
+                monster.SetOrder(Order.Stop);
+                double beforeLoss = monster.CurrentHealth;
+                string target = monster.WorldEntityId.ToString("N");
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var losses = results.Skip(2).ToArray();
+                Assert.That(losses.Length, Is.GreaterThan(1));
+                Assert.That(losses.All(value => value.SourceEntityId == caster && value.TargetEntityId == target &&
+                    value.EffectId == ClassSkills.MutationFrenzyId && value.HealthDelta < 0 && !value.Blocked &&
+                    value.Classification.Type == GameDamageType.Physical &&
+                    value.Classification.Shape == GameDamageShape.Area), Is.True);
+                Assert.That(losses.Sum(value => value.HealthDelta), Is.EqualTo(monster.CurrentHealth - beforeLoss));
+                Assert.That(results.All(value => value.EventId != Guid.Empty && !value.IsSecondary &&
+                    !value.PrimaryEventId.HasValue && value.Classification.Source == GameDamageSource.Skill), Is.True);
+                var seen = results.Select(value => value.EventId).ToHashSet();
+                Assert.That(seen.Count, Is.EqualTo(results.Count));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                member = command.SquadMembers.Single();
+                Assert.That(member.UnitId, Is.EqualTo(caster));
+                actor = member.GetComponent<Combatant>();
+                results.Clear();
+                encounter.HealthEffectResolved += results.Add;
+                now = Time.timeAsDouble;
+                actor.Recover(.25f, now + .25);
+                Assert.That(results.Count, Is.EqualTo(1));
+                Assert.That(seen.Contains(results[0].EventId), Is.False);
+                Assert.That(results[0].EffectId, Is.EqualTo(ClassSkills.BioRegenerationId));
+
+                healthField.SetValue(actor, (double)actor.Maximum);
+                actor.Recover(.25f, now + .5);
+                Assert.That(results.Count, Is.EqualTo(1), "Recovery at the cap has no HP result.");
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MutationFrenzyRepeatsOnlyLivingRecipients()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MutationFrenzy-" + Guid.NewGuid().ToString("N"));
