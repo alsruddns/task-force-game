@@ -76,8 +76,8 @@ namespace TaskForce.Rts
             var evacuation = Evacuation;
             if (evacuation == null || MatchEnded) return;
             bool hasLivingUnboarded = false;
-            foreach (var actor in squadCombatants)
-                if (actor.CurrentHealth > 0 && actor.GetComponent<SquadUnit>().HasExtracted == false)
+            for (int index = 0; index < squad.Count; index++)
+                if (squadCombatants[index].CurrentHealth > 0 && !squad[index].HasExtracted)
                 {
                     hasLivingUnboarded = true;
                     break;

@@ -37,7 +37,7 @@ namespace TaskForce.Rts
         {
             if (!match.includesSquad || monsters == null || supplies == null || installations == null ||
                 flares == null || radar == null || farm?.Valid != true || !silenceAura.Valid || !silenceEntity.Valid) return false;
-            var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
+            var units = new HashSet<string>(match.squad.AllMembers.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;
             if ((version == NeutralArrayVersion) != (neutralCreatures is { Length: > 0 })) return false;

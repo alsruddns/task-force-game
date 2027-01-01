@@ -15,9 +15,10 @@ namespace TaskForce.Rts
             var existing = checkpointSelection.Units.ToDictionary(unit => unit.UnitId, StringComparer.Ordinal);
             foreach (var member in resume.Squad)
             {
-                if (!existing.ContainsKey(member.State.unitId) ||
+                bool temporary = member.State == saved.squad.TemporaryMember;
+                if ((!temporary && (!existing.ContainsKey(member.State.unitId) ||
                     (formation.FindRole(member.State.role) == null && !(IsolatedRoleRoster &&
-                        MatchCoreRules.FindPreReleaseRole(member.State.role)?.ApprovedBaseStats.HasValue == true)) ||
+                        MatchCoreRules.FindPreReleaseRole(member.State.role)?.ApprovedBaseStats.HasValue == true)))) ||
                     member.State.DeferredOrders.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 
@@ -32,7 +33,9 @@ namespace TaskForce.Rts
             foreach (var restored in resume.Squad)
             {
                 var row = restored.State;
-                var unit = existing[row.unitId];
+                bool temporary = row == saved.squad.TemporaryMember;
+                var unit = temporary ? OpenRescueMemberSlot(row.unitId, row.position, row.floor) : existing[row.unitId];
+                if (unit == null) return ResumeGeometryError("temporary member", row.unitId, row.position);
                 unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank,
                     developmentTraits: IsolatedRoleRoster) { Growth = row.plan.Copy() };
                 unit.name = row.name;
@@ -40,7 +43,7 @@ namespace TaskForce.Rts
                 unit.IsLeader = row.leader;
                 unit.Progression = restored.Progress;
                 unit.Inventory = restored.Inventory;
-                squad.Add(unit);
+                if (!temporary) squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 // This initial Stop must not cancel the checkpoint's validated recovery timer.
                 actor.Initialize(this, unit.Navigation,
@@ -53,7 +56,8 @@ namespace TaskForce.Rts
                     return ResumeGeometryError("squad member", row.unitId, row.position);
                 if (row.leader) SetSquadLeader(actor);
                 var progress = restored.Progress;
-                unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => skill
+                unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => temporary
+                    ? InvestmentResult.Inactive : skill
                     ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
                     : actor.InvestAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice)), row);
             }
@@ -182,6 +186,11 @@ namespace TaskForce.Rts
             if (checkpointSelection.Selected.Count > 0)
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             ApplyTreeVariants(saved.entities.treeVariants);
+            if (TemporaryRescueMember == null && SideObjectives.Completed(SurvivalObjectiveRules.Rescue))
+            {
+                var site = SideObjectives.Sites.First(value => value.Id == SurvivalObjectiveRules.Rescue);
+                JoinRescueMember(site, site.Point);
+            }
             RestoreSilenceEvent(saved.silenceEvent);
             RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
             RegionalWeatherVisible = true;

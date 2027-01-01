@@ -25,6 +25,9 @@ namespace TaskForce.Rts
         public string teamName;
         public string[] selection;
         public SquadMemberCheckpoint[] members;
+        public SquadMemberCheckpoint[] temporaryMembers;
+        internal SquadMemberCheckpoint TemporaryMember => temporaryMembers is { Length: 1 } ? temporaryMembers[0] : null;
+        internal IEnumerable<SquadMemberCheckpoint> AllMembers => TemporaryMember is { } member ? members.Append(member) : members;
         public SquadGroupCheckpoint[] groups;
         internal bool StructurallyValid => ValidForRoster(isolatedRoster: false);
 
@@ -32,23 +35,26 @@ namespace TaskForce.Rts
             selection != null && selection.Distinct(StringComparer.Ordinal).Count() == selection.Length &&
             members is { Length: > 0 and <= 8 } &&
             members.All(member => member?.ValidForRuntimeRole(isolatedRoster) == true) &&
+            (temporaryMembers == null || temporaryMembers.Length == 0 ||
+                (TemporaryMember is { } temporary && temporary.ValidForRuntimeRole(isolatedRoster, temporaryRescue: true) &&
+                    !members.Any(member => member.memberId == temporary.memberId || member.unitId == temporary.unitId))) &&
             members.Select(member => member.unitId).Distinct(StringComparer.Ordinal).Count() == members.Length &&
             members.Select(member => member.memberId).Distinct().Count() == members.Length &&
             members.Count(member => member.leader) <= 1 &&
-            selection.All(id => members.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
+            selection.All(id => AllMembers.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
             ValidGroups() && UniqueItems();
 
         private bool ValidGroups() => groups == null || (groups.All(group => group != null &&
             group.slot is >= 0 and < 10 && group.members is { Length: > 0 } &&
             group.members.Distinct(StringComparer.Ordinal).Count() == group.members.Length &&
-            group.members.All(id => members.Any(member => member.unitId == id))) &&
+            group.members.All(id => AllMembers.Any(member => member.unitId == id))) &&
             groups.Select(group => group.slot).Distinct().Count() == groups.Length);
 
         private bool UniqueItems() => RegisterItemIds(new HashSet<Guid>());
 
         internal bool RegisterItemIds(HashSet<Guid> ids)
         {
-            foreach (var member in members)
+            foreach (var member in AllMembers)
             {
                 if (member.StartingItemRecord != null && !ItemCheckpoint.RegisterIds(member.StartingItemRecord, ids)) return false;
                 if (member.inventory.slots?.Length != UnitInventory.SlotCount ||
@@ -124,11 +130,13 @@ namespace TaskForce.Rts
 
         internal bool Valid => ValidForRuntimeRole(isolatedFixture: false);
 
-        internal bool ValidForRuntimeRole(bool isolatedFixture) =>
+        internal bool ValidForRuntimeRole(bool isolatedFixture, bool temporaryRescue = false) =>
             balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
             !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) &&
-            (MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision == CurrentBalanceRevision &&
-                MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) && !string.IsNullOrWhiteSpace(label) &&
+            (temporaryRescue ? role == SurvivalObjectiveRules.RescueRoleId && !leader && life != SquadLife.Extracted :
+                MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision == CurrentBalanceRevision &&
+                    MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) &&
+            !string.IsNullOrWhiteSpace(label) &&
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&
             (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid && automaticPickup.Valid &&
             !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&

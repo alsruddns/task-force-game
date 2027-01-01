@@ -25,11 +25,17 @@ namespace TaskForce.Rts
         internal SquadUnit CreateDeploymentSlot(string id, Vector3 position)
         {
             var unit = Instantiate(this, position, transform.rotation, transform.parent);
-            unit.unitId = id;
-            unit.name = id;
+            unit.AssignDeploymentId(id);
             unit.Navigation.InitializeDeployment();
             return unit;
         }
+        internal void AssignDeploymentId(string id)
+        {
+            unitId = id;
+            name = id;
+        }
+
+        internal bool IsTemporaryRescueMember => DeploymentMember?.RoleId == SurvivalObjectiveRules.RescueRoleId;
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }

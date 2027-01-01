@@ -21,8 +21,9 @@ namespace TaskForce.Rts
 
             AdvanceStaticSupport(Time.timeAsDouble);
             int surviving = 0, extracted = 0;
-            foreach (var actor in squadCombatants)
+            for (int index = 0; index < squad.Count; index++)
             {
+                var actor = squadCombatants[index];
                 if (actor.InstallationOwner.HasExtracted) extracted++;
                 else if (actor.Alive) surviving++;
             }

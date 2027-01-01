@@ -503,6 +503,7 @@ namespace TaskForce.Rts
             PrepareFarm(map, supplies);
             if (restoring == null) ConfigureSupplies(supplies);
             else if (supplies?.IsValid == true) equipmentPickupDistance = supplies.pickupDistance;
+            if (coreMatch && map != null && enableEvacuation) PrepareRescueMember(checkpointSelection);
             foreach (var unit in restoring == null ? selection.Units : System.Array.Empty<SquadUnit>())
             {
                 unit.Progression = coreMatch ? MatchCoreRules.NewProgression(matchGrowth) : new UnitProgression(progression);
@@ -850,6 +851,7 @@ namespace TaskForce.Rts
         }
         private void OnDestroy()
         {
+            if (rescueMemberSlot != null) Destroy(rescueMemberSlot.gameObject);
             if (explorationShade != null) Destroy(explorationShade);
             if (layeredShade != null) Destroy(layeredShade);
             Destroy(skin);

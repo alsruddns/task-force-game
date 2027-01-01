@@ -81,7 +81,10 @@ namespace TaskForce.Rts
                 !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
                 !wind.ValidFor(matchSeed, elapsed) || !experienceSharing.CanRestore || !growth.CanRestore || !staminaPolicy.CanRestore ||
-                !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
+                !SurvivalObjectiveRules.ValidCompleted(completedObjectives) ||
+                (squad?.TemporaryMember is { } temporary && (!includesSquad ||
+                    temporary.unitId != SurvivalObjectiveRules.RescueMemberId(runId) ||
+                    completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) != true)) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !world.ValidOffset || !silenceEvent.Valid ||
                 evacuation.settings?.Valid != true || (extracted > 0 && (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
                 modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||

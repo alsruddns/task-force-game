@@ -14,6 +14,101 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
+        public IEnumerator RescuedMemberJoinsEightUsesAidAndStaysWithThatRun()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueRoster-" + Guid.NewGuid().ToString("N"));
+            var profile = new TraitProfile();
+            float scale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+                yield return null;
+                var originals = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+                var encounter = command.ActiveEncounter;
+                var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Rescue);
+                encounter.Evacuation.Advance(site.AvailableAt - encounter.Evacuation.Elapsed);
+                Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+                Assert.That(command.InteractWithObjective(site), Is.True);
+                Assert.That(command.InteractWithObjective(site), Is.False);
+                Assert.That(command.SquadMembers.Count, Is.EqualTo(9));
+                Assert.That(command.SquadMembers.Take(8).Select(unit => unit.UnitId), Is.EqualTo(originals));
+                Assert.That(SurvivalObjectiveRules.ExperienceFor(encounter.SideObjectives.Capture()), Is.EqualTo(30));
+                var recruit = encounter.TemporaryRescueMember;
+                var recruitId = recruit.UnitId;
+                var actor = recruit.GetComponent<Combatant>();
+                Assert.That((actor.Maximum, actor.MaximumEnergy), Is.EqualTo((250, 200)));
+                Assert.That(SurvivalObjectiveRules.RescueMemberStats.MoveStat, Is.EqualTo(3));
+                Assert.That(recruit.Navigation.IsReady && actor.WalkSpeed > 0, Is.True);
+                Assert.That(recruit.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+
+                var ally = command.SquadMembers[0].GetComponent<Combatant>();
+                var healthField = typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic);
+                healthField.SetValue(ally, 50d);
+                Assert.That(ally.InstallationOwner.Navigation.Agent.Warp(recruit.transform.position), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(recruit, false);
+                var skill = command.ActiveDefinition(GrowthSkill.Q);
+                Assert.That(skill, Is.SameAs(ClassSkills.RescueAid));
+                Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.Null);
+                Assert.That(command.UseSkill(recruit, skill, new SkillTarget(default, ally), false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(ally.CurrentHealth, Is.EqualTo(200));
+                Assert.That(actor.Energy, Is.EqualTo(170));
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.squad.members.Select(row => row.unitId), Is.EqualTo(originals));
+                Assert.That(saved.squad.TemporaryMember.unitId, Is.EqualTo(recruitId));
+                Assert.That(saved.squad.TemporaryMember.skills.Single().remaining, Is.EqualTo(45).Within(.01));
+                Assert.That(MatchStatistics.Read(saved.statistics).members.Length, Is.EqualTo(8));
+
+                saved.kind = MapMatchCheckpoint.PlayerKind;
+                saved.slotName = "Rescued member";
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                GameObject.Find("Match Save Browser").GetComponent<Button>().onClick.Invoke();
+                GameObject.Find("Continue Slot 0").GetComponent<Button>().onClick.Invoke();
+                Time.timeScale = 0;
+                var resumed = command.ActiveEncounter;
+                Assert.That(resumed.RunId, Is.EqualTo(saved.runId));
+                recruit = resumed.TemporaryRescueMember;
+                Assert.That(recruit.UnitId, Is.EqualTo(recruitId));
+                Assert.That(command.SquadMembers.Take(8).Select(unit => unit.UnitId), Is.EqualTo(originals));
+                actor = recruit.GetComponent<Combatant>();
+                Assert.That(actor.Energy, Is.EqualTo(170));
+                Assert.That(recruit.SkillOrders.Read(ClassSkills.RescueAid, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.01));
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(recruit));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+                Assert.That(command.ActiveEncounter.RunId, Is.Not.EqualTo(saved.runId));
+                Assert.That(command.ActiveEncounter.TemporaryRescueMember, Is.Null);
+                Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(originals));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                string manual = Path.Combine(folder, "Manual");
+                if (Directory.Exists(manual))
+                {
+                    foreach (string file in Directory.GetFiles(manual)) File.Delete(file);
+                    Directory.Delete(manual);
+                }
+                if (Directory.Exists(folder)) Directory.Delete(folder);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ContinueLoadsLegacyMonsterHealthWithoutChangingIdentity()
         {
             const string definitionId = "infected-standard";

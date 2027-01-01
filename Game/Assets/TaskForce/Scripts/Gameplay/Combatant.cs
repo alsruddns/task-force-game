@@ -165,7 +165,7 @@ namespace TaskForce.Rts
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? Monster?.AttackInterval ?? stats.interval) -
             stimulant.IntervalReduction) * (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmInterval : 1));
 
-        private bool CanInvest => Alive && progression != null &&
+        private bool CanInvest => Alive && progression != null && squadMember?.IsTemporaryRescueMember != true &&
             encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
 
         internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank)
@@ -380,7 +380,8 @@ namespace TaskForce.Rts
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
             bool preserveAutomaticRecovery = false)
         {
-            if (!Alive || (order != Order.Stop && (!CanUseSkill || Monster?.CanSpawnFixedTree == true ||
+            if (!Alive || (squadMember?.IsTemporaryRescueMember == true && order is not (Order.Stop or Order.Move)) ||
+                (order != Order.Stop && (!CanUseSkill || Monster?.CanSpawnFixedTree == true ||
                 (UsesDirectCreatureMovement && (order != Order.Hunt || SpawnWave <= 0)))) ||
                 (Monster?.CanSpawnSpecialEvent == true && order is not (Order.Stop or Order.Move))) return;
             if (!Enemy && order == Order.Attack &&

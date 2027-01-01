@@ -5,6 +5,61 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         internal SurvivalObjectives SideObjectives { get; private set; }
+        private SquadUnit rescueMemberSlot;
+        internal SquadUnit TemporaryRescueMember { get; private set; }
+
+        private void PrepareRescueMember(UnitSelection selection)
+        {
+            if (selection.Units.Count == 0) return;
+            var template = selection.Units[0];
+            rescueMemberSlot = template.CreateDeploymentSlot(SurvivalObjectiveRules.RescueRoleId, template.transform.position);
+            rescueMemberSlot.gameObject.SetActive(false);
+        }
+
+        private SquadUnit OpenRescueMemberSlot(string unitId, Vector3 point, int floor)
+        {
+            var unit = rescueMemberSlot;
+            if (unit == null || TemporaryRescueMember != null ||
+                !unit.Navigation.TrySpawnPosition(point, .35f, out var landing) ||
+                (supportFloors != null && supportFloors.FloorAt(landing) != floor)) return null;
+
+            unit.AssignDeploymentId(unitId);
+            unit.transform.position = landing;
+            unit.SetSightFloor(floor);
+            unit.gameObject.SetActive(true);
+            if (!unit.Navigation.IsReady)
+            {
+                unit.gameObject.SetActive(false);
+                return null;
+            }
+
+            TemporaryRescueMember = unit;
+            checkpointSelection.Register(unit);
+            return unit;
+        }
+
+        private bool JoinRescueMember(SurvivalObjectives.Site site, Vector3 fallback)
+        {
+            if (TemporaryRescueMember != null) return true;
+            string unitId = SurvivalObjectiveRules.RescueMemberId(RunId);
+            var unit = OpenRescueMemberSlot(unitId, site.Point, site.Floor) ??
+                OpenRescueMemberSlot(unitId, fallback, site.Floor);
+            if (unit == null) return false;
+            int memberId = 1;
+            foreach (var existing in squad)
+                memberId = System.Math.Max(memberId, (existing.DeploymentMember?.Id ?? 0) + 1);
+            unit.DeploymentMember = new SquadFormation.Member(memberId, SurvivalObjectiveRules.RescueRoleId,
+                UiText.Get("RescuedMemberRole"), Rank.Unspecified);
+            unit.Inventory = UnitInventory.CreateDevelopmentPack(SurvivalObjectiveRules.RescueRoleId);
+            unit.Progression = MatchCoreRules.NewProgression(matchGrowth);
+            unit.AutoGrowth = new AutoGrowth(unit.DeploymentMember.Growth, unit.Progression,
+                (_, _) => InvestmentResult.Inactive);
+            var actor = unit.gameObject.AddComponent<Combatant>();
+            actor.Initialize(this, unit.Navigation);
+            squadCombatants.Add(actor);
+            Actors.Add(actor);
+            return true;
+        }
         internal string PendingRescueMemberId => SideObjectives?.PendingRescueMemberId(RunId, MatchEnded);
         internal float ResearchPowerMultiplier => !MatchEnded && SideObjectives?.Completed(SurvivalObjectiveRules.Research) == true
             ? SurvivalObjectiveRules.ResearchPower : 1;
@@ -27,6 +82,8 @@ namespace TaskForce.Rts
             foreach (var configured in SideObjectives.Sites)
                 if (ReferenceEquals(configured, site))
                 {
+                    if (site.Id == SurvivalObjectiveRules.Rescue && !JoinRescueMember(site, member.transform.position))
+                        return false;
                     if (!site.Complete(StatisticsTime)) return false;
                     AnnounceMission(MissionDialogueEvent.ObjectiveComplete);
                     return true;

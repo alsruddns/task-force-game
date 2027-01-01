@@ -144,7 +144,8 @@ namespace TaskForce.Rts
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> HasBenefit;
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit, ApplyPresentedSupport;
-        internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
+        internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse ||
+            Id == SurvivalObjectiveRules.RescueAidSkillId;
         internal readonly bool Passive, IsMarksmanship, Implemented, StopsOnMovement;
         internal bool IsHealing { get; }
         internal bool DetailsOnlyPreview { get; }
@@ -257,7 +258,8 @@ namespace TaskForce.Rts
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {
-            int rank = progress?.SkillRank(Investment) ?? 0;
+            int rank = Id == SurvivalObjectiveRules.RescueAidSkillId
+                ? SurvivalObjectiveRules.RescueAidLevel : progress?.SkillRank(Investment) ?? 0;
             if (Investment == GrowthSkill.R && rank >= RequiredRank &&
                 progress.Level < progress.RequiredLevel(GrowthSkill.R, rank - 1))
             {

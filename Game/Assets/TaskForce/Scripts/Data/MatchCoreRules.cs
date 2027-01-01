@@ -78,7 +78,8 @@ namespace TaskForce.Rts
         internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
 
         internal static RoleStats ForRuntimeRole(string roleId, bool isolatedFixture) =>
-            isolatedFixture && FindPreReleaseRole(roleId)?.ApprovedBaseStats is { } approved ? approved : ForRole(roleId);
+            roleId == SurvivalObjectiveRules.RescueRoleId ? SurvivalObjectiveRules.RescueMemberStats :
+                isolatedFixture && FindPreReleaseRole(roleId)?.ApprovedBaseStats is { } approved ? approved : ForRole(roleId);
 
         internal static double ElectronicWarfareEnergyRecovery(int trainingRank) =>
             FindPreReleaseRole(DevelopmentRoleCatalog.ElectronicWarfareRoleId)?.TrainingBonusAt(trainingRank)?.energyRecovery ?? 0;

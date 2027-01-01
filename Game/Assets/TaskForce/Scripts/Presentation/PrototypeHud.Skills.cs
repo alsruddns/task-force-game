@@ -187,6 +187,8 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
                         ClassSkills.BioProtectionReduction(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E)) * 100,
                         ClassSkills.BioProtectionDrain);
+                else if (definition == ClassSkills.RescueAid)
+                    details = UiText.Get("SkillRescueAidTooltip", rank.Healing, SupportEnergy(), cooldown, rank.Range);
                 else if (definition == ClassSkills.BioAdaptation)
                     details = UiText.Get("SkillBioAdaptationTooltip", label, actor.BioAdaptationRecovery);
                 else if (definition == ClassSkills.BioRegeneration)

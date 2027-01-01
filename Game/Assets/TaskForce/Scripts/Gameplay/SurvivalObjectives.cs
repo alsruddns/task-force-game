@@ -12,6 +12,9 @@ namespace TaskForce.Rts
         internal const float ResearchPower = 1.10f;
         internal const int RescueAidLevel = 1, RescueAidHealth = 150, RescueAidEnergy = 30, RescueAidCooldown = 45;
         internal const float RescueAidRange = 1f;
+        internal const string RescueRoleId = "temporary-rescued-member", RescueAidSkillId = "rescue-emergency-aid";
+        internal static string RescueMemberId(string runId) => $"{runId}:{Rescue}";
+        internal static MatchCoreRules.RoleStats RescueMemberStats => new(250, 200, 3f);
         internal static bool IsKnown(string id) => id is Rescue or Research or Facility;
         internal static bool IsPlayable(string id) => id is Rescue or Research;
         internal static bool ValidCompleted(string[] ids) => ids == null ||
@@ -68,7 +71,7 @@ namespace TaskForce.Rts
             if (!Guid.TryParseExact(runId, "N", out var id) || id == Guid.Empty ||
                 !Completed(SurvivalObjectiveRules.Rescue)) return null;
             reservedRun = runId;
-            return reservedMember = $"{id:N}:{SurvivalObjectiveRules.Rescue}";
+            return reservedMember = SurvivalObjectiveRules.RescueMemberId(id.ToString("N"));
         }
 
         internal bool TryRestore(string[] ids, double elapsed)

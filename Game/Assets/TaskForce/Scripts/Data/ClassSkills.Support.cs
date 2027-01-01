@@ -60,8 +60,17 @@ namespace TaskForce.Rts
             labelKey: "SkillInfiltrationFloorMove",
             tryCommit: (actor, target, rank) => actor.TryStartInfiltrationMove(target.Point, rank.Range));
 
+        internal static readonly SkillDefinition RescueAid = new(SurvivalObjectiveRules.RescueAidSkillId, GrowthSkill.Q,
+            SurvivalObjectiveRules.RescueAidLevel, SkillDelivery.Instant, SkillTargetKind.Ally,
+            new[] { new SkillRankData(SurvivalObjectiveRules.RescueAidEnergy, SurvivalObjectiveRules.RescueAidCooldown,
+                range: SurvivalObjectiveRules.RescueAidRange, healing: SurvivalObjectiveRules.RescueAidHealth) },
+            (actor, target, rank) => target.Ally.TryHeal(rank.Healing, actor),
+            (_, target, _) => target.Ally is { CanReceiveMatchEffects: true } ally && ally.CurrentHealth < ally.Maximum,
+            labelKey: "SkillRescueAid");
+
         internal static SkillDefinition IsolatedSupportSkill(string role, GrowthSkill slot) => (role, slot) switch
         {
+            (SurvivalObjectiveRules.RescueRoleId, GrowthSkill.Q) => RescueAid,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.Q) => BioAdaptation,

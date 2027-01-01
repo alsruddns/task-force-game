@@ -23,7 +23,7 @@ namespace TaskForce.Rts
         internal bool MatchesSquad(SquadCheckpoint squad)
         {
             var giver = squad.members.FirstOrDefault(member => member.unitId == source);
-            var recipient = squad.members.FirstOrDefault(member => member.unitId == target);
+            var recipient = squad.AllMembers.FirstOrDefault(member => member.unitId == target);
             if (giver is not { life: SquadLife.Active } || recipient is not { life: SquadLife.Active }) return false;
             var reserved = giver.inventory.slots[slot].items.FirstOrDefault();
             return reserved?.id == item && UnitCommand.IsManualAidItemId(reserved.definition);

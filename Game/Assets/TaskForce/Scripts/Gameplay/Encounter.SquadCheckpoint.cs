@@ -18,8 +18,13 @@ namespace TaskForce.Rts
                 teamName = GetComponent<UnitCommand>()?.TeamName ?? "",
                 selection = checkpointSelection.Selected.Select(unit => unit.UnitId).ToArray(),
                 groups = checkpointSelection.CaptureGroups(),
-                members = squadCombatants.Select((actor, i) => actor.CaptureSquadMember(i + 1,
-                    supportFloors?.FloorAt(actor.transform.position) ?? 1, now)).ToArray()
+                members = squadCombatants.Take(squad.Count).Select((actor, i) => actor.CaptureSquadMember(i + 1,
+                    supportFloors?.FloorAt(actor.transform.position) ?? 1, now)).ToArray(),
+                temporaryMembers = TemporaryRescueMember != null ? new[]
+                {
+                    TemporaryRescueMember.GetComponent<Combatant>().CaptureSquadMember(squad.Count + 1,
+                        supportFloors?.FloorAt(TemporaryRescueMember.transform.position) ?? 1, now)
+                } : null
             };
         }
 
@@ -33,7 +38,7 @@ namespace TaskForce.Rts
             var members = new List<RestoredSquadMember>(saved.members.Length);
             var resolve = CheckpointItemLookup();
             double now = Time.timeAsDouble;
-            foreach (var row in saved.members)
+            foreach (var row in saved.AllMembers)
             {
                 if (!supportMap.Bounds.Contains(MapRoute.Flat(row.position)) ||
                     (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor) ||
@@ -45,7 +50,7 @@ namespace TaskForce.Rts
             restored = members.AsReadOnly();
             return true;
 
-            bool KnownUnit(string id) => string.IsNullOrEmpty(id) || saved.members.Any(member => member.unitId == id);
+            bool KnownUnit(string id) => string.IsNullOrEmpty(id) || saved.AllMembers.Any(member => member.unitId == id);
         }
 
         internal bool TryReadIsolatedSquadMember(SquadMemberCheckpoint row, out RestoredSquadMember member)
