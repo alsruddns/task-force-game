@@ -283,6 +283,17 @@ namespace TaskForce.Rts
 
         private static string TrainingValue(string role, int rank, string fallback)
         {
+            if (role == DevelopmentDemolition.RoleId && rank >= 1)
+            {
+                var rules = SkillCatalog.DemolitionTraining;
+                return rank switch
+                {
+                    1 => UiText.Get("GrowthDemolitionB2", rules.baseRechargeSeconds, rules.trainedRechargeSeconds),
+                    2 => UiText.Get("GrowthDemolitionB3", rules.installationHealthLossBonus),
+                    _ => UiText.Get(rank >= 4 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthDemolitionB4", rules.energyCapacityBonus, rules.energyRecoveryBonus))
+                };
+            }
             if (rank >= 1 && ClassSkills.HasMapAreaTraining(role))
             {
                 var rules = SkillCatalog.AreaRoleTraining;

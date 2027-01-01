@@ -35,6 +35,17 @@ MonoBehaviour:
     grenadierRadiusBonus: 3
     grenadierSmokeSeconds: 10
     mortarExplosiveBonus: 0.15
+  demolitionTraining:
+    baseRechargeSeconds: 60
+    trainedRechargeSeconds: 45
+    installationHealthLossBonus: 500
+    energyCapacityBonus: 50
+    energyRecoveryBonus: 0.5
+    areaPercent:
+    - 5
+    - 10
+    - 15
+    - 20
   logisticsGearWeights:
     catalog: 1
     armor: 1

@@ -4223,6 +4223,137 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01DemolitionTrainingConnectsSharedAidAndMissionEndurance()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionTraining-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Mission endurance";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add demolition-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.ActiveEncounter.IsProductionSurvival && command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var id = member.UnitId;
+                var actor = member.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                selection.SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                yield return null;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                int baseEnergy = actor.MaximumEnergy;
+                double baseRecovery = actor.RecoveryRate(GrowthAttribute.Energy);
+                var q = command.ActiveDefinition(GrowthSkill.Q);
+                Assert.That(q, Is.SameAs(ClassSkills.DemolitionAreaPreview));
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    ClickRosterTestButton("Invest Q");
+                    Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(rank));
+                    Assert.That(GrowthLabel("Q"), Does.Contain(UiText.Get("GrowthEffectPreview", rank * 5)));
+                }
+                Assert.That(member.SkillOrders.Read(q, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
+                Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.Null);
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.Null);
+                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.Null);
+
+                ClickRosterTestButton("Invest Training");
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                Assert.That(GrowthLabel("Training"), Does.Contain(UiText.Get("GrowthDemolitionB2", 60, 45)));
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                command.ToggleAuxiliarySkills();
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
+                actor.ReceiveDirectHealthDamage(40);
+                double depletedHealth = actor.CurrentHealth;
+                double energyBeforeAid = actor.Energy;
+                input.PressSkill(GrowthSkill.Q, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(depletedHealth + 25).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(energyBeforeAid - 20).Within(.001));
+                command.ToggleAuxiliarySkills();
+
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                ClickRosterTestButton("Invest Training");
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(2));
+                Assert.That(GrowthLabel("Training"), Does.Contain(UiText.Get("GrowthDemolitionB3", 500)));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(GrowthLabel("Training"), Does.Contain(UiText.Get("GrowthDemolitionB4", 50, .5)));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(baseEnergy));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery));
+                double beforeInvestment = actor.Energy;
+                ClickRosterTestButton("Invest Training");
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(baseEnergy + 50));
+                Assert.That(actor.Energy, Is.EqualTo(beforeInvestment).Within(.001));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery + .5).Within(.001));
+                Assert.That(GrowthLabel("Training"), Does.Contain(UiText.Get("GrowthTrainingPassiveActive",
+                    UiText.Get("GrowthDemolitionB4", 50, .5))));
+                double depletedEnergy = actor.Energy;
+                actor.Recover(2);
+                Assert.That(actor.Energy, Is.EqualTo(depletedEnergy + (baseRecovery + .5) * 2).Within(.001));
+                actor.ReceiveInstallationEnergy(1000);
+                Assert.That(actor.Energy, Is.EqualTo(baseEnergy + 50));
+                Assert.That(actor.TrySpendEnergy(25), Is.True);
+                double savedEnergy = actor.Energy;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                Assert.That(member.UnitId, Is.EqualTo(id));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(4));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(baseEnergy + 50));
+                Assert.That(actor.Energy, Is.EqualTo(savedEnergy).Within(.5));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery + .5).Within(.001));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                Assert.That(UnityEngine.Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                Assert.That(GrowthLabel("Training"), Does.Contain(UiText.Get("GrowthTrainingPassiveActive",
+                    UiText.Get("GrowthDemolitionB4", 50, .5))));
+
+                static string GrowthLabel(string slot) => GameObject.Find("Growth " + slot).GetComponent<Text>().text;
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TankSpecializationUsesSummonerRanksAndResumesFacilityHud()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TankSpecialization-" + Guid.NewGuid().ToString("N"));

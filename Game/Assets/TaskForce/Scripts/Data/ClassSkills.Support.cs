@@ -171,6 +171,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.R) => CreatureDisruption,
+            (DevelopmentDemolition.RoleId, GrowthSkill.Q) => DemolitionAreaPreview,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
@@ -596,6 +597,14 @@ namespace TaskForce.Rts
                     tryCommit: (actor, target, data) => actor.PlaceSurveyFacility(target.Point, target.Yaw, data));
             }
         }
+
+        private static readonly System.Lazy<SkillDefinition> DemolitionAreaDefinition = new(() => new SkillDefinition(
+            "demolition-area-training", GrowthSkill.Q, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+            System.Array.ConvertAll(SkillCatalog.DemolitionTraining.areaPercent,
+                percent => new SkillRankData(0, 0, passiveEffectBonus: percent / 100d)), null,
+            passive: true, labelKey: "SkillDemolitionAreaTraining", implemented: false,
+            passiveEffectCategory: GameEffectCategory.Burst));
+        internal static SkillDefinition DemolitionAreaPreview => DemolitionAreaDefinition.Value;
 
         internal const string TankSupportSummonId = "tank-support-summon", TankSupportRepairId = "tank-support-repair";
         internal static DevelopmentTankSupportRules TankSupportRules =>

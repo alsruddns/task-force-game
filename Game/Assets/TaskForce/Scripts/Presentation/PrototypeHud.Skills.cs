@@ -366,6 +366,9 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.TankSupportProtection)
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
+                else if (definition == ClassSkills.DemolitionAreaPreview)
+                    details = UiText.Get("SkillDemolitionAreaPreview",
+                        rank.PassiveEffectBonus * 100);
                 else if (definition == ClassSkills.TankSpecialization)
                     details = UiText.Get("TankSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
                 else if (definition.Id == ClassSkills.ManaPracticeId)

@@ -48,6 +48,9 @@ namespace TaskForce.Rts
                 case BioEnhancedOperativeId:
                     double recovery = rank switch { 1 => .5, 2 => .75, 3 => 1, 4 => 1.5, _ => 0 };
                     return trainingRank >= ClassSkills.BioStabilizationTrainingRank ? (recovery, .5, 0, 50) : (recovery, 0, 0, 0);
+                case DevelopmentDemolition.RoleId:
+                    var energy = SkillCatalog.DemolitionTraining.EnergyBonusesAt(trainingRank);
+                    return (0, energy.Recovery, 0, energy.Capacity);
                 default:
                     return default;
             }

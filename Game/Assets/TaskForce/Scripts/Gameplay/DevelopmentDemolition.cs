@@ -12,7 +12,8 @@ namespace TaskForce.Rts
         private readonly float baseMove;
         private const int ChargeCapacity = 2;
         private const int ChargeEnergyCost = 40;
-        private const double BaseRechargeSeconds = 60;
+        private const double LegacyRechargeSeconds = 60;
+        private static RoleSkillLoadoutsAsset.DemolitionTrainingRules TrainingRules => SkillCatalog.DemolitionTraining;
         private const string ResourceExerciseId = "qa16-resource-exercise";
         private SkillRecharge selfAid = new();
         private SkillRecharge resourceExercise = new();
@@ -21,12 +22,12 @@ namespace TaskForce.Rts
         internal UnitProgression Progression { get; }
         internal int MaximumHealth => baseHealth + HealthEnhancement + Progression.CapacityBonus(GrowthAttribute.Health);
         internal int MaximumEnergy => baseEnergy + energyGear.Capacity + Progression.CapacityBonus(GrowthAttribute.Energy) +
-            (Training >= 4 ? 50 : 0);
+            TrainingRules.EnergyBonusesAt(Training).Capacity;
         internal float Move => baseMove + Progression.MovementBonus;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
             Progression.RecoveryBonus(GrowthAttribute.Health);
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery +
-            Progression.RecoveryBonus(GrowthAttribute.Energy) + (Training >= 4 ? .5 : 0);
+            Progression.RecoveryBonus(GrowthAttribute.Energy) + TrainingRules.EnergyBonusesAt(Training).Recovery;
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
@@ -45,9 +46,9 @@ namespace TaskForce.Rts
             energyGear = gear;
             Energy = Math.Min(Energy, MaximumEnergy);
         }
-        internal int AreaEffectBonusPercent => Progression.SkillRank(GrowthSkill.Q) * 5;
-        internal int InstallationEffectBonus => Training >= 3 ? 500 : 0;
-        internal double InstallationRechargeSeconds => Training >= 2 ? 45 : BaseRechargeSeconds;
+        internal double AreaEffectBonusPercent => TrainingRules.AreaPercentAt(Progression.SkillRank(GrowthSkill.Q));
+        internal int InstallationEffectBonus => TrainingRules.InstallationBonusAt(Training);
+        internal double InstallationRechargeSeconds => TrainingRules.RechargeAt(Training);
 
         internal (int Charges, int Maximum, int EnergyCost, double Recharge, double Remaining, SkillResult Block) ResourceExerciseStatus =>
             (resourceExercise.Count, ChargeCapacity, ChargeEnergyCost, InstallationRechargeSeconds,
@@ -171,7 +172,8 @@ namespace TaskForce.Rts
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
                 ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, now) : null;
             if (state.selfAid == null || saved.ResourceExercise is not
-                { id: ResourceExerciseId, maximum: ChargeCapacity, useLockRemaining: 0, remaining: <= BaseRechargeSeconds })
+                { id: ResourceExerciseId, maximum: ChargeCapacity, useLockRemaining: 0 } ||
+                saved.ResourceExercise.remaining > Math.Max(LegacyRechargeSeconds, TrainingRules.baseRechargeSeconds))
                 return null;
             state.resourceExercise = SkillRecharge.FromCheckpoint(saved.ResourceExercise, now);
             if (state.resourceExercise == null) return null;

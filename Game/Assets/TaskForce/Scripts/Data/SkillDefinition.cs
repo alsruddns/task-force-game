@@ -341,6 +341,7 @@ namespace TaskForce.Rts
         private static readonly Lazy<RoleSkillLoadoutsAsset> Loadouts = new(Load);
         private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
         internal static RoleSkillLoadoutsAsset.AreaRoleTrainingRules AreaRoleTraining => Loadouts.Value.AreaRoleTraining;
+        internal static RoleSkillLoadoutsAsset.DemolitionTrainingRules DemolitionTraining => Loadouts.Value.DemolitionTraining;
         internal static RoleSkillLoadoutsAsset.ResonanceRules Resonance => Loadouts.Value.Resonance;
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;

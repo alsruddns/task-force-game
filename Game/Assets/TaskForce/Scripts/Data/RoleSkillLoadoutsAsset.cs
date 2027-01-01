@@ -65,6 +65,31 @@ namespace TaskForce.Rts
         internal AreaRoleTrainingRules AreaRoleTraining => areaRoleTraining?.Valid == true ? areaRoleTraining :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid area role training rules.");
 
+        [Serializable]
+        internal sealed class DemolitionTrainingRules
+        {
+            public double baseRechargeSeconds, trainedRechargeSeconds, energyRecoveryBonus;
+            public int installationHealthLossBonus, energyCapacityBonus;
+            public float[] areaPercent;
+
+            internal bool Valid => double.IsFinite(baseRechargeSeconds) && baseRechargeSeconds > 0 &&
+                double.IsFinite(trainedRechargeSeconds) && trainedRechargeSeconds > 0 && trainedRechargeSeconds <= baseRechargeSeconds &&
+                installationHealthLossBonus >= 0 && energyCapacityBonus >= 0 &&
+                double.IsFinite(energyRecoveryBonus) && energyRecoveryBonus >= 0 &&
+                areaPercent?.Length == GrowthInvestment.Limit &&
+                Array.TrueForAll(areaPercent, percent => float.IsFinite(percent) && percent is >= 0 and <= 100);
+
+            internal double AreaPercentAt(int rank) => rank is >= 1 and <= GrowthInvestment.Limit ? areaPercent[rank - 1] : 0;
+            internal double RechargeAt(int rank) => rank >= 2 ? trainedRechargeSeconds : baseRechargeSeconds;
+            internal int InstallationBonusAt(int rank) => rank >= 3 ? installationHealthLossBonus : 0;
+            internal (int Capacity, double Recovery) EnergyBonusesAt(int rank) =>
+                rank >= 4 ? (energyCapacityBonus, energyRecoveryBonus) : default;
+        }
+
+        [SerializeField] private DemolitionTrainingRules demolitionTraining;
+        internal DemolitionTrainingRules DemolitionTraining => demolitionTraining?.Valid == true ? demolitionTraining :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have invalid demolition training rules.");
+
         [SerializeField] private SupplyShareRules supplySharing;
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;
