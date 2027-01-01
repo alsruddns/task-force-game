@@ -15,6 +15,10 @@ namespace TaskForce.Rts
         private bool preciseApproach;
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
+        private RunStaminaState runStamina;
+        internal RunStaminaState CheckpointRunStamina => runStamina;
+        internal bool SprintWarning => runStamina.warningRemaining > 0;
+        internal bool Exhausted => runStamina.exhaustedRemaining > 0;
         internal StaminaPolicy StaminaPolicy { get; private set; }
         private float walkSpeed;
         private readonly Vector3[] firstSegment = new Vector3[2];
@@ -57,15 +61,23 @@ namespace TaskForce.Rts
         internal void RestoreMovementState(SquadMemberCheckpoint saved, double now)
         {
             sprintRemaining = Mathf.Min(saved.stamina, StaminaCapacity);
-            SprintRequested = saved.sprint;
+            runStamina = StaminaPolicy.running.Enabled ? saved.runStamina : default;
+            SprintRequested = saved.sprint && !Exhausted;
             nextGeneralJump = now + saved.generalJumpRemaining;
         }
-        internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
-        internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
+        internal bool CanRestoreStamina => !Exhausted && sprintRemaining < StaminaCapacity;
+
+        internal void RestoreStamina(float amount)
+        {
+            if (Exhausted) return;
+            sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
+            if (StaminaPolicy.running.Enabled) runStamina.Rearm(sprintRemaining, StaminaPolicy.running);
+        }
 
         internal void SetStaminaPolicy(StaminaPolicy policy)
         {
             StaminaPolicy = policy;
+            if (!policy.running.Enabled) runStamina = default;
             SetStaminaBonus(0);
         }
 
@@ -84,18 +96,26 @@ namespace TaskForce.Rts
         private void RefreshAgentSpeed(bool starting = false, Vector3 plannedHeading = default)
         {
             bool onPath = IsReady && !agent.isStopped && (starting || agent.hasPath || agent.pathPending);
+            bool running = CanRun && onPath;
             float speed = walkSpeed;
+            if (running && StaminaPolicy.running.Enabled)
+                speed += StaminaPolicy.running.At(sprintRemaining).speedBonus *
+                    (combatant?.MovementStatConversion ?? Map01Layout.MetersPerSecondPerStat);
             Vector3 heading = onPath && HasDestination
                 ? (starting ? plannedHeading : agent.steeringTarget - transform.position) : Vector3.zero;
             if (trainingEnvironment != null)
                 speed = trainingEnvironment.WalkSpeed(speed, heading, DevelopmentWeatherResistance);
             else if (onPath && HasDestination && combatant != null)
                 speed = combatant.WalkSpeedIntoWind(speed, heading);
-            agent.speed = TankSeat?.TankWalkingSpeed ?? (SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed);
+            if (running && !StaminaPolicy.running.Enabled) speed *= config.sprintSpeedMultiplier;
+            agent.speed = TankSeat?.TankWalkingSpeed ?? speed;
         }
 
         internal bool SprintRequested { get; private set; }
-        internal bool IsSprinting => SprintRequested && IsReady && !agent.isStopped &&
+        private bool CanRun => SprintRequested && sprintRemaining > 0 && !Exhausted && !ActionBlocked &&
+            OccupiedStation == null && (combatant?.CanSprintOrJump ?? true);
+
+        internal bool IsSprinting => CanRun && IsReady && !agent.isStopped &&
             agent.hasPath && agent.velocity.sqrMagnitude > 0.0001f;
         internal int SprintPercent => Mathf.CeilToInt(100f * (sprintRemaining / StaminaCapacity));
 
@@ -211,6 +231,7 @@ namespace TaskForce.Rts
         internal void ResetStamina()
         {
             CancelSprint();
+            runStamina = default;
             sprintRemaining = StaminaCapacity;
         }
 
@@ -253,13 +274,14 @@ namespace TaskForce.Rts
         {
             if (OccupiedStation != null) return;
             if (SprintRequested) CancelSprint();
-            else if (sprintRemaining > 0f) SprintRequested = true;
+            else if (!Exhausted && sprintRemaining > 0f) SprintRequested = true;
             RefreshAgentSpeed();
         }
 
         internal void CancelSprint()
         {
             SprintRequested = false;
+            runStamina.warningRemaining = 0;
             RefreshAgentSpeed();
         }
 
@@ -268,14 +290,19 @@ namespace TaskForce.Rts
             if (!IsReady) return;
             TankSeat?.SyncTankSeatPosition();
             RefreshAgentSpeed();
+            float elapsed = Time.deltaTime;
+            if (elapsed <= 0) return;
+            var tuning = StaminaPolicy.running;
             if (IsSprinting)
             {
-                sprintRemaining = Mathf.Max(0f, sprintRemaining -
-                    StaminaPolicy.drainPerSecond * (combatant != null ? combatant.SprintCost : 1) * Time.deltaTime);
-                if (sprintRemaining == 0f) CancelSprint();
+                float cost = combatant?.SprintCost ?? 1;
+                sprintRemaining = tuning.Enabled ? runStamina.Run(sprintRemaining, elapsed, tuning, cost) :
+                    Mathf.Max(0, sprintRemaining - StaminaPolicy.drainPerSecond * cost * elapsed);
+                if (sprintRemaining == 0) CancelSprint();
+                else if (tuning.Enabled) RefreshAgentSpeed();
             }
             else
-                RecoverStamina(Time.deltaTime);
+                RecoverStamina(tuning.Enabled ? runStamina.Walk(elapsed) : elapsed);
         }
 
         internal void RecoverStamina(float seconds)
@@ -283,7 +310,9 @@ namespace TaskForce.Rts
             if (!CanRestoreStamina || seconds <= 0) return;
             float traitRecovery = trainingEnvironment != null ? DevelopmentStaminaRecovery :
                 combatant?.RunTraits?.EquippedBalanceValue(CommonTrait.LongMarch, 1) ?? 0;
-            RestoreStamina((StaminaPolicy.recoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + traitRecovery) * seconds);
+            float rate = StaminaPolicy.running.Enabled ? StaminaPolicy.running.RecoveryAt(sprintRemaining) :
+                StaminaPolicy.recoveryPerSecond;
+            RestoreStamina((rate + (combatant?.RestSiteRecovery ?? 0) + traitRecovery) * seconds);
         }
 
         public void Stop()
@@ -306,7 +335,11 @@ namespace TaskForce.Rts
             if (agent != null)
             {
                 CancelSprint();
-                if (combatant?.IsSquadCorpse != true) sprintRemaining = StaminaCapacity;
+                if (combatant?.IsSquadCorpse != true)
+                {
+                    runStamina = default;
+                    sprintRemaining = StaminaCapacity;
+                }
                 agent.enabled = false;
             }
         }

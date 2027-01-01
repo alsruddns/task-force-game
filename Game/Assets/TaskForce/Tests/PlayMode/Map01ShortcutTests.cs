@@ -62,7 +62,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.I));
                 Click("Shortcut Next");
                 Click("Bind Pause");
-                yield return TapRouted(Key.P);
+                yield return TapRouted(Key.V);
                 Click("Bind Inventory");
                 yield return TapRouted(Key.Y);
                 AssertNoLegacyModeControl();
@@ -102,12 +102,12 @@ namespace TaskForce.Rts.Tests
 
                 yield return Tap(keyboard, Key.Escape);
                 Assert.That(Time.timeScale, Is.GreaterThan(0), "Old pause shortcut relinquished gameplay pause.");
-                yield return TapRouted(Key.P);
+                yield return TapRouted(Key.V);
                 Assert.That(Time.timeScale, Is.Zero);
                 focus = camera.Focus;
                 yield return Tap(keyboard, Key.I);
                 Assert.That(camera.Focus, Is.EqualTo(focus));
-                yield return TapRouted(Key.P);
+                yield return TapRouted(Key.V);
                 Assert.That(command.AcceptsWorldInput, Is.True);
 
                 Assert.That(keys.Bind(ShortcutAction.WorldCommand, Key.M, out _), Is.EqualTo(ShortcutBindResult.Applied));
@@ -388,6 +388,7 @@ namespace TaskForce.Rts.Tests
                 var selection = command.GetComponent<UnitSelection>();
                 var member = command.SquadMembers[0];
                 selection.SelectSingle(member, false);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
 
                 yield return Press();
                 field = new GameObject("QA text input", typeof(RectTransform), typeof(InputField));
@@ -396,8 +397,8 @@ namespace TaskForce.Rts.Tests
                 EventSystem.current.SetSelectedGameObject(null);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: false), Is.False);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
-                Assert.That(GameObject.Find("Growth AP Tab"), Is.Not.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.True);
+                Assert.That(GameObject.Find("Growth AP Tab"), Is.Null);
                 Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
 
                 var progress = member.Progression;
@@ -406,14 +407,14 @@ namespace TaskForce.Rts.Tests
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                 Assert.That(progress.SkillPoints, Is.EqualTo(1));
                 Assert.That(progress.SkillRank(GrowthSkill.R), Is.Zero);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.True);
 
                 yield return Press(Key.B);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                 Assert.That(progress.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
                 Assert.That(progress.SkillPoints, Is.Zero);
                 Assert.That(command.AuxiliarySkills, Is.False);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.False);
                 Assert.That(menu.BlocksWorldInput, Is.True);
 
                 Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.SkillInvestment, Key.F9, out _),
@@ -425,11 +426,11 @@ namespace TaskForce.Rts.Tests
                 yield return Press(Key.Q);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                 Assert.That(progress.SkillRank(GrowthSkill.Q), Is.Zero);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.True);
 
                 yield return Press(Key.Escape);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.False);
                 Assert.That(menu.BlocksWorldInput, Is.True);
                 Assert.That(menu.SaveMenuOpen, Is.False);
 
@@ -451,7 +452,7 @@ namespace TaskForce.Rts.Tests
                 buyQ.onClick.Invoke();
                 Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
                 Assert.That(progress.SkillPoints, Is.Zero);
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.False);
                 Assert.That(menu.BlocksWorldInput, Is.True);
 
                 progress.AwardExperience(900);
@@ -464,12 +465,30 @@ namespace TaskForce.Rts.Tests
                     int rank = progress.SkillRank(skill);
                     yield return Press(key);
                     Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
-                    Assert.That(progress.SkillPoints, Is.EqualTo(points - 1));
-                    Assert.That(progress.SkillRank(skill), Is.EqualTo(rank + 1));
+                    bool available = skill != GrowthSkill.R;
+                    Assert.That(progress.SkillPoints, Is.EqualTo(points - (available ? 1 : 0)), skill.ToString());
+                    Assert.That(progress.SkillRank(skill), Is.EqualTo(rank + (available ? 1 : 0)), skill.ToString());
                     Assert.That(input.ReadRangePreview(), Is.Null);
                 }
-                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                yield return Press(Key.Escape);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(hud.SkillInvestmentOpen, Is.False);
                 Assert.That(menu.BlocksWorldInput, Is.True);
+
+                yield return Press(Key.P);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(hud.AttributeInvestmentOpen, Is.True);
+                Assert.That(GameObject.Find("Unit Details"), Is.Null);
+                Assert.That(hud.SkillInvestmentOpen, Is.False);
+                long ap = progress.AttributePoints;
+                var apButton = GameObject.Find("Invest Health").GetComponent<Button>();
+                Assert.That(apButton.interactable, Is.True);
+                apButton.onClick.Invoke();
+                Assert.That(progress.AttributePoints, Is.EqualTo(ap - 1));
+                yield return Press(Key.Escape);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(hud.AttributeInvestmentOpen, Is.False);
+                Assert.That(Time.timeScale, Is.EqualTo(running));
 
                 selection.Clear();
                 yield return Press(Key.F9);

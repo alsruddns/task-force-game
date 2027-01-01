@@ -32,6 +32,20 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void AttributeInvestmentDefaultsToPWithoutStealingAnExistingBinding()
+        {
+            var defaults = new ShortcutBindings().Capture();
+            Assert.That(defaults.active[(int)ShortcutAction.AttributeInvestment], Is.EqualTo(Key.P));
+            Array.Resize(ref defaults.active, (int)ShortcutAction.AttributeInvestment);
+            defaults.active[(int)ShortcutAction.Pause] = Key.P;
+            var upgraded = new ShortcutBindings(defaults);
+            Assert.That(upgraded[ShortcutAction.Pause], Is.EqualTo(Key.P));
+            Assert.That(upgraded[ShortcutAction.AttributeInvestment], Is.EqualTo(Key.None));
+            Assert.That(upgraded.Bind(ShortcutAction.AttributeInvestment, Key.F9, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(new ShortcutBindings(upgraded.Capture())[ShortcutAction.AttributeInvestment], Is.EqualTo(Key.F9));
+        }
+
+        [Test]
         public void OlderPresetsKeepTheirCameraKeyConflictsAndExposeTheNewBindings()
         {
             var defaults = new ShortcutBindings();
@@ -173,7 +187,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(display.Scale, Is.EqualTo(90));
                 Assert.That(display.Shows(HudDisplay.Roster), Is.False);
                 Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.F10));
-                display.Shortcuts.Bind(ShortcutAction.Pause, Key.P, out _);
+                display.Shortcuts.Bind(ShortcutAction.Pause, Key.V, out _);
                 display.Shortcuts.SavePreset();
                 display.Shortcuts.Bind(ShortcutAction.Pause, Key.J, out _);
                 display = GameDisplayOptions.Open(key, true, migrateRoster: false);
@@ -182,7 +196,7 @@ namespace TaskForce.Rts.Tests
                 display.Shortcuts.RestoreDefaults();
                 Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.F10));
                 display.Shortcuts.LoadPreset();
-                Assert.That(GameDisplayOptions.Open(key, true, migrateRoster: false).Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.P));
+                Assert.That(GameDisplayOptions.Open(key, true, migrateRoster: false).Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.V));
             }
             finally { PlayerPrefs.DeleteKey(key); }
         }

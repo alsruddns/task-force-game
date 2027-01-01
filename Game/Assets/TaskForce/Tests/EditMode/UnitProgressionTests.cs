@@ -17,6 +17,41 @@ namespace TaskForce.Tests.EditMode
         });
 
         [Test]
+        public void MapSprintBandsWarningAndExhaustionUseGameTime()
+        {
+            var tuning = RunStaminaTuning.Default;
+            Assert.That(tuning.Valid, Is.True);
+            Assert.That(tuning.At(90).speedBonus, Is.EqualTo(.35f));
+            Assert.That(tuning.At(80).drain, Is.EqualTo(8));
+            Assert.That(tuning.At(70).drain, Is.EqualTo(12));
+            Assert.That(tuning.At(50).speedBonus, Is.EqualTo(.20f));
+            Assert.That(tuning.At(49).speedBonus, Is.EqualTo(.10f));
+            Assert.That(tuning.RecoveryAt(49), Is.EqualTo(5));
+            Assert.That(tuning.RecoveryAt(50), Is.EqualTo(8));
+            Assert.That(tuning.RecoveryAt(80), Is.EqualTo(10));
+
+            var state = new RunStaminaState();
+            Assert.That(state.Run(100, 1, tuning, 1), Is.EqualTo(95));
+            Assert.That(state.Run(16, 1, tuning, 1), Is.EqualTo(1));
+            Assert.That(state.warningRemaining, Is.EqualTo(.5f));
+            Assert.That(state.Run(1, 0, tuning, 1), Is.EqualTo(1));
+            Assert.That(state.Run(1, .25f, tuning, 1), Is.EqualTo(1));
+            Assert.That(state.Walk(.1f), Is.EqualTo(.1f));
+            Assert.That(state.warningRemaining, Is.Zero);
+            Assert.That(state.exhaustedRemaining, Is.Zero);
+            Assert.That(state.warningUsed, Is.True);
+            state.Rearm(49, tuning);
+            Assert.That(state.warningUsed, Is.True);
+            state.Rearm(50, tuning);
+            Assert.That(state.Run(16, 1.5f, tuning, 1), Is.Zero);
+            Assert.That(state.exhaustedRemaining, Is.EqualTo(5));
+            Assert.That(state.Walk(4), Is.Zero);
+            Assert.That(state.Walk(2), Is.EqualTo(1));
+            Assert.That(state.exhaustedRemaining, Is.Zero);
+            Assert.That(state.Valid, Is.True);
+        }
+
+        [Test]
         public void ExactBoundaryAndMultipleLevelsPreserveRemainderAndSeparateBalances()
         {
             var first = CreateProgress();

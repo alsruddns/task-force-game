@@ -46,7 +46,7 @@ namespace TaskForce.Rts
         private RectTransform sprintFill;
         private int displayedSprintPercent = -1;
         private bool displayedSprintRequested;
-        private bool displayedSprinting;
+        private bool displayedSprinting, displayedSprintWarning, displayedExhausted;
         private Button testFlareButton;
         private Text testFlareText;
         private MapFloorRules floorRules;
@@ -722,6 +722,7 @@ namespace TaskForce.Rts
         private void ToggleDetails()
         {
             if (inspectedUnit == null) return;
+            if (!detailsOpen) CloseGrowthInvestment();
             detailsOpen = !detailsOpen;
             RefreshDetails();
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
@@ -1177,7 +1178,10 @@ namespace TaskForce.Rts
             int percent = navigation.SprintPercent;
             bool requested = navigation.SprintRequested;
             bool sprinting = navigation.IsSprinting;
-            if (displayedSprintPercent == percent && displayedSprintRequested == requested && displayedSprinting == sprinting)
+            bool warning = navigation.SprintWarning;
+            bool exhausted = navigation.Exhausted;
+            if (displayedSprintPercent == percent && displayedSprintRequested == requested && displayedSprinting == sprinting &&
+                displayedSprintWarning == warning && displayedExhausted == exhausted)
                 return;
 
             if (displayedSprintPercent == -1) sprintBar.gameObject.SetActive(true);
@@ -1185,7 +1189,10 @@ namespace TaskForce.Rts
             displayedSprintPercent = percent;
             displayedSprintRequested = requested;
             displayedSprinting = sprinting;
-            string state = UiText.Get(sprinting ? "Sprinting" : requested ? "SprintReady" : "Walking");
+            displayedSprintWarning = warning;
+            displayedExhausted = exhausted;
+            string state = UiText.Get(exhausted ? "SprintExhausted" : warning ? "SprintWarning" :
+                sprinting ? "Sprinting" : requested ? "SprintReady" : "Walking");
             sprintText.text = UiText.Get("SprintStatus", state, percent);
         }
 

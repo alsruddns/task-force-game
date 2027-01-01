@@ -17,7 +17,10 @@ namespace TaskForce.Rts
 
             squadPanel.anchorMin = squadPanel.anchorMax = squadPanel.pivot = Vector2.zero;
             squadPanel.anchoredPosition = new Vector2(DockLeft, 12);
-            PositionTop(selectedText.rectTransform, 86, 8, 145, 21);
+            PositionTop(selectedText.rectTransform, 86, 8, 110, 21);
+            attributeInvestmentButton = CreateHudButton(squadPanel, "Attribute Investment Button", 6, out var apLabel, 201, 52);
+            apLabel.text = "AP";
+            attributeInvestmentButton.onClick.AddListener(() => ToggleAttributeInvestment());
             PositionTop((RectTransform)detailsButton.transform, 260, 6, 90, 26);
             PositionTop(memberText.rectTransform, 86, 28, 262, 20);
             PositionTop(suppliesText.rectTransform, 86, 48, 262, 20);

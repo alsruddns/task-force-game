@@ -132,6 +132,7 @@ namespace TaskForce.Rts
         public bool worldTarget;
         public Vector3 targetPoint;
         public double magazineRemaining, attackRemaining, stealthRecovery, generalJumpRemaining;
+        public RunStaminaState runStamina;
         public InventoryCheckpoint inventory;
         public ItemCheckpoint[] startingItemRecords;
         internal ItemCheckpoint StartingItemRecord => startingItemRecords is { Length: 1 } ? startingItemRecords[0] : null;
@@ -157,7 +158,7 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(maximumShield) && CheckpointNumber.Time(shield) && shield <= maximumShield &&
             CheckpointNumber.Time(generalJumpRemaining) && generalJumpRemaining <= UnitNavigation.GeneralJumpCooldownSeconds &&
             CheckpointNumber.Time(shieldDelay) && staminaCapacity > 0 && CheckpointNumber.Time(staminaCapacity) &&
-            CheckpointNumber.Time(stamina) && stamina <= staminaCapacity &&
+            CheckpointNumber.Time(stamina) && stamina <= staminaCapacity && runStamina.Valid &&
             CheckpointNumber.Time(infection) && CheckpointNumber.Time(infectionTick) && CheckpointNumber.Time(infectionPeriod) &&
             infectionDamage >= 0 && (infection == 0 || infectionPeriod > 0) &&
             CheckpointNumber.Time(magazineRemaining) && CheckpointNumber.Time(attackRemaining) &&

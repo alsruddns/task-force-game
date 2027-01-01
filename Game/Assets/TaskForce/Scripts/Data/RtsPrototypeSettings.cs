@@ -9,13 +9,120 @@ namespace TaskForce.Rts
         internal const float DefaultCapacity = 100f, DefaultDrain = 40f, DefaultRecovery = 25f;
 
         public float capacity, drainPerSecond, recoveryPerSecond;
+        [System.Runtime.Serialization.OptionalField] public RunStaminaTuning running;
 
-        internal bool Valid => Positive(capacity) && Positive(drainPerSecond) && Positive(recoveryPerSecond);
+        internal bool Valid => Positive(capacity) && Positive(drainPerSecond) && Positive(recoveryPerSecond) &&
+            (running.Enabled ? running.Valid : running.IsMissing);
         internal bool IsMissing => capacity == 0 && drainPerSecond == 0 && recoveryPerSecond == 0;
         internal bool CanRestore => Valid || IsMissing;
-        internal StaminaPolicy WithFallback(StaminaPolicy fallback) => IsMissing ? fallback : this;
+        internal StaminaPolicy WithFallback(StaminaPolicy fallback)
+        {
+            if (IsMissing) return fallback;
+            var policy = this;
+            if (policy.running.IsMissing) policy.running = fallback.running;
+            return policy;
+        }
 
         private static bool Positive(float value) => value > 0f && float.IsFinite(value);
+    }
+
+    [Serializable]
+    internal struct RunStaminaTuning
+    {
+        [Serializable]
+        internal struct Band
+        {
+            public float minimum, speedBonus, drain;
+            internal bool Valid => float.IsFinite(minimum) && minimum >= 0 &&
+                float.IsFinite(speedBonus) && speedBonus >= 0 && float.IsFinite(drain) && drain > 0;
+        }
+
+        public Band high, upper, middle, low, minimum;
+        public float recoveryBelowLow, recoveryBelowUpper, recoveryUpper;
+        public float warningAt, warningDuration, exhaustedDuration, rearmAt;
+
+        internal static RunStaminaTuning Default => new()
+        {
+            high = new Band { minimum = 90, speedBonus = .35f, drain = 5 },
+            upper = new Band { minimum = 80, speedBonus = .30f, drain = 8 },
+            middle = new Band { minimum = 70, speedBonus = .25f, drain = 12 },
+            low = new Band { minimum = 50, speedBonus = .20f, drain = 15 },
+            minimum = new Band { minimum = 1, speedBonus = .10f, drain = 15 },
+            recoveryBelowLow = 5, recoveryBelowUpper = 8, recoveryUpper = 10,
+            warningAt = 1, warningDuration = .5f, exhaustedDuration = 5, rearmAt = 50
+        };
+
+        internal bool Enabled => warningDuration > 0;
+        internal bool IsMissing => warningDuration == 0 && exhaustedDuration == 0 && high.drain == 0;
+        internal bool Valid => high.Valid && upper.Valid && middle.Valid && low.Valid && minimum.Valid &&
+            high.minimum > upper.minimum && upper.minimum > middle.minimum &&
+            middle.minimum > low.minimum && low.minimum > minimum.minimum &&
+            Positive(recoveryBelowLow) && Positive(recoveryBelowUpper) && Positive(recoveryUpper) &&
+            Positive(warningAt) && warningAt >= minimum.minimum && warningAt < rearmAt &&
+            Positive(rearmAt) && Positive(warningDuration) && Positive(exhaustedDuration);
+
+        internal Band At(float stamina) => stamina >= high.minimum ? high : stamina >= upper.minimum ? upper :
+            stamina >= middle.minimum ? middle : stamina >= low.minimum ? low : minimum;
+
+        internal float RecoveryAt(float stamina) => stamina < low.minimum ? recoveryBelowLow :
+            stamina < upper.minimum ? recoveryBelowUpper : recoveryUpper;
+
+        private static bool Positive(float value) => float.IsFinite(value) && value > 0;
+    }
+
+    [Serializable]
+    internal struct RunStaminaState
+    {
+        public float warningRemaining, exhaustedRemaining;
+        public bool warningUsed;
+
+        internal bool Valid => float.IsFinite(warningRemaining) && warningRemaining >= 0 &&
+            float.IsFinite(exhaustedRemaining) && exhaustedRemaining >= 0 &&
+            (warningRemaining == 0 || (warningUsed && exhaustedRemaining == 0)) &&
+            (exhaustedRemaining == 0 || warningUsed);
+
+        internal float Run(float stamina, float elapsed, RunStaminaTuning tuning, float costMultiplier)
+        {
+            if (elapsed <= 0 || exhaustedRemaining > 0) return stamina;
+            if (warningRemaining <= 0 && !warningUsed)
+            {
+                float rate = tuning.At(stamina).drain * costMultiplier;
+                float untilWarning = MathF.Max(0, (stamina - tuning.warningAt) / rate);
+                if (elapsed < untilWarning) return stamina - rate * elapsed;
+                stamina = MathF.Min(stamina, tuning.warningAt);
+                elapsed -= untilWarning;
+                warningUsed = true;
+                warningRemaining = tuning.warningDuration;
+            }
+
+            if (warningRemaining > 0)
+            {
+                warningRemaining = MathF.Max(0, warningRemaining - elapsed);
+                if (warningRemaining > 0) return stamina;
+                stamina = 0;
+            }
+            else
+                stamina = MathF.Max(0, stamina - tuning.At(stamina).drain * costMultiplier * elapsed);
+
+            if (stamina <= 0) exhaustedRemaining = tuning.exhaustedDuration;
+            return stamina;
+        }
+
+        internal float Walk(float elapsed)
+        {
+            if (elapsed <= 0) return 0;
+            warningRemaining = 0;
+            float held = MathF.Min(elapsed, exhaustedRemaining);
+            exhaustedRemaining -= held;
+            return elapsed - held;
+        }
+
+        internal void Rearm(float stamina, RunStaminaTuning tuning)
+        {
+            if (stamina < tuning.rearmAt) return;
+            warningRemaining = 0;
+            warningUsed = false;
+        }
     }
 
     [CreateAssetMenu(menuName = "Task Force/RTS Prototype Settings")]
@@ -77,6 +184,18 @@ namespace TaskForce.Rts
             [Min(0.01f)] public float sampleRadius = 0.65f;
             [Min(1)] public int extraSearchRings = 3;
 
+            [SerializeField] private RunStaminaTuning mapRunning = RunStaminaTuning.Default;
+
+            internal StaminaPolicy MapStamina
+            {
+                get
+                {
+                    var policy = Stamina;
+                    policy.running = mapRunning.IsMissing ? RunStaminaTuning.Default : mapRunning;
+                    return policy;
+                }
+            }
+
             internal StaminaPolicy Stamina => new()
             {
                 capacity = sprintCapacity, drainPerSecond = sprintDrainPerSecond, recoveryPerSecond = sprintRecoveryPerSecond
@@ -88,7 +207,7 @@ namespace TaskForce.Rts
                     stoppingDistance < 0f || formationSpacing < minimumSeparation ||
                     minimumSeparation < radius * 2f + stoppingDistance * 2f || sampleRadius <= 0f ||
                     extraSearchRings < 1 || !(sprintSpeedMultiplier >= 1f && float.IsFinite(sprintSpeedMultiplier)) ||
-                    !Stamina.Valid)
+                    !MapStamina.Valid)
                     throw new InvalidOperationException("Invalid RTS movement configuration.");
             }
 

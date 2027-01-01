@@ -7415,9 +7415,9 @@ namespace TaskForce.Rts.Tests
                 float now = Time.time;
                 float refreshAt = now + agent.remainingDistance / agent.speed + .1f;
                 Assert.That(movement.TryRefreshMovingGroundGoal(waypoint, now, refreshAt), Is.False);
-                Vector3 nextWaypoint = GroundAt(15);
+                Vector3 nextWaypoint = GroundAt(11);
                 Assert.That(movement.TryRefreshMovingGroundGoal(nextWaypoint, now, refreshAt), Is.True);
-                Assert.That(movement.TryRefreshMovingGroundGoal(GroundAt(17), now, refreshAt), Is.False);
+                Assert.That(movement.TryRefreshMovingGroundGoal(GroundAt(12), now, refreshAt), Is.False);
                 Assert.That(Vector3.Distance(agent.destination, nextWaypoint), Is.LessThan(.25f));
                 Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
                 yield return null;

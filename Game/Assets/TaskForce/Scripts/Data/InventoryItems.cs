@@ -22,6 +22,8 @@ namespace TaskForce.Rts
         internal int CheckpointStackLimit { get; }
         internal bool HasRevisedStackLimit => CheckpointStackLimit > StackLimit;
         internal float UseTime { get; }
+        internal bool InstantInMatch => !NeedsPoint && !Reusable &&
+            Kind is ItemKind.Active or ItemKind.Treatment or ItemKind.InfectionCure;
         internal float Cooldown { get; }
         internal int BonusCapacity { get; }
         internal bool Reusable => Cooldown > 0;

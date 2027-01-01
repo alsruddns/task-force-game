@@ -106,8 +106,12 @@ namespace TaskForce.Rts
                 (source.Inventory.IsUsing && source.Inventory.AutomaticRecoveryPending == RecoveryItem.None))
                 return SupplyActionResult.ItemUnavailable;
 
-            return BeginManualAid(source, slot, item, target, null)
-                ? SupplyActionResult.Treating : SupplyActionResult.ItemUnavailable;
+            if (!BeginManualAid(source, slot, item, target, null)) return SupplyActionResult.ItemUnavailable;
+            if (DevelopmentTrainingActive || !manualAid.ReadyAt.HasValue || Time.timeScale <= 0)
+                return SupplyActionResult.Treating;
+            AdvanceManualAid();
+            if (source.Inventory.At(slot) == item) return SupplyActionResult.ItemUnavailable;
+            return item.Definition.Kind == ItemKind.InfectionCure ? SupplyActionResult.InfectionCured : SupplyActionResult.Healed;
         }
 
         private bool BeginManualAid(SquadUnit source, int slot, ItemInstance item, SquadUnit target, ManualAidCheckpoint saved)
@@ -127,11 +131,14 @@ namespace TaskForce.Rts
             manualAid = new ManualAidOrder
             {
                 Source = source, Target = target, Slot = slot, Item = item,
-                ReadyAt = inRange ? ManualAidClock + (saved?.preparing == true ? saved.remaining : item.Definition.UseTime) : null,
+                ReadyAt = inRange ? ManualAidClock + (saved?.preparing == true ? saved.remaining : ManualAidPreparation(item)) : null,
                 Anchor = target.transform.position, Destination = source.Navigation.Destination, ApproachProgressAt = ManualAidClock
             };
             return true;
         }
+
+        private double ManualAidPreparation(ItemInstance item) =>
+            DevelopmentTrainingActive ? item.Definition.UseTime : 0;
 
         internal bool HasReservedManualAid(SquadUnit target, bool infectionCare)
         {
@@ -174,7 +181,7 @@ namespace TaskForce.Rts
                 if (inRange)
                 {
                     source.Navigation.Stop();
-                    order.ReadyAt = ManualAidClock + order.Item.Definition.UseTime;
+                    order.ReadyAt = ManualAidClock + ManualAidPreparation(order.Item);
                 }
                 else if ((target.transform.position - order.Anchor).sqrMagnitude > .25f)
                 {
@@ -196,7 +203,7 @@ namespace TaskForce.Rts
                 }
                 else if (source.Navigation.PathFinished(out _) || !HasManualAidApproachProgress(order))
                     CancelManualAid();
-                return;
+                if (!inRange) return;
             }
 
             if (!inRange)

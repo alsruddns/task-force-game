@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         CameraFollow, CameraReset, CycleAndFocus, PitchIncrease, PitchDecrease, Cancel, Jump,
         SkillQ, SkillW, SkillE, SkillR, SkillTraining, Prone, Sprint, Stop, Hold,
         Inventory1, Inventory2, Inventory3, Inventory4, Inventory5, Inventory6, Inventory7, Inventory8,
-        TargetCommand, AuxiliaryRepair, GroupAssignModifier
+        TargetCommand, AuxiliaryRepair, GroupAssignModifier, AttributeInvestment
     }
 
     internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
@@ -32,7 +32,7 @@ namespace TaskForce.Rts
             Key.Insert, Key.PageUp, Key.Tab, Key.Equals, Key.Minus, Key.Escape, Key.F,
             Key.Q, Key.W, Key.E, Key.R, Key.B, Key.C, Key.T, Key.S, Key.H,
             Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8,
-            Key.A, Key.X, Key.LeftCtrl
+            Key.A, Key.X, Key.LeftCtrl, Key.P
         };
         internal const int GroupCount = 10;
         private const int LegacyCount = (int)ShortcutAction.TiltUp;
@@ -97,7 +97,8 @@ namespace TaskForce.Rts
         {
             if (saved == null || (saved.Length != LegacyCount && saved.Length != (int)ShortcutAction.SkillInvestment &&
                 saved.Length != (int)ShortcutAction.CameraFollow && saved.Length != (int)ShortcutAction.PitchIncrease &&
-                saved.Length != (int)ShortcutAction.TargetCommand && saved.Length != Defaults.Length)) return null;
+                saved.Length != (int)ShortcutAction.TargetCommand && saved.Length != (int)ShortcutAction.AttributeInvestment &&
+                saved.Length != Defaults.Length)) return null;
             var migrated = (Key[])saved.Clone();
             int pause = (int)ShortcutAction.Pause;
             for (int i = 0; i < migrated.Length; i++)

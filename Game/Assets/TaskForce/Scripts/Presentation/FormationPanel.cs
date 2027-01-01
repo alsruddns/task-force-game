@@ -41,7 +41,7 @@ namespace TaskForce.Rts
             command = owner;
             if (settings.maxSquadSize > availableSlots)
                 throw new ArgumentException("The map has fewer deployment slots than its formation capacity.");
-            formation = new SquadFormation(settings, developmentTraits: command.Map01RosterTest);
+            formation = new SquadFormation(settings, developmentTraits: command.Map01RosterTest) { TeamName = "TaskForce" };
             this.settings = settings;
 
             overlay = new GameObject("Squad Formation", typeof(RectTransform), typeof(Canvas),
@@ -93,6 +93,7 @@ namespace TaskForce.Rts
             field.textComponent = Label(field.transform, "", 10, 0, 510, 36, 17);
             field.placeholder = Label(field.transform, "Team name", 10, 0, 510, 36, 17);
             field.placeholder.color = new Color(.65f, .74f, .75f);
+            field.SetTextWithoutNotify(formation.TeamName);
             field.onValueChanged.AddListener(value => { formation.TeamName = value; Refresh(); });
 
             if (chooseDifficulty) CreateDifficultySelection(body);

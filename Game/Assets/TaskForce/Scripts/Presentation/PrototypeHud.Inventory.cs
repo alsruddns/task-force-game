@@ -244,7 +244,7 @@ namespace TaskForce.Rts
                     ? UiText.Get("InventoryOnlyDescription") + "\n" + FormationPanel.EquipmentReviewDetail(review)
                     : UiText.Get("InventoryOnlyDescription");
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
-                catalog = UiText.Get("InventoryManualAidTooltip", UnitCommand.ManualAidRange, item.Definition.UseTime);
+                catalog = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
             string details = UiText.AppendDamageTooltip(catalog, damage);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;

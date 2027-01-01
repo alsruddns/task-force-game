@@ -157,7 +157,8 @@ namespace TaskForce.Rts.Editor
             string folder = Environment.GetEnvironmentVariable("TF_ROSTER_BUILD_FOLDER");
             if (string.IsNullOrWhiteSpace(folder) || !System.IO.Path.IsPathRooted(folder) || System.IO.Directory.Exists(folder))
                 throw new InvalidOperationException("Set TF_ROSTER_BUILD_FOLDER to a new absolute output directory.");
-            BuildInternalQaWindows(System.IO.Path.Combine(folder, "TaskForce.exe"), "Task Force Map01 21-Class Integrated Test",
+            string productName = "Task Force QA " + new System.IO.DirectoryInfo(folder).Name;
+            BuildInternalQaWindows(System.IO.Path.Combine(folder, "TaskForce.exe"), productName,
                 new[] { "TF_MAP01_ROSTER_BUILD" });
         }
 

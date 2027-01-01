@@ -391,7 +391,20 @@ namespace TaskForce.Rts
             body.transform.localScale = kind == InstallationKind.Barricade ? new Vector3(width * .9f, 1, width * .4f) :
                 new Vector3(width * .65f, 1, width * .65f);
             body.transform.localPosition = Vector3.up * .5f;
-            body.GetComponent<Renderer>().sharedMaterial = installationMaterial;
+            var renderer = body.GetComponent<Renderer>();
+            renderer.sharedMaterial = installationMaterial;
+            var surface = new MaterialPropertyBlock();
+            Color tint = kind switch
+            {
+                InstallationKind.Barricade => new Color(.60f, .63f, .70f),
+                InstallationKind.RestSite or InstallationKind.FieldInfirmary => new Color(.32f, .71f, .47f),
+                InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire => new Color(.92f, .63f, .26f),
+                InstallationKind.SupplyStorage => new Color(.66f, .47f, .27f),
+                _ => new Color(.30f, .66f, .76f)
+            };
+            surface.SetColor("_BaseColor", tint);
+            surface.SetColor("_Color", tint);
+            renderer.SetPropertyBlock(surface);
             if (campfire) body.transform.localScale = new Vector3(width * .65f, .35f, width * .65f);
             if (kind == InstallationKind.Barricade)
             {

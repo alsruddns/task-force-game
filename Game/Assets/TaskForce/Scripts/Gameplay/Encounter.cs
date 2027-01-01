@@ -471,6 +471,7 @@ namespace TaskForce.Rts
                         "InjuryTimer", UiText.Get("InjuryCritical"), System.Math.Ceiling(actor.InjuryRemaining(Injury.Critical)));
                 }
             }
+            DrawInstallationCaptions(display);
             damageReadouts.Draw(view, squad, now);
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
@@ -516,6 +517,28 @@ namespace TaskForce.Rts
         internal Injury? RollInjury(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction,
             double? gradeChance = null) =>
             InjuryRules.Roll(grade, profile, chanceRoll, weightRoll, reduction, gradeChance, MatchInjuryDistribution);
+
+        private void DrawInstallationCaptions(GameDisplayOptions display)
+        {
+            if (squadVision == null) return;
+            foreach (var facility in installations)
+            {
+                if (facility == null || !facility.Active) continue;
+                Vector3 position = facility.transform.position;
+                Vector3 point = view.WorldToScreenPoint(position + Vector3.up * 1.4f);
+                if (point.z <= 0 || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height ||
+                    !CanSquadSee(position)) continue;
+
+                string caption = UiText.Get("Installation" + facility.Kind);
+                if (display?.Shows(HudDisplay.Names) == true && facility.Owner != null)
+                    caption += $" · {facility.Owner.name}";
+                if (display?.Shows(HudDisplay.Health) != false)
+                    caption += $" · {Mathf.CeilToInt((float)facility.Health)}/{facility.MaximumHealth:0}";
+                GUI.color = new Color(.82f, .94f, 1);
+                UiText.DrawMarker(new Rect(point.x - 40, Screen.height - point.y - 22, 210, 22),
+                    "DisplayWorldCaption", caption);
+            }
+        }
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, StaminaPolicy stamina, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,

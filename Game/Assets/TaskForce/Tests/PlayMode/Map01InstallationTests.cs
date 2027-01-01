@@ -196,6 +196,26 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void StandardFacilitiesHaveColoredBoxPlaceholdersAndKeepTheirColliders()
+        {
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            Assert.That(engineer.Inventory.TryStore(item), Is.True);
+            var facility = Install(item, Pad, 0);
+            var body = facility.GetComponentInChildren<MeshRenderer>();
+            Assert.That(body, Is.Not.Null);
+            Assert.That(body.enabled, Is.True);
+            Assert.That(body.GetComponent<BoxCollider>(), Is.Not.Null);
+            var visual = new MaterialPropertyBlock();
+            body.GetPropertyBlock(visual);
+            Color tint = visual.GetColor("_BaseColor");
+            Assert.That(tint.r, Is.EqualTo(.92f).Within(.001f));
+            Assert.That(tint.g, Is.EqualTo(.63f).Within(.001f));
+            Assert.That(tint.b, Is.EqualTo(.26f).Within(.001f));
+            Assert.That(facility.Owner, Is.SameAs(engineer));
+            Assert.That(facility.Health, Is.EqualTo(facility.MaximumHealth));
+        }
+
+        [Test]
         public void GeneratorSharesTenPerSecondAndLightOpensForwardSightUntilEmpty()
         {
             var generator = new ItemInstance(InventoryCatalog.FindPickup("generator"));

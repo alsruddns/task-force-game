@@ -30,6 +30,7 @@ namespace TaskForce.Rts
         private sealed class Request
         {
             internal SkillDefinition Skill;
+            internal bool AlongsideOrdinaryTravel;
             internal SkillTarget Target;
             internal string SupportActionId;
             internal Func<Vector3, float, bool> Move;
@@ -354,7 +355,11 @@ namespace TaskForce.Rts
                 if (skill != SkillCatalog.SelfAid || !actor.OrdinaryTravelInProgress)
                     actor.SetOrder(Order.Stop);
             }
-            pending.Enqueue(new Request { Skill = skill, Target = target, Move = move });
+            pending.Enqueue(new Request
+            {
+                Skill = skill, Target = target, Move = move,
+                AlongsideOrdinaryTravel = !append && skill == SkillCatalog.SelfAid
+            });
             Result = SkillResult.Queued;
             Advance(now);
             return Result;
@@ -523,7 +528,8 @@ namespace TaskForce.Rts
                     return;
                 }
                 // A normal move already in progress is the first order when Shift appends a skill or destination.
-                if (current == null && actor.Current == Order.Move && unit.Navigation.HasDestination)
+                if (current == null && actor.Current == Order.Move && unit.Navigation.HasDestination &&
+                    !(actor.OrdinaryTravelInProgress && pending.TryPeek(out var next) && next.AlongsideOrdinaryTravel))
                 {
                     if (!unit.Navigation.PathFinished(out _)) return;
                     if (pending.Count > 0) actor.ApplyOrder(Order.Stop, null);

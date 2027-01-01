@@ -19,7 +19,8 @@ namespace TaskForce.Rts
         private GrowthPlanPanel growthPlanPanel;
         private Text growthPlanLabel;
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
-        private bool growthOpen, growthSkills;
+        private bool growthOpen, growthSkills, attributeInvestmentOnly;
+        private Button attributeInvestmentButton;
         private int skillInvestmentSelectionChangedOn = -1;
         private readonly GrowthRow[] attributeRows = new GrowthRow[GrowthInvestment.AttributeCount];
         private readonly GrowthRow[] skillRows = new GrowthRow[GrowthInvestment.SkillCount];
@@ -31,6 +32,7 @@ namespace TaskForce.Rts
             toggle.onClick.AddListener(() =>
             {
                 growthOpen = !growthOpen;
+                if (growthOpen) growthSkills = false;
                 RefreshGrowth();
                 EventSystem.current?.SetSelectedGameObject(null);
             });
@@ -66,8 +68,10 @@ namespace TaskForce.Rts
                 var row = attributeRows[i] = CreateGrowthRow(attribute.ToString(), i);
                 row.Action.onClick.AddListener(() =>
                 {
-                    command.InvestAttribute(row.Unit, attribute, row.Rank);
-                    RefreshGrowth();
+                    if (command.InvestAttribute(row.Unit, attribute, row.Rank) == InvestmentResult.Applied &&
+                        attributeInvestmentOnly && row.Unit.Progression.AttributePoints == 0)
+                        CloseGrowthInvestment();
+                    else RefreshGrowth();
                     EventSystem.current?.SetSelectedGameObject(null);
                 });
             }
@@ -92,11 +96,28 @@ namespace TaskForce.Rts
 
         internal bool LiveGrowthPlanOpen => growthPlanPanel?.IsOpen == true;
         internal bool SkillInvestmentOpen => growthSkills && growthPanel != null && growthPanel.gameObject.activeSelf;
+        internal bool AttributeInvestmentOpen => attributeInvestmentOnly && growthPanel != null && growthPanel.gameObject.activeSelf;
 
-        internal bool CloseSkillInvestment()
+        internal bool ToggleAttributeInvestment()
         {
-            if (!SkillInvestmentOpen) return false;
-            growthOpen = false;
+            if (growthPanel == null || LiveGrowthPlanOpen || !command.TryGetInvestmentTarget(inspectedUnit, out _))
+                return false;
+            if (AttributeInvestmentOpen) return CloseGrowthInvestment();
+            if (command.AuxiliarySkills) command.ToggleAuxiliarySkills();
+            detailsOpen = false;
+            growthOpen = attributeInvestmentOnly = true;
+            growthSkills = false;
+            RefreshDetails();
+            EventSystem.current?.SetSelectedGameObject(null);
+            return true;
+        }
+
+        internal bool CloseSkillInvestment() => SkillInvestmentOpen && CloseGrowthInvestment();
+
+        internal bool CloseGrowthInvestment()
+        {
+            if (growthPanel == null || !growthPanel.gameObject.activeSelf) return false;
+            growthOpen = attributeInvestmentOnly = false;
             command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
             command.GetComponent<RtsInputController>()?.ClearRangePreview();
             RefreshDetails();
@@ -122,7 +143,8 @@ namespace TaskForce.Rts
             if (growthPanel == null || LiveGrowthPlanOpen || !command.TryGetInvestmentTarget(inspectedUnit, out _))
                 return false;
             if (CloseSkillInvestment()) return true;
-            detailsOpen = false;
+            if (command.AuxiliarySkills) command.ToggleAuxiliarySkills();
+            detailsOpen = attributeInvestmentOnly = false;
             growthOpen = true;
             growthSkills = true;
             RefreshDetails();
@@ -151,14 +173,16 @@ namespace TaskForce.Rts
             var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
             bool active = progress != null && !inspectedUnit.HasExtracted && command.AcceptsWorldInput &&
                 inspectedUnit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
-            if (!active) growthOpen = false;
+            if (!active) growthOpen = attributeInvestmentOnly = false;
+            if (attributeInvestmentButton != null)
+                attributeInvestmentButton.gameObject.SetActive(active && selection.Selected.Count == 1);
             if (growthPlanPanel.IsOpen && (!active || !detailsOpen || !growthOpen ||
                 growthPlanPanel.Match != inspectedUnit.AutoGrowth)) growthPlanPanel.Close();
             growthPlanPanel.Refresh(inspectedUnit == null ? null : UiText.MemberDisplayName(inspectedUnit));
             growthPlanLabel.text = UiText.Get("PlanOpen");
             growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
-            growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
-            growthPanel.gameObject.SetActive(active && growthOpen && (detailsOpen || growthSkills));
+            growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "AttributeInvestment");
+            growthPanel.gameObject.SetActive(active && growthOpen && (detailsOpen || growthSkills || attributeInvestmentOnly));
             if (!growthPanel.gameObject.activeSelf) return;
             growthApTab.gameObject.SetActive(detailsOpen);
             growthSpTab.gameObject.SetActive(detailsOpen);

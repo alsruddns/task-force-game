@@ -67,7 +67,11 @@ namespace TaskForce.Rts
                 {
                     if (AutomaticRecoveryItems.Classify(At(slot)?.Definition) != item) continue;
                     var result = UseSlot(actor, slot);
-                    if (result == SupplyActionResult.Healed) return true;
+                    if (result is SupplyActionResult.Healed or SupplyActionResult.InfectionCured or SupplyActionResult.ItemApplied)
+                    {
+                        suppressedRecovery |= item;
+                        return true;
+                    }
                     if (result != SupplyActionResult.Treating || !IsUsing) break;
                     automaticRecoveryPending = item;
                     return true;
@@ -304,7 +308,13 @@ namespace TaskForce.Rts
                 return CompleteActiveItem(actor, slot, now);
             }
             if (definition.Kind == ItemKind.Active)
-                return actor.CanUseContent(definition) ? StartUse(definition.UseTime) : SupplyActionResult.ItemUnavailable;
+            {
+                if (!actor.CanUseContent(definition)) return SupplyActionResult.ItemUnavailable;
+                if (!actor.UsesInjuries || !definition.InstantInMatch) return StartUse(definition.UseTime);
+                ReplaceRecovery();
+                actor.SetOrder(Order.Stop);
+                return CompleteActiveItem(actor, slot, UnityEngine.Time.timeAsDouble);
+            }
             if (definition.Kind == ItemKind.MagazineBox)
             {
                 ReplaceRecovery();
@@ -316,7 +326,10 @@ namespace TaskForce.Rts
                 return Complete(actor, slot);
             }
             var availability = definition.CanUse(actor);
-            return availability == SupplyActionResult.Treating ? StartUse(definition.UseTime) : availability;
+            if (availability != SupplyActionResult.Treating) return availability;
+            ReplaceRecovery();
+            actor.SetOrder(Order.Stop);
+            return Complete(actor, slot);
 
             SupplyActionResult StartUse(double seconds)
             {

@@ -767,6 +767,13 @@ namespace TaskForce.Rts
             {
                 if (menu?.BlocksWorldInput == true || command.SandboxMember != null || !command.AcceptsWorldInput) return false;
                 if (Pressed(keys, ShortcutAction.SkillInvestment) && cameraHud?.ToggleSkillInvestment() == true) return true;
+                if (Pressed(keys, ShortcutAction.AttributeInvestment) && cameraHud?.ToggleAttributeInvestment() == true) return true;
+                if (cameraHud?.AttributeInvestmentOpen == true && Pressed(keys, ShortcutAction.SkillTraining))
+                {
+                    cameraHud.CloseGrowthInvestment();
+                    ToggleSkillPanel();
+                    return true;
+                }
                 return ReadSkillInvestmentKeys(keys);
             }
             if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
@@ -780,7 +787,7 @@ namespace TaskForce.Rts
         {
             menuWasOpen = true;
             CancelGesture();
-            cameraHud?.CloseSkillInvestment();
+            cameraHud?.CloseGrowthInvestment();
             cameraHud?.CancelInventoryDrag();
         }
 
@@ -844,7 +851,7 @@ namespace TaskForce.Rts
                 return true;
             }
             if (cameraHud?.CloseInventoryInteraction() == true) return true;
-            if (cameraHud?.CloseSkillInvestment() == true) return true;
+            if (cameraHud?.CloseGrowthInvestment() == true) return true;
             if (AimingCompanionWork)
             {
                 CancelCompanionTarget();
@@ -870,6 +877,11 @@ namespace TaskForce.Rts
             {
                 if (PreviewingRifleFocus || DetailsPreviewSkill != null) SkillInputResult = SkillResult.Cancelled;
                 CancelGesture();
+                return true;
+            }
+            if (command.AuxiliarySkills)
+            {
+                ToggleSkillPanel();
                 return true;
             }
             return command.CancelSelectedTreatment() || command.CancelSelectedActiveInteractions() ||

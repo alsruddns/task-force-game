@@ -63,7 +63,7 @@ namespace TaskForce.Rts
             try
             {
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
-                    settings.infection, settings.MovementSettings.Stamina, FloorRules, coreMatch: true, map: mapPreview,
+                    settings.infection, settings.MovementSettings.MapStamina, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                     profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa,
                     scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa, isolatedRoleRoster: isolatedRoster);

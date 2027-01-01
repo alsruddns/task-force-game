@@ -458,14 +458,18 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
-                GameObject.Find("Team Name").GetComponent<InputField>().text = "Moving support";
+                var teamName = GameObject.Find("Team Name").GetComponent<InputField>();
+                Assert.That(teamName.text, Is.EqualTo("TaskForce"));
+                teamName.text = "Moving support";
                 Click("Map01 Test Add rifleman");
                 Click("Leader 1");
                 Click("Start combat");
                 yield return null;
                 yield return null;
 
+                Assert.That(command.TeamName, Is.EqualTo("Moving support"));
                 var unit = command.SquadMembers[0];
+                Assert.That(unit.Navigation.StaminaPolicy.running.Enabled, Is.True);
                 var actor = unit.GetComponent<Combatant>();
                 command.GetComponent<UnitSelection>().SelectSingle(unit, false);
                 var primary = unit.Inventory.At(UnitInventory.PrimarySlot);
@@ -515,6 +519,68 @@ namespace TaskForce.Rts.Tests
                     Is.EqualTo(SkillResult.Applied));
                 Assert.That(actor.CurrentHealth, Is.GreaterThan(injured));
                 Assert.That(actor.OrdinaryTravelInProgress, Is.True);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OrdinaryConsumablesCommitImmediatelyAfterMap01Validation()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-InstantItems-" + System.Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var giver = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                var actor = giver.GetComponent<Combatant>();
+                var other = recipient.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(giver, false);
+                var charge = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+                Assert.That(giver.Inventory.TryStore(charge), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(i => giver.Inventory.At(i) == charge);
+                Assert.That(actor.TrySpendEnergy(20), Is.True);
+                double depleted = actor.Energy;
+                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.ItemApplied));
+                Assert.That(actor.Energy, Is.GreaterThan(depleted));
+                Assert.That(giver.Inventory.At(slot), Is.Not.SameAs(charge));
+                Assert.That(giver.Inventory.IsUsing, Is.False);
+
+                var treatment = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment));
+                Assert.That(giver.Inventory.TryStore(treatment), Is.True);
+                slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(i => giver.Inventory.At(i) == treatment);
+                Assert.That(command.SelectManualInventorySlot(slot), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.ConfirmManualAid(giver, slot, treatment, null), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+                Assert.That(giver.Inventory.At(slot), Is.SameAs(treatment));
+                Assert.That(giver.Navigation.Agent.Warp(recipient.transform.position), Is.True);
+                other.Damage(70);
+                double injured = other.CurrentHealth;
+                Assert.That(command.ConfirmManualAid(giver, slot, treatment, recipient), Is.EqualTo(SupplyActionResult.Healed));
+                Assert.That(other.CurrentHealth, Is.GreaterThan(injured));
+                Assert.That(giver.Inventory.At(slot), Is.Not.SameAs(treatment));
+                Assert.That(command.CaptureManualAid(), Is.Null);
+                Assert.That(command.ConfirmManualAid(giver, slot, treatment, recipient), Is.EqualTo(SupplyActionResult.ItemUnavailable));
             }
             finally
             {

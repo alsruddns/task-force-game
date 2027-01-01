@@ -44,6 +44,7 @@ namespace TaskForce.Rts
                 bioProtection = BioProtectionActive, bioProtectionTuning = ActiveBioProtection,
                 gameActionLockRemaining = CanReceiveMatchEffects ? GameActionLockRemaining(now) : 0,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
+                runStamina = navigation.CheckpointRunStamina,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
                 generalJumpRemaining = navigation.GeneralJumpRemaining(now),

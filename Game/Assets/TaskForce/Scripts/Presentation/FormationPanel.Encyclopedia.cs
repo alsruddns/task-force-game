@@ -368,7 +368,9 @@ namespace TaskForce.Rts
                 };
                 if (supportInfo != null) detail += "\n\n" + supportInfo;
                 if (item.HasRevisedStackLimit && item.Effect != ItemEffect.Flare)
-                    detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
+                    detail += "\n" + (item.InstantInMatch
+                        ? UiText.Get("EncyclopediaInstantConsumableLimits", item.StackLimit)
+                        : UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit));
                 if (item.Effect == ItemEffect.Guard && item.Level == 0)
                     detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");
                 string title = UiText.ItemName(item);
