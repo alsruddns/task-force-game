@@ -162,6 +162,148 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MixedRosterBindsGeneralRecoveryToTankSupportAndLight()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupportRecovery-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support recovery";
+                ClickRosterTestButton("Map01 Test Add engineer");
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var engineer = command.SquadMembers[0];
+                var tankCrew = command.SquadMembers[1];
+                var actor = engineer.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(tankCrew, pad, Vector3.back), Is.True);
+                selection.SelectSingle(tankCrew, false);
+                tankCrew.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(tankCrew, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var support = encounter.TankSupportFor(tankCrew);
+                Assert.That(support, Is.Not.Null);
+                var supportId = support.EntityId;
+                typeof(InstalledStructure).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(support, support.MaximumHealth * .4);
+
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 5, out var lightPoint), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, lightPoint, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup("placed-light");
+                var item = new ItemInstance(definition)
+                {
+                    InstallationHealth = definition.Magnitude * .65,
+                    InstallationMaximum = definition.Magnitude
+                };
+                Assert.That(engineer.Inventory.TryStore(item), Is.True);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, 0, item, lightPoint, 0, now), Is.True);
+                encounter.AdvanceInstallations(now + definition.Duration, .01f);
+                var light = encounter.Installations.Single(site => site.Kind == InstallationKind.Light);
+                var lightId = light.EntityId;
+                selection.SelectSingle(engineer, false);
+                engineer.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var companion = encounter.RegisterRepairCompanion(engineer, engineer.transform.position, RepairCompanion.MaximumEnergy);
+                Assert.That(companion, Is.Not.Null);
+                command.ToggleAuxiliarySkills();
+                var repair = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(repair, Is.SameAs(ClassSkills.InstallationRepair));
+                Assert.That(command.UseSkill(engineer, repair, new SkillTarget(lightPoint, structure: light), false),
+                    Is.EqualTo(SkillResult.Applied));
+                engineer.AutoMedicalReserve = MedicalReserve.Quarter;
+                encounter.SetAutomaticFacilityRepair(engineer, true);
+                encounter.AdvanceAutomaticFacilityRepair(Time.timeAsDouble + 1);
+                Assert.That(encounter.CaptureCheckpoint(out var manual, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(manual.installationOrders.Single().reference, Is.EqualTo(lightId.ToString("N")));
+                Assert.That(manual.installationOrders.Single().automaticRepair, Is.False);
+                Assert.That(input.HandleEscape(), Is.True);
+                yield return null;
+
+                encounter.AdvanceAutomaticFacilityRepair(Time.timeAsDouble + 3);
+                Assert.That(encounter.CaptureCheckpoint(out var automatic, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(automatic.installationOrders.Single().reference, Is.EqualTo(supportId.ToString("N")));
+                Assert.That(automatic.installationOrders.Single().automaticRepair, Is.True);
+                Assert.That(engineer.Navigation.HasDestination, Is.False);
+                Assert.That(encounter.BeginCompanionRepair(companion, support), Is.True);
+                double supportHealth = support.Health;
+                double engineerEnergy = actor.Energy;
+                double companionEnergy = companion.Energy;
+                encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+                Assert.That(support.Health, Is.EqualTo(supportHealth + 40).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(engineerEnergy - .5).Within(.001));
+                Assert.That(companion.Energy, Is.EqualTo(companionEnergy - .5).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                engineer = command.SquadMembers[0];
+                actor = engineer.GetComponent<Combatant>();
+                support = encounter.Installations.Single(site => site.EntityId == supportId);
+                light = encounter.Installations.Single(site => site.EntityId == lightId);
+                companion = encounter.RepairCompanions.Values.Single();
+                Assert.That(engineer.AutomaticFacilityRepair, Is.True);
+                Assert.That(engineer.AutoMedicalReserve, Is.EqualTo(MedicalReserve.Quarter));
+                Assert.That(companion.Installation, Is.SameAs(support));
+                Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+
+                encounter.SetAutomaticFacilityRepair(engineer, false);
+                input = command.GetComponent<RtsInputController>();
+                input.StepCompanionSelection(1);
+                input.StopCompanionRepair();
+                supportHealth = support.Health;
+                companionEnergy = companion.Energy;
+                encounter.AdvanceInstallations(Time.timeAsDouble, .25f);
+                Assert.That(support.Health, Is.EqualTo(supportHealth));
+                Assert.That(companion.Energy, Is.EqualTo(Math.Min(250, companionEnergy + .375)).Within(.001));
+                support.Heal(support.MaximumHealth);
+                yield return null;
+
+                encounter.SetAutomaticFacilityRepair(engineer, true);
+                encounter.AdvanceAutomaticFacilityRepair(Time.timeAsDouble + 5);
+                Assert.That(encounter.CaptureCheckpoint(out var remaining, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(remaining.installationOrders.Single().reference, Is.EqualTo(lightId.ToString("N")));
+                Assert.That(remaining.installationOrders.Single().automaticRepair, Is.True);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RosterTestChoosesCommonTraitsWithoutChangingTheProfile()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTraits-" + Guid.NewGuid().ToString("N"));

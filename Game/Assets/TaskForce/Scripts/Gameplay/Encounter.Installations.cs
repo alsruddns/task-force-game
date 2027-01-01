@@ -442,8 +442,11 @@ namespace TaskForce.Rts
             CanInteractWithInstallation(actor, value) &&
             (!InstalledStructure.SupportsRecoveryPlanning(value.Kind) || value.Recoverable);
 
+        private bool IsAlliedRepairTarget(InstalledStructure value) =>
+            value != null && value.Active && value.Owner != null && squad.Contains(value.Owner);
+
         private bool CanRepairInstallation(Combatant actor, InstalledStructure value) =>
-            CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
+            IsAlliedRepairTarget(value) && CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
             actor.Energy > 0 && value.Health < value.MaximumHealth;
 
         internal bool BeginRepair(Combatant actor, InstalledStructure value)

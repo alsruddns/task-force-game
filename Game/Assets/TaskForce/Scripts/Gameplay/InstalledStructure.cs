@@ -60,6 +60,10 @@ namespace TaskForce.Rts
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
         internal bool RecoveryPlanned { get; set; }
+
+        internal bool SupportsAutomaticRepair => Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or
+            InstallationKind.SupplyStorage or InstallationKind.Light or InstallationKind.Generator or
+            InstallationKind.Campfire or InstallationKind.TrainingTankSupport;
         internal static bool SupportsRecoveryPlanning(InstallationKind kind) => kind is InstallationKind.Light or
             InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
         internal bool Recoverable => Active && !Timed && Kind != InstallationKind.TrainingTankSupport && Occupant == null &&

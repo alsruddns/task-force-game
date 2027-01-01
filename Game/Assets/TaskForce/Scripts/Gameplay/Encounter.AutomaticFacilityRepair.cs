@@ -37,8 +37,8 @@ namespace TaskForce.Rts
         }
 
         private bool CanAutoRepairSite(Combatant actor, InstalledStructure site) =>
-            (site?.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage) &&
-            site.Owner != null && squad.Contains(site.Owner) && CanRepairInstallation(actor, site);
+            site?.SupportsAutomaticRepair == true &&
+            CanRepairInstallation(actor, site);
 
         private bool IsFacilityReservedForManualWork(InstalledStructure site)
         {
