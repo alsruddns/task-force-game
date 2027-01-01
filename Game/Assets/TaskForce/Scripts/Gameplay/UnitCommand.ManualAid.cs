@@ -208,9 +208,10 @@ namespace TaskForce.Rts
                 if (DevelopmentTrainingActive)
                     return trainingRoster.StateFor(target.DeploymentMember).ApplyDevelopmentItem(definition);
 
-                var applied = definition.Use(target.GetComponent<Combatant>());
+                var provider = source.GetComponent<Combatant>();
+                var applied = definition.Use(target.GetComponent<Combatant>(), provider);
                 if (applied is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured)) return false;
-                source.GetComponent<Combatant>().RecordUse(definition.Id, skill: false);
+                provider.RecordUse(definition.Id, skill: false);
                 return true;
             });
         }

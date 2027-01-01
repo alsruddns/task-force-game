@@ -203,6 +203,103 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TargetedRecoveryCreditsItemOwnerAndPersistsThroughContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ItemAid-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Recovery credit";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                var provider = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                int providerId = provider.DeploymentMember.Id, recipientId = recipient.DeploymentMember.Id;
+                var patient = recipient.GetComponent<Combatant>();
+                Assert.That(provider.Navigation.Agent.Warp(recipient.transform.position), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(provider, false);
+                patient.ReceiveDirectHealthDamage(50);
+                Assert.That(patient.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+                Assert.That(patient.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+
+                var supplies = command.EncyclopediaEquipment.Supplies;
+                var treatment = BeginAid(ItemDefinition.ForSupply(supplies.treatment));
+                yield return new WaitForSeconds(.65f);
+                Assert.That(treatment.Owner, Is.Null);
+                Assert.That(patient.HasInjury(Injury.Minor), Is.False);
+                Assert.That(patient.IsInfected, Is.True);
+                var cure = BeginAid(ItemDefinition.ForSupply(supplies.infectionCure));
+                yield return new WaitForSeconds(.65f);
+                Assert.That(cure.Owner, Is.Null);
+                Assert.That(patient.IsInfected, Is.False);
+                double creditedHp = VerifyCredit();
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                Assert.That(VerifyCredit(), Is.EqualTo(creditedHp).Within(.001));
+
+                ItemInstance BeginAid(ItemDefinition definition)
+                {
+                    var item = new ItemInstance(definition);
+                    Assert.That(provider.Inventory.TryStore(item), Is.True);
+                    int slot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                        .Single(index => provider.Inventory.At(index) == item);
+                    Assert.That(command.SelectManualInventorySlot(slot), Is.EqualTo(SupplyActionResult.AimItem));
+                    Assert.That(command.ConfirmManualAid(provider, slot, item, recipient), Is.EqualTo(SupplyActionResult.Treating));
+                    Assert.That(item.Owner, Is.SameAs(provider.Inventory));
+                    return item;
+                }
+
+                double VerifyCredit()
+                {
+                    var encounter = command.ActiveEncounter;
+                    var snapshot = MatchStatistics.Read(encounter.Statistics.Capture(encounter.StatisticsTime));
+                    var given = snapshot.members.Single(row => row.id == providerId);
+                    var received = snapshot.members.Single(row => row.id == recipientId);
+                    Assert.That(given.allyHp, Is.GreaterThan(0).And.LessThan(supplies.treatment.healthRestored));
+                    Assert.That(given.allyConditions, Is.EqualTo(2));
+                    Assert.That(received.selfHp, Is.Zero);
+                    Assert.That(received.selfConditions, Is.Zero);
+                    Assert.That(received.receivedHp, Is.EqualTo(given.allyHp).Within(.001));
+                    Assert.That(received.conditionsReceived, Is.EqualTo(2));
+                    Assert.That(snapshot.team.allyHp, Is.EqualTo(given.allyHp).Within(.001));
+                    return given.allyHp;
+                }
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));

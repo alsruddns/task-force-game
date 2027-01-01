@@ -119,7 +119,8 @@ namespace TaskForce.Rts
         internal bool SameDefinition(ItemDefinition other) => ReferenceEquals(this, other) ||
             IsSupply && other.IsSupply && Id == other.Id && Kind == other.Kind && TreatmentHealing == other.TreatmentHealing;
         internal SupplyActionResult CanUse(Combatant actor) => supply?.UnavailableFor(actor) ?? SupplyActionResult.NoTreatment;
-        internal SupplyActionResult Use(Combatant actor) => supply?.ApplyTo(actor) ?? SupplyActionResult.NoTreatment;
+        internal SupplyActionResult Use(Combatant actor, Combatant source = null) =>
+            supply?.ApplyTo(actor, source) ?? SupplyActionResult.NoTreatment;
 
         internal static ItemDefinition ForSupply(GeneralItemDefinition source) => source switch
         {

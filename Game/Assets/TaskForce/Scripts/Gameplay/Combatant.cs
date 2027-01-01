@@ -446,10 +446,10 @@ namespace TaskForce.Rts
             nextHoldScan = 0;
         }
 
-        internal bool TryCureInfection()
+        internal bool TryCureInfection(Combatant source = null)
         {
             if (!IsInfected) return false;
-            if (UsesInjuries) return TreatInjuries(InjuryTreatment.InfectionCure);
+            if (UsesInjuries) return TreatInjuries(InjuryTreatment.InfectionCure, source);
             ClearInfection();
             return true;
         }
