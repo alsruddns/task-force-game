@@ -237,7 +237,8 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentTankSupportRules
     {
         public int health, mana, manaRecovery, defense, criticalDefense;
-        public float walkSpeed;
+        public float walkSpeed, specializationWalkBonus;
+        public int specializationPowerPercent, specializationSpeedPercent;
         public int summonCost, summonCooldown, b2HealthRecovery, b4SummonReduction;
         public int repairDuration, repairCost, repairCooldown, b3RepairReduction;
         public int[] repair, protectionPercent;
@@ -250,8 +251,15 @@ namespace TaskForce.Rts
         internal double ProtectionAtSkillRank(int rank) => rank is >= 1 and <= GrowthInvestment.Limit
             ? protectionPercent[rank - 1] / 100d : 0;
 
+        internal float WalkingSpeedAtSpecialization(int rank) =>
+            walkSpeed + (rank >= 1 ? specializationWalkBonus : 0);
+
         internal bool Valid => health > 0 && mana > 0 && manaRecovery >= 0 && defense >= 0 && criticalDefense is >= 0 and <= 100 &&
-            float.IsFinite(walkSpeed) && walkSpeed > 0 && summonCost >= 0 && summonCooldown > 0 && b2HealthRecovery >= 0 && b4SummonReduction >= 0 && b4SummonReduction <= summonCooldown &&
+            float.IsFinite(walkSpeed) && walkSpeed > 0 &&
+            float.IsFinite(specializationWalkBonus) && specializationWalkBonus >= 0 &&
+            float.IsFinite(walkSpeed + specializationWalkBonus) &&
+            specializationPowerPercent >= 0 && specializationSpeedPercent >= 0 &&
+            summonCost >= 0 && summonCooldown > 0 && b2HealthRecovery >= 0 && b4SummonReduction >= 0 && b4SummonReduction <= summonCooldown &&
             repairDuration > 0 && repairCost >= 0 && repairCooldown > 0 && b3RepairReduction >= 0 && b3RepairReduction <= repairCooldown &&
             repair?.Length == GrowthInvestment.Limit && repair.All(value => value > 0) &&
             protectionPercent?.Length == GrowthInvestment.Limit && protectionPercent.All(value => value is >= 0 and <= 100) &&

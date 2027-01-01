@@ -8,7 +8,8 @@ namespace TaskForce.Rts
         internal bool StationRunning { get; private set; }
         internal bool TankUsesWalkingPosition { get; set; }
         internal MapFloorRules.Footprint TankPlacement { get; set; }
-        internal float TankWalkingSpeed => tankSupport.walkSpeed;
+        internal int TankSpecializationRank => Owner.Progression.SkillRank(GrowthSkill.R);
+        internal float TankWalkingSpeed => tankSupport.WalkingSpeedAtSpecialization(TankSpecializationRank);
 
         internal bool AllowsTankWalkPoint(Vector3 point) => encounter.ContainsTankWalkPoint(point);
 

@@ -59,6 +59,7 @@ namespace TaskForce.Rts
             return true;
         }
         private Text installationStatus, installationToggleLabel, installationRecoverLabel, installationCancelLabel;
+        private Text tankSpecializationStatus;
         private Button installationToggle, installationRecover, installationCancel, planInstallationRecovery;
         private Text planInstallationRecoveryLabel;
         private Button stationResource;
@@ -84,6 +85,9 @@ namespace TaskForce.Rts
                 new Vector2(-MinimapRightMargin, bottom), new Vector2(300, 132));
             installationStatus = CreateLabel("Installation status", installationPanel, 8, 6, 280);
             PositionTop(installationStatus.rectTransform, 8, 6, 280, 56);
+            tankSpecializationStatus = CreateLabel("Tank specialization status", installationPanel, 8, 131, 284);
+            PositionTop(tankSpecializationStatus.rectTransform, 8, 131, 284, 92);
+            tankSpecializationStatus.gameObject.SetActive(false);
             installationToggle = CreateHudButton(installationPanel, "Operate installation", 62, out installationToggleLabel, 8, 140);
             installationRecover = CreateHudButton(installationPanel, "Recover installation", 62, out installationRecoverLabel, 152, 140);
             installationCancel = CreateHudButton(installationPanel, "Cancel installation action", 95, out installationCancelLabel, 8, 284);
@@ -158,7 +162,9 @@ namespace TaskForce.Rts
             RefreshAlliedSuppliesPanel(encounter);
             bool canPlan = selected && encounter?.CanPlanRecovery(value) == true;
             planInstallationRecovery.gameObject.SetActive(canPlan);
-            installationPanel.sizeDelta = new Vector2(300, canPlan ? 164 : 132);
+            bool tankSeat = selected && value.Kind == InstallationKind.TrainingTankSupport;
+            installationPanel.sizeDelta = new Vector2(300, tankSeat ? 228 : canPlan ? 164 : 132);
+            tankSpecializationStatus.gameObject.SetActive(tankSeat);
             if (canPlan)
                 planInstallationRecoveryLabel.text = UiText.Get(value.RecoveryPlanned ? "InstallationPlanChecked" : "InstallationPlanUnchecked");
             string action = encounter?.InstallationActionLabel(actor);
@@ -168,7 +174,6 @@ namespace TaskForce.Rts
             RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
             bool station = selected && value.Kind == InstallationKind.OccupiedStation;
-            bool tankSeat = selected && value.Kind == InstallationKind.TrainingTankSupport;
             bool hasSeat = station || tankSeat;
             bool resourceControl = station && encounter.StationResourceQaEnabled;
             if (stationResource.gameObject.activeSelf != resourceControl)
@@ -225,6 +230,7 @@ namespace TaskForce.Rts
                     (occupant == null ? UiText.Get("StationVacant") : UiText.Get("TankSeatOccupant",
                         SurvivalSettlementText.MemberName(occupant.RoleId, occupant.RoleLabel, occupant.Name)) +
                         " | " + UiText.Get("TankSeatWalkSpeed", value.TankWalkingSpeed));
+                tankSpecializationStatus.text = TankSpecializationDetails(value.TankSpecializationRank);
             }
             if (value.Kind == InstallationKind.SurveyFacility)
                 installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),
@@ -263,6 +269,24 @@ namespace TaskForce.Rts
                     value.RetrievalPolicy.minimumHealthFraction * 100);
             else if (available && value.Recoverable && !recoveryFits)
                 installationStatus.text += "\n" + UiText.Get("InventoryFull");
+        }
+
+        private static string TankSpecializationDetails(int rank)
+        {
+            var rules = ClassSkills.TankSupportRules;
+            string State(int unlockedAt, string activeKey) =>
+                UiText.Get(rank < unlockedAt ? "EncyclopediaLocked" : activeKey);
+            string Name(int index, string englishKey) =>
+                UiText.IsKorean ? rules.specializations[index] : UiText.Get(englishKey);
+
+            return UiText.Get("TankSpecializationMove", Name(0, "TankSpecializationMobility"), rules.specializationWalkBonus,
+                    State(1, "TankSpecializationApplied")) + "\n" +
+                UiText.Get("TankSpecializationPercent", 2, Name(1, "TankSpecializationPower"), rules.specializationPowerPercent,
+                    State(2, "TankSpecializationMetadata")) + "\n" +
+                UiText.Get("TankSpecializationPercent", 3, Name(2, "TankSpecializationSpeed"), rules.specializationSpeedPercent,
+                    State(3, "TankSpecializationMetadata")) + "\n" +
+                UiText.Get("TankSpecializationFinal", Name(3, "TankSpecializationUltimate"),
+                    State(4, "TankSpecializationUnlinked"));
         }
 
         private const int SupplyRowsPerPage = 5;

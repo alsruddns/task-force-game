@@ -174,6 +174,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
+            (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.R) => TankSpecialization,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.W) => ResonanceDefinition.Value,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.E) => Overcharge,
@@ -602,6 +603,7 @@ namespace TaskForce.Rts
         internal static SkillDefinition TankSupportProtection => TankSupportDefinitions.Protection;
         internal static SkillDefinition TankSupportSummon => TankSupportDefinitions.Summon;
         internal static SkillDefinition TankSupportRepair => TankSupportDefinitions.Repair;
+        internal static SkillDefinition TankSpecialization => TankSupportDefinitions.Specialization;
 
         private static class TankSupportDefinitions
         {
@@ -619,6 +621,9 @@ namespace TaskForce.Rts
                 new[] { new SkillRankData(Rules.repairCost, Rules.repairCooldown, duration: Rules.repairDuration) }, null,
                 (actor, _, _) => actor.CanRepairTankSupport(), labelKey: "SkillTankSupportRepair",
                 tryCommit: (actor, _, _) => actor.RepairTankSupport());
+            internal static readonly SkillDefinition Specialization = new("tank-specialization", GrowthSkill.R, 1,
+                SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
+                null, passive: true, labelKey: "SkillTankSpecialization");
         }
 
         internal const string StaticSupportId = "static-recon-support";

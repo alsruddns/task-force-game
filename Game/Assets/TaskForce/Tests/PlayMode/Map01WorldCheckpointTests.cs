@@ -4223,6 +4223,134 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TankSpecializationUsesSummonerRanksAndResumesFacilityHud()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TankSpecialization-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support specialization";
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[0];
+                var rider = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(rider, false);
+                rider.Progression.AwardExperience(100000);
+                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(ClassSkills.TankSpecialization));
+                Assert.That(command.InvestSkill(rider, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(rider, GrowthSkill.R, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, Map01Probe.CampfirePad, Vector3.back), Is.True);
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var support = encounter.TankSupportFor(owner);
+                Assert.That(support, Is.Not.Null);
+                var supportId = support.EntityId;
+                var ownerId = owner.UnitId;
+                var riderId = rider.UnitId;
+
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(rider, support.transform.position, Vector3.left), Is.True);
+                selection.SelectSingle(rider, false);
+                input.SelectInstallation(support);
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Operate installation");
+                Assert.That(support.TankSpecializationRank, Is.Zero);
+                Assert.That(support.TankWalkingSpeed, Is.EqualTo(3f));
+                Assert.That(Details().Contains(UiText.Get("TankSpecializationApplied")), Is.False);
+
+                selection.SelectSingle(owner, false);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(Details(), Does.Contain(UiText.Get("TankSpecializationApplied")));
+                Assert.That(Details(), Does.Not.Contain(UiText.Get("TankSpecializationMetadata")));
+                selection.SelectSingle(rider, false);
+                var start = rider.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(start + Vector3.right * 8), out var destination), Is.True);
+                Assert.That(command.MoveSelected(destination).MovedCount, Is.EqualTo(1));
+                Assert.That(rider.Navigation.Agent.speed, Is.EqualTo(3.15f).Within(.001));
+                double until = Time.unscaledTimeAsDouble + 5;
+                while (Vector3.Distance(rider.transform.position, start) < .5f && Time.unscaledTimeAsDouble < until)
+                    yield return null;
+                Assert.That(Vector3.Distance(support.transform.position, start), Is.GreaterThanOrEqualTo(.5f));
+
+                selection.SelectSingle(owner, false);
+                for (int rank = 1; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(support.DamageReduction, Is.EqualTo(.05));
+                Assert.That(support.TankWalkingSpeed, Is.EqualTo(3.15f).Within(.001));
+                Assert.That(command.ActiveDefinition(GrowthSkill.R).Passive, Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                AssertDetails();
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                owner = command.SquadMembers[0];
+                rider = command.SquadMembers[1];
+                support = command.ActiveEncounter.TankSupportFor(owner);
+                Assert.That(support.EntityId, Is.EqualTo(supportId));
+                Assert.That(support.Owner.UnitId, Is.EqualTo(ownerId));
+                Assert.That(support.Occupant.InstallationOwner.UnitId, Is.EqualTo(riderId));
+                Assert.That(rider.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(2));
+                Assert.That(support.TankSpecializationRank, Is.EqualTo(4));
+                Assert.That(rider.Navigation.Agent.speed, Is.EqualTo(3.15f).Within(.001));
+                Assert.That(support.DamageReduction, Is.EqualTo(.05));
+                command.GetComponent<RtsInputController>().SelectInstallation(support);
+                yield return new WaitForSecondsRealtime(.15f);
+                AssertDetails();
+
+                static string Details() => GameObject.Find("Tank specialization status").GetComponent<Text>().text;
+
+                static void AssertDetails()
+                {
+                    var rows = Details().Split('\n');
+                    Assert.That(rows, Has.Length.EqualTo(4));
+                    Assert.That(rows[0], Does.Contain(UiText.Get("TankSpecializationApplied")));
+                    Assert.That(rows[1], Does.Contain("+20%").And.Contain(UiText.Get("TankSpecializationMetadata")));
+                    Assert.That(rows[2], Does.Contain("+20%").And.Contain(UiText.Get("TankSpecializationMetadata")));
+                    Assert.That(rows[3], Does.Contain(UiText.Get("TankSpecializationUnlinked")));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01OccupiedTankUsesOrdinaryMoveAndResumesDestination()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TankWalk-" + Guid.NewGuid().ToString("N"));

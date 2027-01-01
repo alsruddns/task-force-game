@@ -366,6 +366,8 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.TankSupportProtection)
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
+                else if (definition == ClassSkills.TankSpecialization)
+                    details = UiText.Get("TankSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
                 else if (definition.Id == ClassSkills.ManaPracticeId)
                     details = UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
