@@ -3190,6 +3190,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01EnergyAndPyroAreasResolveGroundBundlesInTheirOwnShapes()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-EnergyPyroGround-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Area ground supplies";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add advanced-weapons-specialist");
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var energy = command.SquadMembers[1];
+                var pyro = command.SquadMembers[2];
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+
+                selection.SelectSingle(energy, false);
+                energy.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(energy, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(energy, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Vector3 origin = energy.transform.position;
+                var corridor = Bundle(origin + Vector3.right * 60);
+                var beside = Bundle(origin + Vector3.right * 60 + Vector3.back * 8);
+                Assert.That(CastArea(GrowthSkill.E, Ground(origin + Vector3.right * 45)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(corridor.IsDestroyed, Is.True);
+                Assert.That(beside.ItemCount, Is.EqualTo(2));
+
+                Vector3 center = Ground(origin + Vector3.right * 185);
+                var storm = Bundle(center + Vector3.back * 12);
+                var outsideStorm = Bundle(center + Vector3.right * 60);
+                Assert.That(CastArea(GrowthSkill.R, center), Is.EqualTo(SkillResult.Applied));
+                Assert.That(storm.ItemCount, Is.EqualTo(2));
+                yield return new WaitForSeconds(1.1f);
+                Assert.That(storm.IsDestroyed, Is.True);
+                Assert.That(outsideStorm.ItemCount, Is.EqualTo(2));
+
+                selection.SelectSingle(pyro, false);
+                pyro.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                pyro.transform.rotation = Quaternion.LookRotation(Vector3.back);
+                Vector3 pyroOrigin = pyro.transform.position;
+                var cone = Bundle(pyroOrigin + Vector3.back * 14);
+                var behind = Bundle(pyroOrigin + Vector3.forward * 8);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+                Assert.That(cone.ItemCount, Is.EqualTo(2));
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                var creature = encounter.SpawnMonster(Ground(pyroOrigin + Vector3.back * 18), Map01MonsterDesignCatalog.TitanId);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(cone.IsDestroyed, Is.True);
+                Assert.That(behind.ItemCount, Is.EqualTo(2));
+                var placedAfterCone = Bundle(pyroOrigin + Vector3.back * 12);
+                yield return new WaitForSeconds(1.1f);
+                Assert.That(placedAfterCone.ItemCount, Is.EqualTo(2), "The follow-up creature status is not another ground area.");
+
+                var removed = new[] { corridor, storm, cone };
+                var retained = new[] { beside, outsideStorm, behind, placedAfterCone };
+                Assert.That(removed.All(crate => !SupplyMarkers.TryMarkerPoint(crate, Vector2.zero, out _)), Is.True);
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                var crates = command.ActiveEncounter.SupplyCrates;
+                Assert.That(removed.All(original => !crates.Any(crate => crate.EntityId == original.EntityId)), Is.True);
+                Assert.That(retained.All(original => crates.Single(crate => crate.EntityId == original.EntityId).ItemCount == 2), Is.True);
+
+                static Vector3 Ground(Vector3 point)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                    return ground;
+                }
+
+                SupplyCrate Bundle(Vector3 point)
+                {
+                    var crate = SupplyCrate.CreateBundle(Ground(point), InventoryCatalog.FindPickup("stamina"), 2, 1, SupplySource.Dropped);
+                    ((System.Collections.Generic.List<SupplyCrate>)encounter.SupplyCrates).Add(crate);
+                    return crate;
+                }
+
+                SkillResult CastArea(GrowthSkill key, Vector3 point)
+                {
+                    input.PressSkill(key, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01FantasyAreasRemoveGroundBundlesAndTheirPickupReservations()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-FantasyGroundItems-" + Guid.NewGuid().ToString("N"));

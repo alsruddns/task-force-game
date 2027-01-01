@@ -326,10 +326,12 @@ namespace TaskForce.Rts
         {
             var floors = PlacementFloors;
             if (floors == null) return;
-            RemoveGroundSupplyArea(crate => (MapRoute.Flat(crate.Position) - center).sqrMagnitude <= radiusSquared &&
-                floors.FloorAt(crate.Position) == floor && blocked?.Invoke(crate.Position) != true,
-                new DamageResult(true, false, amount, 0, 0));
+            ApplyFantasyGroundSupplyArea(amount, point => (MapRoute.Flat(point) - center).sqrMagnitude <= radiusSquared &&
+                floors.FloorAt(point) == floor && blocked?.Invoke(point) != true);
         }
+
+        internal void ApplyFantasyGroundSupplyArea(double amount, Func<Vector3, bool> includes) =>
+            RemoveGroundSupplyArea(crate => includes(crate.Position), new DamageResult(true, false, amount, 0, 0));
 
         private int RemoveGroundSupplyArea(Func<SupplyCrate, bool> includes, DamageResult result)
         {

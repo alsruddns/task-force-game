@@ -445,15 +445,18 @@ namespace TaskForce.Rts
 
         internal bool CanApplyPyroRelease(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) &&
-            ClassSkills.PyroBurnTraining.TryRank(progression, out _) && PyroReleaseRecipients(rank).Any();
+            ClassSkills.PyroBurnTraining.TryRank(progression, out _) &&
+            PyroReleaseArea(rank) is { } includes && PyroReleaseRecipients(includes).Any();
 
         internal bool TryApplyPyroRelease(SkillRankData rank)
         {
             if (!CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) ||
-                !ClassSkills.PyroBurnTraining.TryRank(progression, out var burnRank)) return false;
-            var recipients = PyroReleaseRecipients(rank).ToArray();
+                !ClassSkills.PyroBurnTraining.TryRank(progression, out var burnRank) ||
+                PyroReleaseArea(rank) is not { } includes) return false;
+            var recipients = PyroReleaseRecipients(includes).ToArray();
             if (recipients.Length == 0) return false;
 
+            encounter.ApplyFantasyGroundSupplyArea(rank.AreaHealthLoss, includes);
             double now = Time.timeAsDouble;
             double bonus = TypedSkillHpBonus(Encounter.PyroFireStatus);
             var grades = GiantSlayerTuning();
@@ -468,24 +471,26 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private System.Collections.Generic.IEnumerable<Combatant> PyroReleaseRecipients(SkillRankData rank)
+        private Func<Vector3, bool> PyroReleaseArea(SkillRankData rank)
         {
             Vector3 origin = transform.position;
             Vector2 flatOrigin = MapRoute.Flat(origin);
             Vector2 direction = MapRoute.Flat(transform.forward).normalized;
-            if (direction == Vector2.zero || encounter.PlacementFloors == null) yield break;
+            if (direction == Vector2.zero || encounter.PlacementFloors == null) return null;
             float minimumDot = Mathf.Cos(rank.AreaAngle * .5f * Mathf.Deg2Rad);
             float radiusSquared = rank.Range * rank.Range;
-            foreach (var creature in encounter.Actors)
+
+            return point =>
             {
-                if (!IsValidMonsterStatusTarget(creature)) continue;
-                var offset = MapRoute.Flat(creature.transform.position) - flatOrigin;
-                if (offset.sqrMagnitude <= radiusSquared &&
+                var offset = MapRoute.Flat(point) - flatOrigin;
+                return offset.sqrMagnitude <= radiusSquared &&
                     Vector2.Dot(direction, offset) >= minimumDot * offset.magnitude &&
-                    encounter.SameSupportFloor(origin, creature.transform.position))
-                    yield return creature;
-            }
+                    encounter.SameSupportFloor(origin, point);
+            };
         }
+
+        private System.Collections.Generic.IEnumerable<Combatant> PyroReleaseRecipients(Func<Vector3, bool> includes) =>
+            encounter.Actors.Where(creature => IsValidMonsterStatusTarget(creature) && includes(creature.transform.position));
 
         internal bool CanApplyOvercharge(Vector3 point, SkillRankData rank) =>
             TryGetOverchargeArea(point, rank, out _, out _, out _);
@@ -511,21 +516,25 @@ namespace TaskForce.Rts
             var segment = MapRoute.Flat(end) - origin;
             float lengthSquared = segment.sqrMagnitude;
             float halfWidthSquared = side.sqrMagnitude;
+            var floors = encounter.PlacementFloors;
             var classification = ClassSkills.EnergyAreaStatus;
             var grades = GiantSlayerTuning();
+            encounter.ApplyFantasyGroundSupplyArea(rank.AreaHealthLoss, Includes);
             foreach (var creature in encounter.Actors.ToArray())
             {
-                if (!IsValidMonsterStatusTarget(creature)) continue;
-                Vector3 position = creature.transform.position;
-                var offset = MapRoute.Flat(position) - origin;
-                float along = Vector2.Dot(offset, segment) / lengthSquared;
-                if (along < 0 || along > 1 || (offset - along * segment).sqrMagnitude > halfWidthSquared ||
-                    encounter.PlacementFloors.FloorAt(position) != floor) continue;
-
+                if (!IsValidMonsterStatusTarget(creature) || !Includes(creature.transform.position)) continue;
                 encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.OverchargeId,
                     classification, rank.AreaHealthLoss, 0, grades.AtGrade(creature.MonsterGrade));
             }
             return true;
+
+            bool Includes(Vector3 position)
+            {
+                var offset = MapRoute.Flat(position) - origin;
+                float along = Vector2.Dot(offset, segment) / lengthSquared;
+                return along >= 0 && along <= 1 && (offset - along * segment).sqrMagnitude <= halfWidthSquared &&
+                    floors.FloorAt(position) == floor;
+            }
         }
 
         internal bool CanStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
@@ -567,7 +576,7 @@ namespace TaskForce.Rts
             var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
             float radiusSquared = radius * radius;
-            if (resultEffectId is ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId)
+            if (resultEffectId is ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId)
                 encounter.ApplyFantasyGroundSupplyArea(point, floor, radiusSquared, amount, blocked);
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
