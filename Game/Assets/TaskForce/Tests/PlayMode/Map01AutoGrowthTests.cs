@@ -12,6 +12,93 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01AutoGrowthTests
     {
         [UnityTest]
+        public IEnumerator Map01AttributePanelRejectsAStaleClickAfterChangingSelectedMember()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-AttributeSelection-" + System.Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Independent growth";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add scout");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                string firstId = first.UnitId, secondId = second.UnitId;
+                first.Progression.AwardExperience(1.425m);
+                second.Progression.AwardExperience(2.375m);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(first, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleAttributeInvestment(), Is.True);
+                var healthRow = GameObject.Find("Invest Health").GetComponent<Button>();
+                Assert.That(healthRow.interactable, Is.True);
+
+                selection.SelectSingle(second, false);
+                healthRow.onClick.Invoke();
+                Assert.That(first.Progression.AttributePoints, Is.EqualTo(1));
+                Assert.That(second.Progression.AttributePoints, Is.EqualTo(1));
+                Assert.That(first.Progression.AttributeRank(GrowthAttribute.Health), Is.Zero);
+                Assert.That(second.Progression.AttributeRank(GrowthAttribute.Health), Is.Zero);
+
+                yield return null;
+                Assert.That(hud.AttributeInvestmentOpen, Is.True);
+                Assert.That(healthRow.interactable, Is.True);
+                healthRow.onClick.Invoke();
+                Assert.That(second.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(second.Progression.AttributePoints, Is.Zero);
+                Assert.That(second.Progression.SkillPoints, Is.EqualTo(1));
+                Assert.That(hud.AttributeInvestmentOpen, Is.False);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                first = command.SquadMembers.Single(member => member.UnitId == firstId);
+                second = command.SquadMembers.Single(member => member.UnitId == secondId);
+                Assert.That(first.Progression.TotalEarnedExperience, Is.EqualTo(1.425m));
+                Assert.That(first.Progression.Experience, Is.EqualTo(1.425m));
+                Assert.That(first.Progression.AttributePoints, Is.EqualTo(1));
+                Assert.That(first.Progression.AttributeRank(GrowthAttribute.Health), Is.Zero);
+                Assert.That(second.Progression.TotalEarnedExperience, Is.EqualTo(2.375m));
+                Assert.That(second.Progression.Experience, Is.EqualTo(2.375m));
+                Assert.That(second.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(second.Progression.AttributePoints, Is.Zero);
+                Assert.That(second.Progression.SkillPoints, Is.EqualTo(1));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+        }
+
+        [UnityTest]
         public IEnumerator ManualSkillCreditsLaterEligiblePresetCellAcrossMainMatchResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-85L-" + System.Guid.NewGuid().ToString("N"));

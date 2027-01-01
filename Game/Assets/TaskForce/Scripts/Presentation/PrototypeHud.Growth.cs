@@ -23,7 +23,7 @@ namespace TaskForce.Rts
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
         private bool growthOpen, growthSkills, attributeInvestmentOnly;
         private Button attributeInvestmentButton;
-        private int skillInvestmentSelectionChangedOn = -1;
+        private int growthInvestmentSelectionChangedOn = -1;
         private readonly GrowthRow[] attributeRows = new GrowthRow[GrowthInvestment.AttributeCount];
         private readonly GrowthRow[] skillRows = new GrowthRow[GrowthInvestment.SkillCount];
 
@@ -78,6 +78,8 @@ namespace TaskForce.Rts
                 var row = attributeRows[i] = CreateGrowthRow(attribute.ToString(), i);
                 row.Action.onClick.AddListener(() =>
                 {
+                    if (!AttributeRowsOpen || LiveGrowthPlanOpen || growthInvestmentSelectionChangedOn == Time.frameCount)
+                        return;
                     if (command.InvestAttribute(row.Unit, attribute, row.Rank) == InvestmentResult.Applied &&
                         attributeInvestmentOnly && row.Unit.Progression.AttributePoints == 0)
                         CloseGrowthInvestment();
@@ -111,7 +113,8 @@ namespace TaskForce.Rts
 
         internal bool LiveGrowthPlanOpen => growthPlanPanel?.IsOpen == true;
         internal bool SkillInvestmentOpen => growthSkills && growthPanel != null && growthPanel.gameObject.activeSelf;
-        internal bool AttributeInvestmentOpen => attributeInvestmentOnly && growthPanel != null && growthPanel.gameObject.activeSelf;
+        internal bool AttributeInvestmentOpen => attributeInvestmentOnly && AttributeRowsOpen;
+        private bool AttributeRowsOpen => !growthSkills && growthPanel != null && growthPanel.gameObject.activeSelf;
 
         internal bool ToggleAttributeInvestment()
         {
@@ -143,7 +146,7 @@ namespace TaskForce.Rts
 
         internal void InvestFromSkillPanel(GrowthSkill skill)
         {
-            if (!SkillInvestmentOpen || LiveGrowthPlanOpen || skillInvestmentSelectionChangedOn == Time.frameCount) return;
+            if (!SkillInvestmentOpen || LiveGrowthPlanOpen || growthInvestmentSelectionChangedOn == Time.frameCount) return;
             var row = skillRows[(int)skill];
             var unit = row.Unit;
             if (command.InvestSkill(unit, skill, row.Rank) == InvestmentResult.Applied &&

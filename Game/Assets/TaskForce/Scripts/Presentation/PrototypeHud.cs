@@ -683,10 +683,10 @@ namespace TaskForce.Rts
             RefreshStatusText();
             RefreshSelectionLabel();
             var nextInspected = count == 1 ? selection.Selected[0] : null;
-            if (SkillInvestmentOpen && nextInspected != inspectedUnit)
+            if ((SkillInvestmentOpen || AttributeRowsOpen) && nextInspected != inspectedUnit)
             {
                 // A press from the old panel must neither invest for the new unit nor reach the world.
-                skillInvestmentSelectionChangedOn = Time.frameCount;
+                growthInvestmentSelectionChangedOn = Time.frameCount;
                 command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
             }
             Inspect(nextInspected);
