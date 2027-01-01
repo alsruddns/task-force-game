@@ -57,8 +57,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(enemy, Is.Not.Null);
             enemy.Damage(int.MaxValue);
             enemy.Damage(int.MaxValue);
-            Assert.That(rifle.Progression.Experience, Is.EqualTo(.475m));
-            Assert.That(medic.Progression.Experience, Is.EqualTo(.475m));
+            Assert.That(rifle.Progression.Experience, Is.EqualTo(1.425m));
+            Assert.That(medic.Progression.Experience, Is.EqualTo(1.425m));
             Assert.That(dead.Progression.Experience, Is.Zero);
             Assert.That(extracted.Progression.Experience, Is.Zero);
 
@@ -67,11 +67,11 @@ namespace TaskForce.Rts.Tests
             var recycled = encounter.Spawn(position);
             Assert.That(recycled, Is.SameAs(enemy));
             recycled.Damage(int.MaxValue);
-            Assert.That(rifle.Progression.Experience, Is.EqualTo(.975m));
-            Assert.That(medic.Progression.PostCapExperience, Is.EqualTo(before + .5m));
+            Assert.That(rifle.Progression.Experience, Is.EqualTo(2.925m));
+            Assert.That(medic.Progression.PostCapExperience, Is.EqualTo(before + 1.5m));
             selection.SelectSingle(rifle, false);
             Button("Unit Details Button").onClick.Invoke();
-            Assert.That(GameObject.Find("Selected Unit Progression").GetComponent<Text>().text, Does.Contain("0.975"));
+            Assert.That(GameObject.Find("Selected Unit Progression").GetComponent<Text>().text, Does.Contain("2.925"));
         }
 
         private static Button Button(string name) => GameObject.Find(name).GetComponent<Button>();

@@ -149,6 +149,7 @@ namespace TaskForce.Rts
         internal static MonsterCatalog Live => Source.Value;
         internal IEnumerable<MonsterDefinition> Definitions => byId.Values;
         internal double InjuryChanceForGrade(int grade) => byGrade[grade].injuryPercent / 100d;
+        internal decimal ExperienceForGrade(int grade) => byGrade[grade].xpHundredths / 100m;
         internal MonsterDefinition Find(string id) => id != null && byId.TryGetValue(id, out var value) ? value : null;
 
         internal MonsterDefinition FindEncounterDefinition(string id) => id switch

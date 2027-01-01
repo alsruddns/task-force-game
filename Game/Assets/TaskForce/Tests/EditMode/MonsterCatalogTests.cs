@@ -35,7 +35,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(attack.Accuracy, Is.EqualTo(new[] { .80, .85, .90, .95 }[grade - 1]));
             Assert.That(attack.CriticalChance, Is.EqualTo(new[] { .05, .10, .15, .20 }[grade - 1]));
             Assert.That(attack.CriticalMultiplier, Is.EqualTo(2));
-            Assert.That(definition.Experience, Is.EqualTo(new[] { .5m, 4m, 12m, 30m }[grade - 1]));
+            Assert.That(definition.Experience, Is.EqualTo(new[] { 1.5m, 5m, 20m, 50m }[grade - 1]));
             Assert.That(definition.InjuryChance, Is.EqualTo(new[] { .10, .15, .20, .30 }[grade - 1]));
         }
 

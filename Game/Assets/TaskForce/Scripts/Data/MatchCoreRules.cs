@@ -74,7 +74,6 @@ namespace TaskForce.Rts
             ["sniper"] = new(250, 200, 2.9f)
         };
 
-        private static readonly decimal[] DefeatXp = { .5m, 4m, 12m, 30m };
         internal static int RoleCount => Roles.Count;
         internal static bool HasRole(string id) => Roles.ContainsKey(id);
         internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
@@ -97,7 +96,7 @@ namespace TaskForce.Rts
             ClassSkills.TrainingEnergyCapacity(roleId, trainingRank) + RolePassiveStats(roleId, qRank, trainingRank).EnergyCapacity;
         internal static IReadOnlyList<DevelopmentRole> PreReleaseRoles => DevelopmentRoleCatalog.Qa16Roles;
         internal static DevelopmentRole FindPreReleaseRole(string id) => DevelopmentRoleCatalog.Find(id);
-        internal static decimal Reward(int grade) => DefeatXp[grade - 1];
+        internal static decimal Reward(int grade) => MonsterCatalog.Live.ExperienceForGrade(grade);
         internal static UnitProgression NewProgression(MatchGrowthPolicy? policy = null) =>
             new(policy ?? MatchGrowthPolicy.Default);
 

@@ -68,9 +68,9 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(count, Is.EqualTo(15));
             Assert.That(soldier.Progression.Level, Is.EqualTo(2));
-            Assert.That(soldier.Progression.Experience, Is.EqualTo(44.5m));
+            Assert.That(soldier.Progression.TotalEarnedExperience, Is.EqualTo(237.5m));
             previous.Damage(int.MaxValue);
-            Assert.That(soldier.Progression.Experience, Is.EqualTo(44.5m));
+            Assert.That(soldier.Progression.TotalEarnedExperience, Is.EqualTo(237.5m));
 
             var legacy = encounter.Spawn(Origin + Vector3.right * 8);
             Assert.That(legacy, Is.SameAs(previous));
@@ -94,9 +94,9 @@ namespace TaskForce.Rts.Tests
             titan.Damage(6998);
             titan.ReceiveTornadoDamage(2);
             Assert.That(titan.Alive, Is.False);
-            Assert.That(soldier.Progression.Experience, Is.EqualTo(30m));
+            Assert.That(soldier.Progression.Experience, Is.EqualTo(50m));
             titan.ReceiveTornadoDamage(2);
-            Assert.That(soldier.Progression.Experience, Is.EqualTo(30m));
+            Assert.That(soldier.Progression.Experience, Is.EqualTo(50m));
         }
     }
 }

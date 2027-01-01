@@ -67,7 +67,7 @@ namespace TaskForce.Rts.Tests
         {
             var sharing = new ExperienceSharing(MatchCoreRules.SharingRadius);
             var roster = Enumerable.Range(0, count).Select(_ => MatchCoreRules.NewProgression()).ToArray();
-            var awards = new[] { .5m, 4m, 12m, 30m };
+            var awards = new[] { 1.5m, 5m, 20m, 50m };
             for (int grade = 1; grade <= 4; grade++)
             {
                 decimal reward = MatchCoreRules.Reward(grade);
@@ -75,7 +75,7 @@ namespace TaskForce.Rts.Tests
                 sharing.DistributeMatch(reward, roster);
             }
 
-            Assert.That(roster.All(member => member.Experience == 46.5m * percent / 100m), Is.True);
+            Assert.That(roster.All(member => member.Experience == 76.5m * percent / 100m), Is.True);
         }
 
         [Test]
