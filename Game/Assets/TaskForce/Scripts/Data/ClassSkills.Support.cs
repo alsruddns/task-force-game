@@ -293,6 +293,14 @@ namespace TaskForce.Rts
             _ => 1
         });
 
+        internal const string Javelin = "javelin";
+        internal const int HeavyEquipmentTrainingRank = 4, HeavyEquipmentEnergyReductionPercent = 10;
+
+        internal static int TrainingSkillEnergyCost(string role, int trainingRank, int cost) =>
+            role == Javelin && trainingRank >= HeavyEquipmentTrainingRank
+                ? (int)System.Math.Ceiling(cost * (100d - HeavyEquipmentEnergyReductionPercent) / 100d)
+                : cost;
+
         internal static int EliteTrainingRank(string role) => role switch
         {
             Rifleman or MachineGunner or Riot or "javelin" or DevelopmentRoleCatalog.MarksmanRoleId or MortarRole or GrenadierRole => 3,

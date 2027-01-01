@@ -486,17 +486,16 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillJavelinAirAreaTooltip", label, rank.AreaRadius,
-                        actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst), rank.Energy, rank.Cooldown, rank.Range);
+                        actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst), SupportEnergy(), rank.Cooldown, rank.Range);
                 }
                 else if (definition == ClassSkills.RifleAreaStatus || definition == ClassSkills.RiotAreaStatus ||
                     definition == ClassSkills.JavelinAreaRocket || definition == ClassSkills.JavelinHeavyAreaStatus)
                 {
                     expandedDetails = true;
-                    double amount = definition == ClassSkills.JavelinAreaRocket || definition == ClassSkills.JavelinHeavyAreaStatus
-                        ? actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst)
-                        : rank.AreaHealthLoss;
+                    bool javelin = definition == ClassSkills.JavelinAreaRocket || definition == ClassSkills.JavelinHeavyAreaStatus;
+                    double amount = javelin ? actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst) : rank.AreaHealthLoss;
                     details = UiText.Get(rank.Range > 0 ? "SkillLimitedAreaHealthTooltip" : "SkillAreaHealthTooltip",
-                        label, rank.AreaRadius, amount, rank.Energy, rank.Cooldown, rank.Range);
+                        label, rank.AreaRadius, amount, javelin ? SupportEnergy() : rank.Energy, rank.Cooldown, rank.Range);
                 }
                 else if (definition == ClassSkills.MachineTimedArea)
                 {

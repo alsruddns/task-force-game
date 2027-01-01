@@ -27,7 +27,11 @@ namespace TaskForce.Rts
             nextPath = 0;
         }
 
-        internal int EffectiveSkillEnergy(int amount) => HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, amount - 20) : amount;
+        internal int EffectiveSkillEnergy(int amount)
+        {
+            int cost = ClassSkills.TrainingSkillEnergyCost(ClassRole, ClassRank(GrowthSkill.Training), amount);
+            return HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, cost - 20) : cost;
+        }
         internal double EffectiveSkillCooldown(double seconds) =>
             HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, seconds - 10) : seconds;
         internal int EffectiveCharges(SkillDefinition skill, int charges) =>

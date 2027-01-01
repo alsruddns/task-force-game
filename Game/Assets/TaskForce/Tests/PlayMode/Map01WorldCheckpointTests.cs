@@ -5428,6 +5428,121 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LegacyRolePassivesKeepIndependentRanksAndTrainingEnergyCost()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LegacyRolePassives-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Legacy role passives";
+                var roles = new[] { ClassSkills.Scout, ClassSkills.Radio, ClassSkills.MachineGunner, ClassSkills.Javelin };
+                foreach (string role in roles) ClickRosterTestButton("Map01 Test Add " + role);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var selection = command.GetComponent<UnitSelection>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var common = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
+                var ids = command.SquadMembers.Select(member => member.DeploymentMember.Id).ToArray();
+                var points = new long[3];
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    var actor = member.GetComponent<Combatant>();
+                    Assert.That(ClassSkills.Resolve(member.DeploymentMember.RoleId, GrowthSkill.Q), Is.SameAs(common));
+                    Assert.That(actor.MarksmanshipBonuses, Is.EqualTo((0d, 0d, 0d)));
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(450);
+                    long before = member.Progression.SkillPoints;
+                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    yield return null;
+                    Hover("Growth Q");
+                    yield return null;
+                    Assert.That(GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text,
+                        Does.Contain(UiText.Get(common.LabelKey)));
+                    for (int rank = 0; rank <= i; rank++) ClickRosterTestButton("Invest Q");
+                    Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(i + 1));
+                    points[i] = before - i - 1;
+                    Assert.That(member.Progression.SkillPoints, Is.EqualTo(points[i]));
+                    Assert.That(hud.CloseSkillInvestment(), Is.True);
+                    var (accuracy, critical, damage) = ClassSkills.Marksmanship(ClassSkills.Rifleman, i + 1);
+                    Assert.That(actor.MarksmanshipBonuses, Is.EqualTo((accuracy, critical, damage)));
+                    Hover("Skill Q");
+                    yield return null;
+                    Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Is.EqualTo(UiText.Get("TrainingTooltip",
+                        UiText.Get(common.LabelKey), i + 1, accuracy * 100, critical * 100, damage * 100)));
+                }
+
+                var javelin = command.SquadMembers[3];
+                selection.SelectSingle(javelin, false);
+                javelin.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(javelin, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var binoculars = SkillCatalog.Resolve(ClassSkills.Javelin, GrowthSkill.E, auxiliary: true);
+                Assert.That(binoculars.TryRank(javelin.Progression, out var binocularRank), Is.True);
+                Assert.That(javelin.SkillOrders.EnergyCost(binoculars, binocularRank, Time.timeAsDouble), Is.EqualTo(20));
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Hover("Growth Training");
+                yield return null;
+                Assert.That(GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("GrowthHeavyEquipmentTraining", 10)));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(javelin.SkillOrders.EnergyCost(binoculars, binocularRank, Time.timeAsDouble), Is.EqualTo(18));
+                Assert.That(command.SquadMembers[0].SkillOrders.EnergyCost(ClassSkills.ReconRadar,
+                    new SkillRankData(20, 60), Time.timeAsDouble), Is.EqualTo(20));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var member = command.SquadMembers.Single(value => value.DeploymentMember.Id == ids[i]);
+                    Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(i + 1));
+                    Assert.That(member.Progression.SkillPoints, Is.EqualTo(points[i]));
+                    Assert.That(member.GetComponent<Combatant>().MarksmanshipBonuses,
+                        Is.EqualTo(ClassSkills.Marksmanship(ClassSkills.Rifleman, i + 1)));
+                }
+
+                javelin = command.SquadMembers.Single(value => value.DeploymentMember.Id == ids[3]);
+                Assert.That(javelin.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(javelin.SkillOrders.EnergyCost(binoculars, binocularRank, Time.timeAsDouble), Is.EqualTo(18));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Hover(string name)
+            {
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(pointer);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TrainingPreservesAnActiveChargeTimerAndRestoresRadioRecovery()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TrainingRecharge-" + Guid.NewGuid().ToString("N"));

@@ -367,6 +367,9 @@ namespace TaskForce.Rts
                 return UiText.Get("GrowthSniperMasteryCharges", focus.Charges + ClassSkills.SniperMasteryAdditionalCharges,
                     ClassSkills.SniperMasteryRecharge(focus.Cooldown));
 
+            if (subject.ClassRole == ClassSkills.Javelin && rank == ClassSkills.HeavyEquipmentTrainingRank)
+                return UiText.Get("GrowthHeavyEquipmentTraining", ClassSkills.HeavyEquipmentEnergyReductionPercent);
+
             var stealth = SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.W, auxiliary: true);
             if (stealth == ClassSkills.ReconStealth && rank == stealth.RequiredRank)
                 return $"{UiText.Get(stealth.LabelKey)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
