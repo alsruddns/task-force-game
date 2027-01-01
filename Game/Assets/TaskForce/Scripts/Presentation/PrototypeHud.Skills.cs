@@ -355,8 +355,16 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.BioAdaptation)
                     details = UiText.Get("SkillBioAdaptationTooltip", label, actor.BioAdaptationRecovery);
                 else if (definition == ClassSkills.BioRegeneration)
-                    details = UiText.Get("SkillBioRegenerationTooltip", label, ClassSkills.BioRecoveryTotal(rank,
-                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank), rank.Duration, SupportEnergy(), cooldown);
+                {
+                    var (rate, remaining) = actor.ActiveBioRegenerationAt(now);
+                    details = FormatBioRegeneration(actor, rank, now);
+                    if (remaining > 0)
+                    {
+                        expandedDetails = true;
+                        details = UiText.Get("SkillBioRegenerationActive", rate, remaining) + "\n" +
+                            UiText.Get("SkillBioRegenerationNextUse", details);
+                    }
+                }
                 else if (definition.Id == ClassSkills.PyroMovementId)
                     details = FormatRoutineSupportTooltip(actor, definition, rank, now) + "\n" +
                         FormatPyroStimulantReference(progress.SkillRank(definition.Investment));
@@ -586,6 +594,11 @@ namespace TaskForce.Rts
         {
             if (definition == ClassSkills.LogisticsLoadTraining) return FormatLogisticsExpertise(level);
             if (definition == ClassSkills.InstallationRepair) return FormatInstallationRepair(actor);
+            if (definition == ClassSkills.BioAdaptation)
+                return UiText.Get("SkillBioAdaptationTooltip", UiText.Get(definition.LabelKey),
+                    MatchCoreRules.RolePassiveStats(actor.ClassRole, level, 0).HealthRecovery);
+            if (definition == ClassSkills.BioRegeneration) return FormatBioRegeneration(actor, rank, now);
+            if (definition == ClassSkills.BioProtection) return FormatBioProtection(rank.BioProtection);
             if (definition == ClassSkills.ItemRadar)
                 return UiText.Get("SkillTooltipRadius", rank.AreaRadius) + " · " +
                     UiText.Get("SkillRadarRate", actor.ItemRadarEnergyRate);
@@ -632,6 +645,19 @@ namespace TaskForce.Rts
                 if (value != 0 || showZero) details.Add(UiText.Get(key, value));
             }
         }
+
+        private static string FormatBioRegeneration(Combatant actor, SkillRankData rank, double now)
+        {
+            var definition = ClassSkills.BioRegeneration;
+            var orders = actor.InstallationOwner.SkillOrders;
+            return UiText.Get("SkillBioRegenerationTooltip", UiText.Get(definition.LabelKey),
+                actor.BioRegenerationTotal(rank), rank.Duration, orders.EnergyCost(definition, rank, now),
+                orders.CooldownFor(definition, rank, now));
+        }
+
+        private static string FormatBioProtection(BioProtectionTuning protection) =>
+            UiText.Get("SkillBioProtectionEffects", protection.reduction * 100, protection.upkeep,
+                (1 - protection.moveMultiplier) * 100);
 
         private static string FormatInstallationRepair(Combatant subject) =>
             UiText.Get("SkillInstallationRepairRates", Encounter.InstallationRepairHealthPerSecond,

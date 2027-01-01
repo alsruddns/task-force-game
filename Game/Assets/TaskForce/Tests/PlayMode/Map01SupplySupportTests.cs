@@ -13,6 +13,109 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator Map01BioSupportTooltipsSeparateActiveRecoveryFromTheNextRank()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-BioSupportHud-" + Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Bio support values";
+                Click("Map01 Test Add " + MatchCoreRules.BioEnhancedOperativeId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth Q");
+                yield return null;
+                var comparison = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>();
+                foreach (double recovery in new[] { .5, .75, 1, 1.5 })
+                    Assert.That(comparison.text, Does.Contain(UiText.Get("SkillBioAdaptationTooltip",
+                        UiText.Get(ClassSkills.BioAdaptation.LabelKey), recovery)));
+                Assert.That(actor.BioAdaptationRecovery, Is.EqualTo(.5));
+                Hover("Growth W");
+                yield return null;
+                string RecoveryDescription(int total) => UiText.Get("SkillBioRegenerationTooltip",
+                    UiText.Get(ClassSkills.BioRegeneration.LabelKey), total, 3, 70, 120);
+                foreach (int total in new[] { 240, 360, 480, 600 })
+                    Assert.That(comparison.text, Does.Contain(RecoveryDescription(total)));
+                Hover("Growth E");
+                yield return null;
+                foreach (int reduction in new[] { 50, 60, 70 })
+                    Assert.That(comparison.text, Does.Contain(UiText.Get("SkillBioProtectionEffects", reduction, 1.5, 50)));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                actor.ReceiveDirectHealthDamage(150);
+                yield return null;
+                Click("Skill W");
+                Assert.That(actor.ActiveBioRegenerationAt(Time.timeAsDouble).Rate, Is.EqualTo(80));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 1), Is.EqualTo(InvestmentResult.Applied));
+                Hover("Skill W");
+                yield return null;
+                AssertActiveTooltip();
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, new TraitProfile()), Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 1;
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Hover("Skill W");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.ActiveBioRegenerationAt(Time.timeAsDouble).Rate, Is.EqualTo(80));
+                AssertActiveTooltip();
+
+                void AssertActiveTooltip()
+                {
+                    string tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                    string activePrefix = UiText.Get("SkillBioRegenerationActive", 80, 0).Split('·')[0].TrimEnd();
+                    Assert.That(tooltip, Does.Contain(activePrefix));
+                    Assert.That(tooltip, Does.Contain(UiText.Get("SkillBioRegenerationNextUse", RecoveryDescription(360))));
+                }
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+
+            static void Hover(string name) => GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>()
+                .triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                .callback.Invoke(null);
+        }
+
+        [UnityTest]
         public IEnumerator Map01EngineerRepairPausesNaturalManaRecoveryThroughContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RepairRecovery-" + Guid.NewGuid().ToString("N"));

@@ -64,6 +64,12 @@ namespace TaskForce.Rts
         internal bool CanStartBioRegeneration => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
             !bioRecoveryWindow.IsActive(Time.timeAsDouble) && health < Maximum;
 
+        internal int BioRegenerationTotal(SkillRankData rank) =>
+            ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank);
+
+        internal (double Rate, double Remaining) ActiveBioRegenerationAt(double now) =>
+            bioRecoveryWindow.IsActive(now) ? (bioRecoveryRate, bioRecoveryWindow.Remaining(now)) : default;
+
         internal void ApplyPlasmaProtection(SkillRankData rank, double now)
         {
             if (!CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId)) return;
@@ -77,7 +83,7 @@ namespace TaskForce.Rts
         {
             if (!CanStartBioRegeneration) return;
             bioRecoveryDuration = rank.Duration;
-            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank) / bioRecoveryDuration;
+            bioRecoveryRate = BioRegenerationTotal(rank) / bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Start(now, bioRecoveryDuration);
         }
 
