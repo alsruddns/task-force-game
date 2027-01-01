@@ -183,27 +183,31 @@ namespace TaskForce.Rts
                     source.Navigation.Stop();
                     order.ReadyAt = ManualAidClock + ManualAidPreparation(order.Item);
                 }
-                else if ((target.transform.position - order.Anchor).sqrMagnitude > .25f)
+                else
                 {
-                    if (!TryQueuedMove(source.Navigation, target.transform.position, ManualAidRange, requireContact: true,
-                        movementFloors: DevelopmentTrainingActive ? DevelopmentSupplyFloors : ActiveEncounter.PlacementFloors))
+                    Vector3 targetPoint = target.transform.position;
+                    bool pathFinished = source.Navigation.PathFinished(out bool arrived);
+                    // A small target step can leave the old contact point out of range.
+                    bool needsNewApproach = (targetPoint - order.Anchor).sqrMagnitude > .25f ||
+                        (arrived && targetPoint != order.Anchor);
+                    if (needsNewApproach)
                     {
-                        CancelManualAid();
-                        return;
+                        if (!TryQueuedMove(source.Navigation, targetPoint, ManualAidRange, requireContact: true,
+                            movementFloors: DevelopmentTrainingActive ? DevelopmentSupplyFloors : ActiveEncounter.PlacementFloors) ||
+                            !source.Inventory.ReserveManualAid(order.Slot, order.Item))
+                        {
+                            CancelManualAid();
+                            return;
+                        }
+                        order.Anchor = targetPoint;
+                        order.Destination = source.Navigation.Destination;
+                        order.ApproachProgressAt = ManualAidClock;
+                        order.ApproachRemaining = float.PositiveInfinity;
                     }
-                    if (!source.Inventory.ReserveManualAid(order.Slot, order.Item))
-                    {
+                    else if (pathFinished || !HasManualAidApproachProgress(order))
                         CancelManualAid();
-                        return;
-                    }
-                    order.Anchor = target.transform.position;
-                    order.Destination = source.Navigation.Destination;
-                    order.ApproachProgressAt = ManualAidClock;
-                    order.ApproachRemaining = float.PositiveInfinity;
+                    return;
                 }
-                else if (source.Navigation.PathFinished(out _) || !HasManualAidApproachProgress(order))
-                    CancelManualAid();
-                if (!inRange) return;
             }
 
             if (!inRange)

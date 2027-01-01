@@ -10,6 +10,102 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator Map01TreatmentFollowsSmallRecipientMovementAtTheEndOfTheApproach()
+        {
+            float originalScale = Time.timeScale;
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-MovingRecipient-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<UnityEngine.UI.InputField>().text = "Moving recipient";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add scout");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var giver = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                var patient = recipient.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(recipient, pad, Vector3.forward), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(giver, pad + Vector3.back * 4, Vector3.forward), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(giver, false);
+                var input = command.GetComponent<RtsInputController>();
+                input.OpenDetailedInventory();
+
+                var treatment = command.EncyclopediaEquipment.Supplies.treatment;
+                var item = new ItemInstance(ItemDefinition.ForSupply(treatment));
+                Assert.That(giver.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => giver.Inventory.At(index) == item);
+                patient.ReceiveDirectHealthDamage(75);
+                yield return null;
+                Click("Inventory F" + (slot + 1));
+                Assert.That(input.AimingManualAid, Is.True);
+                input.ConfirmManualAidTarget(recipient);
+                Assert.That(giver.Inventory.HasManualAidReservation(item), Is.True);
+
+                Vector3 oldDestination = giver.Navigation.Destination;
+                Vector3 targetStart = recipient.transform.position;
+                Vector3 stepAway = Vector3.ProjectOnPlane(targetStart - oldDestination, Vector3.up).normalized * .35f;
+                Assert.That(recipient.Navigation.Agent.Warp(targetStart + stepAway), Is.True);
+                Assert.That(giver.Navigation.Agent.Warp(oldDestination), Is.True);
+                Assert.That(giver.Navigation.PathFinished(out bool arrived) && arrived, Is.True);
+                Assert.That(Vector3.Distance(giver.transform.position, recipient.transform.position), Is.GreaterThan(UnitCommand.ManualAidRange));
+                double injuredHealth = patient.CurrentHealth;
+
+                command.AdvanceManualAid();
+                Assert.That(giver.Inventory.HasManualAidReservation(item), Is.True);
+                Assert.That(giver.Navigation.Destination, Is.Not.EqualTo(oldDestination));
+                Assert.That(patient.CurrentHealth, Is.EqualTo(injuredHealth));
+                Assert.That(command.CaptureManualAid()?.item, Is.EqualTo(item.InstanceId.ToString("N")));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, new TraitProfile()), Is.EqualTo(CheckpointStatus.Ok));
+                giver = command.SquadMembers[0];
+                recipient = command.SquadMembers[1];
+                patient = recipient.GetComponent<Combatant>();
+                var restoredItem = giver.Inventory.At(slot);
+                Assert.That(restoredItem.InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(giver.Inventory.HasManualAidReservation(restoredItem), Is.True);
+
+                Time.timeScale = 1;
+                Assert.That(giver.Navigation.Agent.Warp(giver.Navigation.Destination), Is.True);
+                injuredHealth = patient.CurrentHealth;
+                command.AdvanceManualAid();
+                command.AdvanceManualAid();
+                Assert.That(patient.CurrentHealth, Is.EqualTo(System.Math.Min(patient.Maximum,
+                    injuredHealth + treatment.healthRestored)).Within(.001));
+                Assert.That(restoredItem.Owner, Is.Null);
+                Assert.That(command.CaptureManualAid(), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        }
+
+        [UnityTest]
         public IEnumerator ManualAidApproachesAnAllyAndPreservesTheSourceItemAcrossCancelAndResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
