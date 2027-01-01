@@ -29,7 +29,7 @@ namespace TaskForce.Rts
         internal static MonsterManaProfile For(string id) => id switch
         {
             Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),
-            Map01MonsterDesignCatalog.TitanId => new(250, 80, 80),
+            Map01MonsterDesignCatalog.TitanId => new(250, 80, Map01MonsterDesignCatalog.TitanSlowCooldown),
             "hive-mother" or Map01MonsterDesignCatalog.ColossusId or Map01MonsterDesignCatalog.AlphaPredatorId => new(250, 60, 60),
             "leviathan" or "mentalis" => new(250, 90, 90),
             _ => default
@@ -91,7 +91,8 @@ namespace TaskForce.Rts
         internal const float StormWyvernAuraRadius = 100;
         internal const int StormWyvernHealthPerSecond = 30;
         internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
-        internal const double TitanSlowDuration = 10, TitanSlowCooldown = 80;
+        internal const double TitanSlowDuration = 10;
+        internal const int TitanSlowCooldown = 80;
         internal const float HunterMobilityBonus = .2f;
         internal const double HunterMobilityDuration = 10, HunterMobilityCooldown = 60;
 

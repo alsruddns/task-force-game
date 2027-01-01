@@ -33,7 +33,7 @@ namespace TaskForce.Rts
             var point = MapRoute.Flat(center);
             foreach (var creature in illuminationSuppressors)
             {
-                if (creature == null || !creature.CanReceiveMatchEffects) continue;
+                if (creature == null || !creature.isActiveAndEnabled || !creature.CanReceiveMatchEffects) continue;
 
                 float radius = creature.Monster.IlluminationSuppressionRadius;
                 if ((MapRoute.Flat(creature.transform.position) - point).sqrMagnitude <= radius * radius) return true;

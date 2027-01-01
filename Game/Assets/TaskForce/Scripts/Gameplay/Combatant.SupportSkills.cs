@@ -125,19 +125,20 @@ namespace TaskForce.Rts
         private void ApplyTitanSlowInRange(double now)
         {
             double until = now + Map01MonsterDesignCatalog.TitanSlowDuration;
-            bool delivered = false;
+            bool spent = false;
             foreach (var unit in encounter.SupportUnits(this, Map01MonsterDesignCatalog.TitanSlowRadius))
             {
                 if (!unit.isActiveAndEnabled || !unit.CanReceiveMatchEffects) continue;
+                if (!spent)
+                {
+                    if (!TrySpendMonsterMana()) return;
+                    titanSlowReadyAt = now + monsterMana.Profile.Cooldown;
+                    spent = true;
+                }
                 unit.titanSlowUntil = System.Math.Max(unit.titanSlowUntil, until);
                 unit.RefreshInventoryWalkSpeed();
-                delivered = true;
             }
-            if (delivered && TrySpendMonsterMana())
-            {
-                titanSlowReadyAt = now + monsterMana.Profile.Cooldown;
-                encounter.PresentCreatureTerrainCue(this, TerrainCue.TitanImpact, now);
-            }
+            if (spent) encounter.PresentCreatureTerrainCue(this, TerrainCue.TitanImpact, now);
         }
 
         private float movementAreaSlow;

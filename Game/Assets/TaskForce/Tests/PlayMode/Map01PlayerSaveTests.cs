@@ -18287,7 +18287,14 @@ namespace TaskForce.Rts.Tests
             var areas = flares.Areas.ToArray();
             Assert.That(areas.Select(area => area.Source), Is.All.EqualTo(RevealSource.InventoryIllumination));
             Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
+            Assert.That(encounter.InventoryLightSlowAt(center, Time.timeAsDouble), Is.EqualTo(.30f));
             MoveAnchor(first, center + Vector3.right * 100);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+            Assert.That(encounter.InventoryLightSlowAt(center, Time.timeAsDouble), Is.Zero);
+            first.gameObject.SetActive(false);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
+            Assert.That(encounter.InventoryLightSlowAt(center, Time.timeAsDouble), Is.EqualTo(.30f));
+            first.gameObject.SetActive(true);
             Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
             Assert.That(flares.IsActive(areas[0], Time.timeAsDouble), Is.False);
             Assert.That(flares.IsActive(areas[1], Time.timeAsDouble), Is.False);
@@ -18302,6 +18309,14 @@ namespace TaskForce.Rts.Tests
 
             var firstId = first.WorldEntityId;
             var secondId = second.WorldEntityId;
+            var walker = encounter.SpawnMonster(pad + Vector3.back * 12, "infected-sprinter");
+            Assert.That(walker, Is.Not.Null);
+            walker.SetOrder(Order.Stop);
+            Vector3 walkerPoint = walker.transform.position;
+            var walkerId = walker.WorldEntityId;
+            float baseSpeed = walker.GetComponent<UnityEngine.AI.NavMeshAgent>().speed;
+            Assert.That(encounter.PlaceInventoryLight(walkerPoint, walkerPoint, tool), Is.True);
+            var walkerLight = flares.Areas.Last();
             yield return SaveGeneratorAndReturn(profile, name);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, name);
@@ -18309,8 +18324,13 @@ namespace TaskForce.Rts.Tests
             flares = encounter.FlareVision;
             first = encounter.Actors.Single(creature => creature.WorldEntityId == firstId);
             second = encounter.Actors.Single(creature => creature.WorldEntityId == secondId);
-            Assert.That(flares.Areas.Select(area => area.Id), Is.EquivalentTo(areas.Select(area => area.Id)));
+            Assert.That(flares.Areas.Select(area => area.Id),
+                Is.EquivalentTo(areas.Select(area => area.Id).Append(walkerLight.Id)));
             Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+            Assert.That(encounter.InventoryLightSlowAt(center, Time.timeAsDouble), Is.Zero);
+            walker = encounter.Actors.Single(creature => creature.WorldEntityId == walkerId);
+            Assert.That(walker.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(baseSpeed * .7f).Within(.001));
+            flares.Remove(walkerLight.Id);
             foreach (var area in flares.Areas)
             {
                 var row = saved.entities.flares.Single(item => item.id == area.Id.ToString("N"));
@@ -18324,8 +18344,10 @@ namespace TaskForce.Rts.Tests
             MoveAnchor(first, center + Vector3.right * 100.25f);
             Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
             var shorter = flares.Areas.OrderBy(area => area.ExpiresAt).First();
+            Assert.That(encounter.InventoryLightSlowAt(center, shorter.ExpiresAt - .001), Is.EqualTo(.30f));
             Assert.That(flares.IsActive(shorter, shorter.ExpiresAt), Is.False);
             Assert.That(flares.Covers(center, shorter.ExpiresAt), Is.True);
+            Assert.That(encounter.InventoryLightSlowAt(center, shorter.ExpiresAt), Is.Zero);
             MoveAnchor(first, center + Vector3.right * 100);
             flares.RemoveExpired(shorter.ExpiresAt);
             MoveAnchor(first, center + Vector3.right * 100.25f);
@@ -18866,6 +18888,11 @@ namespace TaskForce.Rts.Tests
             Warp(squad[2], -1151);
             yield return null;
             Assert.That(titan.CaptureMonster(Time.timeAsDouble, 1).titanSlowCooldown, Is.Zero);
+            Assert.That(titan.MonsterManaStatus.Maximum, Is.EqualTo(250));
+            Assert.That(titan.MonsterManaStatus.Current, Is.InRange(50d, 51d));
+            titan.TryReduceMonsterMana(titan.MonsterManaStatus.Current - 50);
+            titan.AdvanceMonsterMana(29);
+            Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(79).Within(.001));
 
             Warp(squad[0], -1060);
             Warp(squad[1], -1150);
@@ -18874,12 +18901,20 @@ namespace TaskForce.Rts.Tests
             float speed = affected.WalkSpeed, boundarySpeed = boundary.WalkSpeed, outsideSpeed = outside.WalkSpeed;
             double health = affected.CurrentHealth;
 
-            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
-            yield return null;
             double now = Time.timeAsDouble;
-            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.InRange(59d, 60d));
-            Assert.That(peer.CaptureMonster(now, 1).titanSlowCooldown, Is.InRange(59d, 60d));
+            titan.AdvanceAutomaticCreatureMovementEffects(now);
+            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.Zero);
+            Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(79).Within(.001));
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+
+            titan.AdvanceMonsterMana(1);
+            titan.AdvanceAutomaticCreatureMovementEffects(now);
+            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.EqualTo(80).Within(.001));
+            Assert.That(titan.MonsterManaStatus.Current, Is.Zero.Within(.001));
             Assert.That(hunter.CaptureMonster(now, 1).titanSlowCooldown, Is.Zero);
+            peer.AdvanceMonsterMana(30);
+            peer.AdvanceAutomaticCreatureMovementEffects(now);
+            Assert.That(peer.CaptureMonster(now, 1).titanSlowCooldown, Is.EqualTo(80).Within(.001));
             titan.AdvanceAutomaticCreatureMovementEffects(now + .01);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
             Assert.That(squad[0].Navigation.Agent.speed, Is.EqualTo(speed - 3).Within(.001));
@@ -18908,9 +18943,11 @@ namespace TaskForce.Rts.Tests
             affected = command.SquadMembers.Single(unit => unit.UnitId == unitId).GetComponent<Combatant>();
             var effect = save.squad.members.Single(row => row.unitId == unitId).effects
                 .Single(row => row.id == Combatant.TitanSlowEffectId);
-            double cooldown = save.entities.monsters.Single(row => row.id == id.ToString("N")).titanSlowCooldown;
+            var savedTitan = save.entities.monsters.Single(row => row.id == id.ToString("N"));
+            double cooldown = savedTitan.titanSlowCooldown;
             Assert.That(effect.remaining, Is.InRange(9d, 10d));
-            Assert.That(cooldown, Is.EqualTo(effect.remaining + 50).Within(.001));
+            Assert.That(cooldown, Is.EqualTo(effect.remaining + 70).Within(.001));
+            Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(savedTitan.monsterMana).Within(.001));
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
 
             now = Time.timeAsDouble;
@@ -18919,26 +18956,32 @@ namespace TaskForce.Rts.Tests
             affected.AdvanceClassSkills(now + effect.remaining + .001, 0);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
             double ready = now + cooldown;
+            titan.AdvanceMonsterMana(80);
             titan.AdvanceAutomaticCreatureMovementEffects(ready - .01);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            double manaBeforeRecast = titan.MonsterManaStatus.Current;
             titan.AdvanceAutomaticCreatureMovementEffects(ready);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
-            Assert.That(titan.CaptureMonster(ready, 1).titanSlowCooldown, Is.EqualTo(60).Within(.001));
+            Assert.That(titan.CaptureMonster(ready, 1).titanSlowCooldown, Is.EqualTo(80).Within(.001));
+            Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(manaBeforeRecast - 80).Within(.001));
 
             var restoredSquad = command.SquadMembers.ToArray();
             for (int i = 0; i < restoredSquad.Length; i++)
                 Warp(restoredSquad[i], -1152 - i);
             affected.AdvanceClassSkills(ready + 10.001, 0);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
-            titan.AdvanceAutomaticCreatureMovementEffects(ready + 60);
-            Assert.That(titan.CaptureMonster(ready + 60, 1).titanSlowCooldown, Is.Zero);
+            titan.AdvanceMonsterMana(80);
+            double manaOutside = titan.MonsterManaStatus.Current;
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 80);
+            Assert.That(titan.CaptureMonster(ready + 80, 1).titanSlowCooldown, Is.Zero);
+            Assert.That(titan.MonsterManaStatus.Current, Is.EqualTo(manaOutside));
             Warp(affected.InstallationOwner, -1060);
-            titan.AdvanceAutomaticCreatureMovementEffects(ready + 61);
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 81);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
             Assert.That(affected.CurrentHealth, Is.EqualTo(health));
             titan.gameObject.SetActive(false);
-            titan.AdvanceAutomaticCreatureMovementEffects(ready + 122);
-            Assert.That(titan.CaptureMonster(ready + 122, 1).titanSlowCooldown, Is.Zero);
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 162);
+            Assert.That(titan.CaptureMonster(ready + 162, 1).titanSlowCooldown, Is.Zero);
 
             Combatant SpawnStill(string definition, float x)
             {

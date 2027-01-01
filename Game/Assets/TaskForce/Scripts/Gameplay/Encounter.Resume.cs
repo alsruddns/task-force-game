@@ -187,7 +187,8 @@ namespace TaskForce.Rts
                         command.ReportSkippedCheckpointOrder(row.unit, row.repair ? "installation repair" : row.recover ? "installation recovery" : "installation placement");
 
             RestoreTimedCreatureAreas(saved.entities.infiltrationFields, allies, now);
-            if (monsterAuraSources.Count > 0 || timedCreatureAreas.Any(field => field.IsMovementArea))
+            if (monsterAuraSources.Count > 0 || timedCreatureAreas.Any(field => field.IsMovementArea) ||
+                FlareVision.Areas.Any(area => area.MovementSlow > 0))
                 foreach (var monster in monsters.Values) monster.AdvanceEnemyMovementStatuses(now);
 
             RefreshIsolatedLeaderMovement();

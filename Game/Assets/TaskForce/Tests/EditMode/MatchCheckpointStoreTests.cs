@@ -84,10 +84,10 @@ namespace TaskForce.Rts.Tests
                 "{\"definition\":\"titan\",\"usesCatalog\":true,\"floor\":1,\"grade\":4,\"generation\":1,\"health\":30000,\"maximum\":30000}");
             Assert.That(monster.Valid, Is.True);
             Assert.That(monster.titanSlowCooldown, Is.Zero);
-            monster.titanSlowCooldown = 60;
+            monster.titanSlowCooldown = 80;
             monster = JsonUtility.FromJson<MonsterCheckpoint>(JsonUtility.ToJson(monster));
             Assert.That(monster.Valid, Is.True);
-            monster.titanSlowCooldown = 60.01;
+            monster.titanSlowCooldown = 80.01;
             Assert.That(monster.Valid, Is.False);
             monster.titanSlowCooldown = 50;
             monster.definition = "hunter";
