@@ -371,7 +371,7 @@ namespace TaskForce.Rts
                     detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
                 if (item.Effect == ItemEffect.Guard && item.Level == 0)
                     detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");
-                string title = UiText.Get(item.LabelKey);
+                string title = UiText.ItemName(item);
                 if (ApprovedEquipmentCatalog.TryGet(item.Id, out var approved))
                 {
                     title = EquipmentCatalogTitle(approved);

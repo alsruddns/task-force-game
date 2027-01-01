@@ -35,10 +35,9 @@ namespace TaskForce.Rts
                 HasText("Match Comparison Conditions", UiText.Get("CompareComparable")) &&
                 HasText("Match Comparison A", "1/1") && HasText("Match Comparison B", "1/8") &&
                 Press("Close Match Comparison"), "record comparison in account history")) yield break;
-            if (!Require(Press("Open History Memorial") && HasText("Statistics Text", "fixture-2") &&
-                HasText("Statistics Text", UiText.Get("EvacuationStateMissing")) && Press("Statistics Close") &&
+            if (!Require(GameObject.Find("Open History Memorial") == null &&
                 Press("Close Match History") && profile.MatchHistoryCount == 2 && profile.ExactExperience == xp,
-                "optional memorial and read-only account")) yield break;
+                "read-only account history without memorial navigation")) yield break;
 
             if (!Require(DeployRosterForProbe(command, profile, 2) &&
                 SkipQaSmokeRoaming(command.ActiveEncounter.Roaming), "ordinary two-member deployment")) yield break;

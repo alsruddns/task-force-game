@@ -175,16 +175,16 @@ namespace TaskForce.Rts
                 command.CycleActiveSkillUnit();
                 return;
             }
-            if (AimingInstallation && keys.rKey.wasPressedThisFrame)
+            if (AimingInstallation && Pressed(keys, ShortcutAction.SkillR))
             {
                 placementYaw = (placementYaw + 45) % 360;
                 return;
             }
-            if (keys.bKey.wasPressedThisFrame) ToggleSkillPanel();
-            if (keys.qKey.wasPressedThisFrame) PressSkill(GrowthSkill.Q, shift.IsPressed());
-            else if (keys.wKey.wasPressedThisFrame) PressSkill(GrowthSkill.W, shift.IsPressed());
-            else if (keys.eKey.wasPressedThisFrame) PressSkill(GrowthSkill.E, shift.IsPressed());
-            else if (keys.rKey.wasPressedThisFrame) PressSkill(GrowthSkill.R, shift.IsPressed());
+            if (Pressed(keys, ShortcutAction.SkillTraining)) ToggleSkillPanel();
+            if (Pressed(keys, ShortcutAction.SkillQ)) PressSkill(GrowthSkill.Q, QueueModifierHeld);
+            else if (Pressed(keys, ShortcutAction.SkillW)) PressSkill(GrowthSkill.W, QueueModifierHeld);
+            else if (Pressed(keys, ShortcutAction.SkillE)) PressSkill(GrowthSkill.E, QueueModifierHeld);
+            else if (Pressed(keys, ShortcutAction.SkillR)) PressSkill(GrowthSkill.R, QueueModifierHeld);
             else if (command.AuxiliarySkills && keys.xKey.wasPressedThisFrame) RequestMagazineAction(MagazineAction.Repair);
         }
 
@@ -268,7 +268,7 @@ namespace TaskForce.Rts
                 found = unit != null && unit.TryGetComponent(out ally);
             }
             else found = TryPickGround(position, out point);
-            if (found) SubmitAimedSkill(new SkillTarget(point, ally, placementYaw, structure, monster), shift.IsPressed());
+            if (found) SubmitAimedSkill(new SkillTarget(point, ally, placementYaw, structure, monster), QueueModifierHeld);
             else
             {
                 SkillInputResult = SkillResult.InvalidTarget;

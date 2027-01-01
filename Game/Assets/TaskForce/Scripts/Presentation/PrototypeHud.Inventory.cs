@@ -352,7 +352,7 @@ namespace TaskForce.Rts
                 detachPart.gameObject.SetActive(true);
                 detachPart.interactable = canDrop && selection.Selected.Count == 1;
                 detachLabel.text = UiText.Get("InventoryPartDetach",
-                    UiText.Get(primary.Attached(displayedPart.Value).Definition.LabelKey));
+                    UiText.ItemName(primary.Attached(displayedPart.Value).Definition));
             }
         }
 
@@ -467,7 +467,7 @@ namespace TaskForce.Rts
 
         private static string DescribePart(ItemDefinition definition, bool compact = false)
         {
-            string name = UiText.Get(definition.LabelKey);
+            string name = UiText.ItemName(definition);
             int bonus = definition.DisplayActionFrequencyPercent;
             if (bonus > 0) return compact ? $"{name} +{bonus}%" : UiText.Get("InventoryPartActionFrequency", name, bonus);
             string display = compact ? null : UiText.DisplayPartEffect(definition);

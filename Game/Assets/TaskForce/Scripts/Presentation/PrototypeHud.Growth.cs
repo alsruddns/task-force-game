@@ -43,15 +43,15 @@ namespace TaskForce.Rts
             growthPoints.resizeTextForBestFit = true;
             growthPoints.resizeTextMinSize = 10;
             growthPoints.resizeTextMaxSize = growthPoints.fontSize;
-            var ap = CreateHudButton(growthPanel, "Growth AP Tab", 5, out var apLabel, 368, 65);
-            var sp = CreateHudButton(growthPanel, "Growth SP Tab", 5, out var spLabel, 441, 65);
+            var ap = growthApTab = CreateHudButton(growthPanel, "Growth AP Tab", 5, out var apLabel, 368, 65);
+            var sp = growthSpTab = CreateHudButton(growthPanel, "Growth SP Tab", 5, out var spLabel, 441, 65);
             apLabel.text = "AP";
             spLabel.text = "SP";
             ap.onClick.AddListener(() => SelectGrowthTab(false));
             sp.onClick.AddListener(() => SelectGrowthTab(true));
             growthNote = CreateLabel("Growth Note", growthPanel, 12, 36, 365);
             growthPlanPanel = new GrowthPlanPanel(canvas);
-            var planButton = CreateHudButton(growthPanel, "Open Growth Plan", 35, out growthPlanLabel, 386, 122);
+            var planButton = growthPlanButton = CreateHudButton(growthPanel, "Open Growth Plan", 35, out growthPlanLabel, 386, 122);
             planButton.onClick.AddListener(() =>
             {
                 var unit = inspectedUnit;
@@ -79,6 +79,8 @@ namespace TaskForce.Rts
             }
             growthPanel.gameObject.SetActive(false);
         }
+
+        private Button growthApTab, growthSpTab, growthPlanButton;
 
         private GrowthRow CreateGrowthRow(string key, int index)
         {
@@ -120,7 +122,7 @@ namespace TaskForce.Rts
             if (growthPanel == null || LiveGrowthPlanOpen || !command.TryGetInvestmentTarget(inspectedUnit, out _))
                 return false;
             if (CloseSkillInvestment()) return true;
-            detailsOpen = true;
+            detailsOpen = false;
             growthOpen = true;
             growthSkills = true;
             RefreshDetails();
@@ -137,6 +139,7 @@ namespace TaskForce.Rts
 
         private void SelectGrowthTab(bool skills)
         {
+            if (!detailsOpen && !skills) return;
             growthSkills = skills;
             RefreshGrowth();
             EventSystem.current?.SetSelectedGameObject(null);
@@ -155,8 +158,11 @@ namespace TaskForce.Rts
             growthPlanLabel.text = UiText.Get("PlanOpen");
             growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
             growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
-            growthPanel.gameObject.SetActive(active && detailsOpen && growthOpen);
+            growthPanel.gameObject.SetActive(active && growthOpen && (detailsOpen || growthSkills));
             if (!growthPanel.gameObject.activeSelf) return;
+            growthApTab.gameObject.SetActive(detailsOpen);
+            growthSpTab.gameObject.SetActive(detailsOpen);
+            growthPlanButton.gameObject.SetActive(detailsOpen);
             if (growthSkills) command.GetComponent<RtsInputController>()?.ClearRangePreview();
 
             growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);

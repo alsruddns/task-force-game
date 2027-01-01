@@ -81,7 +81,8 @@ namespace TaskForce.Rts
             language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
             {
                 EventSystem.current?.SetSelectedGameObject(null);
-                UiText.ToggleLanguage(persist: !command.QaRolePreview && !command.Map01RosterTest);
+                UiText.ToggleLanguage(persist: !Application.isBatchMode &&
+                    (UnitCommand.PackagedMap01RosterTest || (!command.QaRolePreview && !command.Map01RosterTest)));
             });
             bool chooseDifficulty = command.HasMapSettlement;
             var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 34), new Vector2(24, chooseDifficulty ? -84 : -100));

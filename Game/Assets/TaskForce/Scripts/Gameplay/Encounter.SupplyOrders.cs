@@ -333,14 +333,17 @@ namespace TaskForce.Rts
         internal void ApplyFantasyGroundSupplyArea(double amount, Func<Vector3, bool> includes) =>
             RemoveGroundSupplyArea(crate => includes(crate.Position), new DamageResult(true, false, amount, 0, 0));
 
-        private int RemoveGroundSupplyArea(Func<SupplyCrate, bool> includes, DamageResult result)
+        private int RemoveGroundSupplyArea(Func<SupplyCrate, bool> includes, DamageResult result) =>
+            RemoveGroundSupplyArea(crate => includes(crate) ? result : default);
+
+        private int RemoveGroundSupplyArea(Func<SupplyCrate, DamageResult> resolve)
         {
-            if (!CoreMatch || MatchEnded || !result.Hit || !double.IsFinite(result.Amount) || result.Amount <= 0) return 0;
+            if (!CoreMatch || MatchEnded) return 0;
             int removed = 0;
             for (int index = supplyCrates.Count - 1; index >= 0; index--)
             {
                 var crate = supplyCrates[index];
-                if (crate.IsEmpty || !includes(crate) || !crate.ReceiveResolvedDamage(result)) continue;
+                if (crate.IsEmpty || !crate.ReceiveResolvedDamage(resolve(crate))) continue;
                 supplyCrates.RemoveAt(index);
                 SupplyMarkerRemovalRevision++;
                 foreach (var member in squad)
@@ -352,15 +355,8 @@ namespace TaskForce.Rts
 
         internal int NotifyGroundSupplyArea(Func<Vector3, double> resolvedDamageAt)
         {
-            if (resolvedDamageAt == null || !CoreMatch || MatchEnded) return 0;
-            int removed = 0;
-            foreach (var crate in supplyCrates)
-            {
-                if (crate.IsEmpty) continue;
-                var result = new DamageResult(true, false, resolvedDamageAt(crate.Position), 0, 0);
-                if (crate.ReceiveResolvedDamage(result)) removed++;
-            }
-            return removed;
+            return resolvedDamageAt == null ? 0 : RemoveGroundSupplyArea(crate =>
+                new DamageResult(true, false, resolvedDamageAt(crate.Position), 0, 0));
         }
 
         private bool SupplySurfaceDisplayed(Vector3 point) => supportFloors?.IsExplorationFloorDisplayed(point) ?? true;

@@ -205,7 +205,8 @@ namespace TaskForce.Rts
             pauseCaptionBindings = command.Display.Shortcuts;
             pauseCaptionRevision = pauseCaptionBindings.Revision;
             pauseCaption.font = UiText.DisplayFont;
-            pauseCaption.text = UiText.Get("ShortcutLabelKey", UiText.Get("DisplayMenu"), "F10");
+            pauseCaption.text = UiText.Get("ShortcutLabelKey", UiText.Get("DisplayMenu"),
+                command.Display.Shortcuts.KeyLabel(ShortcutAction.Pause));
         }
 
         private void RefreshSaveLanguage()
@@ -368,6 +369,7 @@ namespace TaskForce.Rts
                 SaveButton(saveCard, "Open Loot Details", "SaveLootTitle", 348, 226, 270, DrawLootDetails);
             if (BookmarkCamera != null)
                 SaveButton(saveCard, "Open Camera Bookmarks", "CameraBookmarks", 348, 263, 270, OpenCameraBookmarks);
+            SaveButton(saveCard, "Pause Camera Speed", "CameraSceneTitle", 348, 300, 270, () => OpenCameraOptions(true));
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

@@ -74,6 +74,7 @@ namespace TaskForce.Rts
         {
             public int scale;
             public HudDisplay visible;
+            public CameraSceneOptions cameraScene;
         }
 
         [Serializable]
@@ -152,6 +153,7 @@ namespace TaskForce.Rts
                 if (saved == null || saved.scale is < 80 or > 120 || (saved.visible & ~All) != 0) return;
                 settings.scale = saved.scale;
                 settings.visible = saved.visible;
+                settings.cameraScene = saved.cameraScene.Normalized();
             }
             catch (ArgumentException) { }
         }
@@ -249,7 +251,7 @@ namespace TaskForce.Rts
             options = options.Normalized();
             if (settings.cameraScene.Equals(options)) return;
             settings.cameraScene = options;
-            Save();
+            SaveHud();
         }
 
         private void SaveHud()
@@ -259,7 +261,10 @@ namespace TaskForce.Rts
                 Save();
                 return;
             }
-            var saved = new HudPreferences { scale = settings.scale, visible = settings.visible };
+            var saved = new HudPreferences
+            {
+                scale = settings.scale, visible = settings.visible, cameraScene = settings.cameraScene
+            };
             PlayerPrefs.SetString(isolatedHudPreference, JsonUtility.ToJson(saved));
             PlayerPrefs.Save();
         }

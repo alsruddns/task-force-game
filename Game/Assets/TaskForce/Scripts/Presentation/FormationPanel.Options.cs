@@ -13,7 +13,7 @@ namespace TaskForce.Rts
             (HudDisplay.Placement, "DisplayPlacement"), (HudDisplay.CameraHelp, "DisplayCameraHelp"),
             (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
             (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue"),
-            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.Memorial, "MemorialOpen")
+            (HudDisplay.Contrast, "DisplayContrast")
         };
 
         private static readonly (HudDisplay Layer, string Key)[] MinimapRows =
@@ -73,7 +73,8 @@ namespace TaskForce.Rts
                 DrawDisplayOptions();
             }).interactable = display.Scale < 120;
             var language = SaveButton(saveCard, "Display Language", "SwitchLanguage", 430, 331, 224,
-                () => UiText.ToggleLanguage(persist: TraitProfile.RegularProfileAllowed && !Application.isBatchMode));
+                () => UiText.ToggleLanguage(persist: (TraitProfile.RegularProfileAllowed || UnitCommand.PackagedMap01RosterTest) &&
+                    !Application.isBatchMode));
             language.interactable = UiText.KoreanAvailable;
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
 

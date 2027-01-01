@@ -318,7 +318,7 @@ namespace TaskForce.Rts
             foreach (var actor in Actors)
             {
                 bool presented = IsCreaturePresented(actor);
-                if (actor != null && actor.Alive && actor.HasCreaturePresentationOverride)
+                if (actor != null && actor.Enemy && actor.Alive)
                     actor.SetCreaturePresentationVisible(presented && !actor.IsBuriedAbyssWorm);
                 if (!presented) continue;
 

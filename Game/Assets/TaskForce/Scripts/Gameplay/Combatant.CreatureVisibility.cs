@@ -17,7 +17,6 @@ namespace TaskForce.Rts
         private AbyssWormEmergence abyssWormEmergence;
         internal bool IsBuriedAbyssWorm => IsAbyssWorm &&
             abyssWormEmergence.PhaseAt(Time.timeAsDouble) != AbyssWormEmergencePhase.Exposed;
-        internal bool HasCreaturePresentationOverride => HasCreatureConcealment || IsAbyssWorm;
         internal Vector3 CreatureMarkerPosition => IsBuriedAbyssWorm ? creatureNavigation.Snapshot.anchor : transform.position;
 
         // A caller may request a presentation event; this entry point does not schedule one.
@@ -39,7 +38,7 @@ namespace TaskForce.Rts
             lastCreatureActivityAt = now;
             lastCreatureVisibilityPosition = transform.position;
             lastCreatureActionClock = nextHit;
-            if (!HasCreaturePresentationOverride) return;
+            if (!Enemy) return;
 
             if (creatureVisibilityRenderers == null)
             {
@@ -53,7 +52,7 @@ namespace TaskForce.Rts
         {
             CreatureConcealed = false;
             abyssWormEmergence = default;
-            if (HasCreaturePresentationOverride) SetCreaturePresentationVisible(true);
+            SetCreaturePresentationVisible(true);
         }
 
         private void RecordCreatureActivity(double now)

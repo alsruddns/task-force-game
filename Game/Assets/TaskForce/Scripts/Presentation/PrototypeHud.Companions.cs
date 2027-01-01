@@ -92,7 +92,7 @@ namespace TaskForce.Rts
                 button.gameObject.SetActive(cargo != null);
                 button.interactable = item != null;
                 companionCargoLabels[slot].text = item == null ? UiText.Get("InventorySlotEmpty") :
-                    UiText.Get("CompanionCargoSlot", UiText.Get(item.Definition.LabelKey), cargo.Inventory.Quantity(slot));
+                    UiText.Get("CompanionCargoSlot", UiText.ItemName(item.Definition), cargo.Inventory.Quantity(slot));
             }
         }
     }

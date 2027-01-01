@@ -230,6 +230,100 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01InvestsWithoutOpeningDetailsAndPersistsPanSpeedAndResolvedBundles()
+        {
+            string key = "taskforce.qa-fixes." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "QA fixes";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Assert.That(hud.SkillInvestmentOpen, Is.True);
+                Assert.That(GameObject.Find("Unit Details"), Is.Null);
+                Assert.That(GameObject.Find("Growth AP Tab"), Is.Null);
+                Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var energy = InventoryCatalog.FindPickup("energy");
+                Vector3 point = member.transform.position;
+                var bundle = SupplyCrate.CreateBundle(point, energy, 3, 1, SupplySource.Dropped);
+                var unaffected = SupplyCrate.CreateBundle(point + Vector3.right * 3, energy, 2, 1, SupplySource.Dropped);
+                var supplies = (System.Collections.Generic.IList<SupplyCrate>)encounter.SupplyCrates;
+                supplies.Add(bundle);
+                supplies.Add(unaffected);
+                Assert.That(encounter.NotifyGroundSupplyArea(sample => sample == point ? 1 : 0), Is.EqualTo(1));
+                Assert.That(supplies.Contains(bundle), Is.False);
+                Assert.That(bundle.ItemCount, Is.Zero);
+                Assert.That(unaffected.ItemCount, Is.EqualTo(2));
+
+                Vector3 hiddenPoint = default;
+                bool groundFound = false;
+                foreach (var offset in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                {
+                    if (!MapRoute.TryGround(MapRoute.Flat(point + 500 * offset), out var ground) ||
+                        !Encounter.TryResolveSpawnPoint(ground, out hiddenPoint) || encounter.CanSquadSee(hiddenPoint)) continue;
+                    groundFound = true;
+                    break;
+                }
+                Assert.That(groundFound, Is.True);
+                var creature = encounter.SpawnMonster(hiddenPoint, "infected-standard");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                var model = creature.GetComponentInChildren<Renderer>();
+                Assert.That(model, Is.Not.Null);
+                Assert.That(model.forceRenderingOff, Is.True);
+                encounter.AddTestFlare(creature.transform.position);
+                yield return null;
+                yield return null;
+                Assert.That(encounter.IsCreaturePresented(creature), Is.True);
+                Assert.That(model.forceRenderingOff, Is.False);
+
+                Click("Pause Match");
+                Click("Pause Camera Speed");
+                Click("Camera Pan Plus");
+                Assert.That(command.Display.CameraScene.panPercent, Is.EqualTo(110));
+                var reopened = new GameDisplayOptions();
+                reopened.UseIsolatedHudPreferences(key);
+                Assert.That(reopened.CameraScene.panPercent, Is.EqualTo(110));
+                Click("Reset Camera Options");
+                Assert.That(command.Display.CameraScene.panPercent, Is.EqualTo(100));
+                reopened.UseIsolatedHudPreferences(key);
+                Assert.That(reopened.CameraScene.panPercent, Is.EqualTo(100));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

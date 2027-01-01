@@ -23,14 +23,10 @@ namespace TaskForce.Rts
         private InputActionAsset activeActions;
         private InputAction pan;
         private InputAction tilt;
-        private InputAction zoomIn;
-        private InputAction zoomOut;
         private InputAction pointer;
         private InputAction select;
         private InputAction moveOrder;
         private InputAction shift;
-        private InputAction toggleProne;
-        private InputAction toggleSprint;
         private EventSystem raycastEventSystem;
         private PointerEventData uiPointer;
         private bool targeting;
@@ -166,14 +162,10 @@ namespace TaskForce.Rts
             InputActionMap map = activeActions.FindActionMap("RTS", true);
             pan = map.FindAction("Pan", true);
             tilt = map.FindAction("Tilt", true);
-            zoomIn = map.FindAction("ZoomIn", true);
-            zoomOut = map.FindAction("ZoomOut", true);
             pointer = map.FindAction("Pointer", true);
             select = map.FindAction("Select", true);
             moveOrder = map.FindAction("MoveOrder", true);
             shift = map.FindAction("Shift", true);
-            toggleProne = map.FindAction("ToggleProne", true);
-            toggleSprint = map.FindAction("ToggleSprint", true);
         }
 
         private void Start() => cameraHud = FindFirstObjectByType<PrototypeHud>();
@@ -209,6 +201,7 @@ namespace TaskForce.Rts
 
         private void OnDisable()
         {
+            SetCursorConfinement(false);
             if (command != null) command.ItemAimRequested -= BeginItemAim;
             if (selection != null)
             {
@@ -230,8 +223,25 @@ namespace TaskForce.Rts
         {
             if (!focused)
             {
+                SetCursorConfinement(false);
                 ClearGroupTap();
                 CancelGesture();
+            }
+        }
+
+        private bool ownsCursorConfinement;
+
+        private void SetCursorConfinement(bool confine)
+        {
+            if (confine)
+            {
+                if (Cursor.lockState != CursorLockMode.Confined) Cursor.lockState = CursorLockMode.Confined;
+                ownsCursorConfinement = true;
+            }
+            else if (ownsCursorConfinement)
+            {
+                if (Cursor.lockState == CursorLockMode.Confined) Cursor.lockState = CursorLockMode.None;
+                ownsCursorConfinement = false;
             }
         }
 
@@ -260,7 +270,7 @@ namespace TaskForce.Rts
                 if (selecting) CancelGesture();
                 return;
             }
-            if (keys?.escapeKey.wasPressedThisFrame == true && command.CancelDevelopmentInventoryDrop()) return;
+            if (Pressed(keys, ShortcutAction.Cancel) && command.CancelDevelopmentInventoryDrop()) return;
             if (command.DevelopmentExperienceFocused) keys = null;
             if (ReadDevelopmentSkillKeys(keys))
             {
@@ -283,7 +293,7 @@ namespace TaskForce.Rts
             {
                 for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
                 {
-                    if (!keys[(Key)((int)Key.F1 + slot)].wasPressedThisFrame) continue;
+                    if (!Pressed(keys, ShortcutBindings.InventorySlot(slot))) continue;
                     InventorySlotUsed?.Invoke(command.SelectManualInventorySlot(slot));
                     return;
                 }
@@ -294,7 +304,7 @@ namespace TaskForce.Rts
                 else if (select.WasPressedThisFrame()) ConfirmManualAidTarget(PickUnit(position));
                 return;
             }
-            if (keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
+            if (Pressed(keys, ShortcutAction.Jump))
             {
                 if (!command.CancelDevelopmentJump()) command.BeginDevelopmentJump();
                 CancelGesture();
@@ -359,11 +369,8 @@ namespace TaskForce.Rts
                 command.TakeDevelopmentSupply();
                 return;
             }
-            cameraController.Tilt(tilt.ReadValue<float>());
-            int zoom = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
-                (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
-            if (zoom != 0) cameraController.Zoom(zoom);
-            if (toggleSprint.WasPressedThisFrame()) command.ToggleDevelopmentSprint();
+            ReadCameraZoom(keys);
+            if (Pressed(keys, ShortcutAction.Sprint)) command.ToggleDevelopmentSprint();
             ReadCameraMotion(keys, position, null, false);
             if (select.WasPressedThisFrame())
             {
@@ -402,6 +409,8 @@ namespace TaskForce.Rts
 
         private void Update()
         {
+            if (Application.platform == RuntimePlatform.WindowsPlayer && !Application.isBatchMode)
+                SetCursorConfinement(Application.isFocused && command.HasMapSettlement && command.AcceptsWorldInput);
             var keys = Keyboard.current;
             if (command.DevelopmentMode)
             {
@@ -445,12 +454,9 @@ namespace TaskForce.Rts
                 cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true, Application.isFocused)) return;
             if (!overUi && focus == null)
             {
-                cameraController.Tilt(tilt.ReadValue<float>());
-                int zoomDirection = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
-                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
-                if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
-                if (toggleProne.WasPressedThisFrame()) command.ToggleProneSelected();
-                else if (toggleSprint.WasPressedThisFrame()) command.ToggleSprintSelected();
+                ReadCameraZoom(keys);
+                if (Pressed(keys, ShortcutAction.Prone)) command.ToggleProneSelected();
+                else if (Pressed(keys, ShortcutAction.Sprint)) command.ToggleSprintSelected();
             }
 
             ReadCameraMotion(keys, position, focus, overUi);
@@ -459,8 +465,8 @@ namespace TaskForce.Rts
                 if (Pressed(keys, ShortcutAction.Inventory)) ToggleInventory();
                 if (Pressed(keys, ShortcutAction.Pickup)) InventorySlotUsed?.Invoke(command.TakeNearbySupply());
             }
-            if (command.IsMapPreview && !overUi && focus == null && keys?.fKey.wasPressedThisFrame == true &&
-                command.Display.Shortcuts.JumpKeyAvailable && selection.Selected.Count > 0)
+            if (command.IsMapPreview && !overUi && focus == null && Pressed(keys, ShortcutAction.Jump) &&
+                selection.Selected.Count > 0)
             {
                 bool begin = !PreparingJump;
                 CancelGesture();
@@ -486,17 +492,17 @@ namespace TaskForce.Rts
             {
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
                 {
-                    if (!keys[(Key)((int)Key.F1 + slot)].wasPressedThisFrame) continue;
+                    if (!Pressed(keys, ShortcutBindings.InventorySlot(slot))) continue;
                     InventorySlotUsed?.Invoke(command.SelectManualInventorySlot(slot));
                     break;
                 }
             }
             if (keys != null && !overUi)
             {
-                if (keys.sKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)
+                if (Pressed(keys, ShortcutAction.Stop) || Pressed(keys, ShortcutAction.Hold))
                 {
                     CancelGesture();
-                    command.Issue(keys.sKey.wasPressedThisFrame ? Order.Stop : Order.Hold);
+                    command.Issue(Pressed(keys, ShortcutAction.Stop) ? Order.Stop : Order.Hold);
                 }
                 else if (keys.aKey.wasPressedThisFrame && selection.Selected.Count > 0)
                     BeginSelectionMode();
@@ -653,10 +659,7 @@ namespace TaskForce.Rts
             ReadCameraMotion(keys, position, focus, overUi);
             if (!overUi && focus is not InputField)
             {
-                cameraController.Tilt(tilt.ReadValue<float>());
-                int zoomDirection = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
-                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
-                if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
+                ReadCameraZoom(keys);
                 bool move = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                     ? moveOrder.WasPressedThisFrame() : Pressed(keys, ShortcutAction.WorldCommand);
                 if (command.SandboxMonsterPreviewAiming)
@@ -740,18 +743,18 @@ namespace TaskForce.Rts
             if (menu?.SaveMenuOpen == true && menu.ReadShortcutCapture(keys)) return true;
             var textField = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>();
             if (cameraHud?.MapNotesOpen == true)
-                return keys.escapeKey.wasPressedThisFrame && textField?.isFocused != true && HandleEscape();
+                return Pressed(keys, ShortcutAction.Cancel) && textField?.isFocused != true && HandleEscape();
             if (textField != null &&
-                !(keys.escapeKey.wasPressedThisFrame && cameraHud?.IsInventoryQuantityField(textField) == true))
+                !(Pressed(keys, ShortcutAction.Cancel) && cameraHud?.IsInventoryQuantityField(textField) == true))
                 return false;
 
-            if (keys.escapeKey.wasPressedThisFrame)
+            if (Pressed(keys, ShortcutAction.Cancel))
             {
                 HandleEscape();
                 return true;
             }
 
-            if (!(keys.f10Key.wasPressedThisFrame || Pressed(keys, ShortcutAction.Pause)))
+            if (!Pressed(keys, ShortcutAction.Pause))
             {
                 if (menu?.BlocksWorldInput == true || command.SandboxMember != null || !command.AcceptsWorldInput) return false;
                 if (Pressed(keys, ShortcutAction.SkillInvestment) && cameraHud?.ToggleSkillInvestment() == true) return true;
@@ -772,7 +775,7 @@ namespace TaskForce.Rts
         }
 
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&
-            (keys.escapeKey.wasPressedThisFrame ? CancelDevelopmentTrainingGesture() :
+            (Pressed(keys, ShortcutAction.Cancel) ? CancelDevelopmentTrainingGesture() :
                 command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
 
         internal bool CancelDevelopmentTrainingGesture() =>
@@ -784,9 +787,12 @@ namespace TaskForce.Rts
             command.CancelDevelopmentBoarding(stop: true) ||
             command.CancelSelectedQueuedMoves() || command.CancelSelectedAutomaticPickup();
 
-        private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
-            keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :
-            keys.rKey.wasPressedThisFrame ? GrowthSkill.R : keys.bKey.wasPressedThisFrame ? GrowthSkill.Training : null;
+        private GrowthSkill? PressedSkillSlot(Keyboard keys) =>
+            Pressed(keys, ShortcutAction.SkillQ) ? GrowthSkill.Q :
+            Pressed(keys, ShortcutAction.SkillW) ? GrowthSkill.W :
+            Pressed(keys, ShortcutAction.SkillE) ? GrowthSkill.E :
+            Pressed(keys, ShortcutAction.SkillR) ? GrowthSkill.R :
+            Pressed(keys, ShortcutAction.SkillTraining) ? GrowthSkill.Training : null;
 
         private bool ReadSkillInvestmentKeys(Keyboard keys)
         {
@@ -905,6 +911,9 @@ namespace TaskForce.Rts
             {
                 int pitch = (Held(keyboard, ShortcutAction.TiltUp) ? 1 : 0) -
                     (Held(keyboard, ShortcutAction.TiltDown) ? 1 : 0);
+                if (pitch == 0)
+                    pitch = (HeldPitch(keyboard, ShortcutAction.PitchIncrease, Key.Equals, Key.NumpadPlus) ? 1 : 0) -
+                        (HeldPitch(keyboard, ShortcutAction.PitchDecrease, Key.Minus, Key.NumpadMinus) ? 1 : 0);
                 int yaw = (Held(keyboard, ShortcutAction.YawRight) ? 1 : 0) -
                     (Held(keyboard, ShortcutAction.YawLeft) ? 1 : 0);
                 cameraController.RotateWithKeys(pitch, yaw, deltaTime);
@@ -912,9 +921,7 @@ namespace TaskForce.Rts
                 var mouse = Mouse.current;
                 if (keyboardPan == Vector2.zero && command.IsMapPreview && !overUi && Time.timeScale > 0f &&
                     mouse != null && !mouse.leftButton.isPressed && !mouse.rightButton.isPressed &&
-                    !mouse.middleButton.isPressed && !selecting && !targeting && !placingTestFlare &&
-                    !placingMarker && aimedItem == null && aimedSkill == null && !PreparingJump &&
-                    !command.SandboxInstallationAiming && !command.SandboxMonsterPreviewAiming)
+                    !mouse.middleButton.isPressed)
                     keyboardPan = ReadEdgePan(position, cameraController.ViewCamera.pixelRect);
             }
             cameraController.Pan(keyboardPan, deltaTime);
@@ -940,8 +947,17 @@ namespace TaskForce.Rts
                 (Held(keyboard, ShortcutAction.PanUp) ? 1 : 0) - (Held(keyboard, ShortcutAction.PanDown) ? 1 : 0));
         }
 
-        private bool ZoomPressed(Keyboard keyboard, ShortcutAction action, InputAction defaultAction) =>
-            command.Display.Shortcuts.IsDefault(action) ? defaultAction.WasPressedThisFrame() : Pressed(keyboard, action);
+        private bool HeldPitch(Keyboard keyboard, ShortcutAction action, Key primary, Key numpad) =>
+            Held(keyboard, action) || (keyboard != null && command.Display.Shortcuts[action] == primary &&
+                !command.Display.Shortcuts.UsesKey(numpad) && keyboard[numpad].isPressed);
+
+        private void ReadCameraZoom(Keyboard keys)
+        {
+            int wheel = System.Math.Sign(tilt.ReadValue<float>());
+            int zoom = wheel + (Pressed(keys, ShortcutAction.ZoomIn) ? 1 : 0) -
+                (Pressed(keys, ShortcutAction.ZoomOut) ? 1 : 0);
+            if (zoom != 0) cameraController.Zoom(System.Math.Sign(zoom));
+        }
 
         private bool IsDrag(Vector2 current)
         {

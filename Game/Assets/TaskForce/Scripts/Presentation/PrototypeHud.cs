@@ -380,7 +380,8 @@ namespace TaskForce.Rts
         private void ToggleLanguage()
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
-            UiText.ToggleLanguage(persist: !command.Map01RosterTest && !command.QaRolePreview && !Application.isBatchMode);
+            UiText.ToggleLanguage(persist: !Application.isBatchMode &&
+                (UnitCommand.PackagedMap01RosterTest || (!command.Map01RosterTest && !command.QaRolePreview)));
         }
 
         private void RefreshLanguage()
@@ -1099,7 +1100,9 @@ namespace TaskForce.Rts
                 shortcuts.KeyLabel(ShortcutAction.QueueModifier), shortcuts.KeyLabel(ShortcutAction.WorldCommand),
                 shortcuts.KeyLabel(ShortcutAction.TiltUp), shortcuts.KeyLabel(ShortcutAction.TiltDown),
                 shortcuts.KeyLabel(ShortcutAction.YawLeft), shortcuts.KeyLabel(ShortcutAction.YawRight),
-                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty);
+                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty,
+                shortcuts.KeyLabel(ShortcutAction.PitchIncrease), shortcuts.KeyLabel(ShortcutAction.PitchDecrease),
+                shortcuts.KeyLabel(ShortcutAction.Stop), shortcuts.KeyLabel(ShortcutAction.Hold));
         }
 
         private static readonly ProfilerMarker RefreshMarker = new("TaskForce.QA.HudRefresh");

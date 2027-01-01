@@ -185,13 +185,13 @@ namespace TaskForce.Rts.Tests
                 Assert.That(bindings[ShortcutAction.Inventory], Is.EqualTo(Key.PageUp));
                 Assert.That(bindings[ShortcutAction.CameraReset], Is.EqualTo(Key.None));
                 Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
-                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Space));
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Tab));
 
                 Click("Formation Display Options");
                 Click("Open Keyboard Shortcuts");
                 for (int page = 0; page < (int)ShortcutAction.CameraFollow / 8; page++) Click("Shortcut Next");
                 Click("Bind CameraFollow");
-                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.Space);
+                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.Tab);
                 Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutConflict",
                     ShortcutBindings.ActionLabel(ShortcutAction.CycleAndFocus))));
                 Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
@@ -256,7 +256,7 @@ namespace TaskForce.Rts.Tests
                 Click("Restore Default Shortcuts");
                 Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
                 Assert.That(bindings[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
-                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Space));
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Tab));
                 var reloaded = new ShortcutBindings(JsonUtility.FromJson<ShortcutSaveData>(PlayerPrefs.GetString(key)));
                 Assert.That(reloaded[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
             }

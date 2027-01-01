@@ -90,7 +90,7 @@ namespace TaskForce.Rts
             ["GraphicsCameraMinus"] = ("−", "−"),
             ["GraphicsCameraPlus"] = ("+", "+"),
             ["CameraScenePercent"] = ("{0}%", "{0}%"),
-            ["CameraSceneHelp"] = ("Pan: {0} {1} {2} {3}{10} · Zoom: {4} / {5}\nTilt: mouse wheel or {6} / {7} · Rotate left/right: {8} / {9}", "이동: {0} {1} {2} {3}{10} · 확대/축소: {4} / {5}\n상하 각도: 마우스 휠 또는 {6} / {7} · 좌우 회전: {8} / {9}"),
+            ["CameraSceneHelp"] = ("Pan: {0} {1} {2} {3}{10} · Zoom: {4} / {5}\nPitch: {11} / {12} or {6} / {7} · Rotate: {8} / {9}", "이동: {0} {1} {2} {3}{10} · 확대/축소: {4} / {5}\n상하 각도: {11} / {12} 또는 {6} / {7} · 좌우 회전: {8} / {9}"),
             ["CameraSceneDaylight"] = ("Daylight brightness", "환경 조명 밝기"),
             ["CameraSceneLightSoft"] = ("Soft", "은은하게"),
             ["CameraSceneLightNormal"] = ("Normal", "보통"),
@@ -542,6 +542,21 @@ namespace TaskForce.Rts
             ["DisplayWindowed"] = ("Windowed", "창 모드"),
             ["DisplayBorderless"] = ("Borderless", "테두리 없는 전체화면"),
             ["DisplayApply"] = ("Apply game display", "게임 화면 적용"),
+            ["ShortcutMouseWheel"] = ("Mouse wheel", "마우스 휠"),
+            ["ShortcutPitchIncrease"] = ("Raise camera pitch (+)", "카메라 각도 높이기 (+)"),
+            ["ShortcutPitchDecrease"] = ("Lower camera pitch (−)", "카메라 각도 낮추기 (−)"),
+            ["ShortcutCancel"] = ("Cancel / back", "취소 / 뒤로"),
+            ["ShortcutJump"] = ("Jump", "점프"),
+            ["ShortcutSkillQ"] = ("Q skill slot", "Q 스킬 슬롯"),
+            ["ShortcutSkillW"] = ("W skill slot", "W 스킬 슬롯"),
+            ["ShortcutSkillE"] = ("E skill slot", "E 스킬 슬롯"),
+            ["ShortcutSkillR"] = ("R skill slot / rotate placement", "R 스킬 슬롯 / 설치 회전"),
+            ["ShortcutSkillTraining"] = ("Training / support skills", "군사훈련 / 지원 스킬"),
+            ["ShortcutProne"] = ("Prone", "엎드리기"),
+            ["ShortcutSprint"] = ("Sprint", "달리기"),
+            ["ShortcutStop"] = ("Stop", "정지"),
+            ["ShortcutHold"] = ("Hold position", "위치 고수"),
+            ["ShortcutInventorySlot"] = ("Inventory slot {0}", "인벤토리 슬롯 {0}"),
             ["QuickDisplay"] = ("Display", "표시 설정"),
             ["DisplayMinimapFilters"] = ("Minimap Filters", "미니맵 표시 필터"),
             ["DisplayMapSupplies"] = ("Detected Supplies", "탐사로 발견한 물자"),
@@ -603,7 +618,7 @@ namespace TaskForce.Rts
             ["Enlisted"] = ("Enlisted", "병사"),
             ["Unspecified"] = ("Unspecified", "미지정"),
             ["Survival"] = ("Survival", "생존"),
-            ["Controls"] = ("{0}{1}{2}{3}{12} Pan · {4}/{5} Zoom\nWheel/{8}/{9} Tilt · {10}/{11} Rotate\nClick/drag select · {6} Add/Queue\n{7} Move · A Attack · S Stop · H Hold", "{0}{1}{2}{3}{12} 이동 · {4}/{5} 확대/축소\n휠/{8}/{9} 상하 · {10}/{11} 좌우\n클릭/드래그 선택 · {6} 추가/예약\n{7} 이동 · A 공격 · S 정지 · H 유지"),
+            ["Controls"] = ("{0}{1}{2}{3}{12} Pan · {4}/{5} Zoom\n{13}/{14} or {8}/{9} Tilt · {10}/{11} Rotate\nClick/drag select · {6} Add/Queue\n{7} Move · A Attack · {15} Stop · {16} Hold", "{0}{1}{2}{3}{12} 이동 · {4}/{5} 확대/축소\n{13}/{14} 또는 {8}/{9} 상하 각도 · {10}/{11} 좌우 회전\n클릭/드래그 선택 · {6} 추가/예약\n{7} 이동 · A 공격 · {15} 정지 · {16} 위치 고수"),
             ["ShortcutsTitle"] = ("Keyboard Shortcuts", "단축키 설정"),
             ["ShortcutPanUp"] = ("Pan up", "카메라 위"),
             ["ShortcutPanDown"] = ("Pan down", "카메라 아래"),
@@ -640,7 +655,7 @@ namespace TaskForce.Rts
             ["ShortcutReserved"] = ("Reserved key. Choose another key.", "예약된 키입니다. 다른 키를 누르세요."),
             ["ShortcutUnsupported"] = ("This key is unavailable. Choose another key.", "사용할 수 없는 키입니다. 다른 키를 누르세요."),
             ["ShortcutChanged"] = ("Shortcuts updated.", "단축키를 반영했습니다."),
-            ["ShortcutUsage"] = ("Esc cancels · F10 pauses · Pause binding adds another key.", "Esc 취소 · F10 일시정지 · 일시정지 키 추가 지정 가능"),
+            ["ShortcutUsage"] = ("Choose an action to change its key. Defaults can be restored here.", "동작을 선택해 키를 바꿀 수 있습니다. 이 화면에서 기본값도 복원할 수 있습니다."),
             ["ShortcutDefaults"] = ("Restore defaults", "기본값 복원"),
             ["ShortcutSavePreset"] = ("Save preset", "프리셋 저장"),
             ["ShortcutLoadPreset"] = ("Load preset", "프리셋 불러오기"),
@@ -2097,11 +2112,14 @@ namespace TaskForce.Rts
 
         internal static string LanguageButtonLabel => KoreanAvailable ? Get("SwitchLanguage") : Get("KoreanUnavailable");
 
-        internal static void DrawMarker(Rect rect, string key, params object[] args)
+        internal static void DrawMarker(Rect rect, string key, params object[] args) =>
+            DrawMarkerCaption(rect, Get(key, args));
+
+        internal static void DrawMarkerCaption(Rect rect, string caption)
         {
             markerStyle ??= new GUIStyle(GUI.skin.label);
             markerStyle.font = IsKorean ? KoreanFont : GUI.skin.label.font;
-            GUI.Label(rect, Get(key, args), markerStyle);
+            GUI.Label(rect, caption, markerStyle);
         }
     }
 }

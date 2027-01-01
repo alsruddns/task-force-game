@@ -1115,7 +1115,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
             Assert.That(GameObject.Find("Evacuation Result Roster").GetComponent<Text>().text,
                 Does.Contain(UiText.Get("EvacuationStateExtracted")));
-            Assert.That(GameObject.Find("Open Result Memorial") != null, Is.EqualTo(!boardEveryone));
+            Assert.That(GameObject.Find("Open Result Memorial"), Is.Null);
             Click("Return to Formation");
             yield return null;
             yield return null;
@@ -1123,7 +1123,7 @@ namespace TaskForce.Rts.Tests
             returned.UseTraitProfile(profile);
             Click("Open Match History");
             Assert.That(GameObject.Find("Match History Card"), Is.Not.Null);
-            Assert.That(GameObject.Find("Open History Memorial") != null, Is.EqualTo(!boardEveryone));
+            Assert.That(GameObject.Find("Open History Memorial"), Is.Null);
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
             Assert.That(profile.ExactExperience, Is.EqualTo(balance));
         }
@@ -16739,7 +16739,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator MemorialOpensFromResultAndHistoryAfterContinue([Values(1, 8)] int squadSize)
+        public IEnumerator MemorialNavigationIsAbsentAndMatchHistoryRemains([Values(1, 8)] int squadSize)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -16783,24 +16783,8 @@ namespace TaskForce.Rts.Tests
             encounter.ResolveMapEvacuation();
             Assert.That(profile.Settle(match), Is.SameAs(encounter.Settlement));
 
-            command.Display.Toggle(HudDisplay.Memorial);
-            yield return null;
             Assert.That(GameObject.Find("Open Result Memorial"), Is.Null);
-            command.Display.Toggle(HudDisplay.Memorial);
-            yield return null;
-            Assert.That(GameObject.Find("Open Result Statistics"), Is.Not.Null);
-            Click("Open Result Memorial");
-            AssertShown(remaining[0]);
-            Assert.That(GameObject.Find("Statistics Previous").GetComponent<Button>().interactable, Is.False);
-            if (remaining.Length > 1)
-            {
-                Assert.That(remaining[0].name, Is.EqualTo(remaining[1].name));
-                Click("Statistics Next");
-                AssertShown(remaining[1]);
-                for (int i = 2; i < remaining.Length; i++) Click("Statistics Next");
-                Assert.That(GameObject.Find("Statistics Next").GetComponent<Button>().interactable, Is.False);
-                AssertShown(remaining[^1]);
-            }
+            Click("Open Result Statistics");
             AssertCardFits();
             Click("Statistics Close");
             Click("Return to Formation");
@@ -16809,37 +16793,14 @@ namespace TaskForce.Rts.Tests
 
             var savedProfile = TraitProfile.Decode(profile.Encode());
             Object.FindFirstObjectByType<FormationPanel>().UseTraitProfile(savedProfile);
-            Click("Formation Display Options");
-            foreach (var view in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
-                Assert.That(Map01Probe.DisplayMenuFits(view), Is.True, $"Display options at {view}");
-            Click("Display Memorial");
-            Click("Back from Display Options");
             Click("Open Match History");
             Assert.That(GameObject.Find("Open History Memorial"), Is.Null);
-            Click("Close Match History");
-
-            Click("Formation Display Options");
-            Click("Display Memorial");
-            Click("Back from Display Options");
-            Click("Open Match History");
-            Click("Open History Memorial");
-            AssertShown(remaining[0]);
+            Click("Open History Statistics");
             AssertCardFits();
             Click("Statistics Close");
             Assert.That(GameObject.Find("Match History"), Is.Not.Null);
             Assert.That(savedProfile.MatchHistoryCount, Is.EqualTo(1));
             Assert.That(savedProfile.ExactExperience, Is.EqualTo(balance));
-
-            static void AssertShown(MatchMemberRecord member)
-            {
-                string heading = GameObject.Find("Statistics Heading").GetComponent<Text>().text;
-                string text = GameObject.Find("Statistics Text").GetComponent<Text>().text;
-                Assert.That(heading, Is.EqualTo(UiText.Get("MemorialHeading", member.id,
-                    SurvivalSettlementText.MemberName(member.role, member.label, member.name))));
-                Assert.That(text, Does.Contain(UiText.Get("ReturnCardIdentity", member.unitId, member.id)));
-                Assert.That(text, Does.Contain(UiText.Get("EvacuationStateMissing")));
-                Assert.That(text, Does.Not.Contain(UiText.Get("ReturnCardDead")));
-            }
 
             static void AssertCardFits()
             {
@@ -16909,7 +16870,7 @@ namespace TaskForce.Rts.Tests
             }
             finally { UiText.SetLanguage(previousLanguage, persist: false); }
             Click("Close Match Comparison");
-            Assert.That(GameObject.Find("Open History Memorial"), Is.Not.Null);
+            Assert.That(GameObject.Find("Open History Memorial"), Is.Null);
 
             Click("Older Result");
             Click("Compare History Record");

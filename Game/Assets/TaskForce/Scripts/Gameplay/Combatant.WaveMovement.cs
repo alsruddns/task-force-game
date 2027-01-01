@@ -243,7 +243,8 @@ namespace TaskForce.Rts
 
         private void SetWaveDestinationUnit(Combatant next)
         {
-            if (HasWaveMovement) Halt();
+            // Keep the current route until the replacement is validated.
+            if (next == null && HasWaveMovement) Halt();
             Target = next;
             targetGeneration = next != null ? next.generation : 0;
             wavePathRequestedFor = null;

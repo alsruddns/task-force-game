@@ -43,12 +43,17 @@ namespace TaskForce.Rts
                     crate == selected ? Color.white : new Color(1f, .71f, .26f);
                 float y = screenHeight - point.y;
                 GUI.DrawTexture(Icon(new Vector2(point.x, y)), Texture2D.whiteTexture);
-                UiText.DrawMarker(Label(new Vector2(point.x, y)),
-                    radarOnly ? "RadarItemMarker" : crate.Equipment?.LabelKey ??
-                        (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
+                UiText.DrawMarkerCaption(Label(new Vector2(point.x, y)),
+                    radarOnly ? UiText.Get("RadarItemMarker") : ItemCaption(crate));
             }
             GUI.color = previous;
             return (pickups, hovered);
+        }
+
+        internal static string ItemCaption(SupplyCrate crate)
+        {
+            var item = crate.IsLooseSupply ? crate.MarkerItem?.Definition : crate.Equipment;
+            return item != null ? UiText.ItemName(item) : UiText.Get(crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate");
         }
 
         internal static void DrawSupportPreview(Vector2 cursor, string caption)
@@ -95,7 +100,7 @@ namespace TaskForce.Rts
             int fits = crate.PickupCapacity(inventory);
             string capacity = fits == 0 ? UiText.Get("InventoryFull") : fits < crate.ItemCount
                 ? UiText.Get("SupplyPreviewPartial", fits) : UiText.Get("SupplyPreviewFits");
-            return UiText.Get(item.LabelKey) + "\n" + counts + "\n" + effect + "\n" + capacity;
+            return UiText.ItemName(item) + "\n" + counts + "\n" + effect + "\n" + capacity;
         }
 
         internal static void DrawIncoming(Camera camera, Vector3 landing, double remaining)

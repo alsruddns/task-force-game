@@ -41,7 +41,7 @@ namespace TaskForce.Rts
         {
             if (!shortcutsOpen || !capturing.HasValue) return false;
             if (keyboard == null || captureStartedFrame == Time.frameCount) return true;
-            if (keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard.escapeKey.wasPressedThisFrame && capturing != ShortcutAction.Cancel)
             {
                 CancelShortcutCapture();
                 return true;

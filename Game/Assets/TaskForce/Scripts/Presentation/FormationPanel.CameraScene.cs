@@ -5,12 +5,15 @@ namespace TaskForce.Rts
 {
     public sealed partial class FormationPanel
     {
-        private bool cameraOptionsOpen;
+        private bool cameraOptionsOpen, cameraOptionsFromPause;
         private static readonly CameraAxis[] CameraAxes = { CameraAxis.Pan, CameraAxis.Tilt, CameraAxis.Zoom };
         private static readonly SceneLightLevel[] DaylightLevels = { SceneLightLevel.Soft, SceneLightLevel.Normal, SceneLightLevel.Bright };
 
-        private void OpenCameraOptions()
+        private void OpenCameraOptions() => OpenCameraOptions(false);
+
+        private void OpenCameraOptions(bool fromPause)
         {
+            cameraOptionsFromPause = fromPause;
             cameraOptionsOpen = true;
             DrawCameraOptions();
         }
@@ -18,7 +21,8 @@ namespace TaskForce.Rts
         private void CloseCameraOptions()
         {
             cameraOptionsOpen = false;
-            DrawGraphicsOptions();
+            if (cameraOptionsFromPause) DrawPause();
+            else DrawGraphicsOptions();
         }
 
         private void DrawCameraOptions()
@@ -44,7 +48,8 @@ namespace TaskForce.Rts
                 keys.KeyLabel(ShortcutAction.ZoomIn), keys.KeyLabel(ShortcutAction.ZoomOut),
                 keys.KeyLabel(ShortcutAction.TiltUp), keys.KeyLabel(ShortcutAction.TiltDown),
                 keys.KeyLabel(ShortcutAction.YawLeft), keys.KeyLabel(ShortcutAction.YawRight),
-                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty), 24, 212, 630, 65, 15);
+                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty,
+                keys.KeyLabel(ShortcutAction.PitchIncrease), keys.KeyLabel(ShortcutAction.PitchDecrease)), 24, 212, 630, 65, 15);
             help.name = "Camera input help";
             if (command.HasEnvironmentSun)
             {

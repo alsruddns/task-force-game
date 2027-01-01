@@ -12,8 +12,6 @@ namespace TaskForce.Rts
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
         private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel;
         private MatchStatisticsPanel resultStats;
-        private Button resultMemorial;
-        private Text resultMemorialLabel;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, int Waiting, int Approaching, bool Korean, string Site)? shownEvacuation;
         private EvacuationResult shownEvacuationResult;
@@ -62,8 +60,6 @@ namespace TaskForce.Rts
                 resultStats = new MatchStatisticsPanel(canvas, command.Display);
                 var details = CreateHudButton(evacuationResultPanel, "Open Result Statistics", 380, out resultStatsLabel, 226, 150);
                 details.onClick.AddListener(() => resultStats.Show(command.ActiveEncounter?.CompletedSurvival));
-                resultMemorial = CreateHudButton(evacuationResultPanel, "Open Result Memorial", 380, out resultMemorialLabel, 386, 166);
-                resultMemorial.onClick.AddListener(() => resultStats.Show(command.ActiveEncounter?.CompletedSurvival, memorial: true));
             }
             evacuationResultPanel.gameObject.SetActive(false);
         }
@@ -100,9 +96,6 @@ namespace TaskForce.Rts
             {
                 string returnLine = MissionDialogue.ResultLine(encounter.CompletedSurvival);
                 returnDialogueLabel.gameObject.SetActive(returnLine != null && command.Display.Shows(HudDisplay.ImportantDialogue));
-                if (resultMemorial != null)
-                    resultMemorial.gameObject.SetActive(command.Display.Shows(HudDisplay.Memorial) &&
-                        OperationReturnCardText.HasMemorial(encounter.CompletedSurvival));
                 bool korean = UiText.IsKorean;
                 if (ReferenceEquals(shownEvacuationResult, result) && resultKorean == korean) return;
                 shownEvacuationResult = result;
@@ -113,7 +106,6 @@ namespace TaskForce.Rts
                 settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);
                 returnToFormationLabel.text = UiText.Get("SettlementReturn");
                 if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
-                if (resultMemorialLabel != null) resultMemorialLabel.text = UiText.Get("MemorialOpen");
                 var rows = new StringBuilder();
                 foreach (var member in result.Members)
                     rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level, member.Name, member.Leader));
