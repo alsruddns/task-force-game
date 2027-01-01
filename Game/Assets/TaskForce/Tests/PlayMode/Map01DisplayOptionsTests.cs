@@ -11,6 +11,107 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DisplayOptionsTests
     {
         [UnityTest]
+        public IEnumerator Map01RevivedMemberUsesTheCurrentTerrainAfterContaminationDecays()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-ContaminationRevive-" + System.Guid.NewGuid().ToString("N"));
+            string preferences = "TaskForce-ContaminationRevive-" + System.Guid.NewGuid().ToString("N");
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = preferences;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Contamination and revival";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var medic = command.SquadMembers[0];
+                var patient = command.SquadMembers[1];
+                var actor = patient.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(medic, false);
+                medic.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(medic, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(MapRoute.TryGround(new Vector2(-1045, -1195), out var point), Is.True);
+                Assert.That(patient.Navigation.Agent.Warp(point), Is.True);
+                Assert.That(medic.Navigation.Agent.Warp(point + Vector3.back * .55f), Is.True);
+                var view = command.GetComponent<RtsInputController>().CameraController;
+                view.FocusMapPoint(point);
+                float uncontaminatedSpeed = actor.WalkSpeed;
+
+                for (int pulse = 0; pulse < 7; pulse++) encounter.RecordTerrainDefeat(point, 4);
+                encounter.AdvanceTerrainContamination(.1);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(point, out var contamination), Is.True);
+                Assert.That(contamination.Value, Is.EqualTo(35));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(uncontaminatedSpeed * .95f).Within(.001));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                medic = command.SquadMembers[0];
+                patient = command.SquadMembers[1];
+                actor = patient.GetComponent<Combatant>();
+                Assert.That(actor.WalkSpeed, Is.EqualTo(uncontaminatedSpeed * .95f).Within(.001));
+                Assert.That(encounter.TryReadVisibleTerrainContamination(point, out contamination), Is.True);
+                Assert.That(contamination.Value, Is.EqualTo(35));
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                view = command.GetComponent<RtsInputController>().CameraController;
+                Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.True);
+
+                actor.ReceiveDirectHealthDamage(actor.CurrentHealth, allowLastStand: false);
+                Assert.That(actor.CanRevive, Is.True);
+                encounter.AdvanceTerrainContamination(175);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(point, out contamination), Is.True);
+                Assert.That(contamination.Value, Is.Zero);
+                Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.False);
+
+                command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+                var skill = ClassSkills.Resurrection;
+                Assert.That(skill.TryGetRank(1, out var rank), Is.True);
+                var target = new SkillTarget(actor.transform.position, actor);
+                Assert.That(command.UseSkill(medic, skill, target, false), Is.EqualTo(SkillResult.Preparing));
+                medic.SkillOrders.Advance(Time.timeAsDouble + rank.Preparation + .02);
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Alive, Is.True);
+                Assert.That(actor.WalkSpeed, Is.EqualTo(uncontaminatedSpeed).Within(.001));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(preferences);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+        }
+
+        [UnityTest]
         public IEnumerator FormationAndPauseUseTheSameOptionsAndBlockWorldInput()
         {
             float originalScale = Time.timeScale;

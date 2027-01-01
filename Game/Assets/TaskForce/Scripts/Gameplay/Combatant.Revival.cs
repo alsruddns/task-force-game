@@ -54,6 +54,8 @@ namespace TaskForce.Rts
             navigation.ResetStamina();
             SetOrder(Order.Stop);
             squadMember.SkillOrders?.AdvanceCooldowns(now);
+            // The terrain can decay while this member is inactive and misses exposure updates.
+            terrainContaminationSlow = encounter.TerrainContaminationAt(transform.position).MovementSlow;
             RefreshInventoryWalkSpeed();
             encounter.Statistics?.Revive(source?.squadMember, squadMember, encounter.StatisticsTime);
             return true;
