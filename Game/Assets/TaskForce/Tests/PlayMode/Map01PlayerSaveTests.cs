@@ -16792,6 +16792,73 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ContaminationRechecksEscapeAfterSameFrameHealingAndSavesLastStand()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 1), Is.True);
+            Click("Formation Traits 1");
+            Click("Unlock escape");
+            Click("Equip escape");
+            Click("Unlock last-stand");
+            Click("Equip last-stand");
+            Click("Close Traits");
+            Click("Start combat");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var position = unit.transform.position;
+            double threshold = actor.Maximum * .2;
+            for (int i = 0; i < 20; i++) encounter.RecordTerrainDefeat(position, 4);
+            Assert.That(encounter.TerrainContaminationAt(position).HealthLossPerSecond, Is.EqualTo(5));
+
+            double now = Time.timeAsDouble;
+            unit.Navigation.RestoreStamina(-40);
+            Assert.That(actor.TryApplyInjury(Injury.Critical, now), Is.True);
+            actor.ReceiveDirectHealthDamage(actor.CurrentHealth - threshold - .1);
+            encounter.AdvanceTerrainContamination(.1);
+            Assert.That(actor.CurrentHealth, Is.LessThan(threshold));
+            Assert.That(unit.Navigation.SprintPercent, Is.LessThan(100));
+            Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, now), Is.Zero);
+
+            Assert.That(actor.TreatInjuries(InjuryTreatment.MedicAid), Is.True);
+            Assert.That(actor.TryHeal(2), Is.True);
+            Assert.That(actor.CurrentHealth, Is.GreaterThan(threshold));
+            encounter.AdvanceTerrainContamination(.4);
+            Assert.That(actor.CurrentHealth, Is.LessThan(threshold));
+            Assert.That(unit.Navigation.SprintPercent, Is.EqualTo(100));
+            Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, now), Is.EqualTo(120).Within(.001));
+
+            actor.ReceiveDirectHealthDamage(actor.CurrentHealth - 1.2);
+            float slowWalk = actor.WalkSpeed;
+            double recovery = actor.RecoveryRate(GrowthAttribute.Health);
+            encounter.AdvanceTerrainContamination(.3);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(1));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(slowWalk + .5f * actor.MovementStatConversion * .7f).Within(.001));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(recovery + 5).Within(.001));
+
+            const string slot = "Contamination trait transition";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, slot);
+            encounter = command.ActiveEncounter;
+            actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            now = Time.timeAsDouble;
+            Assert.That(actor.RunTraits.LastStandUsed, Is.True);
+            Assert.That(actor.RunTraits.LastStandRemaining(now), Is.EqualTo(saved.squad.members[0].traits
+                .developmentLastStandRemaining).Within(.001));
+            Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, now), Is.InRange(119d, 120d));
+            Assert.That(encounter.TerrainContaminationAt(actor.transform.position).HealthLossPerSecond, Is.EqualTo(5));
+            encounter.AdvanceTerrainContamination(.3);
+            Assert.That(actor.Alive, Is.False, "Another lethal terrain tick must respect once-per-match Last Stand.");
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedResultRetryOpensEditableStartingRosterAndCreatesFreshMatch()
         {
             UnitCommand.SelectMap01RosterTest(false);

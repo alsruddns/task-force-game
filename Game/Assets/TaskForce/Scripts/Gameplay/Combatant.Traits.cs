@@ -20,11 +20,13 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private bool AtEscapeHealthThreshold(double hitPoints) =>
+            hitPoints <= Maximum * ApprovedCommonTraits.Value(CommonTrait.Escape, 0) / 100d;
+
         internal void ObserveTraitHealth(double now)
         {
             if (traits == null || !EligibleForSupport) return;
-            bool low = health <= Maximum * ApprovedCommonTraits.Value(CommonTrait.Escape, 0) / 100d;
-            if (traits.ObserveLowHealth(low, !ActionBlocked && navigation.CanRestoreStamina, now))
+            if (traits.ObserveLowHealth(AtEscapeHealthThreshold(health), !ActionBlocked && navigation.CanRestoreStamina, now))
                 navigation.RestoreStamina(navigation.StaminaCapacity * ApprovedCommonTraits.Value(CommonTrait.Escape, 1) / 100);
         }
     }

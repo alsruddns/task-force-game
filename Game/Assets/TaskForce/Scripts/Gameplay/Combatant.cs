@@ -709,6 +709,9 @@ namespace TaskForce.Rts
                 incomingHealthLoss = System.Math.Min(beforeHp, (result.Amount - result.ShieldLoss) * (1 - reduction));
                 result = new DamageResult(result.Hit, result.Critical, result.Amount, result.ShieldLoss, incomingHealthLoss);
             }
+            // Recovery may have crossed the threshold earlier this frame, before the next trait observation.
+            if (incomingHealthLoss > 0 && traits?.Equipped(CommonTrait.Escape) == true && !AtEscapeHealthThreshold(beforeHp))
+                traits.ResetHealthThreshold();
             health -= ApplyHealthVulnerability(incomingHealthLoss, now);
             if (health > 0 && health < beforeHp)
             {
