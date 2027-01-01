@@ -132,7 +132,7 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Time(data.malfunctionRemaining) ||
                 data.malfunctionRemaining > ItemInstance.GameMalfunctionRecoverySeconds + .000001 ||
                 (!data.malfunction && data.malfunctionRemaining != 0) ||
-                (!primary && !definition.IsDisplayEquipment && parts.Length != 0) ||
+                (!primary && !definition.CanMountInDisplaySlot && parts.Length != 0) ||
                 (!box && (data.boxAcquired || contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
                 (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > EquipmentContent.LightToolCharges : data.charges != 0) ||

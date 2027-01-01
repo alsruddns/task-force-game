@@ -362,7 +362,7 @@ namespace TaskForce.Rts
                 partsLabel.text = UiText.Get("InventoryPrimaryDetail", healthSubject.GameMagazineCapacity,
                     names.Count == 0 ? UiText.Get("InventoryEmpty") : string.Join(" · ", names));
             }
-            else if (primary?.Definition.IsDisplayEquipment == true && names.Count > 0)
+            else if (primary?.Definition.CanMountInDisplaySlot == true && names.Count > 0)
             {
                 partsLabel.gameObject.SetActive(true);
                 partsLabel.text = UiText.Get("InventoryDisplayMountedParts", string.Join(" · ", names));

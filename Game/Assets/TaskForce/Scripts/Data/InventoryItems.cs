@@ -119,10 +119,12 @@ namespace TaskForce.Rts
 
         internal bool SupportsInventoryPart(ItemDefinition part)
         {
-            if ((Weapon == null && !IsDisplayEquipment) || part?.Part is not PartStats stats) return false;
+            if (part?.Part is not PartStats stats) return false;
+            if (stats.Class == PartClass.Frame && CanMountInDisplaySlot)
+                return part.Id == EquipmentContent.LightFrameId;
+            if (Weapon == null && !IsDisplayEquipment) return false;
             return stats.Class switch
             {
-                PartClass.Frame when IsDisplayEquipment => part.Id == EquipmentContent.LightFrameId,
                 PartClass.Reload => true,
                 PartClass.AmmoModifier => part.Id switch
                 {

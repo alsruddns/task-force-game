@@ -8218,6 +8218,116 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NewRoleLightFrameFollowsTheEquippedCatalogItem()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-NewRoleFrame-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Catalog frame ownership";
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers[0];
+                var courier = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var atlas = new ItemInstance(LuckyDrawReward.ResolveExclusiveRecord(LuckyDrawReward.ExclusiveSavePrefix + "primary.atlas"));
+                var ragnarok = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord("primary.ragnarok"));
+                var frame = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId));
+                var replacement = new ItemInstance(frame.Definition);
+                foreach (var item in new[] { atlas, ragnarok, frame, replacement })
+                    Assert.That(member.Inventory.TryStore(item), Is.True);
+
+                Assert.That(command.UseInventorySlot(Find(member, atlas.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                float speed = actor.WalkSpeed;
+                Mount(frame);
+                Mount(replacement);
+                Assert.That(atlas.Attached(PartClass.Frame)?.InstanceId, Is.EqualTo(replacement.InstanceId));
+                Assert.That(member.Inventory.At(Find(member, frame.InstanceId)).Owner, Is.SameAs(member.Inventory));
+                Assert.That(actor.WalkSpeed - speed, Is.EqualTo(1f).Within(.001));
+
+                Assert.That(command.UseInventorySlot(Find(member, ragnarok.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+                Assert.That(courier.Navigation.Agent.Warp(member.transform.position), Is.True);
+                Assert.That(command.TransferInventory(member, courier, Find(member, atlas.InstanceId), 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(courier.Inventory.At(Find(courier, atlas.InstanceId)).Attached(PartClass.Frame)?.InstanceId,
+                    Is.EqualTo(replacement.InstanceId));
+                command.GetComponent<UnitSelection>().SelectSingle(courier, false);
+                Assert.That(command.TransferInventory(courier, member, Find(courier, atlas.InstanceId), 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(command.UseInventorySlot(Find(member, atlas.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(command.DropInventory(member, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+                var crate = command.ActiveEncounter.SupplyCrates.Single(item => item.MarkerItem?.InstanceId == atlas.InstanceId);
+                Assert.That(member.Navigation.Agent.Warp(crate.Position), Is.True);
+                command.PickupSupply(crate, false);
+                Assert.That(crate.IsEmpty, Is.True);
+                Assert.That(command.UseInventorySlot(Find(member, atlas.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.ActiveEncounter, Is.Not.Null, "The saved match should reopen with the mounted frame.");
+                member = command.SquadMembers[0];
+                actor = member.GetComponent<Combatant>();
+                Assert.That(member.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(atlas.InstanceId));
+                Assert.That(member.Inventory.DisplayEquipment.Attached(PartClass.Frame)?.InstanceId, Is.EqualTo(replacement.InstanceId));
+                Assert.That(actor.WalkSpeed - speed, Is.EqualTo(1f).Within(.001));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                command.GetComponent<RtsInputController>().ToggleInventory();
+                yield return new WaitForSecondsRealtime(.15f);
+                var mountedParts = GameObject.Find("Mounted parts")?.GetComponent<Text>();
+                Assert.That(mountedParts, Is.Not.Null);
+                Assert.That(mountedParts.text, Does.Contain(UiText.ItemName(replacement.Definition)));
+                ClickRosterTestButton("Detach Mounted Part");
+                member.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+                Assert.That(member.Inventory.DisplayEquipment.Attached(PartClass.Frame), Is.Null);
+                Assert.That(member.Inventory.At(Find(member, replacement.InstanceId)).Owner, Is.SameAs(member.Inventory));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+
+                void Mount(ItemInstance part)
+                {
+                    Assert.That(command.MoveInventory(member, Find(member, part.InstanceId), UnitInventory.PrimarySlot, 1),
+                        Is.EqualTo(SupplyActionResult.Treating));
+                    member.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int Find(SquadUnit unit, Guid id) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Single(slot => unit.Inventory.At(slot)?.InstanceId == id);
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterMountsTheFarmedLightFrameOnACatalogLoadout()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01LightFrame-" + Guid.NewGuid().ToString("N"));

@@ -88,8 +88,7 @@ namespace TaskForce.Rts
             part == PartClass.Frame || IsDisplayPart(part) ? ItemForInventoryUi(PrimarySlot) : At(PrimarySlot);
 
         internal float FrameMovementBonus =>
-            DisplayEquipment?.Attached(PartClass.Frame)?.Definition.Part?.Move ??
-            At(PrimarySlot)?.Attached(PartClass.Frame)?.Definition.Part?.Move ?? 0;
+            HostForPart(PartClass.Frame)?.Attached(PartClass.Frame)?.Definition.Part?.Move ?? 0;
 
         internal SupplyActionResult DetachPart(Combatant actor, PartClass part)
         {
@@ -131,7 +130,7 @@ namespace TaskForce.Rts
                 var previous = primary.ExchangePart(part, incoming);
                 if (previous != null) StoreAt(slot, previous);
             }
-            if (!IsDisplayPart(part) && !(part == PartClass.Frame && primary.Definition.IsDisplayEquipment))
+            if (!IsDisplayPart(part) && !(part == PartClass.Frame && primary == DisplayEquipment))
                 EquipmentChanged?.Invoke();
             Changed?.Invoke();
             return SupplyActionResult.PartChanged;
