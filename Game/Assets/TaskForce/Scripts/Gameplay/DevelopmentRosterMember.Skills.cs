@@ -294,7 +294,7 @@ namespace TaskForce.Rts
             };
         }
 
-        internal (int Energy, int Cooldown, double Duration, int Shield, int Recovery)? VitalWPreview => vitals?.WPreview;
+        internal (int Energy, double Cooldown, double Duration, int Shield, int Recovery)? VitalWPreview => vitals?.WPreview;
         internal SkillRankData? VitalMovementPreview => vitals?.MovementPreview;
         internal (double Reduction, double Drain, float MoveMultiplier)? VitalProtectionPreview => vitals?.ProtectionPreview;
         internal (int Energy, int Cooldown, double Duration, int RangeBonus, float ActionBonus)? FocusPreview => support?.FocusPreview;

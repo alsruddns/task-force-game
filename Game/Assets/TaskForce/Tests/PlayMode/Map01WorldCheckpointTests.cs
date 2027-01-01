@@ -189,6 +189,138 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SupportAssetsRetuneNewCastsAndPreserveActiveEffects()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupportTuning-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            var shieldRanks = RuntimeRanks(ClassSkills.PlasmaProtection);
+            var recoveryRanks = RuntimeRanks(ClassSkills.BioRegeneration);
+            var originalShield = shieldRanks[0];
+            var originalRecovery = recoveryRanks[0];
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support tuning";
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                Assert.That((originalShield.ShieldCapacity, originalShield.Energy, originalShield.Duration), Is.EqualTo((500, 90, 8d)));
+                Assert.That((originalRecovery.Healing, originalRecovery.Energy, originalRecovery.Duration), Is.EqualTo((200, 70, 3d)));
+                var pyro = command.SquadMembers[0];
+                var bio = command.SquadMembers[1];
+                LearnW(pyro);
+                LearnW(bio);
+                typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(bio.GetComponent<Combatant>(), 100d);
+                CastW(ClassSkills.PlasmaProtection, pyro);
+                CastW(ClassSkills.BioRegeneration, bio);
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(before.squad.members[0].plasmaTuning.capacity, Is.EqualTo(500));
+                Assert.That(before.squad.members[1].bioRecoveryDuration, Is.EqualTo(3));
+
+                int slot = 0;
+                shieldRanks[slot] = RankFromEditedAsset("PlasmaProtection", new SkillDefinitionAsset.Rank
+                {
+                    energy = 55, cooldown = 45.5f, charges = 1, duration = 6, shieldCapacity = 320
+                });
+                recoveryRanks[slot] = RankFromEditedAsset("BioRegeneration", new SkillDefinitionAsset.Rank
+                {
+                    energy = 45, cooldown = 100, charges = 1, duration = 2, healing = 180
+                });
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                Assert.That(encounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(restored.squad.members[0].plasmaShield, Is.EqualTo(500));
+                Assert.That(restored.squad.members[0].plasmaTuning.duration, Is.EqualTo(8));
+                Assert.That(restored.squad.members[1].bioRecoveryDuration, Is.EqualTo(3));
+                Assert.That(restored.squad.members[1].bioRecoveryRate,
+                    Is.EqualTo(before.squad.members[1].bioRecoveryRate));
+
+                var next = command.SquadMembers[2];
+                var nextActor = next.GetComponent<Combatant>();
+                LearnW(next);
+                command.GetComponent<UnitSelection>().SelectSingle(next, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                var tooltip = UiText.Get("SkillPlasmaShieldTooltip", UiText.Get(ClassSkills.PlasmaProtection.LabelKey), 320, 6, 55, 45.5);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(tooltip));
+                double energy = nextActor.Energy;
+                CastW(ClassSkills.PlasmaProtection, next);
+                Assert.That(nextActor.Energy, Is.EqualTo(energy - 55));
+                Assert.That(nextActor.TemporaryShield, Is.EqualTo(320));
+                Assert.That(next.SkillOrders.Read(ClassSkills.PlasmaProtection, Time.timeAsDouble).Seconds, Is.EqualTo(45.5).Within(.01));
+                Assert.That(encounter.CaptureCheckpoint(out var retuned, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(retuned.squad.members[2].plasmaTuning.duration, Is.EqualTo(6));
+
+                void LearnW(SquadUnit member)
+                {
+                    member.Progression.AwardExperience(450);
+                    Assert.That(member.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+                void CastW(SkillDefinition skill, SquadUnit member)
+                {
+                    command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                    Assert.That(command.UseSkill(member, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                }
+            }
+            finally
+            {
+                shieldRanks[0] = originalShield;
+                recoveryRanks[0] = originalRecovery;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static SkillRankData[] RuntimeRanks(SkillDefinition skill) => (SkillRankData[])typeof(SkillDefinition)
+                .GetField("ranks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(skill);
+
+            static SkillRankData RankFromEditedAsset(string name, SkillDefinitionAsset.Rank rank)
+            {
+                var asset = UnityEngine.Object.Instantiate(Resources.Load<SkillDefinitionAsset>("Skills/" + name));
+                try
+                {
+                    var ranks = (SkillDefinitionAsset.Rank[])typeof(SkillDefinitionAsset)
+                        .GetField("ranks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(asset);
+                    ranks[0] = rank;
+                    Assert.That(asset.Build().TryGetRank(1, out var tuning), Is.True);
+                    return tuning;
+                }
+                finally
+                {
+                    UnityEngine.Object.Destroy(asset);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterDropsDisplacedArmorWithItsOwnIdentity()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01ArmorOwnership-" + Guid.NewGuid().ToString("N"));

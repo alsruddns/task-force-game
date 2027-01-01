@@ -3,18 +3,16 @@ namespace TaskForce.Rts
     internal static partial class ClassSkills
     {
         internal const string Engineer = "engineer";
-        internal const double PlasmaDuration = 8, BioRecoveryDuration = 3;
-        internal const int PlasmaEnergy = 90, PlasmaCooldown = 90, BioRecoveryEnergy = 70, BioRecoveryCooldown = 120;
+        // Previous rank tables remain a compatibility boundary for effects saved without tuning.
+        internal const double LegacyPlasmaDuration = 8, LegacyBioRecoveryDuration = 3;
+        private static readonly int[] LegacyPlasmaCapacities = { 500, 700, 900, 1200 };
+        internal static int LegacyPlasmaCapacity(int rank) => LegacyPlasmaCapacities[rank - 1];
+        internal static double LegacyBioRecoveryRate(int rank, bool trained) =>
+            (100 + rank * 100) * (trained ? 120 : 100) / 100 / LegacyBioRecoveryDuration;
         internal const double BioProtectionDrain = 1.5;
         internal const float BioProtectionMoveMultiplier = .5f;
 
-        internal static readonly SkillDefinition PlasmaProtection = new("pyro-plasma-protection", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[]
-            {
-                PlasmaRank(500), PlasmaRank(700), PlasmaRank(900), PlasmaRank(1200)
-            }, (actor, _, rank) => actor.ApplyPlasmaProtection(rank, UnityEngine.Time.timeAsDouble),
-            (actor, _, _) => actor.CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId),
-            labelKey: "SkillPyroPlasmaProtection");
+        internal static SkillDefinition PlasmaProtection => SkillCatalog.Find("pyro-plasma-protection");
 
         private static readonly System.Lazy<SkillDefinition> IsolatedPyroMovement = new(() =>
             new SkillDefinition("pyro-movement-support", GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
@@ -29,12 +27,7 @@ namespace TaskForce.Rts
                 new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0)
             }, null, passive: true, labelKey: "SkillBioAdaptation");
 
-        internal static readonly SkillDefinition BioRegeneration = new("bio-self-regeneration", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[]
-            {
-                BioRecoveryRank(200), BioRecoveryRank(300), BioRecoveryRank(400), BioRecoveryRank(500)
-            }, (actor, _, rank) => actor.ApplyBioRegeneration(rank, UnityEngine.Time.timeAsDouble),
-            (actor, _, _) => actor.CanStartBioRegeneration, labelKey: "SkillBioRegeneration");
+        internal static SkillDefinition BioRegeneration => SkillCatalog.Find("bio-self-regeneration");
 
         internal static readonly SkillDefinition BioProtection = new("bio-mutation-protection", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
@@ -92,12 +85,6 @@ namespace TaskForce.Rts
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
             _ => null
         };
-
-        private static SkillRankData PlasmaRank(int capacity) =>
-            new(PlasmaEnergy, PlasmaCooldown, duration: PlasmaDuration, shieldCapacity: capacity);
-
-        private static SkillRankData BioRecoveryRank(int recovery) =>
-            new(BioRecoveryEnergy, BioRecoveryCooldown, duration: BioRecoveryDuration, healing: recovery);
 
         internal static int BioRecoveryTotal(SkillRankData rank, bool trained) =>
             rank.Healing * (trained ? 120 : 100) / 100;

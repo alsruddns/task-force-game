@@ -12,7 +12,6 @@ namespace TaskForce.Rts
         private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
         private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
         private static readonly int[] BioUltimateCounts = { 5, 7, 9, 12 };
-        private const double PlasmaDuration = ClassSkills.PlasmaDuration, RegenerationDuration = ClassSkills.BioRecoveryDuration;
         private readonly bool pyro;
         private readonly int baseEnergy;
         private readonly float baseMove;
@@ -22,7 +21,8 @@ namespace TaskForce.Rts
         private const int PyroCharges = 2, PyroRechargeSeconds = 60;
         internal static double BioExerciseHealth => BioUltimateValues[^1];
         internal double BioExerciseRemaining => CheckpointNumber.Remaining(bioExercise.ReadyAt, clock);
-        private double clock, shield, recoveryRate;
+        private double clock, shield, recoveryRate, recoveryDuration;
+        private ShieldSupportTuning shieldTuning;
         private SupportEffectWindow shieldWindow, recoveryWindow, movementWindow;
         private float movementBonus;
         private bool protectionActive;
@@ -100,7 +100,7 @@ namespace TaskForce.Rts
             double seconds = now - clock;
             if (Health > 0)
             {
-                double timedRecovery = recoveryWindow.RecoveryDuring(clock, now, RegenerationDuration, recoveryRate);
+                double timedRecovery = recoveryWindow.RecoveryDuring(clock, now, recoveryDuration, recoveryRate);
                 Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + timedRecovery);
 
                 double energyRecovery = EnergyRecovery + energyRecoveryBonus;
@@ -112,35 +112,34 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal (int Energy, int Cooldown, double Duration, int Shield, int Recovery)? WPreview
+        internal (int Energy, double Cooldown, double Duration, int Shield, int Recovery)? WPreview
         {
             get
             {
                 var skill = pyro ? ClassSkills.PlasmaProtection : ClassSkills.BioRegeneration;
                 if (!skill.TryRank(Progression, out var rank)) return null;
-                return (rank.Energy, (int)rank.Cooldown, rank.Duration, rank.ShieldCapacity,
+                return (rank.Energy, rank.Cooldown, rank.Duration, rank.ShieldCapacity,
                     ClassSkills.BioRecoveryTotal(rank, Training >= 3));
             }
         }
 
-        private static int RegenerationTotal(int rank, bool trained) =>
-            ClassSkills.BioRegeneration.TryGetRank(rank, out var data) ? ClassSkills.BioRecoveryTotal(data, trained) : 0;
-
-        private bool ValidSavedRecovery(double rate, double remaining)
+        private bool ValidSavedRecovery(double rate, double remaining, double duration)
         {
-            if (remaining == 0) return rate == 0;
-            if (pyro || remaining > RegenerationDuration) return false;
+            if (remaining == 0) return rate == 0 && duration == 0;
+            if (pyro || Progression.SkillRank(GrowthSkill.W) == 0) return false;
+            if (duration != 0) return new RecoveryTuning(duration, rate).ValidFor(remaining);
+            if (remaining > ClassSkills.LegacyBioRecoveryDuration) return false;
             int learnedRank = Progression.SkillRank(GrowthSkill.W);
             for (int rank = 1; rank <= learnedRank; rank++)
             {
                 // An effect keeps its cast value when W or B is invested during the recovery.
-                if (rate == RegenerationTotal(rank, false) / RegenerationDuration ||
-                    (Training >= 3 && rate == RegenerationTotal(rank, true) / RegenerationDuration)) return true;
+                if (rate == ClassSkills.LegacyBioRecoveryRate(rank, false) ||
+                    (Training >= 3 && rate == ClassSkills.LegacyBioRecoveryRate(rank, true))) return true;
             }
             return false;
         }
 
-        internal SkillRankData? MovementPreview => pyro && SkillCatalog.Find("rifle-stimulant")
+        internal SkillRankData? MovementPreview => pyro && ClassSkills.PyroMovement
             .TryGetRank(Progression.SkillRank(GrowthSkill.E), out var rank) ? rank : null;
 
         internal (double Reduction, double Drain, float MoveMultiplier)? ProtectionPreview
@@ -158,13 +157,15 @@ namespace TaskForce.Rts
                 (!pyro && Health >= MaximumHealth) || !Spend(w, rank.Energy, rank.Cooldown)) return false;
             if (pyro)
             {
-                shield = rank.Shield;
-                shieldWindow = SupportEffectWindow.Start(clock, rank.Duration);
+                shieldTuning = new ShieldSupportTuning(rank.Shield, rank.Duration);
+                shield = shieldTuning.capacity;
+                shieldWindow = SupportEffectWindow.Start(clock, shieldTuning.duration);
             }
             else
             {
-                recoveryRate = rank.Recovery / rank.Duration;
-                recoveryWindow = SupportEffectWindow.Start(clock, rank.Duration);
+                recoveryDuration = rank.Duration;
+                recoveryRate = rank.Recovery / recoveryDuration;
+                recoveryWindow = SupportEffectWindow.Start(clock, recoveryDuration);
             }
             return true;
         }
@@ -269,7 +270,9 @@ namespace TaskForce.Rts
             role = pyro ? "pyro-specialist" : "bio-enhanced-operative", progress = Progression.CaptureProgress(),
             health = Health, energy = Energy, protection = protectionActive, shield = Shield,
             shieldRemaining = shieldWindow.Remaining(clock),
+            shieldTuning = shieldWindow.IsActive(clock) ? shieldTuning : default,
             recoveryRate = recoveryWindow.IsActive(clock) ? recoveryRate : 0,
+            recoveryDuration = recoveryWindow.IsActive(clock) ? recoveryDuration : 0,
             recoveryRemaining = recoveryWindow.Remaining(clock),
             movementBonus = movementWindow.IsActive(clock) ? movementBonus : 0,
             movementRemaining = movementWindow.Remaining(clock),
@@ -288,9 +291,12 @@ namespace TaskForce.Rts
             var progress = UnitProgression.FromCheckpoint(saved.progress, growth);
             if (progress == null) return null;
             var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
+            var shieldTuning = saved.shieldTuning.Present ? saved.shieldTuning :
+                new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(4), ClassSkills.LegacyPlasmaDuration);
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
-                saved.shield > 1200 || saved.shieldRemaining > PlasmaDuration ||
-                !state.ValidSavedRecovery(saved.recoveryRate, saved.recoveryRemaining) ||
+                ((saved.shieldTuning.Present || saved.shield > 0 || saved.shieldRemaining > 0) &&
+                    (!state.pyro || !shieldTuning.ValidFor(saved.shieldRemaining, saved.shield))) ||
+                !state.ValidSavedRecovery(saved.recoveryRate, saved.recoveryRemaining, saved.recoveryDuration) ||
                 saved.movementBonus > .2f || saved.movementRemaining > 7 ||
                 (state.pyro ? saved.protection :
                     saved.shieldRemaining > 0 || saved.movementRemaining > 0) ||
@@ -309,8 +315,11 @@ namespace TaskForce.Rts
             state.Energy = saved.energy;
             state.protectionActive = saved.protection;
             state.shield = saved.shield;
+            state.shieldTuning = saved.shieldRemaining > 0 ? shieldTuning : default;
             state.shieldWindow = SupportEffectWindow.Restore(now, saved.shieldRemaining);
             state.recoveryRate = saved.recoveryRate;
+            state.recoveryDuration = saved.recoveryRemaining == 0 ? 0 :
+                saved.recoveryDuration > 0 ? saved.recoveryDuration : ClassSkills.LegacyBioRecoveryDuration;
             state.recoveryWindow = SupportEffectWindow.Restore(now, saved.recoveryRemaining);
             state.movementBonus = saved.movementBonus;
             state.movementWindow = SupportEffectWindow.Restore(now, saved.movementRemaining);
@@ -327,7 +336,8 @@ namespace TaskForce.Rts
     {
         public string role;
         public ProgressCheckpoint progress;
-        public double health, energy, shield, shieldRemaining, recoveryRate, recoveryRemaining, movementRemaining;
+        public double health, energy, shield, shieldRemaining, recoveryRate, recoveryRemaining, recoveryDuration, movementRemaining;
+        public ShieldSupportTuning shieldTuning;
         public float movementBonus;
         public bool protection;
         public RechargeCheckpoint w, e, selfAid, bioExercise, pyroExercise;

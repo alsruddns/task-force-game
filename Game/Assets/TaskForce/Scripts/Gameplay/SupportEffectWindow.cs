@@ -82,6 +82,24 @@ namespace TaskForce.Rts
 
     // The caller owns the game clock, effect magnitude, and activation rules.
     [System.Serializable]
+    internal struct ShieldSupportTuning
+    {
+        public int capacity;
+        public double duration;
+
+        internal ShieldSupportTuning(int capacity, double duration)
+        {
+            this.capacity = capacity;
+            this.duration = duration;
+        }
+
+        internal bool Present => capacity != 0 || duration != 0;
+        internal bool ValidFor(double remaining, double shield) => capacity > 0 && CheckpointNumber.Time(duration) &&
+            CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001 &&
+            CheckpointNumber.Time(shield) && shield <= capacity;
+    }
+
+    [Serializable]
     internal struct RecoveryTuning
     {
         public double duration, rate;

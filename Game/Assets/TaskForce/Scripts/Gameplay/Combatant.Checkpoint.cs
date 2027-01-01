@@ -31,6 +31,7 @@ namespace TaskForce.Rts
                 maximumEnergy = MaximumEnergy, maximumShield = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
+                plasmaTuning = plasmaWindow.IsActive(now) ? plasmaTuning : default,
                 bioRecoveryRate = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0,
                 bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
                 bioRecoveryDuration = bioRecoveryWindow.IsActive(now) ? bioRecoveryDuration : 0,
@@ -80,8 +81,9 @@ namespace TaskForce.Rts
             Energy = saved.energy;
             plasmaShield = saved.plasmaShield;
             plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);
+            plasmaTuning = saved.plasmaRemaining > 0 ? SavedPlasmaTuning(saved, ClassRank(GrowthSkill.W)) : default;
             bioRecoveryRate = saved.bioRecoveryRate;
-            bioRecoveryDuration = saved.bioRecoveryDuration == 0 ? ClassSkills.BioRecoveryDuration : saved.bioRecoveryDuration;
+            bioRecoveryDuration = saved.bioRecoveryDuration == 0 ? ClassSkills.LegacyBioRecoveryDuration : saved.bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
             BioProtectionActive = saved.bioProtection;
             gameActionLockUntil = CheckpointNumber.Deadline(saved.gameActionLockRemaining, now);

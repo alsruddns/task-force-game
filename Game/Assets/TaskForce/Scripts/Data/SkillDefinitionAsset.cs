@@ -6,7 +6,8 @@ namespace TaskForce.Rts
     [CreateAssetMenu(menuName = "Task Force/Skills/Definition")]
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
-        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival }
+        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
+            PlasmaProtection, BioRegeneration }
 
         [Serializable]
         internal struct Rank
@@ -16,13 +17,14 @@ namespace TaskForce.Rts
             public int charges;
             public float preparation, duration;
             public int revivalPercent, healthRecovery;
-            public int healing;
+            public int healing, shieldCapacity;
             public float range, areaRadius;
             public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
 
             internal SkillRankData ToRuntime() =>
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
+                    shieldCapacity: shieldCapacity,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d);
         }
@@ -40,6 +42,14 @@ namespace TaskForce.Rts
             if (string.IsNullOrWhiteSpace(labelKey) || ranks == null)
                 throw new InvalidOperationException($"Skill asset '{name}' is missing its label or rank data.");
 
+            if (effect is Effect.PlasmaProtection or Effect.BioRegeneration)
+            {
+                bool plasma = effect == Effect.PlasmaProtection;
+                if (investment != GrowthSkill.W || requiredRank != 1 || ranks.Length != GrowthInvestment.Limit ||
+                    Array.Exists(ranks, rank => rank.duration <= 0 || rank.charges != 1 ||
+                        (plasma ? rank.shieldCapacity <= 0 : rank.healing <= 0)))
+                    throw new InvalidOperationException($"Skill asset '{name}' requires four valid support ranks.");
+            }
             var data = Array.ConvertAll(ranks, rank => rank.ToRuntime());
             return effect switch
             {
@@ -66,6 +76,14 @@ namespace TaskForce.Rts
                 Effect.MedicRevival => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Corpse, data, null, (_, target, _) => target.Ally.CanRevive, labelKey: labelKey,
                     tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent, actor), icon: icon),
+                Effect.PlasmaProtection => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data,
+                    (actor, _, rank) => actor.ApplyPlasmaProtection(rank, Time.timeAsDouble),
+                    (actor, _, _) => actor.CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId), labelKey: labelKey, icon: icon),
+                Effect.BioRegeneration => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data,
+                    (actor, _, rank) => actor.ApplyBioRegeneration(rank, Time.timeAsDouble),
+                    (actor, _, _) => actor.CanStartBioRegeneration, labelKey: labelKey, icon: icon),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
         private double plasmaShield, bioRecoveryRate, bioRecoveryDuration;
+        private ShieldSupportTuning plasmaTuning;
         internal bool BioProtectionActive { get; private set; }
         private double gameActionLockUntil;
         internal double GameActionLockRemaining(double now) => CheckpointNumber.Remaining(gameActionLockUntil, now);
@@ -64,8 +65,9 @@ namespace TaskForce.Rts
         internal void ApplyPlasmaProtection(SkillRankData rank, double now)
         {
             if (!CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId)) return;
-            plasmaShield = rank.ShieldCapacity;
-            plasmaWindow = SupportEffectWindow.Start(now, rank.Duration);
+            plasmaTuning = new ShieldSupportTuning(rank.ShieldCapacity, rank.Duration);
+            plasmaShield = plasmaTuning.capacity;
+            plasmaWindow = SupportEffectWindow.Start(now, plasmaTuning.duration);
             HealthChanged?.Invoke();
         }
 
@@ -79,11 +81,16 @@ namespace TaskForce.Rts
 
         private double PlasmaShieldAt(double now) => plasmaWindow.IsActive(now) ? plasmaShield : 0;
 
+        private static ShieldSupportTuning SavedPlasmaTuning(SquadMemberCheckpoint saved, int rank) =>
+            saved.plasmaTuning.Present ? saved.plasmaTuning :
+                new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(rank), ClassSkills.LegacyPlasmaDuration);
+
         private void ClearIsolatedVitalEffects()
         {
             BioProtectionActive = false;
             gameActionLockUntil = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
+            plasmaTuning = default;
             plasmaWindow = bioRecoveryWindow = default;
         }
 
@@ -100,26 +107,23 @@ namespace TaskForce.Rts
             if (saved.bioProtection && (!isolatedFixture || saved.life != SquadLife.Active ||
                 saved.role != MatchCoreRules.BioEnhancedOperativeId || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) < 1))
                 return false;
-            if (saved.plasmaRemaining > 0 || saved.plasmaShield > 0)
+            if (saved.plasmaRemaining > 0 || saved.plasmaShield > 0 || saved.plasmaTuning.Present)
             {
+                int learned = progress.SkillRank(GrowthSkill.W);
                 if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.PyroSpecialistId ||
-                    !ClassSkills.PlasmaProtection.TryRank(progress, out var rank) ||
-                    saved.plasmaRemaining <= 0 || saved.plasmaRemaining > rank.Duration ||
-                    saved.plasmaShield > rank.ShieldCapacity) return false;
+                    learned < 1 || !SavedPlasmaTuning(saved, learned).ValidFor(saved.plasmaRemaining, saved.plasmaShield))
+                    return false;
             }
             if (saved.bioRecoveryRemaining == 0) return saved.bioRecoveryRate == 0 && saved.bioRecoveryDuration == 0;
             if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.BioEnhancedOperativeId ||
                 progress.SkillRank(GrowthSkill.W) < 1) return false;
             if (saved.bioRecoveryDuration != 0)
                 return new RecoveryTuning(saved.bioRecoveryDuration, saved.bioRecoveryRate).ValidFor(saved.bioRecoveryRemaining);
-            if (saved.bioRecoveryRemaining > ClassSkills.BioRecoveryDuration) return false;
+            if (saved.bioRecoveryRemaining > ClassSkills.LegacyBioRecoveryDuration) return false;
             for (int level = 1; level <= progress.SkillRank(GrowthSkill.W); level++)
-            {
-                if (!ClassSkills.BioRegeneration.TryGetRank(level, out var rank)) continue;
-                if (saved.bioRecoveryRate == ClassSkills.BioRecoveryTotal(rank, false) / rank.Duration ||
+                if (saved.bioRecoveryRate == ClassSkills.LegacyBioRecoveryRate(level, false) ||
                     (progress.SkillRank(GrowthSkill.Training) >= 3 &&
-                        saved.bioRecoveryRate == ClassSkills.BioRecoveryTotal(rank, true) / rank.Duration)) return true;
-            }
+                        saved.bioRecoveryRate == ClassSkills.LegacyBioRecoveryRate(level, true))) return true;
             return false;
         }
 
