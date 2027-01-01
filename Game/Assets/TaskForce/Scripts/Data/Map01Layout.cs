@@ -300,6 +300,10 @@ namespace TaskForce.Rts
 
         [Range(24, 96)] public int explorationShadeCells = 64;
         [Min(.2f)] public float explorationShadeRefreshSeconds = .5f;
+        internal const float DefaultWorldExplorationOpacity = .35f;
+        internal const float DefaultWorldExplorationFeather = .65f;
+        [Range(0, 1)] public float worldExplorationOpacity = DefaultWorldExplorationOpacity;
+        [Range(0, 1)] public float worldExplorationFeather = DefaultWorldExplorationFeather;
 
         public Rect Bounds => new(-Width * .5f, -Width * .5f, Width, Width);
 

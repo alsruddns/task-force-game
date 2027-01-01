@@ -17,6 +17,14 @@ namespace TaskForce.Rts
         internal Rect LayeredExplorationShadeBounds { get; private set; }
         internal Texture2D LayeredExplorationShade => layeredShade;
 
+        internal Vector4 WorldExplorationStyle => new(
+            WorldStyleValue(supportMap.worldExplorationOpacity, Map01Layout.DefaultWorldExplorationOpacity),
+            WorldStyleValue(supportMap.worldExplorationFeather, Map01Layout.DefaultWorldExplorationFeather),
+            255f / UnseenMapTint.a, 0);
+
+        private static float WorldStyleValue(float value, float fallback) =>
+            float.IsFinite(value) ? Mathf.Clamp01(value) : fallback;
+
         internal void InvalidateExplorationShade() => nextShadeRefresh = 0;
 
         internal void InvalidateCarriedSight()

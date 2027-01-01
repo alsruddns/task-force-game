@@ -274,6 +274,8 @@ MonoBehaviour:
     allowsPlacement: 0
   floorHeight: 5
   previewPlacementWidth: 2
+  worldExplorationOpacity: 0.35
+  worldExplorationFeather: 0.65
   wavePoints:
   - {x: -1200, y: -830}
   - {x: -825, y: -1230}

@@ -13,6 +13,60 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator WorldFogStyleKeepsBinaryMinimapAndLiveVisibilityUnchanged()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            encounter.Roaming.Stop();
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            yield return null;
+
+            var camera = command.GetComponent<RtsInputController>().CameraController.ViewCamera;
+            var mask = encounter.ReadExplorationShade();
+            Assert.That(camera.GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+            Assert.That(GameObject.Find("Minimap exploration shade").GetComponent<RawImage>().texture, Is.SameAs(mask));
+            Assert.That(mask.filterMode, Is.EqualTo(FilterMode.Point));
+
+            var pixels = mask.GetPixels32();
+            int visible = Array.FindIndex(pixels, pixel => pixel.a == 0);
+            int hidden = Array.FindIndex(pixels, pixel => pixel.a > 0);
+            Assert.That(visible, Is.GreaterThanOrEqualTo(0));
+            Assert.That(hidden, Is.GreaterThanOrEqualTo(0));
+            Assert.That(pixels.All(pixel => pixel.a == 0 || pixel.a == pixels[hidden].a), Is.True);
+
+            var map = command.MinimapLayout;
+            Vector3 lit = Encounter.GroundExplorationSamplePoint(map.Bounds, mask.width, visible % mask.width, visible / mask.width);
+            Vector3 dark = Encounter.GroundExplorationSamplePoint(map.Bounds, mask.width, hidden % mask.width, hidden / mask.width);
+            Assert.That(encounter.CanExploreMapPoint(lit), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(dark), Is.False);
+
+            Vector4 style = encounter.WorldExplorationStyle;
+            Assert.That(style.x, Is.EqualTo(Map01Layout.DefaultWorldExplorationOpacity));
+            Assert.That(style.y, Is.EqualTo(Map01Layout.DefaultWorldExplorationFeather));
+            Assert.That(pixels[hidden].a / 255f * style.z, Is.EqualTo(1).Within(.001));
+            try
+            {
+                map.worldExplorationOpacity = .6f;
+                map.worldExplorationFeather = 0;
+                Assert.That(encounter.WorldExplorationStyle.x, Is.EqualTo(.6f));
+                Assert.That(encounter.WorldExplorationStyle.y, Is.Zero);
+                Assert.That(encounter.ReadExplorationShade().GetPixels32(), Is.EqualTo(pixels));
+                Assert.That(encounter.CanExploreMapPoint(lit), Is.True);
+                Assert.That(encounter.CanExploreMapPoint(dark), Is.False);
+            }
+            finally
+            {
+                map.worldExplorationOpacity = style.x;
+                map.worldExplorationFeather = style.y;
+            }
+
+            TestContext.WriteLine($"Mask: {mask.width}x{mask.height}; graphics device: {SystemInfo.graphicsDeviceType}.");
+        }
+
+        [UnityTest]
         public IEnumerator WorldAndMinimapShareRestoredLightSightShade()
         {
             const string scene = "Map01";

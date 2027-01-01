@@ -9,6 +9,8 @@ namespace TaskForce.Rts
         private static readonly int Bounds = Shader.PropertyToID("_ExplorationBounds");
         private static readonly int LayeredShade = Shader.PropertyToID("_LayeredExplorationShade");
         private static readonly int LayeredBounds = Shader.PropertyToID("_LayeredExplorationBounds");
+        private static readonly int WorldStyle = Shader.PropertyToID("_ExplorationWorldStyle");
+        private static readonly int CoarseTexel = Shader.PropertyToID("_ExplorationCoarseTexel");
         private Material runtimeMaterial;
 
         public override void Create()
@@ -36,6 +38,8 @@ namespace TaskForce.Rts
 
             runtimeMaterial.SetTexture(Shade, texture);
             runtimeMaterial.SetVector(Bounds, ShadeCoordinates(encounter.ExplorationShadeBounds));
+            runtimeMaterial.SetVector(WorldStyle, encounter.WorldExplorationStyle);
+            runtimeMaterial.SetVector(CoarseTexel, new Vector4(1f / texture.width, 1f / texture.height, 0, 0));
             var detail = encounter.LayeredExplorationShade;
             runtimeMaterial.SetTexture(LayeredShade, detail);
             runtimeMaterial.SetVector(LayeredBounds, detail != null

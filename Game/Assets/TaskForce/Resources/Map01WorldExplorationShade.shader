@@ -20,10 +20,10 @@ Shader "Hidden/TaskForce/Map01WorldExplorationShade"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             TEXTURE2D(_ExplorationShade);
-            SAMPLER(sampler_ExplorationShade);
             float4 _ExplorationBounds;
+            float4 _ExplorationCoarseTexel;
+            float4 _ExplorationWorldStyle; // Maximum opacity, feather fraction, inverse opaque mask alpha.
             TEXTURE2D(_LayeredExplorationShade);
-            SAMPLER(sampler_LayeredExplorationShade);
             float4 _LayeredExplorationBounds;
 
             half4 Shade(Varyings input) : SV_Target
@@ -41,11 +41,36 @@ Shader "Hidden/TaskForce/Map01WorldExplorationShade"
                 float2 world = ComputeWorldSpacePosition(screenUV, depth, UNITY_MATRIX_I_VP).xz;
                 float2 uv = (world - _ExplorationBounds.xy) * _ExplorationBounds.zw;
                 if (any(uv < 0) || any(uv > 1)) return 0;
-                half alpha = SAMPLE_TEXTURE2D(_ExplorationShade, sampler_ExplorationShade, uv).a;
                 float2 localUV = (world - _LayeredExplorationBounds.xy) * _LayeredExplorationBounds.zw;
-                if (_LayeredExplorationBounds.z > 0 && all(localUV >= 0) && all(localUV < 1))
-                    alpha = SAMPLE_TEXTURE2D(_LayeredExplorationShade, sampler_LayeredExplorationShade, localUV).a;
-                return half4(0, 0, 0, alpha);
+                bool hasDetail = _LayeredExplorationBounds.z > 0;
+                bool useDetail = hasDetail && all(localUV >= 0) && all(localUV < 1);
+                bool feather = _ExplorationWorldStyle.y > 0;
+                half mask;
+                if (useDetail)
+                {
+                    mask = feather
+                        ? SAMPLE_TEXTURE2D(_LayeredExplorationShade, sampler_LinearClamp, localUV).a
+                        : SAMPLE_TEXTURE2D(_LayeredExplorationShade, sampler_PointClamp, localUV).a;
+                }
+                else
+                {
+                    // Coarse texels underneath the detail patch are transparent for the minimap.
+                    // Keep those texels out of the world filter just outside the patch.
+                    float2 bleed = .5 * _ExplorationCoarseTexel.xy * _LayeredExplorationBounds.zw / _ExplorationBounds.zw;
+                    bool touchesDetail = hasDetail && all(localUV >= -bleed) && all(localUV <= 1 + bleed);
+                    feather = feather && !touchesDetail;
+                    mask = feather
+                        ? SAMPLE_TEXTURE2D(_ExplorationShade, sampler_LinearClamp, uv).a
+                        : SAMPLE_TEXTURE2D(_ExplorationShade, sampler_PointClamp, uv).a;
+                }
+
+                half shade = saturate(mask * _ExplorationWorldStyle.z);
+                if (feather)
+                {
+                    float halfWidth = .5 * _ExplorationWorldStyle.y;
+                    shade = smoothstep(.5 - halfWidth, .5 + halfWidth, shade);
+                }
+                return half4(0, 0, 0, shade * _ExplorationWorldStyle.x);
             }
             ENDHLSL
         }
