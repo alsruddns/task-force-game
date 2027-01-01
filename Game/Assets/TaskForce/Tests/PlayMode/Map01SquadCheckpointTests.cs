@@ -402,6 +402,73 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CreatureMobilityCaptionFollowsActiveStatusAcrossContinue()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            yield return null;
+
+            float previousScale = Time.timeScale;
+            try
+            {
+                var encounter = command.ActiveEncounter;
+                Vector3 origin = command.SquadMembers[0].transform.position;
+                var hunter = encounter.SpawnMonster(origin + Vector3.back * 40, Map01MonsterDesignCatalog.HunterId);
+                var alpha = encounter.SpawnMonster(origin + Vector3.back * 44, Map01MonsterDesignCatalog.AlphaPredatorId);
+                Assert.That(hunter, Is.Not.Null);
+                Assert.That(alpha, Is.Not.Null);
+                hunter.SetOrder(Order.Stop);
+                alpha.SetOrder(Order.Stop);
+                double now = Time.timeAsDouble;
+                hunter.AdvanceMonsterMana(10);
+                hunter.AdvanceAutomaticCreatureMovementEffects(now);
+                alpha.AdvanceMonsterMana(10);
+                alpha.ReceiveDirectHealthDamage(1, origin: MatchDamageOrigin.Status);
+                Assert.That(encounter.PresentedCreatureMobility(alpha, now), Is.Null, "Hidden creatures show no status.");
+
+                Time.timeScale = 0;
+                encounter.AddTestFlare(alpha.transform.position);
+                yield return null;
+                Assert.That(encounter.PresentedCreatureMobility(hunter, now),
+                    Is.EqualTo(UiText.Get("DisplayHunterMobility", 10, .2f)));
+                Assert.That(encounter.PresentedCreatureMobility(alpha, now),
+                    Is.EqualTo(UiText.Get("DisplayAlphaFrenzy", 10, .2f, 30)));
+                Assert.That(encounter.PresentedCreatureMobility(alpha, now + 11), Is.Null);
+                Assert.That(encounter.PresentedCreatureMobility(hunter, now + 11), Is.Null);
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                string hunterId = hunter.WorldEntityId.ToString("N");
+                string alphaId = alpha.WorldEntityId.ToString("N");
+
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                hunter = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == hunterId);
+                alpha = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == alphaId);
+                Time.timeScale = 0;
+                encounter.AddTestFlare(alpha.transform.position);
+                yield return null;
+                now = Time.timeAsDouble;
+                Assert.That(encounter.PresentedCreatureMobility(hunter, now),
+                    Is.EqualTo(UiText.Get("DisplayHunterMobility", hunter.CreatureMobilityAt(now).Remaining, .2f)));
+                Assert.That(encounter.PresentedCreatureMobility(alpha, now),
+                    Is.EqualTo(UiText.Get("DisplayAlphaFrenzy", alpha.CreatureMobilityAt(now).Remaining, .2f, 30)));
+                Assert.That(encounter.PresentedCreatureMobility(alpha, now + 11), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRosterKeepsPartialWorldBundleAndSharedInventoryIdsAcrossResume()
         {
             const string scene = "Map01";

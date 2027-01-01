@@ -357,6 +357,17 @@ namespace TaskForce.Rts
                 : null;
         }
 
+        internal string PresentedCreatureMobility(Combatant actor, double now)
+        {
+            if (actor == null || !actor.Alive || !actor.Enemy || actor.CreatureConcealed || !spottedEnemies.Contains(actor))
+                return null;
+            var status = actor.CreatureMobilityAt(now);
+            if (status.Remaining <= 0) return null;
+            return actor.Monster?.Id == Map01MonsterDesignCatalog.AlphaPredatorId
+                ? UiText.Get("DisplayAlphaFrenzy", status.Remaining, status.MovementBonus, status.AttackSpeedBonus * 100)
+                : UiText.Get("DisplayHunterMobility", status.Remaining, status.MovementBonus);
+        }
+
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -429,6 +440,11 @@ namespace TaskForce.Rts
                 {
                     GUI.color = new Color(1f, .81f, .62f);
                     UiText.DrawMarker(new Rect(p.x - 54, Screen.height - p.y + 40, 185, 22), "DisplayWorldCaption", burn);
+                }
+                if (PresentedCreatureMobility(actor, now) is string mobility)
+                {
+                    GUI.color = new Color(.66f, .94f, .82f);
+                    UiText.DrawMarker(new Rect(p.x - 54, Screen.height - p.y + 58, 260, 22), "DisplayWorldCaption", mobility);
                 }
                 if (actor.InstallationOwner is { IsSelected: true } selected &&
                     wyvernExposureStates.TryGetValue(selected, out var exposure) &&

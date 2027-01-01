@@ -15,7 +15,13 @@ namespace TaskForce.Rts
             RefreshEnemyMovementSpeed(now);
         }
 
-        internal float AlphaFrenzyAttackSpeedBonus(double now) => alphaFrenzy.AttackSpeedAt(now);
+        internal (double Remaining, float MovementBonus, float AttackSpeedBonus) CreatureMobilityAt(double now)
+        {
+            double hunterRemaining = CheckpointNumber.Remaining(hunterMobilityUntil, now);
+            return hunterRemaining > 0
+                ? (hunterRemaining, Map01MonsterDesignCatalog.HunterMobilityBonus, 0)
+                : (alphaFrenzy.Remaining(now), alphaFrenzy.MovementAt(now), alphaFrenzy.AttackSpeedAt(now));
+        }
         internal const string TitanSlowEffectId = "titan-slow";
         private double titanSlowUntil, titanSlowReadyAt;
         private float nearbyMonsterMoveSpeedBonus;
