@@ -16012,6 +16012,103 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LightRecoveryRequiresInventorySpaceAndReturnsTheSameItemAfterContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LightRecovery-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Light recovery";
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var input = command.GetComponent<RtsInputController>();
+                var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(pad);
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                var lamp = encounter.Installations.Single();
+                Assert.That(lamp.Item, Is.SameAs(item));
+                Assert.That(lamp.Recoverable, Is.True);
+                input.SelectInstallation(lamp);
+
+                var filler = EquipmentContent.Find("rest-site");
+                for (int i = 0; i < unit.Inventory.Capacity; i++)
+                    Assert.That(unit.Inventory.TryStore(new ItemInstance(filler)), Is.True);
+                yield return null;
+                var recover = GameObject.Find("Recover installation").GetComponent<Button>();
+                Assert.That(recover.interactable, Is.False);
+                recover.onClick.Invoke();
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+                Assert.That(lamp.Active, Is.True);
+
+                var reserve = new UnitInventory("engineer", new CombatArmor());
+                Assert.That(unit.Inventory.TransferTo(reserve, 0, 1), Is.True);
+                yield return null;
+                Click("Recover installation");
+                Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRecovering"));
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(filler)), Is.True);
+                encounter.AdvanceInstallations(Time.timeAsDouble, .01f);
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+                Assert.That(lamp.Active, Is.True);
+
+                Assert.That(unit.Inventory.TransferTo(reserve, 0, 1), Is.True);
+                yield return null;
+                Click("Recover installation");
+                var lampId = lamp.EntityId;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                lamp = encounter.Installations.Single();
+                Assert.That(lamp.EntityId, Is.EqualTo(lampId));
+                Assert.That(lamp.Item.InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRecovering"));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                Assert.That(encounter.Installations, Is.Empty);
+                Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(unit.Inventory.Count(item.Definition.Id), Is.EqualTo(1));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FacilityRecoveryBlocksAutomaticItemsThroughContinueAndEndsAtFullEnergy()
         {
             const string scene = "Map01";

@@ -583,7 +583,8 @@ namespace TaskForce.Rts
 
         private bool CanContinueRecovery(Combatant actor, InstalledStructure value) =>
             CanInteractWithInstallation(actor, value) &&
-            (!InstalledStructure.SupportsRecoveryPlanning(value.Kind) || value.Recoverable);
+            (!InstalledStructure.SupportsRecoveryPlanning(value.Kind) ||
+                (value.Recoverable && value.HasSupportRecoverySpace(actor.InstallationOwner.Inventory)));
 
         private bool IsAlliedRepairTarget(InstalledStructure value) =>
             value != null && value.Active && value.Owner != null && squad.Contains(value.Owner);

@@ -78,7 +78,7 @@ namespace TaskForce.Rts
         internal bool Recoverable => Active && !Timed && Kind != InstallationKind.TrainingTankSupport && Occupant == null &&
             (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RetrievalPolicy.minimumHealthFraction);
         internal bool HasSupportRecoverySpace(UnitInventory inventory) =>
-            Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or InstallationKind.Barricade) ||
+            (!SupportsRecoveryPlanning(Kind) && Kind != InstallationKind.Barricade) ||
             Item == null || inventory?.CanStoreItem(Item, ignoreActiveUse: true) == true;
 
         internal readonly List<Combatant> Charging = new();

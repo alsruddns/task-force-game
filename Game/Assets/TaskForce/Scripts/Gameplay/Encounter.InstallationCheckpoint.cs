@@ -110,6 +110,10 @@ namespace TaskForce.Rts
                 var target = Find(structures, row.reference);
                 if (!SupportsInstallationCheckpoint(target?.Kind) || !CanInteractWithInstallation(actor, target) || !target.Recoverable)
                     return false;
+                // Older checkpoints could retain a recovery after the member's inventory filled.
+                // Leave the intact facility in the world and drop that now-invalid order.
+                if (InstalledStructure.SupportsRecoveryPlanning(target.Kind) &&
+                    !target.HasSupportRecoverySpace(actor.InstallationOwner.Inventory)) return true;
                 order.Action = InstallationAction.Recover;
                 order.Target = target;
             }
