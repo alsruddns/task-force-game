@@ -72,8 +72,8 @@ namespace TaskForce.Rts
         private (int Occupied, int Capacity, bool Korean)? storageOccupancy;
         private readonly Button[] storageButtons = new Button[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
         private readonly Text[] storageLabels = new Text[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
-        private readonly (ItemDefinition Definition, int Count, bool Korean, System.Guid? ItemId)[] storageRows =
-            new (ItemDefinition, int, bool, System.Guid?)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
+        private readonly (ItemDefinition Definition, int Count, bool Korean, System.Guid? ItemId, int Cooldown)[] storageRows =
+            new (ItemDefinition, int, bool, System.Guid?, int)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
 
         private void CreateInstallationPanel(Transform canvas)
         {
@@ -427,6 +427,11 @@ namespace TaskForce.Rts
                     var member = command.ActiveSkillUnit;
                     if (openStorage == null || member != storageMember || !command.AcceptsWorldInput || Time.timeScale <= 0)
                         return;
+                    if (pendingMove != null)
+                    {
+                        RefreshStoragePanel();
+                        return;
+                    }
                     var source = deposit ? member.Inventory : openStorage.Storage;
                     storageTransferFailed = input.SelectedInstallation != openStorage ||
                         !source.MatchesSlotItem(slot, storageRows[rowIndex].ItemId) ||
@@ -453,6 +458,8 @@ namespace TaskForce.Rts
             var container = openStorage.Storage;
             var bag = storageMember.Inventory;
             bool blockedTransfer = false;
+            bool choosingQuantity = pendingMove != null;
+            double now = Time.timeAsDouble;
             int occupied = 0;
             storageCloseLabel.text = UiText.Get("SaveBack");
             for (int index = 0; index < storageButtons.Length; index++)
@@ -463,14 +470,17 @@ namespace TaskForce.Rts
                 var target = deposit ? container : bag;
                 var item = inventory.At(slot);
                 var definition = item?.Definition;
-                var row = (definition, inventory.Quantity(slot), UiText.IsKorean, item?.InstanceId);
+                int cooldown = definition?.Reusable == true
+                    ? (int)System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, now)) : 0;
+                var row = (definition, inventory.Quantity(slot), UiText.IsKorean, item?.InstanceId, cooldown);
                 if (!deposit && definition != null) occupied++;
                 bool canMove = inventory.CanTransferStorageItem(target, slot);
-                storageButtons[index].interactable = canMove;
+                storageButtons[index].interactable = !choosingQuantity && canMove;
                 blockedTransfer |= definition != null && !bag.IsUsing && !canMove;
                 if (storageRows[index] == row && storageLabels[index].text.Length > 0) continue;
                 storageRows[index] = row;
                 string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.Get(definition.LabelKey);
+                if (cooldown > 0) text = UiText.Get("InventorySupportCooldown", text, cooldown);
                 if (definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
                     definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility))
                 {
@@ -488,7 +498,8 @@ namespace TaskForce.Rts
                 storageOccupancy = occupancy;
                 storageTitle.text = UiText.Get("StoragePanelTitle", occupied, container.Capacity);
             }
-            storageFeedback.text = UiText.Get(storageTransferFailed ? "StorageTransferUnavailable" :
+            storageFeedback.text = UiText.Get(choosingQuantity ? "InventoryFinishQuantity" :
+                storageTransferFailed ? "StorageTransferUnavailable" :
                 blockedTransfer ? "StorageTransferDoesNotFit" : "StorageTransferHelp");
         }
     }

@@ -15304,6 +15304,113 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterStorageProtectsPendingSplitAndShowsSavedKitCooldown()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers[0];
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var input = command.GetComponent<RtsInputController>();
+            input.OpenDetailedInventory();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            var energy = EquipmentContent.Find("energy");
+            Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"));
+            var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            Assert.That(member.Inventory.TryStore(kit), Is.True);
+            Assert.That(member.Inventory.TryStore(lockerItem), Is.True);
+            Assert.That(command.UseInventorySlot(1), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(command.PlaceInventoryFlare(member, 2, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+            var locker = encounter.Installations.Single();
+            input.SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            var deposit = GameObject.Find("Supply storage deposit 1").GetComponent<Button>();
+            Assert.That(deposit.GetComponentInChildren<Text>().text, Does.Contain(CooldownLabel(kit)));
+
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                DragInventoryStack("Inventory F1", "Inventory F3");
+                Assert.That(GameObject.Find("Inventory Quantity"), Is.Not.Null);
+                yield return null;
+                Assert.That(deposit.interactable, Is.False);
+                Assert.That(GameObject.Find("Supply storage feedback").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("InventoryFinishQuantity")));
+                deposit.onClick.Invoke();
+                Assert.That(locker.Storage.StorageEmpty, Is.True);
+                Assert.That(member.Inventory.At(1), Is.SameAs(kit));
+                Assert.That(member.Inventory.Quantity(0), Is.EqualTo(2));
+                Click("Inventory Cancel Quantity");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            yield return null;
+            Assert.That(deposit.interactable, Is.True);
+            Click("Supply storage deposit 1");
+            Assert.That(locker.Storage.At(0), Is.SameAs(kit));
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            yield return null;
+            encounter = command.ActiveEncounter;
+            locker = encounter.Installations.Single();
+            member = command.SquadMembers[0];
+            var restoredKit = locker.Storage.At(0);
+            Assert.That(restoredKit.InstanceId, Is.EqualTo(kit.InstanceId));
+            double readyAt = restoredKit.ReuseReadyAt;
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            Assert.That(GameObject.Find("Supply storage withdraw 0").GetComponentInChildren<Text>().text,
+                Does.Contain(CooldownLabel(restoredKit)));
+
+            locker.Damage(10000);
+            locker.Damage(10000);
+            Assert.That(encounter.Installations, Is.Empty);
+            var drop = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == kit.InstanceId);
+            Assert.That(drop.Position, Is.EqualTo(pad));
+            Assert.That(drop.MarkerItem, Is.SameAs(restoredKit));
+            command.PickupSupply(drop, append: false);
+            Assert.That(member.Inventory.At(1), Is.SameAs(restoredKit));
+            Assert.That(restoredKit.ReuseReadyAt, Is.EqualTo(readyAt));
+            Assert.That(command.UseInventorySlot(1), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+
+            static string CooldownLabel(ItemInstance item) =>
+                UiText.Get("InventorySupportCooldown", UiText.Get(item.Definition.LabelKey),
+                    (int)Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble)));
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
