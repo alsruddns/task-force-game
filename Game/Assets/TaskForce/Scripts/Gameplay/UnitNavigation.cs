@@ -231,7 +231,7 @@ namespace TaskForce.Rts
             agent.isStopped = false;
             preciseApproach = closeContact;
             agent.stoppingDistance = closeContact ? .02f : config.stoppingDistance;
-            if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
+            if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue, ordinaryTravel: ordinaryTravel);
             Destination = target;
             HasDestination = true;
             AutomaticPickupTravel = ordinaryTravel && TankSeat == null;

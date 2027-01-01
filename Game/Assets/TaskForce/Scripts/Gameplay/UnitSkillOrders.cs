@@ -350,7 +350,8 @@ namespace TaskForce.Rts
             {
                 LastFailure = SkillResult.None;
                 Cancel();
-                actor.SetOrder(Order.Stop);
+                if (skill != SkillCatalog.SelfAid || !actor.OrdinaryTravelInProgress)
+                    actor.SetOrder(Order.Stop);
             }
             pending.Enqueue(new Request { Skill = skill, Target = target, Move = move });
             Result = SkillResult.Queued;
@@ -729,7 +730,8 @@ namespace TaskForce.Rts
             if (!preparing)
             {
                 actor.CancelMagazineAction();
-                actor.ApplyOrder(Order.Stop, null);
+                if (skill != SkillCatalog.SelfAid || !actor.OrdinaryTravelInProgress)
+                    actor.ApplyOrder(Order.Stop, null);
                 preparing = true;
                 preparedRank = rank;
                 preparedRankIndex = unit.Progression.SkillRank(skill.Investment);
@@ -874,22 +876,26 @@ namespace TaskForce.Rts
             report?.Invoke(SkillResult.Cancelled);
         }
 
-        internal bool Cancel()
+        internal bool Cancel(bool preserveSelfAid = false)
         {
-            bool hadOrder = Pending > 0;
-            current?.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
-            current?.ReportObjective?.Invoke(SkillResult.Cancelled);
+            bool keepCurrent = preserveSelfAid && current?.Skill == SkillCatalog.SelfAid;
+            bool hadOrder = pending.Count > 0 || (!keepCurrent && current != null);
+            if (!keepCurrent)
+            {
+                current?.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+                current?.ReportObjective?.Invoke(SkillResult.Cancelled);
+            }
             foreach (var request in pending)
             {
                 request.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
                 request.ReportObjective?.Invoke(SkillResult.Cancelled);
             }
             pending.Clear();
-            InterruptCurrent();
+            if (!keepCurrent) InterruptCurrent();
             if (hadOrder)
             {
                 MarkManualOrder();
-                Result = SkillResult.Cancelled;
+                if (!keepCurrent) Result = SkillResult.Cancelled;
             }
             return hadOrder;
         }

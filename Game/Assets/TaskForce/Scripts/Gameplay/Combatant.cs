@@ -413,8 +413,11 @@ namespace TaskForce.Rts
 
         public void SetOrder(Order order, Combatant target = null) => ApplyOrder(order, target, replaceSkillOrders: true);
 
+        internal bool OrdinaryTravelInProgress => Current == Order.Move &&
+            squadMember?.Navigation is { HasDestination: true, AutomaticPickupTravel: true };
+
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
-            bool preserveAutomaticRecovery = false)
+            bool preserveAutomaticRecovery = false, bool ordinaryTravel = false)
         {
             if (!Alive || (squadMember?.IsTemporaryRescueMember == true && order is not (Order.Stop or Order.Move)) ||
                 (order != Order.Stop && (!CanUseSkill || Monster?.CanSpawnFixedTree == true ||
@@ -426,18 +429,18 @@ namespace TaskForce.Rts
             squadMember?.SkillOrders?.MarkManualOrder();
             if (replaceSkillOrders)
             {
-                squadMember?.SkillOrders?.Cancel();
+                squadMember?.SkillOrders?.Cancel(preserveSelfAid: ordinaryTravel);
                 if (!Enemy)
                 {
-                    CancelMagazineAction();
+                    if (!ordinaryTravel) CancelMagazineAction();
                     encounter.CancelInstallationOrder(this);
                 }
             }
             var inventory = squadMember?.Inventory;
             if (!preserveAutomaticRecovery || inventory?.AutomaticRecoveryPending == RecoveryItem.None)
                 inventory?.CancelUse();
-            if (order == Order.Move) CancelMagazineAction();
-            else Halt();
+            if (order != Order.Move) Halt();
+            else if (!ordinaryTravel) CancelMagazineAction();
             Current = order;
             if (order != Order.Stop) RecordCreatureActivity(Time.timeAsDouble);
             Target = target;
@@ -945,13 +948,20 @@ namespace TaskForce.Rts
                     Strike(Target);
                 }
             }
-            else if (Current != Order.Hold && Time.time >= nextPath && agent.isOnNavMesh && !agent.pathPending)
+            else if (Current != Order.Hold && agent.isOnNavMesh && !agent.pathPending)
             {
-                nextPath = Time.time + encounter.Config.repath;
-                agent.isStopped = false;
-                if (mapPursuit) RequestWaveDestination(now);
-                else agent.SetDestination(Target.transform.position);
-                Requests++;
+                Vector3 goal = Target.transform.position;
+                if (Time.time >= nextPath)
+                {
+                    nextPath = Time.time + encounter.Config.repath;
+                    agent.isStopped = false;
+                    if (mapPursuit) RequestWaveDestination(now);
+                    else if (IsAbyssWorm) agent.SetDestination(goal);
+                    else creatureNavigation.SetDestination(goal);
+                    Requests++;
+                }
+                else if (!IsAbyssWorm && creatureNavigation.TryRefreshMovingGroundGoal(goal, Time.time, nextPath))
+                    Requests++;
             }
         }
 

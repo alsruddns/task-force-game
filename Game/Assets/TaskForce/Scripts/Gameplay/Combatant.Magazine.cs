@@ -39,7 +39,7 @@ namespace TaskForce.Rts
         internal bool BeginMagazineAction(MagazineAction action, double now, bool manual)
         {
             if (!CanRequestMagazineAction(action)) return false;
-            if (manual) SetOrder(Order.Stop);
+            if (manual && !OrdinaryTravelInProgress) SetOrder(Order.Stop);
             if (action == MagazineAction.Reload && traits?.Ready(CommonTrait.QuickHands, now) == true &&
                 squadMember.Inventory.TryCommitMagazine(PrimaryItem))
             {
@@ -71,7 +71,12 @@ namespace TaskForce.Rts
         {
             if (Time.timeScale <= 0) return;
             if (PrimaryItem?.FinishGameMalfunction(now) == true) HealthChanged?.Invoke();
-            if (CurrentMagazineAction == MagazineAction.None) return;
+            if (CurrentMagazineAction == MagazineAction.None)
+            {
+                if (!Enemy && LoadedRounds == 0 && SpareMagazines > 0)
+                    BeginMagazineAction(MagazineAction.Reload, now, manual: false);
+                return;
+            }
             if (!MagazineActionStillValid)
             {
                 CancelMagazineAction();

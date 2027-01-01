@@ -7412,6 +7412,17 @@ namespace TaskForce.Rts.Tests
                 }
 
                 Assert.That(walker.transform.position.x, Is.GreaterThan(startX));
+                float now = Time.time;
+                float refreshAt = now + agent.remainingDistance / agent.speed + .1f;
+                Assert.That(movement.TryRefreshMovingGroundGoal(waypoint, now, refreshAt), Is.False);
+                Vector3 nextWaypoint = GroundAt(15);
+                Assert.That(movement.TryRefreshMovingGroundGoal(nextWaypoint, now, refreshAt), Is.True);
+                Assert.That(movement.TryRefreshMovingGroundGoal(GroundAt(17), now, refreshAt), Is.False);
+                Assert.That(Vector3.Distance(agent.destination, nextWaypoint), Is.LessThan(.25f));
+                Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
+                yield return null;
+                Assert.That(agent.velocity.x, Is.GreaterThan(.01f));
+                waypoint = nextWaypoint;
                 yield return WaitUntil(() => !agent.pathPending && agent.velocity.sqrMagnitude < .01f &&
                     (walker.transform.position - waypoint).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .2f, 2),
                     "Stop at the final reachable waypoint.");

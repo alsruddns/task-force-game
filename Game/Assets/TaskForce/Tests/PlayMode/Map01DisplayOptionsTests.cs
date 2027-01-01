@@ -442,6 +442,89 @@ namespace TaskForce.Rts.Tests
                 GameObject.Find("Inventory F" + (slot + 1)).GetComponent<InventoryDragSource>();
         }
 
+        [UnityTest]
+        public IEnumerator ResourceRefillAndSelfAidPreserveOrdinaryMap01Movement()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-MovingSupport-" + System.Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Moving support";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var primary = unit.Inventory.At(UnitInventory.PrimarySlot);
+                if (unit.Inventory.ReserveCount > 0)
+                    Assert.That(unit.Inventory.Drop(UnitInventory.ReserveSlot, unit.Inventory.ReserveCount), Is.Not.Null);
+                while (primary.LoadedRounds > 0) primary.SpendRound();
+
+                double now = Time.timeAsDouble;
+                actor.AdvanceMagazineAction(now);
+                Assert.That(actor.CurrentMagazineAction, Is.EqualTo(MagazineAction.None));
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(ItemDefinition.Magazine)), Is.True);
+                actor.AdvanceMagazineAction(now);
+                double refill = actor.MagazineActionSeconds(now);
+                Assert.That(refill, Is.Positive);
+                actor.AdvanceMagazineAction(now);
+                Assert.That(actor.MagazineActionSeconds(now), Is.EqualTo(refill));
+
+                Vector3 start = unit.transform.position;
+                bool moved = new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back }.Any(direction =>
+                    MapRoute.TryGround(MapRoute.Flat(start + 12f * direction), out var point) &&
+                    command.MoveSelected(point).MovedCount > 0);
+                Assert.That(moved, Is.True);
+                Assert.That(actor.MagazineActionSeconds(now), Is.EqualTo(refill));
+                Assert.That(unit.Inventory.ReserveCount, Is.EqualTo(1));
+                actor.AdvanceMagazineAction(now + refill + .01);
+                actor.AdvanceMagazineAction(now + refill + .02);
+                Assert.That(actor.CurrentMagazineAction, Is.EqualTo(MagazineAction.None));
+                Assert.That(primary.LoadedRounds, Is.Positive);
+                Assert.That(unit.Inventory.ReserveCount, Is.Zero);
+                Assert.That(actor.OrdinaryTravelInProgress, Is.True);
+
+                Assert.That(actor.RegisterGameMalfunction(now), Is.True);
+                Assert.That(command.RequestMagazineAction(MagazineAction.Repair), Is.True);
+                double recovery = actor.MagazineActionSeconds(now);
+                Assert.That(recovery, Is.Positive);
+                Assert.That(actor.OrdinaryTravelInProgress, Is.True);
+                actor.AdvanceMagazineAction(now + recovery + .01);
+                Assert.That(actor.CurrentMagazineAction, Is.EqualTo(MagazineAction.None));
+                Assert.That(actor.HasGameMalfunction, Is.False);
+                Assert.That(actor.OrdinaryTravelInProgress, Is.True);
+
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                actor.Damage(45);
+                double injured = actor.CurrentHealth;
+                Assert.That(command.UseSkill(unit, SkillCatalog.SelfAid, new SkillTarget(start), append: false),
+                    Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.GreaterThan(injured));
+                Assert.That(actor.OrdinaryTravelInProgress, Is.True);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         [Test]
         public void MagazineLabelsAreLocalizedAndQuantitiesStaySeparate()
         {

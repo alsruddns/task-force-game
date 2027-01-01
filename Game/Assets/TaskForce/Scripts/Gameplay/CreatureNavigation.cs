@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         private NavMeshAgent groundAgent;
         private NavMeshPath groundRefreshPath;
+        private float earlyRefreshDeadline = -1;
         private Rect bounds;
         private float speed;
         private NeutralCreatureCheckpoint direct;
@@ -57,6 +58,19 @@ namespace TaskForce.Rts
             direct.moving = !direct.anchor.Equals(point);
             direct.destination = direct.moving ? point : Vector3.zero;
             return true;
+        }
+
+        internal bool TryRefreshMovingGroundGoal(Vector3 point, float now, float scheduledRefresh)
+        {
+            if (!HasCompleteGroundPath || now >= scheduledRefresh || earlyRefreshDeadline == scheduledRefresh) return false;
+            float arrivalDistance = groundAgent.stoppingDistance;
+            float minimumGoalChange = Mathf.Max(arrivalDistance, groundAgent.radius);
+            if ((point - groundAgent.destination).sqrMagnitude <= minimumGoalChange * minimumGoalChange ||
+                groundAgent.remainingDistance > arrivalDistance + groundAgent.speed * (scheduledRefresh - now)) return false;
+
+            // Try at most once before the next scheduled refresh. A failed replacement leaves the valid route in place.
+            earlyRefreshDeadline = scheduledRefresh;
+            return SetGroundDestination(point);
         }
 
         private bool SetGroundDestination(Vector3 point)
