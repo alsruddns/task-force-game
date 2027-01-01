@@ -189,7 +189,8 @@ namespace TaskForce.Rts
                     Requests++;
                 }
             }
-            creatureNavigation.Advance(Time.deltaTime * (1 - suppression), nearbyMonsterMoveSpeedBonus);
+            float slow = Mathf.Max(suppression, encounter.InventoryLightSlowAt(transform.position, now));
+            creatureNavigation.Advance(Time.deltaTime * (1 - slow), nearbyMonsterMoveSpeedBonus);
         }
 
         private bool HasWaveMovement => UsesDirectCreatureMovement ? creatureNavigation.HasDestination :

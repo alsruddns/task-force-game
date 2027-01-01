@@ -135,13 +135,14 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void AddPlanarReveal(Vector3 point, float radius, float seconds, RevealSource source = RevealSource.General)
+        private void AddPlanarReveal(Vector3 point, float radius, float seconds, RevealSource source = RevealSource.General,
+            float movementSlow = 0)
         {
             FlareVision.Add(point, Time.timeAsDouble, new VisionSettings.FlareSettings
             {
                 radius = radius,
                 durationSeconds = seconds
-            }, planar: true, source: source);
+            }, planar: true, source: source, movementSlow: movementSlow);
             InvalidateExplorationShade();
             nextMarkerScan = 0;
         }

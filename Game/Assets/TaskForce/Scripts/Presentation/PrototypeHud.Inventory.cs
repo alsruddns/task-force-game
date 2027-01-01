@@ -245,6 +245,14 @@ namespace TaskForce.Rts
                     : UiText.Get("InventoryOnlyDescription");
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
                 catalog = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
+            if (item?.Definition.Effect == ItemEffect.SmokeArea)
+            {
+                var smoke = item.Definition;
+                catalog = UiText.Get("EncyclopediaSmokeConsumable", smoke.SupplyBundle, smoke.PointRange,
+                    smoke.Magnitude, smoke.Duration, smoke.AreaMovementSlow * 100, smoke.StackLimit);
+            }
+            else if (item?.Definition.AreaMovementSlow > 0)
+                catalog = UiText.Get("EncyclopediaLightMovementSlow", item.Definition.AreaMovementSlow * 100);
             string details = UiText.AppendDamageTooltip(catalog, damage);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;

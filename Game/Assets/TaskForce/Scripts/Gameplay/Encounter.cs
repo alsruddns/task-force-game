@@ -234,6 +234,18 @@ namespace TaskForce.Rts
             return reconRadar.Covers(point, now) || CanSquadSee(point);
         }
 
+        internal void ReadVisibleCreatureMinimapPoints(List<Vector3> points)
+        {
+            points.Clear();
+            foreach (var enemy in spottedEnemies)
+            {
+                if (enemy == null || !enemy.Alive || enemy.CreatureConcealed || enemy.IsBuriedAbyssWorm) continue;
+                var point = enemy.CreatureMarkerPosition;
+                if (supportFloors == null || supportFloors.FloorAt(point) <= supportFloors.DisplayedFloor)
+                    points.Add(point);
+            }
+        }
+
         internal bool IsCreaturePresented(Combatant enemy) => IsCreaturePresented(enemy, Time.timeAsDouble);
 
         private bool IsCreaturePresented(Combatant enemy, double now)
@@ -472,6 +484,7 @@ namespace TaskForce.Rts
                 }
             }
             DrawInstallationCaptions(display);
+            DrawInventorySmokeAreas(now);
             damageReadouts.Draw(view, squad, now);
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);

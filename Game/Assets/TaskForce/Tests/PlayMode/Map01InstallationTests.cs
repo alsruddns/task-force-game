@@ -83,6 +83,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void GeneratorPlacementRevalidatesTheOwnerAndCanBeRetried()
+        {
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            Assert.That(engineer.Inventory.TryStore(item), Is.True);
+            Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad), Is.EqualTo(SupplyActionResult.Installing));
+            double now = Time.timeAsDouble;
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3), Is.True);
+
+            encounter.AdvanceInstallations(now + .25, .01f);
+            Assert.That(encounter.SupportInstallationProgress(actor, now + .25), Is.Null);
+            Assert.That(engineer.Inventory.At(0), Is.SameAs(item));
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * .8f), Is.True);
+            encounter.AdvanceInstallations(now + 5, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+
+            Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(now + 5, .01f);
+            Assert.That(encounter.Installations, Has.Count.EqualTo(1));
+            Assert.That(encounter.Installations[0].Owner, Is.SameAs(engineer));
+            Assert.That(engineer.Inventory.At(0), Is.Null);
+        }
+
+        [Test]
+        public void SharedItemIlluminationSlowsOnlyTheToolAreaAndRestoresTheEffect()
+        {
+            var ordinary = new ItemInstance(InventoryCatalog.FindPickup("flare"));
+            var tool = new ItemInstance(InventoryCatalog.FindPickup("flare-tool"));
+            Assert.That(engineer.Inventory.TryStore(ordinary), Is.True);
+            Assert.That(engineer.Inventory.TryStore(tool), Is.True);
+            double now = Time.timeAsDouble;
+
+            Assert.That(command.PlaceInventoryFlare(engineer, 0, ordinary, Pad), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(encounter.CreatureAreaSlowAt(Pad, now), Is.Zero);
+            Assert.That(command.PlaceInventoryFlare(engineer, 1, tool, Pad), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(command.PlaceInventoryFlare(engineer, 1, tool, Pad), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(tool.Charges, Is.EqualTo(1));
+            Assert.That(encounter.CreatureAreaSlowAt(Pad + Vector3.right * 200, now), Is.EqualTo(.30f));
+            Assert.That(encounter.CreatureAreaSlowAt(Pad + Vector3.right * 200.25f, now), Is.Zero);
+            Assert.That(encounter.CreatureAreaSlowAt(Pad, now + 60.1), Is.Zero);
+            Assert.That(encounter.FlareVision.Covers(Pad, now + 60.1), Is.True);
+
+            var saved = encounter.FlareVision.CaptureReveal(now + 10);
+            Assert.That(saved, Has.Length.EqualTo(3));
+            var restored = FlareVision.RestorePreview(saved, 100);
+            Assert.That(restored.MovementSlowAt(Pad, 100), Is.EqualTo(.30f));
+            Assert.That(restored.MovementSlowAt(Pad, 151), Is.Zero);
+            Assert.That(restored.Covers(Pad, 151), Is.True);
+            Assert.That(InventoryCatalog.FindPickup(EquipmentContent.SmokeGrenadeId).AreaMovementSlow, Is.EqualTo(.30f));
+        }
+
+        [Test]
+        public void SmokeConsumableCreatesOnlyAValidatedTimedMovementArea()
+        {
+            var smoke = InventoryCatalog.FindPickup(EquipmentContent.SmokeGrenadeId);
+            Assert.That(smoke.StackLimit, Is.EqualTo(3));
+            Assert.That(smoke.SupplyBundle, Is.EqualTo(2));
+            var first = new ItemInstance(smoke);
+            var second = new ItemInstance(smoke);
+            Assert.That(engineer.Inventory.TryStore(first), Is.True);
+            Assert.That(engineer.Inventory.TryStore(second), Is.True);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad)?.Radius, Is.EqualTo(15));
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad)?.Distance, Is.EqualTo(300));
+            Assert.That(command.PlaceInventoryFlare(engineer, 0, first, Pad + Vector3.right * 301),
+                Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(engineer.Inventory.Quantity(0), Is.EqualTo(2));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(engineer.Inventory.Quantity(0), Is.EqualTo(2));
+
+            double now = Time.timeAsDouble;
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            input.ConfirmInventoryPoint(Pad);
+            Assert.That(engineer.Inventory.At(0), Is.SameAs(second));
+            Assert.That(encounter.CreatureAreaSlowAt(Pad, now), Is.EqualTo(.30f));
+            Assert.That(encounter.CreatureAreaSlowAt(Pad + Vector3.right * 15.25f, now), Is.Zero);
+            Assert.That(encounter.CreatureAreaSlowAt(Pad, now + 60.1), Is.Zero);
+            Assert.That(encounter.FlareVision.Areas, Is.Empty);
+        }
+
+        [Test]
         public void BarricadeAcceptsTheLayeredMapRampAndIndoorFloor()
         {
             var floors = encounter.PlacementFloors;

@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         private SurveyFacilityMapGraphic mapSurveyFacilities;
         private SurveyConcealmentMapGraphic mapSurveySignals;
         private AbyssWormMapGraphic mapAbyssWorms;
+        private VisibleCreatureMapGraphic mapCreatures;
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
         private RectTransform mapStaticSupportSelection;
@@ -26,8 +27,8 @@ namespace TaskForce.Rts
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
-        internal const float MinimapActiveMemberSize = 7f;
-        internal const float MinimapEmphasizedMemberSize = 10f;
+        internal const float MinimapActiveMemberSize = 5f;
+        internal const float MinimapEmphasizedMemberSize = 7f;
         private static readonly Quaternion SelectedDiamond = Quaternion.Euler(0, 0, 45);
         private static readonly Color MapFriendlyColor = new(.34f, .91f, 1f);
         private static readonly Color MapSelectedColor = new(.90f, .98f, .52f);
@@ -87,6 +88,14 @@ namespace TaskForce.Rts
             mapSurveyFacilities.raycastTarget = false;
             mapSurveyFacilities.color = new Color(.4f, .84f, .92f, .95f);
             SetMapRect(mapSurveyFacilities.rectTransform, Vector2.zero, Vector2.one);
+
+            var creatures = new GameObject("Minimap visible creatures", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(VisibleCreatureMapGraphic));
+            creatures.transform.SetParent(interior, false);
+            mapCreatures = creatures.GetComponent<VisibleCreatureMapGraphic>();
+            mapCreatures.raycastTarget = false;
+            mapCreatures.color = new Color(1f, .29f, .28f);
+            SetMapRect(mapCreatures.rectTransform, Vector2.zero, Vector2.one);
 
             var signals = new GameObject("Minimap concealment signals", typeof(RectTransform), typeof(CanvasRenderer),
                 typeof(SurveyConcealmentMapGraphic));
@@ -159,7 +168,7 @@ namespace TaskForce.Rts
             {
                 mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, MapFriendlyColor).GetComponent<Image>();
                 var bar = CreateBarPart("Active friendly vertical bar", mapSquad[i].rectTransform, MapActiveColor);
-                SetMapMarker(bar, Vector2.one * .5f, new Vector2(3, MinimapEmphasizedMemberSize));
+                SetMapMarker(bar, Vector2.one * .5f, new Vector2(2, MinimapEmphasizedMemberSize));
                 bar.gameObject.SetActive(false);
                 mapSquadCross[i] = bar.GetComponent<Image>();
             }
@@ -474,6 +483,7 @@ namespace TaskForce.Rts
                 mapSupportFacilities.Show(bounds, encounter, now);
                 mapStaticSupport.Show(bounds, encounter, now);
             }
+            mapCreatures.Show(bounds, encounter, now);
             mapSurveySignals.Show(bounds, encounter, now);
             mapAbyssWorms.Show(bounds, encounter, now);
             RefreshStaticSupportSelection(bounds, encounter);
@@ -509,8 +519,8 @@ namespace TaskForce.Rts
                 mapSquadCross[i].gameObject.SetActive(cross);
                 var rotation = emphasize && selected && !active ? SelectedDiamond : Quaternion.identity;
                 if (marker.rectTransform.localRotation != rotation) marker.rectTransform.localRotation = rotation;
-                var sizeDelta = cross ? new Vector2(MinimapEmphasizedMemberSize, 3) :
-                    Vector2.one * (active ? MinimapActiveMemberSize : selected ? 6f : 4f);
+                var sizeDelta = cross ? new Vector2(MinimapEmphasizedMemberSize, 2) :
+                    Vector2.one * (active ? MinimapActiveMemberSize : selected ? 4f : 3f);
                 SetMapMarker(marker.rectTransform, MapCoordinates(bounds, MapRoute.Flat(member.transform.position)), sizeDelta);
             }
 
@@ -604,6 +614,13 @@ namespace TaskForce.Rts
             encounter.ReadAbyssWormMarkers(points, now);
     }
 
+    internal sealed class VisibleCreatureMapGraphic : MinimapPointGraphic
+    {
+        protected override float HalfSize => 1.25f;
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadVisibleCreatureMinimapPoints(points);
+    }
+
     internal abstract class MinimapPointGraphic : MaskableGraphic
     {
         private List<Vector3> markers = new(), buffer = new();
@@ -611,6 +628,7 @@ namespace TaskForce.Rts
 
         internal int MarkerCount => markers.Count;
         protected virtual bool Square => false;
+        protected virtual float HalfSize => Square ? 2.5f : 2f;
         protected abstract void ReadPoints(Encounter encounter, List<Vector3> points, double now);
 
         internal void Show(Rect mapBounds, Encounter encounter, double now)
@@ -636,7 +654,7 @@ namespace TaskForce.Rts
             if (markers.Count == 0) return;
             var rect = rectTransform.rect;
             var scale = new Vector2(rect.width / bounds.width, rect.height / bounds.height);
-            float halfSize = Square ? 2.5f : 2f;
+            float halfSize = HalfSize;
             Vector2 top = Square ? new Vector2(-1, 1) : Vector2.up;
             Vector2 right = Square ? Vector2.one : Vector2.right;
             foreach (var point in markers)

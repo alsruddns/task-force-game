@@ -38,8 +38,11 @@ namespace TaskForce.Rts
                 ? entry.PartDesign?.FrequencyPercent ?? 0 : 0;
         internal ItemEffect Effect { get; }
         internal float Magnitude { get; }
+        internal float AreaMovementSlow { get; }
+        internal float PointRange { get; }
+        internal int SupplyBundle { get; }
         internal float Duration { get; }
-        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool || Installation.HasValue;
+        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool or ItemEffect.SmokeArea || Installation.HasValue;
         internal InstallationKind? Installation => Effect switch
         {
             ItemEffect.Barricade => InstallationKind.Barricade,
@@ -60,7 +63,8 @@ namespace TaskForce.Rts
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
             WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0,
-            GameDamageClassification? damageClassification = null, EquipmentDesignValues? catalogStats = null)
+            GameDamageClassification? damageClassification = null, EquipmentDesignValues? catalogStats = null,
+            float areaMovementSlow = 0, float pointRange = 0, int supplyBundle = 0)
         {
             Id = id;
             LabelKey = labelKey;
@@ -92,6 +96,9 @@ namespace TaskForce.Rts
             Effect = effect;
             Magnitude = magnitude;
             Duration = duration;
+            AreaMovementSlow = areaMovementSlow;
+            PointRange = pointRange;
+            SupplyBundle = supplyBundle;
             this.supply = supply;
         }
 
@@ -171,8 +178,12 @@ namespace TaskForce.Rts
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
-        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0, float useTime = .5f) =>
-            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: useTime, cooldown: cooldown);
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0,
+            int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0, float useTime = .5f,
+            float areaMovementSlow = 0, float pointRange = 0, int supplyBundle = 0) =>
+            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration,
+                previousStack: previousStack, useTime: useTime, cooldown: cooldown, areaMovementSlow: areaMovementSlow,
+                pointRange: pointRange, supplyBundle: supplyBundle);
 
         internal static ItemDefinition InventoryOnly(string id, string key, int stack, GameDamageType damageType) =>
             new(id, key, ItemKind.InventoryOnly, stack: stack, useTime: 0,

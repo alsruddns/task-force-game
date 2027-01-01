@@ -102,7 +102,9 @@ namespace TaskForce.Rts
 
         internal WorldRangePreview? ReadSupportInstallationRangePreview(Vector3? cursor = null)
         {
-            float radius = WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, aimedItem?.Definition.Installation);
+            bool smoke = aimedItem?.Definition.Effect == ItemEffect.SmokeArea;
+            float radius = smoke ? aimedItem.Definition.Magnitude :
+                WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, aimedItem?.Definition.Installation);
             if (radius <= 0 || itemSource == null || rangePreviewSource != itemSource ||
                 !SupportsInventoryRangePreview || !command.TryGetInvestmentTarget(itemSource, out var actor) || !actor.CanUseSkill ||
                 itemSource.Inventory.IsUsing || itemSource.Inventory.At(itemSlot) != aimedItem)
@@ -112,9 +114,10 @@ namespace TaskForce.Rts
             if (command.FloorRules is { } floors && floors.FloorAt(origin) > floors.DisplayedFloor) return null;
 
             Vector3? center = cursor is Vector3 point &&
-                command.ActiveEncounter.CanPlaceInstallation(actor, point, aimedItem.Definition.Installation)
+                (smoke ? command.ActiveEncounter.CanPlaceInventorySmoke(actor, point, aimedItem.Definition, out _) :
+                    command.ActiveEncounter.CanPlaceInstallation(actor, point, aimedItem.Definition.Installation))
                 ? point : null;
-            return new WorldRangePreview(origin, Encounter.PlacementReach, center, radius,
+            return new WorldRangePreview(origin, smoke ? aimedItem.Definition.PointRange : Encounter.PlacementReach, center, radius,
                 effectLabel: aimedItem.Definition.Installation == InstallationKind.SupplyStorage
                     ? "RangePreviewInteraction" : "RangePreviewRadius");
         }
@@ -163,7 +166,7 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
-        private static void DrawRangeRing(Camera camera, Vector3 center, float radius, bool dashed)
+        internal static void DrawRangeRing(Camera camera, Vector3 center, float radius, bool dashed)
         {
             const int segments = 64;
             center.y += .08f;

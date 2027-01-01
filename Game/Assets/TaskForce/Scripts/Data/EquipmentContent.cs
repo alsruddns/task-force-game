@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EnhancementModule }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EnhancementModule, SmokeArea }
     internal enum PartClass { Optic, Grip, Magazine, Frame, Reload, AmmoModifier }
 
     [Flags]
@@ -56,6 +56,11 @@ namespace TaskForce.Rts
     {
         internal const string LightFrameId = "frame.light";
         internal const int LightToolCharges = 3;
+        internal const string SmokeGrenadeId = "smoke-grenade";
+        // Both world loot and consumable support read this definition through the special-supply table.
+        private static readonly ItemDefinition SmokeGrenade = ItemDefinition.Active(SmokeGrenadeId, "ItemSmokeGrenade",
+            ItemEffect.SmokeArea, 15, 60, stack: 3, level: 0, useTime: 0, areaMovementSlow: .30f,
+            pointRange: 300, supplyBundle: 2);
         internal const double CampfireLifetime = 180;
         internal const int CampfireHealth = 150;
         internal const int MedicalKitDuration = 60;
@@ -72,7 +77,7 @@ namespace TaskForce.Rts
             ItemDefinition.Active("guard-up", "ItemGuardUp", ItemEffect.Guard, 20, 30, level: 0),
             ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50, stack: 2, previousStack: 5),
             ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 300, 120, stack: 3, previousStack: 5, useTime: 0),
-            ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 200, 60, stack: 1, useTime: 0),
+            ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 200, 60, stack: 1, useTime: 0, areaMovementSlow: .30f),
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0, stack: 2, previousStack: 5),
             ItemDefinition.InventoryOnly(GrenadeId, "ItemGrenade", 3, GameDamageType.Explosive),
             ItemDefinition.InventoryOnly(MineId, "ItemMine", 3, GameDamageType.Explosive),
@@ -173,12 +178,12 @@ namespace TaskForce.Rts
             id is "campfire" or "rest-site" or "field-infirmary" or "supply-storage";
 
         internal static IEnumerable<ItemDefinition> Definitions =>
-            Supplies.Concat(Parts).Concat(CarriedGear).Append(EnhancementModule).Append(OccupiedStation);
+            Supplies.Concat(Parts).Concat(CarriedGear).Append(EnhancementModule).Append(OccupiedStation).Append(SmokeGrenade);
 
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
             Array.Find(CarriedGear, item => item.Id == id) ?? (id == EnhancementModuleId ? EnhancementModule :
-                id == OccupiedStationId ? OccupiedStation : null);
+                id == OccupiedStationId ? OccupiedStation : id == SmokeGrenadeId ? SmokeGrenade : null);
 
         internal static IEnumerable<ItemDefinition> Candidates(string category) => category switch
         {

@@ -129,10 +129,17 @@ namespace TaskForce.Rts
             new("mobility-up", 5), new("stamina", 5, 2)
         };
 
-        internal static readonly Entry[] ApprovedSpecialSupplies =
+        internal static readonly Entry[] LegacySpecialSupplies =
         {
             new(EquipmentContent.GrenadeId, 30, 2), new("flare", 25, 2), new(EquipmentContent.MineId, 20, 2),
             new("flare-tool", 15), new("fuel", 10)
+        };
+
+        internal static readonly Entry[] ApprovedSpecialSupplies =
+        {
+            new(EquipmentContent.GrenadeId, 20, 2), new("flare", 25, 2), new(EquipmentContent.MineId, 15, 2),
+            new("flare-tool", 15), new("fuel", 10),
+            new(EquipmentContent.SmokeGrenadeId, 15, EquipmentContent.Find(EquipmentContent.SmokeGrenadeId).SupplyBundle)
         };
 
         internal static readonly LootCandidate[] ApprovedArmors =

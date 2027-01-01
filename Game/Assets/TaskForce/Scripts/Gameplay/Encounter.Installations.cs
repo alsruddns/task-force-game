@@ -71,6 +71,14 @@ namespace TaskForce.Rts
         internal static bool IsLandSupportKit(InstallationKind? kind) =>
             kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
 
+        private static bool IsOrdinarySupportPlacement(InstallationKind? kind) => IsLandSupportKit(kind) ||
+            kind is InstallationKind.Barricade or InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire;
+
+        private bool CanContinueOrdinarySupportPlacement(Combatant actor, InstallationOrder order, double now) =>
+            CanContinueSupportKitPlacement(actor.InstallationOwner?.Inventory, actor.transform.position, order) &&
+            CanPlaceInstallationAt(supportFloors, actor.transform.position, order.Point, now,
+                order.Item.Definition.Installation, order.Yaw);
+
         internal static bool WithinInstallationPlacementReach(Vector3 origin, Vector3 point) =>
             (point - origin).sqrMagnitude <= PlacementReach * PlacementReach;
 
@@ -606,8 +614,8 @@ namespace TaskForce.Rts
                 if (!installationOrders.TryGetValue(actor, out var order)) continue;
                 bool canContinue = order.Action switch
                 {
-                    InstallationAction.Place when IsLandSupportKit(order.Item?.Definition.Installation) =>
-                        CanContinueSupportKitPlacement(actor.InstallationOwner?.Inventory, actor.transform.position, order),
+                    InstallationAction.Place when IsOrdinarySupportPlacement(order.Item?.Definition.Installation) =>
+                        CanContinueOrdinarySupportPlacement(actor, order, now),
                     InstallationAction.Recover => CanContinueRecovery(actor, order.Target),
                     InstallationAction.Repair => order.AutomaticRepair
                         ? CanContinueAutomaticRepair(actor, order.Target)

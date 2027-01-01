@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition, NoCandidate, Capped }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay, IsolatedCatalogRecords }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
-    internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
+    internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems, SmokeSupply }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement, NightVision }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips, DisplayUtilityParts, ShotgunAmmoPart }
 
@@ -186,12 +186,7 @@ namespace TaskForce.Rts
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
-            bundleQuantities = new SupplyBundleQuantities(FarmPolicy.ApprovedBasicSupplies
-                .Concat(FarmPolicy.ApprovedSpecialSupplies).Select(entry => (entry.id, entry.quantity))
-                .Concat(FarmPolicy.ApprovedInstallationLoot.Select(entry => (entry.Id, entry.Quantity)))
-                .Concat(policy.consumables.Select(entry => ("legacy/" + entry.id, entry.quantity)))
-                .Concat(policy.extraGroups.SelectMany(group => group.entries.Select(entry =>
-                    (GroupQuantityId(group.id, entry.id), entry.quantity)))));
+            bundleQuantities = DefaultBundleQuantities(specialSupplyVersion);
             TierPolicy = policy.TierPolicy;
             this.regions = regions;
             this.approvedBasicSupply = approvedBasicSupply;
@@ -247,7 +242,8 @@ namespace TaskForce.Rts
             if (expandedCatalog ? CatalogWeights == null || !saved.catalogWeights.Valid :
                 !saved.catalogWeights.Equals(default(FarmCatalogWeights))) return null;
             restored.CatalogWeights = expandedCatalog ? saved.catalogWeights : null;
-            restored.bundleQuantities = bundleQuantities.Restore(saved.bundleQuantities);
+            restored.bundleQuantities = DefaultBundleQuantities((FarmSpecialSupplyVersion)saved.specialSupplyVersion)
+                .Restore(saved.bundleQuantities);
             if (restored.bundleQuantities == null || restored.bundleQuantities.Get("generator") != 1) return null;
             var ledger = saved.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
@@ -255,7 +251,7 @@ namespace TaskForce.Rts
             bool trackDetails = lootLedger?.equipmentDetailsKnown == true;
             if (ledger?.equipmentDetailsKnown == true && !trackDetails) return null;
             if (!restored.ValidLootLedger(saved, ledger) || !restored.ValidEquipmentCounts(saved) ||
-                !restored.ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > (int)FarmSpecialSupplyVersion.InventoryOnlyItems ||
+                !restored.ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > (int)FarmSpecialSupplyVersion.SmokeSupply ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
                 (saved.specialSupplyVersion >= (int)FarmSpecialSupplyVersion.Fuel && saved.specialSkippedFuel != 0) ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
@@ -531,12 +527,22 @@ namespace TaskForce.Rts
             }
         }
 
+        private SupplyBundleQuantities DefaultBundleQuantities(FarmSpecialSupplyVersion version) =>
+            new(FarmPolicy.ApprovedBasicSupplies.Concat(SpecialSupplyPool(version)).Select(entry => (entry.id, entry.quantity))
+                .Concat(FarmPolicy.ApprovedInstallationLoot.Select(entry => (entry.Id, entry.Quantity)))
+                .Concat(policy.consumables.Select(entry => ("legacy/" + entry.id, entry.quantity)))
+                .Concat(policy.extraGroups.SelectMany(group => group.entries.Select(entry =>
+                    (GroupQuantityId(group.id, entry.id), entry.quantity)))));
+
+        private static FarmPolicy.Entry[] SpecialSupplyPool(FarmSpecialSupplyVersion version) =>
+            version == FarmSpecialSupplyVersion.SmokeSupply ? FarmPolicy.ApprovedSpecialSupplies : FarmPolicy.LegacySpecialSupplies;
+
         private void GenerateSpecialSupplies(int seconds, Func<Roll, Candidate, FarmPlacement> place)
         {
             var choices = new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38131) + seconds));
             for (int draw = 0; draw < SlotCount(LootGroup.Special, seconds); draw++)
             {
-                var entry = Pick(FarmPolicy.ApprovedSpecialSupplies, choices);
+                var entry = Pick(SpecialSupplyPool(specialSupplyVersion), choices);
                 if (entry.id == "fuel" && specialSupplyVersion == FarmSpecialSupplyVersion.ReservedFuel)
                 {
                     SpecialSkippedFuel++;

@@ -12119,7 +12119,7 @@ namespace TaskForce.Rts.Tests
             recipient = command.SquadMembers[1];
             locker = encounter.Installations.Single();
             dropped = encounter.SupplyCrates.Single(crate => crate.EntityId == dropped.EntityId);
-            Assert.That(checkpoint.entities.farm.specialSupplyVersion, Is.EqualTo((int)FarmSpecialSupplyVersion.InventoryOnlyItems));
+            Assert.That(checkpoint.entities.farm.specialSupplyVersion, Is.EqualTo((int)FarmSpecialSupplyVersion.SmokeSupply));
             Assert.That(donor.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(retainedIds));
             Assert.That(dropped.MarkerItem.InstanceId, Is.EqualTo(droppedItemId));
             Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(transferredId));

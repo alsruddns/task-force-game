@@ -367,6 +367,11 @@ namespace TaskForce.Rts
                     _ => null
                 };
                 if (supportInfo != null) detail += "\n\n" + supportInfo;
+                if (item.Effect == ItemEffect.SmokeArea)
+                    detail += "\n" + UiText.Get("EncyclopediaSmokeConsumable", item.SupplyBundle, item.PointRange,
+                        item.Magnitude, item.Duration, item.AreaMovementSlow * 100, item.StackLimit);
+                else if (item.AreaMovementSlow > 0)
+                    detail += "\n" + UiText.Get("EncyclopediaLightMovementSlow", item.AreaMovementSlow * 100);
                 if (item.HasRevisedStackLimit && item.Effect != ItemEffect.Flare)
                     detail += "\n" + (item.InstantInMatch
                         ? UiText.Get("EncyclopediaInstantConsumableLimits", item.StackLimit)

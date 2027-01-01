@@ -50,7 +50,7 @@ namespace TaskForce.Rts
                 (gradeBonus.fraction > 0 && !ClassSkills.UsesGiantSlayer(skillId)) ||
                 (explosive ? skillId != ClassSkills.MortarFieldId || !CheckpointNumber.Time(explosiveBonus) : explosiveBonus != 0))
                 return false;
-            if (skillId == ClassSkills.GrenadierSlowAreaId)
+            if (skillId is ClassSkills.GrenadierSlowAreaId or EquipmentContent.SmokeGrenadeId)
                 return slowFraction is > 0 and <= 1 && double.IsFinite(duration) && duration > 0 &&
                     interval == 0 && initialLoss == 0 && tickLoss == 0;
             if (skillId == ClassSkills.GrenadierSequenceId)
@@ -66,6 +66,7 @@ namespace TaskForce.Rts
     {
         public string id, owner, skill;
         internal string SkillId => string.IsNullOrEmpty(skill) ? ClassSkills.InfiltrationFieldId : skill;
+        internal bool InventorySmoke => SkillId == EquipmentContent.SmokeGrenadeId;
         public Vector3 position;
         public int floor, ticksLeft;
         public double nextTick;
@@ -74,7 +75,7 @@ namespace TaskForce.Rts
         private double MaxNextTick => SkillId == ClassSkills.GrenadierSequenceId ? tuning.interval * tuning.sequenceCount : tuning.interval;
         internal double Remaining => nextTick + (ticksLeft - 1) * tuning.interval;
         internal bool Valid => !string.IsNullOrEmpty(owner) && floor > 0 && CheckpointNumber.Vector(position) &&
-            ClassSkills.TimedCreatureAreaRole(SkillId) != null && tuning.ValidFor(SkillId) &&
+            (InventorySmoke || ClassSkills.TimedCreatureAreaRole(SkillId) != null) && tuning.ValidFor(SkillId) &&
             CheckpointNumber.Time(nextTick) && (tuning.IsMovementArea
                 ? ticksLeft == 1 && nextTick > 0 && nextTick <= tuning.duration + .000001
                 : ticksLeft >= 1 && ticksLeft <= tuning.TickCount && nextTick <= MaxNextTick + .000001);
@@ -89,6 +90,8 @@ namespace TaskForce.Rts
         internal double EndsAt { get; }
         internal bool Complete => ticksLeft == 0;
         internal bool IsMovementArea => tuning.IsMovementArea;
+        internal bool InventorySmoke => skillId == EquipmentContent.SmokeGrenadeId;
+        internal float Radius => tuning.radius;
         internal bool IndependentPulse => skillId == ClassSkills.GrenadierSequenceId;
         internal float SlowFraction => tuning.slowFraction;
 
@@ -190,6 +193,49 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanPlaceInventorySmoke(Combatant owner, Vector3 point, ItemDefinition item, out int floor)
+        {
+            floor = 0;
+            return item?.Id == EquipmentContent.SmokeGrenadeId && owner?.CanUseSkill == true &&
+                owner.InstallationOwner != null && supportMap != null && CheckpointNumber.Vector(point) &&
+                supportMap.Bounds.Contains(MapRoute.Flat(point)) &&
+                (MapRoute.Flat(point) - MapRoute.Flat(owner.transform.position)).sqrMagnitude <= item.PointRange * item.PointRange &&
+                supportFloors?.TryResolveAreaFloor(point, out floor) == true;
+        }
+
+        internal bool PlaceInventorySmoke(Combatant owner, Vector3 point, ItemDefinition item, double now)
+        {
+            if (!CanPlaceInventorySmoke(owner, point, item, out int floor)) return false;
+            var tuning = new TimedCreatureAreaTuning
+            {
+                radius = item.Magnitude, duration = item.Duration, slowFraction = item.AreaMovementSlow
+            };
+            if (!tuning.ValidFor(item.Id)) return false;
+            timedCreatureAreas.Add(new TimedCreatureArea(new TimedCreatureAreaCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), owner = owner.InstallationOwner.UnitId, skill = item.Id,
+                position = point, floor = floor, tuning = tuning, ticksLeft = 1, nextTick = tuning.duration
+            }, owner, now));
+            return true;
+        }
+
+        private void DrawInventorySmokeAreas(double now)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(.75f, .79f, .83f, .75f);
+            foreach (var area in timedCreatureAreas)
+            {
+                if (!area.InventorySmoke || now >= area.EndsAt || !CanExploreMapPoint(area.Position) ||
+                    !supportFloors.IsExplorationFloorDisplayed(area.Position, area.Floor)) continue;
+                RtsInputController.DrawRangeRing(view, area.Position, area.Radius, dashed: true);
+                var point = view.WorldToScreenPoint(area.Position);
+                if (point.z > 0)
+                    UiText.DrawMarker(new Rect(point.x - 36, Screen.height - point.y - 20, 144, 22),
+                        "InventorySmokeMarker", Math.Ceiling(area.EndsAt - now));
+            }
+            GUI.color = previous;
+        }
+
         internal bool TryPlanGrenadierSequence(Vector3 origin, Vector3 anchor, SkillRankData rank,
             out Vector3[] centers, out int floor)
         {
@@ -250,9 +296,12 @@ namespace TaskForce.Rts
             timedCreatureAreas.RemoveAll(field => field.Complete);
         }
 
+        internal float InventoryLightSlowAt(Vector3 point, double now) =>
+            squadVision?.Flares.MovementSlowAt(point, now) ?? 0;
+
         internal float CreatureAreaSlowAt(Vector3 point, double now)
         {
-            float strongest = 0;
+            float strongest = InventoryLightSlowAt(point, now);
             int? floor = null;
             foreach (var field in timedCreatureAreas)
             {

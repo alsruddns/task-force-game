@@ -17,9 +17,10 @@ namespace TaskForce.Rts
             internal System.Guid Id { get; }
             internal string Owner { get; }
             internal RevealSource Source { get; }
+            internal float MovementSlow { get; }
 
             internal RevealArea(Vector3 center, float radius, double expiresAt, bool planar, string owner = null, System.Guid? id = null,
-                RevealSource source = RevealSource.General)
+                RevealSource source = RevealSource.General, float movementSlow = 0)
             {
                 Center = center;
                 Radius = radius;
@@ -27,6 +28,7 @@ namespace TaskForce.Rts
                 Planar = planar;
                 Owner = owner;
                 Source = source;
+                MovementSlow = movementSlow;
                 Id = id ?? System.Guid.NewGuid();
             }
 
@@ -49,10 +51,11 @@ namespace TaskForce.Rts
             (area.Source != RevealSource.InventoryIllumination || suppressInventoryIllumination?.Invoke(area.Center) != true);
 
         internal void Add(Vector3 center, double now, VisionSettings.FlareSettings settings, bool planar = false,
-            string owner = null, RevealSource source = RevealSource.General)
+            string owner = null, RevealSource source = RevealSource.General, float movementSlow = 0)
         {
             settings.Validate();
-            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner, source: source));
+            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner,
+                source: source, movementSlow: movementSlow));
         }
 
         internal void Add(RevealArea area) => active.Add(area);
@@ -64,6 +67,15 @@ namespace TaskForce.Rts
                 if ((!source.HasValue || area.Source == source.Value) && area.Covers(point, now) && IsActive(area, now))
                     return true;
             return false;
+        }
+
+        internal float MovementSlowAt(Vector3 point, double now)
+        {
+            float strongest = 0;
+            foreach (var area in active)
+                if (area.MovementSlow > strongest && area.Covers(point, now) && IsActive(area, now))
+                    strongest = area.MovementSlow;
+            return strongest;
         }
 
         internal void RemoveExpired(double now)

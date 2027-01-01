@@ -269,9 +269,10 @@ namespace TaskForce.Rts
 
             if (saved.infiltrationFields != null)
                 foreach (var field in saved.infiltrationFields)
-                    if (!IsolatedRoleRoster || !owners.TryGetValue(field.owner, out var owner) ||
-                        owner.State.role != ClassSkills.TimedCreatureAreaRole(field.SkillId) ||
-                        owner.Progress.SkillRank(ClassSkills.TimedCreatureAreaSlot(field.SkillId)) == 0 ||
+                    if (!owners.TryGetValue(field.owner, out var owner) ||
+                        (!field.InventorySmoke && (!IsolatedRoleRoster ||
+                            owner.State.role != ClassSkills.TimedCreatureAreaRole(field.SkillId) ||
+                            owner.Progress.SkillRank(ClassSkills.TimedCreatureAreaSlot(field.SkillId)) == 0)) ||
                         supportFloors?.TryResolveAreaFloor(field.position, out int floor) != true || floor != field.floor)
                         return false;
 

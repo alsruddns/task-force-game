@@ -105,7 +105,7 @@ namespace TaskForce.Rts
 
             if (infiltrationFields != null)
                 foreach (var field in infiltrationFields)
-                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || field?.Valid != true ||
+                    if (field?.Valid != true || (!field.InventorySmoke && match.kind != MapMatchCheckpoint.IsolatedRosterKind) ||
                         !units.Contains(field.owner) || !WorldIdentity.Add(field.id, ids)) return false;
 
             foreach (var row in supplies)
@@ -603,7 +603,10 @@ namespace TaskForce.Rts
         public double remaining;
         public bool planar;
         public RevealSource source;
+        public float movementSlow;
         internal bool Valid => source is RevealSource.General or RevealSource.InventoryIllumination &&
+            float.IsFinite(movementSlow) && movementSlow is >= 0 and <= 1 &&
+            (movementSlow == 0 || source == RevealSource.InventoryIllumination) &&
             (source != RevealSource.InventoryIllumination || planar) && CheckpointNumber.Vector(point) && float.IsFinite(radius) && radius > 0 &&
             CheckpointNumber.Time(remaining) && remaining > 0;
     }

@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                 approvedBasicSupply: !scheduledLootQa,
                 installationVersion: scheduledLootQa ? FarmInstallationVersion.Legacy : FarmInstallationVersion.OccupiedStation,
                 otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.NightVision,
-                specialSupplyVersion: scheduledLootQa ? FarmSpecialSupplyVersion.Legacy : FarmSpecialSupplyVersion.InventoryOnlyItems,
+                specialSupplyVersion: scheduledLootQa ? FarmSpecialSupplyVersion.Legacy : FarmSpecialSupplyVersion.SmokeSupply,
                 equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy :
                     IsolatedRoleRoster ? FarmEquipmentVersion.IsolatedCatalogRecords : FarmEquipmentVersion.CloseAndSupportDisplay,
                 partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ShotgunAmmoPart);
@@ -187,7 +187,7 @@ namespace TaskForce.Rts
                 !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > InventoryLightRange * InventoryLightRange)
                 return false;
 
-            AddPlanarReveal(point, item.Magnitude, item.Duration, RevealSource.InventoryIllumination);
+            AddPlanarReveal(point, item.Magnitude, item.Duration, RevealSource.InventoryIllumination, item.AreaMovementSlow);
             return true;
         }
 

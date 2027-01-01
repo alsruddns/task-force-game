@@ -501,7 +501,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(latest.SpecialSkippedUnavailable, Is.Zero);
             Assert.That(reopened.SpecialSkippedUnavailable, Is.EqualTo(active.Count - legacy.Count));
             Assert.That(latest.RestorePreview(latest.Capture(new CheckpointRandom(123))), Is.Not.Null);
-            Assert.That(FarmPolicy.ApprovedSpecialSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),
+            Assert.That(FarmPolicy.LegacySpecialSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),
                 Is.EquivalentTo(new[] { ("grenade", 30, 2), ("mine", 20, 2), ("flare", 25, 2),
                     ("flare-tool", 15, 1), ("fuel", 10, 1) }));
 
@@ -521,6 +521,36 @@ namespace TaskForce.Rts.Tests
                 }
                 return FarmPlacement.Spawned;
             };
+        }
+
+        [Test]
+        public void SmokeSpecialSupplyUsesSharedTicketsAndRestoresBothPoolVersions()
+        {
+            var expected = new[] { ("grenade", 20, 2), ("mine", 15, 2), ("flare", 25, 2),
+                ("flare-tool", 15, 1), ("fuel", 10, 1), (EquipmentContent.SmokeGrenadeId, 15, 2) };
+            Assert.That(FarmPolicy.ApprovedSpecialSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),
+                Is.EquivalentTo(expected));
+            var policy = new FarmPolicy();
+            var current = new FarmSession(policy, 7, 123, specialSupplyVersion: FarmSpecialSupplyVersion.SmokeSupply);
+            var legacy = new FarmSession(policy, 7, 123, specialSupplyVersion: FarmSpecialSupplyVersion.InventoryOnlyItems);
+            var oldSave = legacy.Capture(new CheckpointRandom(123));
+            var restored = current.RestorePreview(oldSave);
+            Assert.That(restored, Is.Not.Null);
+            var quantities = new List<int>();
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate candidate)
+            {
+                if (roll.Category == EquipmentContent.SmokeGrenadeId) quantities.Add(roll.Quantity);
+                return FarmPlacement.Spawned;
+            }
+            restored.Advance(420, (_, _, _) => null, Place);
+            Assert.That(quantities, Is.Empty);
+            current.Advance(420, (_, _, _) => null, Place);
+            Assert.That(quantities, Is.Not.Empty.And.All.EqualTo(2));
+            Assert.That(current.RestorePreview(current.Capture(new CheckpointRandom(123))), Is.Not.Null);
+
+            var bundles = LogisticsSupplyBundle.Roll(GrowthSkill.E, new System.Random(123), out var manifest);
+            Assert.That(bundles.Any(bundle => bundle.id == EquipmentContent.SmokeGrenadeId && bundle.quantity == 2), Is.True);
+            Assert.That(LogisticsSupplyBundle.Valid(GrowthSkill.E, bundles, manifest), Is.True);
         }
 
         [Test]

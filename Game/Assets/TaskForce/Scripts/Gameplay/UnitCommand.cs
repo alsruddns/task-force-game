@@ -357,7 +357,9 @@ namespace TaskForce.Rts
             if (item?.Definition.Installation.HasValue == true)
                 return ActiveEncounter.BeginItemInstallation(actor, slot, item, point, yaw, Time.timeAsDouble)
                     ? SupplyActionResult.Installing : SupplyActionResult.ItemUnavailable;
-            return source.Inventory.TryUsePointItem(actor, slot, item, definition => ActiveEncounter.PlaceInventoryLight(source.transform.position, point, definition))
+            return source.Inventory.TryUsePointItem(actor, slot, item, definition => definition.Effect == ItemEffect.SmokeArea
+                       ? ActiveEncounter.PlaceInventorySmoke(actor, point, definition, Time.timeAsDouble)
+                       : ActiveEncounter.PlaceInventoryLight(source.transform.position, point, definition))
                 ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
         }
 

@@ -39,6 +39,9 @@ namespace TaskForce.Rts
                     DevelopmentSupplySchedule.RequestTier(contents[0].id, expandedCatalog: true) > 0 && (saved == null || saved.Length == 0);
             if (slot is not (GrowthSkill.W or GrowthSkill.E) || contents?.Length != Count(slot)) return false;
             var quantities = Quantities(slot).Restore(saved);
+            if (quantities == null && slot == GrowthSkill.E && saved?.Length == FarmPolicy.LegacySpecialSupplies.Length)
+                quantities = new SupplyBundleQuantities(System.Linq.Enumerable.Select(FarmPolicy.LegacySpecialSupplies,
+                    entry => (entry.id, entry.quantity))).Restore(saved);
             if (quantities == null) return false;
             foreach (var bundle in contents)
                 if (string.IsNullOrEmpty(bundle.id) || bundle.quantity <= 0 || quantities.Get(bundle.id) != bundle.quantity)
