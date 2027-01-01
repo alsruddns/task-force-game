@@ -328,7 +328,7 @@ namespace TaskForce.Rts
                     : UiText.Get("SkillTooltipRank", rank);
                 string summary = skill == GrowthSkill.Training ? FormatTrainingTooltip(subject, rank)
                     : definition != null && definition.TryGetRank(rank, out var data)
-                        ? FormatSkillRank(subject, definition, data, Time.timeAsDouble)
+                        ? FormatSkillRank(subject, definition, data, rank, Time.timeAsDouble)
                         : UiText.Get("SkillTooltipUnlinked");
                 if (rank == current + 1 && availability != InvestmentResult.Applied)
                     summary += " · " + SkillInvestmentAction(availability, progress.RequiredLevel(skill, current));
@@ -357,7 +357,7 @@ namespace TaskForce.Rts
 
             if (rank == 1 && SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.Q, auxiliary: true) == SkillCatalog.SelfAid &&
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
-                return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, Time.timeAsDouble);
+                return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
 
             return TrainingValue(subject.ClassRole, rank, UiText.Get("SkillTooltipNoRankDetails"));
         }

@@ -51,9 +51,16 @@ namespace TaskForce.Rts
                     equipped == null || !ApprovedEquipmentCatalog.TryGet(equipped.Definition.Id, out var entry))
                     return default;
                 int bonus = ApprovedCommonTraits.CartridgeCapacityStat(entry.Category);
-                int capacity = equipped.Definition.IsDisplayEquipment
-                    ? equipped.Definition.CatalogStats?.Quantity ?? 0 : GameMagazineCapacity;
-                return (capacity + (long)bonus, bonus);
+                return (InventoryDisplayCapacity + (long)bonus, bonus);
+            }
+        }
+
+        private int InventoryDisplayCapacity
+        {
+            get
+            {
+                var catalog = squadMember?.Inventory?.DisplayEquipment?.Definition;
+                return catalog?.CatalogStats?.Quantity ?? catalog?.CatalogReview?.Capacity ?? GameMagazineCapacity;
             }
         }
 

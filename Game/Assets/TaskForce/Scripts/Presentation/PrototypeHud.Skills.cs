@@ -518,7 +518,7 @@ namespace TaskForce.Rts
                     expandedDetails = true;
                 }
 
-                details ??= FormatSkillRank(actor, definition, rank, now);
+                details ??= FormatSkillRank(actor, definition, rank, progress.SkillRank(definition.Investment), now);
                 if (!definition.Implemented)
                     details = UiText.Get("SkillTooltipUnlinked") + "\n" + details;
                 else
@@ -556,8 +556,15 @@ namespace TaskForce.Rts
             return seconds > 0 ? UiText.Get("SkillTooltipTimer", label, Math.Ceiling(seconds)) : label;
         }
 
-        private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, double now)
+        internal static string FormatLogisticsExpertise(int level)
         {
+            var (reserve, stack) = SupplyTrainingRules.Bonuses(level);
+            return UiText.Get("SkillLogisticsExpertiseTooltip", reserve, stack);
+        }
+
+        private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, int level, double now)
+        {
+            if (definition == ClassSkills.LogisticsLoadTraining) return FormatLogisticsExpertise(level);
             var details = new System.Collections.Generic.List<string>();
             if (!definition.Passive)
             {

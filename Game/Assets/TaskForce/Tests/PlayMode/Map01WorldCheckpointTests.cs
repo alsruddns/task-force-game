@@ -7663,6 +7663,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NewRoleCatalogSlotResumesAndPreservesItemOwnership()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogSlot-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Catalog ownership";
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var supply = command.SquadMembers[0];
+                var mortar = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var atlas = new ItemInstance(LuckyDrawReward.ResolveExclusiveRecord(LuckyDrawReward.ExclusiveSavePrefix + "primary.atlas"));
+                var ragnarok = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord("primary.ragnarok"));
+                Assert.That(supply.Inventory.TryStore(atlas), Is.True);
+                Assert.That(mortar.Inventory.TryStore(ragnarok), Is.True);
+                Assert.That(mortar.Navigation.Agent.Warp(supply.transform.position), Is.True);
+                selection.SelectSingle(supply, false);
+                int supplySlot = Find(supply, atlas.InstanceId);
+                Assert.That(command.UseInventorySlot(supplySlot), Is.EqualTo(SupplyActionResult.EquipmentUnavailable));
+                Assert.That(command.TransferInventory(supply, mortar, supplySlot, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+
+                selection.SelectSingle(mortar, false);
+                int atlasSlot = Find(mortar, atlas.InstanceId);
+                Assert.That(command.MoveInventory(mortar, atlasSlot, UnitInventory.PrimarySlot, 1),
+                    Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(command.UseInventorySlot(Find(mortar, ragnarok.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(mortar.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+                Assert.That(mortar.GetComponent<Combatant>().VirtualMagazineCapacityStat, Is.EqualTo(25));
+                Assert.That(mortar.Inventory.At(Find(mortar, atlas.InstanceId)).Owner, Is.SameAs(mortar.Inventory));
+                Assert.That(mortar.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(ragnarok.InstanceId));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                mortar = command.SquadMembers[1];
+                Assert.That(mortar.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+                Assert.That(mortar.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(ragnarok.InstanceId));
+                Assert.That(mortar.Inventory.DisplayEquipment.Owner, Is.SameAs(mortar.Inventory));
+                Assert.That(mortar.Inventory.At(Find(mortar, atlas.InstanceId)).Owner, Is.SameAs(mortar.Inventory));
+                command.GetComponent<UnitSelection>().SelectSingle(mortar, false);
+                Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                Assert.That(mortar.Inventory.At(Find(mortar, ragnarok.InstanceId)).Owner, Is.SameAs(mortar.Inventory));
+                Assert.That(mortar.Inventory.DisplayEquipment, Is.Null);
+                Assert.That(command.UseInventorySlot(Find(mortar, atlas.InstanceId)), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(command.DropInventory(mortar, UnitInventory.PrimarySlot, 1),
+                    Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var dropped = command.ActiveEncounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == atlas.InstanceId);
+                Assert.That(mortar.Navigation.Agent.Warp(dropped.Position), Is.True);
+                command.PickupSupply(dropped, false);
+                Assert.That(dropped.IsEmpty, Is.True);
+                Assert.That(mortar.Inventory.At(Find(mortar, atlas.InstanceId)).Owner, Is.SameAs(mortar.Inventory));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int Find(SquadUnit member, Guid id) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Single(slot => member.Inventory.At(slot)?.InstanceId == id);
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterMountsTheFarmedLightFrameOnACatalogLoadout()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01LightFrame-" + Guid.NewGuid().ToString("N"));

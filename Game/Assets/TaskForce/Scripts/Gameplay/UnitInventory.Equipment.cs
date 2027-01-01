@@ -34,8 +34,7 @@ namespace TaskForce.Rts
         private SupplyActionResult EquipDisplayEquipment(int from)
         {
             var next = At(from);
-            if (!HasEquipmentSlots || (uint)from >= generalCount || next?.Definition.IsDisplayEquipment != true ||
-                !next.Definition.Compatible(role) || IsUsing || Quantity(from) != 1)
+            if (!HasEquipmentSlots || (uint)from >= generalCount || next?.Definition.CanMountCatalogFor(role) != true || IsUsing || Quantity(from) != 1)
                 return SupplyActionResult.EquipmentUnavailable;
 
             RemoveFrom(from, next);

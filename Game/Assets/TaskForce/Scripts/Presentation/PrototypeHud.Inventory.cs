@@ -240,9 +240,16 @@ namespace TaskForce.Rts
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             if (item?.Definition.Kind == ItemKind.InventoryOnly)
+            {
+                string descriptionKey = "InventoryOnlyDescription";
+                if (item == inventorySubject.DisplayEquipment) descriptionKey = "InventoryCatalogMounted";
+                else if (item.Definition.CanMountInDisplaySlot)
+                    descriptionKey = item.Definition.CanMountCatalogFor(inspectedUnit?.DeploymentMember?.RoleId)
+                        ? "InventoryCatalogSlotDescription" : "InventoryCatalogIncompatible";
+                string description = UiText.Get(descriptionKey);
                 catalog = item.Definition.CatalogReview is EquipmentReviewValues review
-                    ? UiText.Get("InventoryOnlyDescription") + "\n" + FormationPanel.EquipmentReviewDetail(review)
-                    : UiText.Get("InventoryOnlyDescription");
+                    ? description + "\n" + FormationPanel.EquipmentReviewDetail(review) : description;
+            }
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
                 catalog = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
             if (item?.Definition.Effect == ItemEffect.SmokeArea)

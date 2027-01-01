@@ -109,8 +109,10 @@ namespace TaskForce.Rts
                     id => UnitInventory.StartingItemRecordDefinition(design, id), ids, now, 0);
                 if (!inventory.RecordDevelopmentStartingItem(starter)) return false;
             }
-            if (isolatedFixture && !MatchCoreRules.HasRole(row.role) &&
-                (inventory.At(UnitInventory.PrimarySlot) != null || inventory.DisplayEquipment != null)) return false;
+            if (!isolatedFixture && inventory.DisplayEquipment?.Definition.Kind == ItemKind.InventoryOnly)
+                return false;
+            if (isolatedFixture && !MatchCoreRules.HasRole(row.role) && inventory.At(UnitInventory.PrimarySlot) != null)
+                return false;
             var magazines = inventory.At(UnitInventory.PrimarySlot);
             if (row.magazineAction != MagazineAction.None &&
                 (magazines == null || magazines.InstanceId.ToString("N") != row.magazineItem || magazines.MagazineCapacity != row.magazineCapacity))

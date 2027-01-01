@@ -840,7 +840,7 @@ namespace TaskForce.Rts
         {
             var item = unit.Inventory?.RemoveEquipmentFromUi(slot);
             if (item == null) return SupplyActionResult.EquipmentUnavailable;
-            var crate = item.Definition.IsDisplayEquipment
+            var crate = item.Definition.CanMountInDisplaySlot
                 ? new SupplyCrate(point, new[] { item }, equipmentPickupDistance, SupplySource.Dropped)
                 : new SupplyCrate(point, item, equipmentPickupDistance, SupplySource.Dropped);
             supplyCrates.Add(crate);

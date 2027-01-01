@@ -259,7 +259,7 @@ namespace TaskForce.Rts
             if (data.displayEquipment is { Length: 1 })
             {
                 var displayed = ItemInstance.FromCheckpoint(data.displayEquipment[0], resolve, ids, now, 0);
-                if (displayed?.Definition.IsDisplayEquipment != true || !displayed.Definition.Compatible(role)) return null;
+                if (displayed?.Definition.CanMountCatalogFor(role) != true) return null;
                 result.DisplayEquipment = displayed;
                 displayed.Owner = result;
             }

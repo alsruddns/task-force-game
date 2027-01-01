@@ -118,7 +118,7 @@ namespace TaskForce.Rts
             }
             else if (!Contains(dropZone, position))
             {
-                if ((request.Item.Definition.Kind == ItemKind.Part || request.Item.Definition.IsDisplayEquipment) &&
+                if ((request.Item.Definition.Kind == ItemKind.Part || request.Item.Definition.CanMountInDisplaySlot) &&
                     Contains(inventoryButtons[UnitInventory.PrimarySlot], position))
                     request.TargetSlot = UnitInventory.PrimarySlot;
                 for (int i = 0; i < UnitInventory.GeneralSlots; i++)

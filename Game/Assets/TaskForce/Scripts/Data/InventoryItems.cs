@@ -14,6 +14,9 @@ namespace TaskForce.Rts
         internal ItemKind Kind { get; }
         internal GameDamageClassification DamageClassification { get; }
         internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category != PrimaryClass.None;
+        internal bool CanMountInDisplaySlot => IsDisplayEquipment || catalogMountRoles.Count > 0;
+        internal bool CanMountCatalogFor(string role) =>
+            IsDisplayEquipment ? Compatible(role) : catalogMountRoles.Contains(role);
         internal EquipmentDesignValues? CatalogStats { get; }
         internal EquipmentReviewValues? CatalogReview => Kind == ItemKind.InventoryOnly &&
             ApprovedEquipmentCatalog.TryGet(Id, out var entry) ? entry.ReviewValues : null;
@@ -56,6 +59,7 @@ namespace TaskForce.Rts
             _ => null
         };
         private readonly string[] roles;
+        private readonly IReadOnlyList<string> catalogMountRoles;
         private readonly GeneralItemDefinition supply;
         internal int TreatmentHealing => (supply as TreatmentDefinition)?.healthRestored ?? 0;
 
@@ -64,7 +68,8 @@ namespace TaskForce.Rts
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
             WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0,
             GameDamageClassification? damageClassification = null, EquipmentDesignValues? catalogStats = null,
-            float areaMovementSlow = 0, float pointRange = 0, int supplyBundle = 0)
+            float areaMovementSlow = 0, float pointRange = 0, int supplyBundle = 0,
+            IReadOnlyList<string> catalogMountRoles = null)
         {
             Id = id;
             LabelKey = labelKey;
@@ -89,6 +94,7 @@ namespace TaskForce.Rts
             BonusCapacity = bonusCapacity;
             Category = category;
             this.roles = roles == null ? Array.Empty<string>() : (string[])roles.Clone();
+            this.catalogMountRoles = catalogMountRoles ?? Array.Empty<string>();
             Armor = armor;
             HasTemporaryShield = temporaryShield;
             Weapon = weapon;
@@ -106,7 +112,8 @@ namespace TaskForce.Rts
             new(entry.Id, "DevelopmentStartingItemRecord", ItemKind.InventoryOnly, level: entry.Tier);
 
         internal static ItemDefinition ForTrainingSupplyRecord(EquipmentCatalogEntry entry) =>
-            new(entry.Id, entry.English, ItemKind.InventoryOnly, level: entry.Tier);
+            new(entry.Id, entry.English, ItemKind.InventoryOnly, level: entry.Tier,
+                catalogMountRoles: entry.IsPart ? null : entry.LuckyDrawRoleIds);
 
         internal bool Compatible(string role) => roles.Length == 0 || Array.IndexOf(roles, role) >= 0;
 

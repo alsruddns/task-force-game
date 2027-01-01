@@ -343,7 +343,7 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
                 return SupplyActionResult.SelectOneLivingMember;
             if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
-            if (scheduledGearQa && unit.Inventory.At(slot)?.Definition.IsDisplayEquipment == true)
+            if (scheduledGearQa && unit.Inventory.At(slot)?.Definition.CanMountInDisplaySlot == true)
                 return SupplyActionResult.ItemUnavailable;
             var result = unit.Inventory.UseSlot(actor, slot, replaceAutomaticRecovery: true);
             if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
@@ -385,7 +385,7 @@ namespace TaskForce.Rts
             if (slot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.DisplayEquipment != null)
                 return source.Inventory.ReturnDisplayEquipment(targetSlot);
             if (targetSlot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.At(slot)?.Definition is ItemDefinition item &&
-                (item.Kind == ItemKind.Part || (item.IsDisplayEquipment && !scheduledGearQa)))
+                (item.Kind == ItemKind.Part || (item.CanMountInDisplaySlot && !scheduledGearQa)))
                 return source.Inventory.UseSlot(actor, slot);
             return source.Inventory.MoveGeneral(slot, targetSlot, quantity) ? SupplyActionResult.ItemsTransferred :
                 SupplyActionResult.TransferUnavailable;

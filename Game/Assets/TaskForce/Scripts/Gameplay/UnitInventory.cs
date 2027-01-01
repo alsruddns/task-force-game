@@ -266,7 +266,8 @@ namespace TaskForce.Rts
             if ((uint)slot < generalCount && item != null)
             {
                 var carried = item.Definition;
-                if (carried.Kind == ItemKind.InventoryOnly) return SupplyActionResult.ItemUnavailable;
+                if (carried.Kind == ItemKind.InventoryOnly && !carried.CanMountInDisplaySlot)
+                    return SupplyActionResult.ItemUnavailable;
                 if (carried.Kind == ItemKind.Passive || carried.Effect == ItemEffect.Fuel)
                     return SupplyActionResult.EquipmentPassive;
             }
@@ -284,12 +285,13 @@ namespace TaskForce.Rts
                 return actor.TryActivateShockGuard(UnityEngine.Time.timeAsDouble)
                     ? SupplyActionResult.ArmorStunActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
-            if (definition.Kind == ItemKind.CatalogPreview)
+            if (definition.CanMountInDisplaySlot)
             {
-                if (!definition.IsDisplayEquipment) return SupplyActionResult.ItemUnavailable;
+                if (!definition.CanMountCatalogFor(role)) return SupplyActionResult.EquipmentUnavailable;
                 ReplaceRecovery();
                 return EquipDisplayEquipment(slot);
             }
+            if (definition.Kind == ItemKind.CatalogPreview) return SupplyActionResult.ItemUnavailable;
             if (definition.NeedsPoint)
             {
                 ReplaceRecovery();
