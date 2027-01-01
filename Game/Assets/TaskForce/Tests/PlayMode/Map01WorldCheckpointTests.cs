@@ -16,6 +16,120 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
+        public IEnumerator Map01SameRoleTraitEditorIdentifiesTheMemberAndContinuePreservesTheirOrder()
+        {
+            string key = "TaskForce-SameRoleTraits-" + Guid.NewGuid().ToString("N");
+            string folder = Path.Combine(Path.GetTempPath(), key);
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestShortcutPreferenceOverride = key;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var availableRoles = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                    .Where(button => button.name.StartsWith("Map01 Test Add ", StringComparison.Ordinal)).ToArray();
+                Assert.That(availableRoles.Length, Is.EqualTo(21));
+                Assert.That(availableRoles.All(button => button.interactable), Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Independent riflemen";
+                for (int i = 0; i < 4; i++) ClickRosterTestButton("Map01 Test Add rifleman");
+                GameObject.Find("Member name 1").GetComponent<InputField>().onEndEdit.Invoke("Ash");
+                GameObject.Find("Member name 2").GetComponent<InputField>().onEndEdit.Invoke("Ash");
+                GameObject.Find("Member name 3").GetComponent<InputField>().onEndEdit.Invoke("Birch");
+                ClickRosterTestButton("Leader 3");
+
+                ClickRosterTestButton("Formation Traits 1");
+                Assert.That(TraitTitle(), Is.EqualTo(UiText.Get("FormationMemberTraitsTitle", 1, "Ash")));
+                ClickRosterTestButton("Test trait physical");
+                ClickVisibleTrait("energy-circulation");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Formation Traits 2");
+                Assert.That(TraitTitle(), Is.EqualTo(UiText.Get("FormationMemberTraitsTitle", 2, "Ash")));
+                ClickVisibleTrait("steel-heart");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Formation Traits 3");
+                Assert.That(TraitTitle(), Is.EqualTo(UiText.Get("FormationMemberTraitsTitle", 3, "Birch")));
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var ids = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+                Assert.That(ids.Distinct().Count(), Is.EqualTo(4));
+                AssertOrderAndTraits(command);
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
+                AssertCycle(command, 1);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(ids));
+                AssertOrderAndTraits(command);
+                Assert.That(command.GetComponent<UnitSelection>().Selected.Single().UnitId, Is.EqualTo(ids[1]));
+                AssertCycle(command, 2);
+                AssertCycle(command, 3);
+                AssertCycle(command, 0);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestShortcutPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static string TraitTitle() => GameObject.Find("Trait member title").GetComponent<Text>().text;
+
+            static void ClickVisibleTrait(string id)
+            {
+                for (var next = GameObject.Find("Next test traits").GetComponent<Button>();
+                    GameObject.Find("Test trait " + id) == null && next.interactable;)
+                    ClickRosterTestButton(next.name);
+                ClickRosterTestButton("Test trait " + id);
+            }
+
+            static void AssertOrderAndTraits(UnitCommand command)
+            {
+                var members = command.SquadMembers.Select(unit => unit.DeploymentMember).ToArray();
+                Assert.That(members.Select(member => member.Id), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+                Assert.That(members.Select(member => member.Name).Take(3), Is.EqualTo(new[] { "Ash", "Ash", "Birch" }));
+                Assert.That(command.SquadMembers.Select(unit => unit.IsLeader), Is.EqualTo(new[] { false, false, true, false }));
+                Assert.That(members.Select(member => member.TraitAt(0)), Is.EqualTo(new[]
+                    { CommonTrait.Physical, CommonTrait.SteelHeart, CommonTrait.None, CommonTrait.None }));
+                Assert.That(members.Select(member => member.TraitAt(1)), Is.EqualTo(new[]
+                    { CommonTrait.EnergyCirculation, CommonTrait.None, CommonTrait.None, CommonTrait.None }));
+            }
+
+            static void AssertCycle(UnitCommand command, int index)
+            {
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(command.Display.Shortcuts[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Tab));
+                input.CycleAndFocusSquadMember();
+                var next = command.SquadMembers[index];
+                Assert.That(command.GetComponent<UnitSelection>().Selected.Single(), Is.SameAs(next));
+                Assert.That(Vector2.Distance(input.CameraController.Focus, MapRoute.Flat(next.transform.position)), Is.LessThan(.01f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ManualSkillInvestmentRejectsUnavailableSlotsAndSpendsOnlySelectedMemberPoints()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SkillInvestment-" + Guid.NewGuid().ToString("N"));

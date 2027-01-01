@@ -9,6 +9,7 @@ namespace TaskForce.Rts
     {
         private TraitProfile traitProfile;
         private SquadFormation.Member traitMember;
+        private int traitMemberNumber;
         private GameObject traitOverlay;
         private Text traitTitle, traitBalance, traitClose;
         private readonly Button[] traitPurchases = new Button[CommonTraits.PanelRows];
@@ -41,6 +42,13 @@ namespace TaskForce.Rts
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
             traitTitle = Label(card.transform, "", 16, 12, 396, 36, 20);
+            traitTitle.gameObject.name = "Trait member title";
+            if (test)
+            {
+                traitTitle.resizeTextForBestFit = true;
+                traitTitle.resizeTextMinSize = 14;
+                traitTitle.resizeTextMaxSize = 20;
+            }
             traitBalance = Label(card.transform, "", 16, 55, 490, 30, 15);
             traitClose = ActionButton(card.transform, "Close Traits", 414, 18, 100, () =>
             {
@@ -178,6 +186,7 @@ namespace TaskForce.Rts
         {
             if ((uint)index >= formation.Members.Count) return;
             traitMember = formation.Members[index];
+            traitMemberNumber = index + 1;
             System.Array.Clear(visibleTraits, 0, visibleTraits.Length);
             if (command.Map01RosterTest)
             {
@@ -205,7 +214,9 @@ namespace TaskForce.Rts
         private void RefreshTraits()
         {
             if (traitOverlay == null || !traitOverlay.activeSelf) return;
-            traitTitle.text = UiText.Get("TraitsTitle", UiText.Role(traitMember.RoleId, traitMember.RoleLabel));
+            traitTitle.text = command.Map01RosterTest
+                ? UiText.Get("FormationMemberTraitsTitle", traitMemberNumber, traitMember.Name)
+                : UiText.Get("TraitsTitle", UiText.Role(traitMember.RoleId, traitMember.RoleLabel));
             traitClose.text = UiText.Get("PlanClose");
             if (command.Map01RosterTest)
             {

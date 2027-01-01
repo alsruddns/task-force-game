@@ -1004,6 +1004,7 @@ namespace TaskForce.Rts
             ["SkillAmmoManagement"] = ("Ammo management", "탄약 관리"),
             ["TraitsShort"] = ("Traits", "특성"),
             ["TraitsTitle"] = ("{0} traits", "{0} 특성"),
+            ["FormationMemberTraitsTitle"] = ("{0}. {1} · Traits", "{0}. {1} · 특성"),
             ["TraitBalance"] = ("Unlock XP {0} · Equipped {1}/2", "해금 XP {0} · 장착 {1}/2"),
             ["TraitUnlock"] = ("Unlock · {0} XP", "{0} XP로 해금"),
             ["TraitUnlocked"] = ("Unlocked", "해금됨"),
