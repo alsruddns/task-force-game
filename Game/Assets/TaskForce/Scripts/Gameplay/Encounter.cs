@@ -355,9 +355,11 @@ namespace TaskForce.Rts
         {
             if (actor == null || !actor.Enemy || actor.CreatureConcealed || !spottedEnemies.Contains(actor)) return null;
             var status = actor.CreatureDisruptionAt(now);
-            return status.Remaining > 0
-                ? UiText.Get("DisplayCreatureDisruption", status.Remaining, status.SpeedBonus * 100)
-                : null;
+            if (status.Remaining <= 0) return null;
+            foreach (var other in spottedEnemies)
+                if (other != null && !other.CreatureConcealed && actor.HasDisruptedCreatureRival(other, now))
+                    return UiText.Get("DisplayCreatureRivalry", status.Remaining, status.SpeedBonus * 100);
+            return UiText.Get("DisplayCreatureDisruption", status.Remaining, status.SpeedBonus * 100);
         }
 
         internal string PresentedCreatureMobility(Combatant actor, double now)

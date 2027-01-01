@@ -2725,6 +2725,108 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01DisruptedCreatureRivalryIsTemporaryAndDerivedAfterContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureRivalry-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Creature rivalry";
+                ClickRosterTestButton("Map01 Test Add electronic-warfare-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Vector3 origin = member.transform.position;
+                var first = Spawn(Vector3.back * 35, "infected-standard");
+                var second = Spawn(Vector3.back * 45, "infected-standard");
+                var different = Spawn(Vector3.back * 55, "infected-enhanced");
+                var unaffected = Spawn(Vector3.right * 124, "infected-standard");
+                Guid[] ids = new[] { first, second, different, unaffected }.Select(creature => creature.WorldEntityId).ToArray();
+                Assert.That(first.HasDisruptedCreatureRival(second, Time.timeAsDouble), Is.False);
+
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                encounter.AddTestFlare(first.transform.position);
+                yield return null;
+                yield return null;
+
+                AssertRivalries(Time.timeAsDouble);
+                double now = Time.timeAsDouble;
+                var view = first.CreatureDisruptionAt(now);
+                Assert.That(encounter.PresentedCreatureDisruption(first, now),
+                    Is.EqualTo(UiText.Get("DisplayCreatureRivalry", view.Remaining, view.SpeedBonus * 100)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                first = Restored(ids[0]);
+                second = Restored(ids[1]);
+                different = Restored(ids[2]);
+                unaffected = Restored(ids[3]);
+                now = Time.timeAsDouble;
+                AssertRivalries(now);
+                double after = now + first.CreatureDisruptionAt(now).Remaining + .01;
+                Assert.That(first.HasDisruptedCreatureRival(second, after), Is.False);
+                Assert.That(encounter.PresentedCreatureDisruption(first, after), Is.Null);
+
+                Combatant Restored(Guid id) => encounter.Actors.Single(actor => actor.WorldEntityId == id);
+
+                Combatant Spawn(Vector3 offset, string definition)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + offset), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, definition);
+                    Assert.That(creature, Is.Not.Null, definition);
+                    creature.SetOrder(Order.Stop);
+                    Assert.That(encounter.SameSupportFloor(origin, creature.transform.position), Is.True);
+                    return creature;
+                }
+
+                void AssertRivalries(double time)
+                {
+                    Assert.That(first.HasDisruptedCreatureRival(second, time), Is.True);
+                    Assert.That(second.HasDisruptedCreatureRival(first, time), Is.True);
+                    Assert.That(first.HasDisruptedCreatureRival(first, time), Is.False);
+                    Assert.That(different.CreatureDisruptionAt(time).Remaining, Is.Positive);
+                    Assert.That(first.HasDisruptedCreatureRival(different, time), Is.False);
+                    Assert.That(first.HasDisruptedCreatureRival(unaffected, time), Is.False);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CreatureDisruptionSavesOnlyTimedGameState()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Disruption-" + Guid.NewGuid().ToString("N"));

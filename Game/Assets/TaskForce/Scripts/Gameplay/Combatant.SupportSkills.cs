@@ -272,6 +272,12 @@ namespace TaskForce.Rts
         internal (double Remaining, double SpeedBonus) CreatureDisruptionAt(double now) =>
             Alive && disruptionWindow.IsActive(now) ? (disruptionWindow.Remaining(now), disruptionSpeedBonus) : default;
 
+        internal bool HasDisruptedCreatureRival(Combatant other, double now) =>
+            other != null && encounter != null && encounter == other.encounter &&
+            WorldEntityId != System.Guid.Empty && other.WorldEntityId != System.Guid.Empty &&
+            WorldEntityId != other.WorldEntityId && Monster != null && Monster.Id == other.Monster?.Id &&
+            CreatureDisruptionAt(now).Remaining > 0 && other.CreatureDisruptionAt(now).Remaining > 0;
+
         internal bool CanReceiveCreatureDisruption(double speedBonus, double now) =>
             CanReceiveMatchEffects && Enemy && Monster != null && MonsterGrade is >= 1 and <= GrowthInvestment.Limit &&
             (!disruptionWindow.IsActive(now) || speedBonus >= disruptionSpeedBonus);
