@@ -17,10 +17,6 @@ namespace TaskForce.Rts
         private InventoryMove inventoryDrag, pendingMove;
         private int lastDragFrame = -1;
 
-        private bool RecoveryQuantityPending => pendingMove is { Slot: < UnitInventory.GeneralSlots } request &&
-            (UnitInventory.IsSandboxRecovery(request.Item.Definition) ||
-                request.Item.Definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility);
-
         private static bool EligibleRecipient(SquadUnit unit) => unit != null && !unit.HasExtracted &&
             unit.Inventory != null && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
 
@@ -99,8 +95,8 @@ namespace TaskForce.Rts
             if (!request.SelectQuantity || quantity == 1) FinishInventoryMove(quantity);
             else
             {
-                RefreshInventoryPanel();
                 quantityField.SetTextWithoutNotify("1");
+                RefreshInventoryPanel();
                 quantityField.ActivateInputField();
             }
         }
@@ -109,26 +105,41 @@ namespace TaskForce.Rts
             button.gameObject.activeInHierarchy &&
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, point);
 
-        private void RefreshTransferConfirmation()
+        private string QuantityMoveBlock(int quantity)
         {
-            SupplyActionResult? blocked = null;
-            if (pendingMove is { IsTransfer: true } request &&
-                Encounter.NeedsSupportTransferPath(request.Slot, request.Item.Definition))
+            var request = pendingMove;
+            if (request == null || request.Source != inspectedUnit ||
+                inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item ||
+                healthSubject.ActionBlocked || inventorySubject.IsUsing || !command.AcceptsWorldInput)
+                return "InventoryConfirmUnavailable";
+
+            int available = request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot);
+            if (quantity <= 0 || quantity > available) return "InventoryConfirmAmount";
+            if (request.IsTransfer)
             {
-                blocked = request.Source != inspectedUnit || inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item
-                    ? SupplyActionResult.TransferUnavailable
-                    : command.ActiveEncounter?.InventoryTransferAccess(request.Source, request.Recipient, request.Slot);
+                var blocked = command.ActiveEncounter.InventoryTransferAccess(request.Source, request.Recipient, request.Slot);
+                return blocked switch
+                {
+                    SupplyActionResult.TransferTooFar => "InventoryConfirmTooFar",
+                    SupplyActionResult.TransferDifferentFloor => "InventoryConfirmDifferentFloor",
+                    SupplyActionResult.TransferPathBlocked => "InventoryConfirmPathBlocked",
+                    not null => "InventoryConfirmUnavailable",
+                    _ => inventorySubject.CanTransferTo(request.Recipient.Inventory, request.Slot, quantity)
+                        ? null : "InventoryConfirmNoSpace"
+                };
             }
 
-            applyQuantity.interactable = !blocked.HasValue;
-            string text = UiText.Get(blocked switch
-            {
-                SupplyActionResult.TransferTooFar => "InventoryConfirmTooFar",
-                SupplyActionResult.TransferDifferentFloor => "InventoryConfirmDifferentFloor",
-                SupplyActionResult.TransferPathBlocked => "InventoryConfirmPathBlocked",
-                SupplyActionResult.TransferUnavailable => "InventoryConfirmUnavailable",
-                _ => "InventoryConfirm"
-            });
+            return request.TargetSlot is >= 0 and < UnitInventory.GeneralSlots &&
+                !inventorySubject.CanMoveGeneral(request.Slot, request.TargetSlot, quantity)
+                ? "InventoryConfirmStack" : null;
+        }
+
+        private void RefreshQuantityConfirmation()
+        {
+            string blocked = pendingMove == null ? null :
+                int.TryParse(quantityField.text, out int amount) ? QuantityMoveBlock(amount) : "InventoryConfirmAmount";
+            applyQuantity.interactable = blocked == null;
+            string text = UiText.Get(blocked ?? "InventoryConfirm");
             if (applyLabel.text != text) applyLabel.text = text;
         }
 

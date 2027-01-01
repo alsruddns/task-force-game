@@ -156,14 +156,19 @@ namespace TaskForce.Rts
             }
         }
 
-        internal bool MoveGeneral(int source, int target, int quantity)
+        internal bool CanMoveGeneral(int source, int target, int quantity)
         {
             if ((uint)source >= generalCount || (uint)target >= generalCount || source == target ||
                 !CanRemove(source, quantity)) return false;
             var definition = At(source).Definition;
             var destination = At(target);
-            if (destination != null && !destination.Definition.SameDefinition(definition)) return false;
-            if (quantity > GeneralStackLimit(definition) - Quantity(target)) return false;
+            return (destination == null || destination.Definition.SameDefinition(definition)) &&
+                quantity <= GeneralStackLimit(definition) - Quantity(target);
+        }
+
+        internal bool MoveGeneral(int source, int target, int quantity)
+        {
+            if (!CanMoveGeneral(source, target, quantity)) return false;
             foreach (var item in RemoveBatch(source, quantity)) StoreAt(target, item);
             Changed?.Invoke();
             return true;

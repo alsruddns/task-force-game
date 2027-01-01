@@ -71,7 +71,7 @@ namespace TaskForce.Rts
             sortSupplies = CreateHudButton(inventoryPanel, "Inventory Sort", 268, out sortLabel, 12, 162);
             sortSupplies.onClick.AddListener(() =>
             {
-                if (!RecoveryQuantityPending) ShowSupplyResult(command.SortInventory());
+                if (pendingMove == null) ShowSupplyResult(command.SortInventory());
             });
             detachPart = CreateHudButton(inventoryPanel, "Detach Mounted Part", 268, out detachLabel, 180, 162);
             detachPart.onClick.AddListener(() =>
@@ -173,8 +173,11 @@ namespace TaskForce.Rts
             cancelQuantity = CreateHudButton(inventoryPanel, "Inventory Cancel Quantity", 300, out cancelLabel, 241, 101);
             applyQuantity.onClick.AddListener(() =>
             {
-                if (int.TryParse(quantityField.text, out int amount)) FinishInventoryMove(amount);
+                if (int.TryParse(quantityField.text, out int amount) && QuantityMoveBlock(amount) == null)
+                    FinishInventoryMove(amount);
+                else RefreshQuantityConfirmation();
             });
+            quantityField.onValueChanged.AddListener(_ => RefreshQuantityConfirmation());
             cancelQuantity.onClick.AddListener(() => { pendingMove = null; RefreshInventoryPanel(); });
         }
 
@@ -219,7 +222,7 @@ namespace TaskForce.Rts
             if (!show && matchInventoryDock?.gameObject.activeSelf != true) hoveredDamageSlot = null;
             RefreshInventoryDamageTooltip();
             RefreshAutomaticPickup();
-            if (show && applyQuantity.gameObject.activeSelf) RefreshTransferConfirmation();
+            if (show && applyQuantity.gameObject.activeSelf) RefreshQuantityConfirmation();
         }
 
         private void RefreshInventoryPanel()
@@ -261,12 +264,11 @@ namespace TaskForce.Rts
             recipientZone.interactable = pendingMove == null && recipient != null;
             recipientLabel.text = RecipientLabel();
             dropLabel.text = UiText.Get("InventoryDropStack");
-            bool recoveryQuantityPending = RecoveryQuantityPending;
-            sortSupplies.interactable = !recoveryQuantityPending;
-            sortLabel.text = UiText.Get(recoveryQuantityPending ? "InventoryFinishQuantity" : "InventorySort");
+            sortSupplies.interactable = !splitting;
+            sortLabel.text = UiText.Get(splitting ? "InventoryFinishQuantity" : "InventorySort");
             dragHint.text = UiText.Get("InventoryDragHint", shortcuts.KeyLabel(ShortcutAction.QueueModifier));
             quantityHint.text = UiText.Get("InventoryQuantity");
-            RefreshTransferConfirmation();
+            RefreshQuantityConfirmation();
             cancelLabel.text = UiText.Get("InventoryCancel");
             dropPrimaryLabel.text = UiText.Get(inventorySubject.DisplayEquipment == null ? "InventoryDropPrimary" : "InventoryDropDisplay");
             dropArmorLabel.text = UiText.Get("InventoryDropArmor");

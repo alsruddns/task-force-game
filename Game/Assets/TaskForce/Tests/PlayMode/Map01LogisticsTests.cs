@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -114,6 +115,99 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.FloorRules.FloorAt(recipient.transform.position), Is.EqualTo(1));
             Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
             Assert.That(recipient.Inventory.Count(recovery.Definition.Id), Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator IsolatedRosterQuantityPromptKeepsSplitUntilValidTransferAndSort()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var source = command.SquadMembers[0];
+            var target = command.SquadMembers[1];
+            Assert.That(target.Navigation.Agent.Warp(source.transform.position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(source, false);
+            command.GetComponent<RtsInputController>().OpenDetailedInventory();
+
+            var energy = InventoryCatalog.FindPickup("energy");
+            for (int i = 0; i < 3; i++) Assert.That(source.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            for (int i = 0; i < 2; i++) Assert.That(target.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            for (int i = 1; i < UnitInventory.GeneralSlots; i++)
+                Assert.That(target.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("gear.medical"))), Is.True);
+            var original = source.Inventory.ItemsAt(0).Concat(target.Inventory.ItemsAt(0)).Select(item => item.InstanceId).ToArray();
+            var equipment = EquipmentIds(source);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                Drag("Inventory F1", "Inventory F3");
+                var amount = GameObject.Find("Inventory Quantity").GetComponent<InputField>();
+                var confirm = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
+                amount.text = "4";
+                Assert.That(confirm.interactable, Is.False);
+                amount.text = "2";
+                Assert.That(confirm.interactable, Is.True);
+                Click("Inventory Apply Quantity");
+                Assert.That((source.Inventory.Quantity(0), source.Inventory.Quantity(2)), Is.EqualTo((1, 2)));
+
+                Drag("Inventory F3", "Inventory Recipient");
+                amount.text = "2";
+                Assert.That(confirm.interactable, Is.False);
+                Assert.That(confirm.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("InventoryConfirmNoSpace")));
+                confirm.onClick.Invoke();
+                Assert.That(amount.gameObject.activeInHierarchy, Is.True);
+                Assert.That(source.Inventory.Quantity(2), Is.EqualTo(2));
+                Assert.That(GameObject.Find("Inventory Sort").GetComponent<Button>().interactable, Is.False);
+
+                amount.text = "1";
+                Assert.That(confirm.interactable, Is.True);
+                Click("Inventory Apply Quantity");
+                Assert.That(source.Inventory.Quantity(2), Is.EqualTo(1));
+                Assert.That(target.Inventory.Quantity(0), Is.EqualTo(3));
+                Click("Inventory Sort");
+                Assert.That(source.Inventory.Quantity(0), Is.EqualTo(2));
+                Assert.That(source.Inventory.Quantity(2), Is.Zero);
+                Assert.That(EquipmentIds(source), Is.EqualTo(equipment));
+                Assert.That(SharedEnergyIds(), Is.EquivalentTo(original));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            source = command.SquadMembers[0];
+            target = command.SquadMembers[1];
+            Assert.That(SharedEnergyIds(), Is.EquivalentTo(original));
+            Assert.That(EquipmentIds(source), Is.EqualTo(equipment));
+            Assert.That((source.Inventory.Quantity(0), target.Inventory.Quantity(0)), Is.EqualTo((2, 3)));
+
+            System.Guid[] SharedEnergyIds() => source.Inventory.ItemsAt(0)
+                .Concat(target.Inventory.ItemsAt(0)).Select(item => item.InstanceId).ToArray();
+
+            static System.Guid[] EquipmentIds(SquadUnit unit) => Enumerable.Range(UnitInventory.ReserveSlot, 3)
+                .SelectMany(slot => unit.Inventory.ItemsAt(slot)).Select(item => item.InstanceId).ToArray();
         }
 
         private static void Drag(string from, string to)
