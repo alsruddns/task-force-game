@@ -5026,6 +5026,10 @@ namespace TaskForce.Rts.Tests
                 yield return null;
 
                 var owner = command.SquadMembers[1];
+                Assert.That(owner.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
                 var selector = command.GetComponent<UnitSelection>();
                 selector.SelectSingle(owner, false);
                 owner.Progression.AwardExperience(10000);
@@ -5097,6 +5101,127 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01StaticExplorationMarkerReceivesContactRepairAndRestoresHealthAndOwner()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportHealth-" + Guid.NewGuid().ToString("N"));
+            float speed = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Static support health";
+                ClickRosterTestButton("Map01 Test Add engineer");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var engineer = command.SquadMembers[0];
+                var owner = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                Vector3 pad = Map01Probe.CampfirePad;
+                Assert.That(owner.Navigation.TrySpawnPosition(pad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Physics.SyncTransforms();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var markers = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                var markerId = markers.Single().Id;
+                var site = encounter.FindStaticSupport(markerId);
+                Assert.That(site.Owner, Is.SameAs(owner));
+                Assert.That(site.Health, Is.EqualTo(1500));
+                Assert.That(encounter.Installations.Contains(site), Is.False);
+                var pointer = new Ray(site.transform.position + Vector3.up * 10, Vector3.down);
+                Assert.That(encounter.PickStaticSupportForRepair(pointer, 5), Is.Null);
+                Assert.That(encounter.PickStaticSupportForRepair(pointer, 20), Is.SameAs(site));
+                site.Damage(400);
+                Assert.That(site.Health, Is.EqualTo(1100));
+
+                engineer.Progression.AwardExperience(10000);
+                selection.SelectSingle(engineer, false);
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(engineer.Navigation.TrySpawnPosition(site.transform.position + Vector3.back * 8, .6f, out var start), Is.True);
+                Assert.That(engineer.Navigation.Agent.Warp(start), Is.True);
+                var technician = engineer.GetComponent<Combatant>();
+                double energy = technician.Energy;
+                var repairSkill = ClassSkills.InstallationRepair;
+                Assert.That(command.UseSkill(engineer, repairSkill, new SkillTarget(default, structure: site), false),
+                    Is.EqualTo(SkillResult.Moving));
+                encounter.AdvanceInstallations(Time.timeAsDouble, .1f);
+                Assert.That(technician.Energy, Is.EqualTo(energy));
+                Assert.That(site.Health, Is.EqualTo(1100));
+                Assert.That(engineer.Navigation.Agent.Warp(engineer.Navigation.Destination), Is.True);
+                engineer.SkillOrders.Advance(Time.timeAsDouble);
+                Assert.That(encounter.InstallationActionLabel(technician), Is.EqualTo("InstallationRepairing"));
+                encounter.AdvanceInstallations(Time.timeAsDouble, .2f);
+                Assert.That(technician.Energy, Is.EqualTo(energy - .2).Within(.001));
+                Assert.That(site.Health, Is.EqualTo(1110).Within(.001));
+                var companion = encounter.RegisterRepairCompanion(engineer, start, RepairCompanion.MaximumEnergy);
+                Assert.That(companion, Is.Not.Null);
+                Assert.That(encounter.BeginCompanionRepair(companion, site), Is.True);
+                Assert.That(companion.Approaching, Is.True);
+                double beforeTravel = site.Health;
+                companion.Advance(.1f);
+                Assert.That(site.Health, Is.EqualTo(beforeTravel));
+                Assert.That(companion.Energy, Is.EqualTo(RepairCompanion.MaximumEnergy));
+                string companionId = companion.Id;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                site = encounter.FindStaticSupport(markerId);
+                Assert.That(site, Is.Not.Null);
+                Assert.That(site.Owner, Is.SameAs(command.SquadMembers[1]));
+                Assert.That(site.Health, Is.InRange(1110, 1499));
+                Assert.That(site.MaximumHealth, Is.EqualTo(1500));
+                Assert.That(encounter.RepairCompanions[companionId].Installation, Is.SameAs(site));
+                Assert.That(encounter.InstallationActionLabel(command.SquadMembers[0].GetComponent<Combatant>()),
+                    Is.EqualTo("InstallationRepairing"));
+                site.Damage(10000);
+                Assert.That(encounter.FindStaticSupport(markerId), Is.Null);
+                encounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                Assert.That(markers, Is.Empty);
+                Assert.That(command.SquadMembers[1].SkillOrders.Read(ClassSkills.StaticSupport, Time.timeAsDouble).Status,
+                    Is.EqualTo(SkillResult.Cooldown));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = speed;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticSupportShowsSummonerSpecializationAfterContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarkerSpecialization-" + Guid.NewGuid().ToString("N"));
@@ -5119,13 +5244,19 @@ namespace TaskForce.Rts.Tests
                 yield return null;
 
                 var owner = command.SquadMembers[1];
+                Assert.That(owner.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
                 var selector = command.GetComponent<UnitSelection>();
                 selector.SelectSingle(owner, false);
                 owner.Progression.AwardExperience(100000);
                 Assert.That(owner.Progression.Level, Is.GreaterThanOrEqualTo(owner.Progression.RequiredLevel(GrowthSkill.R, 3)));
                 Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
-                var position = owner.transform.position;
+                var markers = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                command.ActiveEncounter.ReadStaticSupportDetails(markers, Time.timeAsDouble);
+                var position = markers.Single().Position;
                 for (int rank = 0; rank < 2; rank++)
                     Assert.That(command.InvestSkill(owner, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
 
@@ -5151,8 +5282,8 @@ namespace TaskForce.Rts.Tests
                 yield return null;
 
                 var lines = InspectSpecialization().Split('\n');
-                Assert.That(lines[0], Is.EqualTo(UiText.Get("StaticSupportDurabilityReference", 1500, 20, 0)));
-                Assert.That(lines[1], Is.EqualTo(UiText.Get("StaticSupportRepairReference")));
+                Assert.That(lines[0], Is.EqualTo(UiText.Get("StaticSupportDurability", 1500, 1500, 20, 0)));
+                Assert.That(lines[1], Is.EqualTo(UiText.Get("StaticSupportContactRepair")));
                 Assert.That(lines.Skip(2).ToArray(), Is.EqualTo(ExpectedRanks(4)));
                 Assert.That(ClassSkills.StaticSupportSpecialization.Passive, Is.True);
 

@@ -92,6 +92,7 @@ namespace TaskForce.Rts
                     if (!marker.Restore(row.current)) return CheckpointStatus.Corrupt;
                     manaPractice.Add(marker);
                 }
+            var structures = new Dictionary<string, InstalledStructure>(StringComparer.Ordinal);
             if (saved.entities.staticSupport != null)
                 foreach (var marker in saved.entities.staticSupport)
                 {
@@ -104,10 +105,10 @@ namespace TaskForce.Rts
                         radius = rank.AreaRadius;
                         duration = ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progression.SkillRank(GrowthSkill.Q));
                     }
-                    AddStaticSupport(Guid.ParseExact(marker.id, "N"), owner, marker.position, radius, duration,
-                        now + marker.remaining);
+                    var site = AddStaticSupport(Guid.ParseExact(marker.id, "N"), owner, marker.position, radius, duration,
+                        now + marker.remaining, marker);
+                    structures.Add(marker.id, site);
                 }
-            var structures = new Dictionary<string, InstalledStructure>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Installations.Values)
             {
                 var row = entry.State;

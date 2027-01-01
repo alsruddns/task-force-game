@@ -39,7 +39,7 @@ namespace TaskForce.Rts
         }
 
         private bool CanAutoRepairSite(Combatant actor, InstalledStructure site) =>
-            site?.SupportsAutomaticRepair == true &&
+            (site?.SupportsAutomaticRepair == true || site?.Kind == InstallationKind.StaticExplorationSupport) &&
             CanRepairInstallation(actor, site);
 
         private bool IsFacilityReservedForManualWork(InstalledStructure site)
@@ -80,7 +80,7 @@ namespace TaskForce.Rts
 
                 InstalledStructure candidate = null;
                 double bestRatio = .8;
-                foreach (var site in installations)
+                foreach (var site in AutomaticRepairCandidates())
                 {
                     if (!CanAutoRepairSite(actor, site) || IsFacilityReservedForManualWork(site)) continue;
                     double ratio = site.Health / site.MaximumHealth;

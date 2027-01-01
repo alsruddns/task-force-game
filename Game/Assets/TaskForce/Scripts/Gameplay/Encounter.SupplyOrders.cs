@@ -10,7 +10,12 @@ namespace TaskForce.Rts
         public string id, owner;
         public Vector3 position;
         public double remaining, duration;
+        [System.Runtime.Serialization.OptionalField] public double health, maximumHealth;
         public float radius;
+
+        internal bool LegacyHealth => health == 0 && maximumHealth == 0;
+        internal bool ValidHealth => LegacyHealth || (double.IsFinite(maximumHealth) && maximumHealth > 0 &&
+            double.IsFinite(health) && health > 0 && health <= maximumHealth);
 
         internal bool LegacyTuning => radius == 0 && duration == 0;
         internal bool ValidTuning => LegacyTuning ||
@@ -126,7 +131,43 @@ namespace TaskForce.Rts
             }
             return rows;
         }
-        private readonly List<(Guid Id, SquadUnit Owner, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
+        private readonly List<(InstalledStructure Site, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
+
+        internal InstalledStructure FindStaticSupport(Guid id)
+        {
+            foreach (var marker in staticSupport)
+                if (marker.Site.Active && marker.Site.EntityId == id) return marker.Site;
+            return null;
+        }
+
+        private bool IsRegisteredRepairTarget(InstalledStructure site) =>
+            site != null && (installations.Contains(site) ||
+                site.Kind == InstallationKind.StaticExplorationSupport && ClassSkills.StaticSupportRules.machineRepairReference &&
+                FindStaticSupport(site.EntityId) == site);
+
+        private IEnumerable<InstalledStructure> AutomaticRepairCandidates()
+        {
+            foreach (var site in installations)
+                if (site.SupportsAutomaticRepair) yield return site;
+            if (ClassSkills.StaticSupportRules.machineRepairReference)
+                foreach (var marker in staticSupport)
+                    if (marker.Site.Active) yield return marker.Site;
+        }
+
+        internal InstalledStructure PickStaticSupportForRepair(Ray ray, float distanceLimit)
+        {
+            InstalledStructure closest = null;
+            foreach (var marker in staticSupport)
+            {
+                if (supportFloors == null || marker.Sight.Floor > supportFloors.DisplayedFloor ||
+                    !IsRegisteredRepairTarget(marker.Site)) continue;
+                var bounds = new Bounds(marker.Sight.Origin + Vector3.up, Vector3.one);
+                if (!bounds.IntersectRay(ray, out float distance) || distance >= distanceLimit) continue;
+                distanceLimit = distance;
+                closest = marker.Site;
+            }
+            return closest;
+        }
 
         internal bool TrySupportSummonPoint(SquadUnit owner, double now, out Vector3 point)
         {
@@ -149,11 +190,30 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void AddStaticSupport(Guid id, SquadUnit owner, Vector3 position, float radius, double duration, double expiresAt)
+        private InstalledStructure AddStaticSupport(Guid id, SquadUnit owner, Vector3 position, float radius, double duration,
+            double expiresAt, StaticSupportCheckpoint saved = null)
         {
+            double maximum = saved is { LegacyHealth: false } ? saved.maximumHealth : ClassSkills.StaticSupportRules.healthReference;
+            var root = CreateSupportCompanionRoot("Static exploration support", position, PrimitiveType.Sphere);
+            var site = root.AddComponent<InstalledStructure>();
+            site.Initialize(this, InstallationKind.StaticExplorationSupport, owner, null, maximum,
+                value => RemoveStaticSupport(value, Time.timeAsDouble));
+            site.RestoreStaticSupportHealth(id, saved is { LegacyHealth: false } ? saved.health : maximum);
+            site.SetExpiry(expiresAt);
             var sight = new SquadVision.ObserverSight(position, supportFloors?.FloorAt(position) ?? 1, radius);
-            staticSupport.Add((id, owner, sight, duration, expiresAt));
+            staticSupport.Add((site, sight, duration, expiresAt));
             InvalidateExplorationShade();
+            return site;
+        }
+
+        private void RemoveStaticSupport(InstalledStructure site, double now)
+        {
+            int index = staticSupport.FindIndex(marker => marker.Site == site);
+            if (index < 0) return;
+            double endedAt = Math.Min(now, staticSupport[index].ExpiresAt);
+            staticSupport.RemoveAt(index);
+            InvalidateExplorationShade();
+            site.Owner?.SkillOrders?.BeginSupportCooldown(ClassSkills.StaticSupport, endedAt);
         }
 
         private bool StaticSupportCoversExploration(Vector3 point, double now)
@@ -171,17 +231,15 @@ namespace TaskForce.Rts
             {
                 var marker = staticSupport[i];
                 if (marker.ExpiresAt > now) continue;
-                staticSupport.RemoveAt(i);
-                InvalidateExplorationShade();
-                if (marker.Owner != null)
-                    marker.Owner.SkillOrders.BeginSupportCooldown(ClassSkills.StaticSupport, marker.ExpiresAt);
+                RemoveStaticSupport(marker.Site, marker.ExpiresAt);
+                marker.Site.Remove();
             }
         }
 
         internal double StaticSupportRemaining(SquadUnit owner, double now)
         {
             foreach (var marker in staticSupport)
-                if (marker.Owner == owner) return CheckpointNumber.Remaining(marker.ExpiresAt, now);
+                if (marker.Site.Owner == owner) return CheckpointNumber.Remaining(marker.ExpiresAt, now);
             return 0;
         }
 
@@ -193,7 +251,7 @@ namespace TaskForce.Rts
             double best = 0;
             foreach (var marker in staticSupport)
             {
-                var owner = marker.Owner;
+                var owner = marker.Site.Owner;
                 if (marker.ExpiresAt <= now || owner == null || owner == recipient || !owner.isActiveAndEnabled ||
                     owner.HasExtracted || !owner.TryGetComponent<Combatant>(out var source) || !source.Alive) continue;
                 best = Math.Max(best, rules.EnergyRecoveryAt(owner.Progression.SkillRank(GrowthSkill.Training),
@@ -208,8 +266,8 @@ namespace TaskForce.Rts
             results.Clear();
             if (MatchEnded) return;
             foreach (var marker in staticSupport)
-                if (marker.ExpiresAt > now && marker.Owner != null)
-                    results.Add((marker.Id, marker.Owner, marker.Sight.Origin, marker.Sight.Radius, marker.ExpiresAt - now));
+                if (marker.ExpiresAt > now && marker.Site.Owner != null)
+                    results.Add((marker.Site.EntityId, marker.Site.Owner, marker.Sight.Origin, marker.Sight.Radius, marker.ExpiresAt - now));
         }
 
         internal void ReadStaticSupportMarkers(List<Vector3> points, double now)
@@ -228,8 +286,9 @@ namespace TaskForce.Rts
                 var marker = staticSupport[i];
                 rows[i] = new StaticSupportCheckpoint
                 {
-                    id = marker.Id.ToString("N"), owner = marker.Owner.UnitId, position = marker.Sight.Origin,
-                    radius = marker.Sight.Radius, duration = marker.Duration, remaining = marker.ExpiresAt - now
+                    id = marker.Site.EntityId.ToString("N"), owner = marker.Site.Owner.UnitId, position = marker.Sight.Origin,
+                    radius = marker.Sight.Radius, duration = marker.Duration, remaining = marker.ExpiresAt - now,
+                    health = marker.Site.Health, maximumHealth = marker.Site.BaseMaximumHealth
                 };
             }
             return rows;

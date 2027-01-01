@@ -587,11 +587,12 @@ namespace TaskForce.Rts
             value != null && value.Active && value.Owner != null && squad.Contains(value.Owner);
 
         private bool CanRepairInstallation(Combatant actor, InstalledStructure value) =>
-            IsAlliedRepairTarget(value) && CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
-            actor.Energy > 0 && value.Health < value.MaximumHealth;
+            CanTargetManualRepair(actor, value) &&
+            (actor.transform.position - value.transform.position).sqrMagnitude <= InstallationContact * InstallationContact;
 
         internal bool CanTargetManualRepair(Combatant actor, InstalledStructure value) =>
-            IsAlliedRepairTarget(value) && actor.CanUseSkill && actor.CanRepairInstallations && actor.Energy > 0 &&
+            IsAlliedRepairTarget(value) && IsRegisteredRepairTarget(value) && actor.CanUseSkill &&
+            actor.InstallationOwner?.HasExtracted == false && actor.CanRepairInstallations && actor.Energy > 0 &&
             value.Health < value.MaximumHealth && SameSupportFloor(actor.transform.position, value.transform.position);
 
         internal bool CanWorkOnRepair(Combatant actor, InstalledStructure value) =>

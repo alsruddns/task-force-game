@@ -524,6 +524,8 @@ namespace TaskForce.Rts
             ["SkillStaticSupportSpecialization"] = ("Marker specialization", "무인항공기 전문화"),
             ["StaticSupportSpecializationTooltip"] = ("Summoner LV{0} · See marker details for unlocks (effects unavailable)",
                 "소환자 LV{0} · 표식 상세에서 해금 확인 (효과 미연결)"),
+            ["StaticSupportDurability"] = ("HP {0:0.#}/{1:0.#} · Ref DEF {2} · Ref Crit DEF {3}%", "HP {0:0.#}/{1:0.#} · 참고 방어 {2} · 참고 치명타 방어 {3}%"),
+            ["StaticSupportContactRepair"] = ("Repairable at same-floor contact", "같은 층 접촉 시 수리 가능"),
             ["StaticSupportDurabilityReference"] = ("Reference HP {0} · DEF {1} · Crit DEF {2}%", "참고 HP {0} · 일반 방어 {1} · 치명타 방어 {2}%"),
             ["StaticSupportRepairReference"] = ("Machine repair · reference only", "기계류 회복 · 미연결"),
             ["StaticSupportDurabilityUnavailable"] = ("Durability unavailable", "내구 처리 미연결"),

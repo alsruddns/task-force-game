@@ -61,12 +61,16 @@ namespace TaskForce.Rts
         private bool AimingInstallation => aimedSkill?.Target == SkillTargetKind.Placement ||
             aimedItem?.Definition.Installation.HasValue == true;
 
-        private InstalledStructure PickInstallation(Vector2 screen)
+        private InstalledStructure PickInstallation(Vector2 screen, bool includeStaticRepair = false)
         {
             var ray = cameraController.ViewCamera.ScreenPointToRay(screen);
-            var floors = command.ActiveEncounter?.PlacementFloors;
-            return floors != null && floors.Pick(ray, float.PositiveInfinity, Physics.DefaultRaycastLayers, out var hit)
-                ? hit.collider.GetComponentInParent<InstalledStructure>() : null;
+            var encounter = command.ActiveEncounter;
+            if (encounter?.PlacementFloors == null) return null;
+            bool found = encounter.PlacementFloors.Pick(ray, float.PositiveInfinity, Physics.DefaultRaycastLayers, out var hit);
+            if (includeStaticRepair &&
+                encounter.PickStaticSupportForRepair(ray, found ? hit.distance : float.PositiveInfinity) is { } marker)
+                return marker;
+            return found ? hit.collider.GetComponentInParent<InstalledStructure>() : null;
         }
 
         private void OnGUI()

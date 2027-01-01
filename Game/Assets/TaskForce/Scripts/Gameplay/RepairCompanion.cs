@@ -203,7 +203,7 @@ namespace TaskForce.Rts
         internal bool BeginCompanionRepair(RepairCompanion companion, InstalledStructure installation) =>
             !MatchEnded && companion != null && repairCompanions.TryGetValue(companion.Id, out var registered) &&
             registered == companion && IsAlliedRepairTarget(installation) &&
-            installations.Contains(installation) && companion.SetRepairTarget(installation);
+            IsRegisteredRepairTarget(installation) && companion.SetRepairTarget(installation);
 
         internal bool RemoveRepairCompanion(string id)
         {

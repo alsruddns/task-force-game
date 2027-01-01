@@ -344,7 +344,9 @@ namespace TaskForce.Rts
                     mapStaticSupportDetails.text = UiText.Get("MinimapStaticSupportSelected",
                         entry.Owner.DeploymentMember?.Name ?? entry.Owner.name, entry.Radius,
                         System.Math.Ceiling(entry.Remaining), ClassSkills.StaticSupportRules.movementReference);
-                    mapStaticSupportSpecialization.text = StaticSupportSpecializationDetails(entry.Owner.Progression.SkillRank(GrowthSkill.R));
+                    var marker = encounter.FindStaticSupport(entry.Id);
+                    mapStaticSupportSpecialization.text = StaticSupportSpecializationDetails(
+                        entry.Owner.Progression.SkillRank(GrowthSkill.R), marker);
                     mapStaticSupportDetails.transform.parent.gameObject.SetActive(true);
                     return;
                 }
@@ -354,13 +356,13 @@ namespace TaskForce.Rts
             mapStaticSupportDetails.transform.parent.gameObject.SetActive(false);
         }
 
-        private static string StaticSupportSpecializationDetails(int rank)
+        private static string StaticSupportSpecializationDetails(int rank, InstalledStructure marker)
         {
             var rules = ClassSkills.StaticSupportRules;
             var lines = new string[rules.specializations.Length + 2];
-            lines[0] = UiText.Get("StaticSupportDurabilityReference", rules.healthReference, rules.defenseReference,
-                rules.criticalDefenseReference);
-            lines[1] = UiText.Get(rules.machineRepairReference ? "StaticSupportRepairReference" : "StaticSupportDurabilityUnavailable");
+            lines[0] = UiText.Get("StaticSupportDurability", marker?.Health ?? 0, marker?.MaximumHealth ?? 0,
+                rules.defenseReference, rules.criticalDefenseReference);
+            lines[1] = UiText.Get(rules.machineRepairReference ? "StaticSupportContactRepair" : "StaticSupportDurabilityUnavailable");
             string locked = UiText.Get("EncyclopediaLocked");
             string unavailable = UiText.Get("TankSpecializationUnlinked");
             for (int index = 0; index < rules.specializations.Length; index++)

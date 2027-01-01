@@ -127,7 +127,8 @@ namespace TaskForce.Rts
 
             if (work == CompanionWork.Repair)
             {
-                CompanionNotice = encounter.BeginCompanionRepair(SelectedRepairCompanion, PickInstallation(position))
+                CompanionNotice = encounter.BeginCompanionRepair(SelectedRepairCompanion,
+                    PickInstallation(position, includeStaticRepair: true))
                     ? null : "CompanionRepairUnavailable";
                 return;
             }

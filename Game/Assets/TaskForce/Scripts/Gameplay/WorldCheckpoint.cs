@@ -116,7 +116,8 @@ namespace TaskForce.Rts
             }
             foreach (var row in installations)
             {
-                if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
+                if (row?.Valid != true || row.kind == InstallationKind.StaticExplorationSupport ||
+                    !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
                     (row.usesItem && !ItemCheckpoint.RegisterIds(row.item, ids))) return false;
                 if (row.storage != null)
                     foreach (var slot in row.storage)
@@ -128,6 +129,9 @@ namespace TaskForce.Rts
             if (repairCompanions != null)
             {
                 var placedIds = installations.Select(row => row.id).ToHashSet(StringComparer.Ordinal);
+                if (staticSupport != null)
+                    foreach (var marker in staticSupport)
+                        if (!string.IsNullOrEmpty(marker?.id)) placedIds.Add(marker.id);
                 foreach (var row in repairCompanions)
                     if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
                         (!string.IsNullOrEmpty(row.installation) && !placedIds.Contains(row.installation))) return false;
@@ -173,7 +177,8 @@ namespace TaskForce.Rts
                     if (marker == null || match.kind != MapMatchCheckpoint.IsolatedRosterKind ||
                         string.IsNullOrEmpty(marker.owner) || !units.Contains(marker.owner) || !supportOwners.Add(marker.owner) ||
                         !WorldIdentity.Add(marker.id, ids) || !CheckpointNumber.Vector(marker.position) ||
-                        !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0 || !marker.ValidTuning) return false;
+                        !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0 || !marker.ValidTuning ||
+                        !marker.ValidHealth) return false;
             }
             if (supplyScans != null)
             {

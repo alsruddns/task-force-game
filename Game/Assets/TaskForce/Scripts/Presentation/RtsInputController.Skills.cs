@@ -260,7 +260,7 @@ namespace TaskForce.Rts
             }
             else if (aimedSkill.Target == SkillTargetKind.Installation)
             {
-                structure = PickInstallation(position);
+                structure = PickInstallation(position, includeStaticRepair: aimedSkill == ClassSkills.InstallationRepair);
                 found = structure != null;
             }
             else if (aimedSkill.Target is SkillTargetKind.Ally or SkillTargetKind.Support)

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility, TrainingTankSupport, SurveyFacility }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility, TrainingTankSupport, SurveyFacility, StaticExplorationSupport }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -20,9 +20,11 @@ namespace TaskForce.Rts
             BaseMaximumHealth * (1 + (encounter?.AuraAt(transform.position).InstallationHealth ?? 0));
         internal float RevealRadius { get; private set; }
         internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
-        internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire or InstallationKind.SurveyFacility;
+        internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire or InstallationKind.SurveyFacility
+            or InstallationKind.StaticExplorationSupport;
         internal static bool FixedHealth(InstallationKind kind) =>
-            kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport ||
+            kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport
+                or InstallationKind.StaticExplorationSupport ||
             IsEngineerFacility(kind);
         private double lifetime;
         internal (float Radius, float Rate) RecoveryArea { get; private set; }
@@ -102,6 +104,12 @@ namespace TaskForce.Rts
             Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Generator ? 100 : MaximumEnergy);
             this.remove = remove;
             Active = true;
+        }
+
+        internal void RestoreStaticSupportHealth(Guid id, double currentHealth)
+        {
+            EntityId = id;
+            health = currentHealth;
         }
 
         internal void ToggleLight()
