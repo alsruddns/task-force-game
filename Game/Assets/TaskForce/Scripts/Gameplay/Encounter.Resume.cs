@@ -55,11 +55,7 @@ namespace TaskForce.Rts
                 if (!actor.RestoreSquadState(restored, now) || !unit.DeploymentMember.TryRestoreTraits(restored.Traits))
                     return ResumeGeometryError("squad member", row.unitId, row.position);
                 if (row.leader) SetSquadLeader(actor);
-                var progress = restored.Progress;
-                unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => temporary
-                    ? InvestmentResult.Inactive : skill
-                    ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
-                    : actor.InvestAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice)), row);
+                unit.AutoGrowth = actor.CreateAutoGrowth(row.plan, row);
             }
             foreach (var pair in existing)
             {

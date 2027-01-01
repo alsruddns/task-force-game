@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         private readonly Text[] levels = new Text[GrowthPlan.Levels];
         private GrowthPlan plan;
         private AutoGrowth match;
-        private string member, role, feedback;
+        private string member, role, skillRole, feedback;
         private Action changed;
         private Func<bool> canEdit;
 
@@ -64,11 +64,12 @@ namespace TaskForce.Rts
         }
 
         internal void Open(GrowthPlan source, string name, string roleId, AutoGrowth active = null,
-            Action onChanged = null, Func<bool> editable = null)
+            Action onChanged = null, Func<bool> editable = null, string skillRoleId = null)
         {
             plan = active == null ? source : source.Copy();
             member = name;
             role = roleId;
+            skillRole = skillRoleId;
             match = active;
             changed = onChanged;
             canEdit = editable;
@@ -122,8 +123,13 @@ namespace TaskForce.Rts
             button.interactable = !spent && Editable();
         }
 
-        private static string SkillLabel(GrowthSkill skill) =>
-            skill == GrowthSkill.Training ? UiText.Get("PlanTraining") : skill.ToString();
+        private string SkillLabel(GrowthSkill skill)
+        {
+            if (skill == GrowthSkill.Training) return UiText.Get("PlanTraining");
+            return skillRole != null && !ClassSkills.CanInvestSlot(skillRole, skill)
+                ? PrototypeHud.GrowthSkillSlotLabel(skill.ToString(), ClassSkills.Resolve(skillRole, skill))
+                : skill.ToString();
+        }
 
         private static string DescribeHold(string pool, (int Level, InvestmentResult Reason)? hold) =>
             hold.HasValue ? UiText.Get("PlanHold", pool, hold.Value.Level, UiText.Get("Plan" + hold.Value.Reason)) : "";

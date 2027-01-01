@@ -179,9 +179,26 @@ namespace TaskForce.Rts
         private bool CanInvest => Alive && progression != null && squadMember?.IsTemporaryRescueMember != true &&
             encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
 
-        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank)
+        internal InvestmentResult CheckSkillInvestment(GrowthSkill skill, int expectedRank)
         {
             if (!CanInvest) return InvestmentResult.Inactive;
+            return ClassSkills.CanInvestSlot(ClassRole, skill)
+                ? progression.CheckSkill(skill, expectedRank) : InvestmentResult.InvalidTarget;
+        }
+
+        internal AutoGrowth CreateAutoGrowth(GrowthPlan plan, SquadMemberCheckpoint restored = null) =>
+            new(plan, progression, (skill, choice) => skill
+                ? InvestSkill((GrowthSkill)choice, progression.SkillRank((GrowthSkill)choice))
+                : InvestAttribute((GrowthAttribute)choice, progression.AttributeRank((GrowthAttribute)choice)),
+                restored?.spentAp, restored?.spentSp, (skill, choice) => skill
+                    ? CheckSkillInvestment((GrowthSkill)choice, progression.SkillRank((GrowthSkill)choice))
+                    : progression.CheckAttribute((GrowthAttribute)choice,
+                        progression.AttributeRank((GrowthAttribute)choice)));
+
+        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank)
+        {
+            var availability = CheckSkillInvestment(skill, expectedRank);
+            if (availability != InvestmentResult.Applied) return availability;
             var result = progression.InvestSkill(skill, expectedRank);
             if (result == InvestmentResult.Applied && skill == GrowthSkill.Q && ClassRole == MatchCoreRules.InfiltrationSpecialistId)
                 navigation.SetWalkSpeed(WalkSpeed);

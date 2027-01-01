@@ -113,5 +113,8 @@ namespace TaskForce.Rts
             };
 
         internal static SkillDefinition Resolve(string role, GrowthSkill slot) => SkillCatalog.Resolve(role, slot, auxiliary: false);
+
+        internal static bool CanInvestSlot(string role, GrowthSkill slot) =>
+            slot == GrowthSkill.Training || Resolve(role, slot)?.Implemented == true;
     }
 }

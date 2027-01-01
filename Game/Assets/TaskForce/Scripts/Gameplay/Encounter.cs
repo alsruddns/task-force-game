@@ -608,13 +608,7 @@ namespace TaskForce.Rts
                 if (coreMatch && unit.IsLeader) SetSquadLeader(actor);
                 Actors.Add(actor);
                 squadCombatants.Add(actor);
-                if (coreMatch)
-                {
-                    var progress = unit.Progression;
-                    unit.AutoGrowth = new AutoGrowth(unit.DeploymentMember?.Growth, progress, (skill, choice) => skill
-                        ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
-                        : actor.InvestAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice)));
-                }
+                if (coreMatch) unit.AutoGrowth = actor.CreateAutoGrowth(unit.DeploymentMember?.Growth);
             }
 
             RefreshIsolatedLeaderMovement();

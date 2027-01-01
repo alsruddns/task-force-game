@@ -266,7 +266,8 @@ namespace TaskForce.Rts
         {
             if ((uint)slot >= formation.Members.Count) return;
             planMember = formation.Members[slot];
-            planPanel.Open(planMember.Growth, PlanMemberName(), command.Map01RosterTest ? null : planMember.RoleId);
+            planPanel.Open(planMember.Growth, PlanMemberName(), command.Map01RosterTest ? null : planMember.RoleId,
+                skillRoleId: planMember.RoleId);
         }
 
         private string PlanMemberName() => SurvivalSettlementText.MemberName(planMember.RoleId, planMember.RoleLabel, planMember.Name);

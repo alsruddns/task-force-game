@@ -103,6 +103,106 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AutoGrowthHoldsUnavailableSkillAcrossResumeUntilPlanIsEdited()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-AutoSkillInvestment-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Automatic growth";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Plan 1");
+                ClickRosterTestButton("Growth Plan SP 1");
+                Assert.That(GameObject.Find("Growth Plan SP 1").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get("GrowthSkillDisabledSlot", "Q")));
+                for (int i = 0; i < 5; i++) ClickRosterTestButton("Growth Plan SP 2");
+                ClickRosterTestButton("Growth Plan Auto");
+                ClickRosterTestButton("Growth Plan Close");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                var unit = command.SquadMembers[0];
+                string unitId = unit.UnitId;
+                AssertHeld(unit, GrowthSkill.Q, 1);
+                unit.Progression.AwardExperience(100);
+                Assert.That(unit.Progression.Level, Is.EqualTo(2));
+                AssertHeld(unit, GrowthSkill.Q, 2);
+
+                OpenLivePlan(command, unit);
+                ClickRosterTestButton("Growth Plan SP 1");
+                Assert.That(GameObject.Find("Growth Plan SP 1").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get("GrowthSkillEmptySlot", "W")));
+                ClickRosterTestButton("Growth Plan Apply");
+                AssertHeld(unit, GrowthSkill.W, 2);
+                ClickRosterTestButton("Growth Plan Close");
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                unit = command.SquadMembers[0];
+                Assert.That(unit.UnitId, Is.EqualTo(unitId));
+                AssertHeld(unit, GrowthSkill.W, 2);
+                OpenLivePlan(command, unit);
+                Assert.That(GameObject.Find("Growth Plan Holds").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("PlanHold", "SP", 1, UiText.Get("PlanInvalidTarget"))));
+                for (int i = 0; i < 4; i++) ClickRosterTestButton("Growth Plan SP 1");
+                ClickRosterTestButton("Growth Plan Apply");
+                Assert.That(unit.AutoGrowth.Spent(true, 0), Is.False);
+                Assert.That(unit.AutoGrowth.Spent(true, 1), Is.True);
+                Assert.That(unit.AutoGrowth.SkillHold, Is.Null);
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(1));
+                ClickRosterTestButton("Growth Plan Apply");
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(1));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void AssertHeld(SquadUnit unit, GrowthSkill skill, int points)
+            {
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.InvalidTarget)));
+                Assert.That(unit.AutoGrowth.Spent(true, 0), Is.False);
+                Assert.That(unit.AutoGrowth.Spent(true, 1), Is.False);
+                Assert.That(unit.Progression.SkillRank(skill), Is.Zero);
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(points));
+            }
+
+            static void OpenLivePlan(UnitCommand command, SquadUnit unit)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                if (!hud.SkillInvestmentOpen) Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                ClickRosterTestButton("Open Growth Plan");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));

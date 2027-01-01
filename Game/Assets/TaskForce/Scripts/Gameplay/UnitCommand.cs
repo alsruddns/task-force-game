@@ -425,20 +425,12 @@ namespace TaskForce.Rts
         }
 
         internal InvestmentResult CheckSkillInvestment(SquadUnit expected, GrowthSkill skill, int rank) =>
-            CheckSkillInvestment(expected, skill, rank, out _);
-
-        private InvestmentResult CheckSkillInvestment(SquadUnit expected, GrowthSkill skill, int rank, out Combatant actor)
-        {
-            if (!TryGetInvestmentTarget(expected, out actor)) return InvestmentResult.Inactive;
-            if (skill != GrowthSkill.Training && ClassSkills.Resolve(actor.ClassRole, skill)?.Implemented != true)
-                return InvestmentResult.InvalidTarget;
-            return expected.Progression.CheckSkill(skill, rank);
-        }
+            TryGetInvestmentTarget(expected, out var actor)
+                ? actor.CheckSkillInvestment(skill, rank) : InvestmentResult.Inactive;
 
         internal InvestmentResult InvestSkill(SquadUnit expected, GrowthSkill skill, int rank)
         {
-            var availability = CheckSkillInvestment(expected, skill, rank, out var actor);
-            if (availability != InvestmentResult.Applied) return availability;
+            if (!TryGetInvestmentTarget(expected, out var actor)) return InvestmentResult.Inactive;
             var result = actor.InvestSkill(skill, rank);
             if (result == InvestmentResult.Applied) expected.AutoGrowth?.RecordManual(true, (int)skill);
             return result;

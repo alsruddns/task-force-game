@@ -57,7 +57,7 @@ namespace TaskForce.Rts
                 var unit = inspectedUnit;
                 if (!command.TryGetInvestmentTarget(unit, out _) || unit.AutoGrowth == null) return;
                 growthPlanPanel.Open(unit.AutoGrowth.Plan, unit.name, null, unit.AutoGrowth, RefreshGrowth,
-                    () => command.TryGetInvestmentTarget(unit, out _));
+                    () => command.TryGetInvestmentTarget(unit, out _), skillRoleId: unit.DeploymentMember?.RoleId);
             });
 
             for (int i = 0; i < attributeRows.Length; i++)
