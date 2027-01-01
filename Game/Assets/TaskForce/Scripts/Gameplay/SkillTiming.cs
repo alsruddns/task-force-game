@@ -27,9 +27,9 @@ namespace TaskForce.Rts
                 useReadyAt = CheckpointNumber.Deadline(state.useLockRemaining, now) };
         }
 
-        internal void Update(double now, int max, double interval)
+        internal void Update(double now, int max, double interval, int? initialCharges = null)
         {
-            if (Maximum == 0) Count = max;
+            if (Maximum == 0) Count = initialCharges ?? max;
             Maximum = max;
             Count = Math.Min(Count, Maximum);
             if (Count >= Maximum) { ReadyAt = 0; return; }

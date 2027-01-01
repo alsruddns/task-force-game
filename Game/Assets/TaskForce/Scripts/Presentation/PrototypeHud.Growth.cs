@@ -359,6 +359,14 @@ namespace TaskForce.Rts
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
                 return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
 
+            if (subject.ClassRole == ClassSkills.Radio && rank == ClassSkills.EnergyTrainingRank)
+                return UiText.Get("GrowthEnergyRecoveryBonus", ClassSkills.RecoveryBonus(subject.ClassRole, rank));
+
+            if (subject.ClassRole == ClassSkills.Sniper && rank == ClassSkills.SniperMasteryRank &&
+                ClassSkills.SniperFocusedStatus.TryGetRank(1, out var focus))
+                return UiText.Get("GrowthSniperMasteryCharges", focus.Charges + ClassSkills.SniperMasteryAdditionalCharges,
+                    ClassSkills.SniperMasteryRecharge(focus.Cooldown));
+
             var stealth = SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.W, auxiliary: true);
             if (stealth == ClassSkills.ReconStealth && rank == stealth.RequiredRank)
                 return $"{UiText.Get(stealth.LabelKey)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";

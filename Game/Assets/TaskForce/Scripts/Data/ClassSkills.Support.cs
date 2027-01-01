@@ -441,6 +441,14 @@ namespace TaskForce.Rts
             _ => "SkillRadarOff"
         };
 
+        internal const int SniperMasteryRank = 4, SniperMasteryAdditionalCharges = 1;
+        internal const double SniperMasteryRechargeReduction = 10;
+
+        internal static int AdditionalTrainingCharges(SkillDefinition skill, int trainingRank) =>
+            skill == SniperFocusedStatus && trainingRank >= SniperMasteryRank ? SniperMasteryAdditionalCharges : 0;
+
+        internal static double SniperMasteryRecharge(double seconds) => System.Math.Max(1, seconds - SniperMasteryRechargeReduction);
+
         internal static readonly SkillDefinition SniperFocusedStatus = new("sniper-focused-status", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
             {

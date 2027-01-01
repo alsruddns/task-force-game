@@ -5428,6 +5428,113 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TrainingPreservesAnActiveChargeTimerAndRestoresRadioRecovery()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TrainingRecharge-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Training recharge";
+                ClickRosterTestButton("Map01 Test Add sniper");
+                ClickRosterTestButton("Map01 Test Add radio-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var sniper = command.SquadMembers[0];
+                var radio = command.SquadMembers[1];
+                var radioActor = radio.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var focus = ClassSkills.SniperFocusedStatus;
+                var fixture = new RechargeCheckpoint { id = focus.Id, count = 2, maximum = 4, remaining = 12 };
+                sniper.SkillOrders.RestoreRecharges(new System.Collections.Generic.Dictionary<string, SkillRecharge>
+                {
+                    [focus.Id] = SkillRecharge.FromCheckpoint(fixture, Time.timeAsDouble)
+                });
+
+                selection.SelectSingle(sniper, false);
+                sniper.Progression.AwardExperience(3000);
+                Assert.That(command.InvestSkill(sniper, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(sniper, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var beforeTraining = sniper.SkillOrders.Read(focus, Time.timeAsDouble);
+                Assert.That((beforeTraining.Charges, beforeTraining.Maximum), Is.EqualTo((2, 4)));
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Assert.That(TrainingTooltip(), Does.Contain(UiText.Get("GrowthSniperMasteryCharges", 5, 30d)));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(sniper.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                var trained = sniper.SkillOrders.Read(focus, Time.timeAsDouble);
+                Assert.That((trained.Charges, trained.Maximum), Is.EqualTo((2, 5)));
+                Assert.That(trained.Seconds, Is.EqualTo(beforeTraining.Seconds).Within(.25));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                selection.SelectSingle(radio, false);
+                radio.Progression.AwardExperience(450);
+                for (int rank = 0; rank < 2; rank++)
+                    Assert.That(command.InvestSkill(radio, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                double baseRecovery = radioActor.RecoveryRate(GrowthAttribute.Energy);
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Assert.That(TrainingTooltip(), Does.Contain(UiText.Get("GrowthEnergyRecoveryBonus", .5d)));
+                ClickRosterTestButton("Invest Training");
+                Assert.That(radioActor.RecoveryRate(GrowthAttribute.Energy) - baseRecovery, Is.EqualTo(.5d).Within(.001));
+                Assert.That(radioActor.TrySpendEnergy(20), Is.True);
+                double priorEnergy = radioActor.Energy;
+                radioActor.AdvanceRecoveryFrame(Time.timeAsDouble, 1);
+                Assert.That(radioActor.Energy - priorEnergy, Is.EqualTo(baseRecovery + .5d).Within(.001));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                sniper = command.SquadMembers[0];
+                radio = command.SquadMembers[1];
+                double now = Time.timeAsDouble;
+                var restored = sniper.SkillOrders.Read(focus, now);
+                Assert.That((restored.Charges, restored.Maximum), Is.EqualTo((2, 5)));
+                Assert.That(restored.Seconds, Is.EqualTo(trained.Seconds).Within(.5));
+                var following = sniper.SkillOrders.Read(focus, now + restored.Seconds + .01);
+                Assert.That((following.Charges, following.Maximum), Is.EqualTo((3, 5)));
+                Assert.That(following.Seconds, Is.EqualTo(29.99).Within(.05));
+                Assert.That(radio.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(radio.GetComponent<Combatant>().RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery + .5d));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static string TrainingTooltip()
+            {
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Growth Training").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                return GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TrainingShowsAndRestoresThreeBinocularBindingsAndScoutStealth()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TrainingSight-" + Guid.NewGuid().ToString("N"));

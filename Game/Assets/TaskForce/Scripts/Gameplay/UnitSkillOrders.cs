@@ -817,6 +817,8 @@ namespace TaskForce.Rts
                     ClassSkills.TankSupportRules.CooldownAtTrainingRank(skill.Investment, training),
                 _ => rank.Cooldown
             };
+            if (skill == ClassSkills.SniperFocusedStatus && training >= ClassSkills.SniperMasteryRank)
+                cooldown = ClassSkills.SniperMasteryRecharge(cooldown);
             return cooldown > 0
                 ? Math.Max(1, actor.EffectiveSkillCooldown(cooldown) * actor.SkillCooldownFactorAt(now) * traitFactor)
                 : 0;
@@ -846,7 +848,8 @@ namespace TaskForce.Rts
                 recharge = new SkillRecharge();
                 recharges.Add(skill, recharge);
             }
-            recharge.Update(now, actor.EffectiveCharges(skill, data.Charges), CooldownFor(skill, data, now));
+            int? initialCharges = skill == ClassSkills.SniperFocusedStatus ? data.Charges : null;
+            recharge.Update(now, actor.EffectiveCharges(skill, data.Charges), CooldownFor(skill, data, now), initialCharges);
             return recharge;
         }
 

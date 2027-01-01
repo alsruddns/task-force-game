@@ -1096,6 +1096,8 @@ namespace TaskForce.Rts
             ["RangePreviewWidth"] = ("Effect width {0:0.##} m", "효과 폭 {0:0.##}m"),
             ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun, up to {7}m outward",  "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절, 바깥쪽 최대 {7}m 이동"),
             ["SkillSniperFocusedStatus"] = ("Focused shot", "집중사격"),
+            ["GrowthSniperMasteryCharges"] = ("Expert marksman · R capacity {0} · {1:0.##}s per charge",
+                "특등사수 · R 최대 {0}회 · {1:0.##}초마다 1회 충전"),
             ["SkillSniperFocusedStatusTooltip"] = ("{0} · {1} HP · {2} MP\n{3} charges · {4}s recharge · {5:0.0}s lock · Item cost pending\nMax selection distance {6:0.##}m",
                 "{0} · HP {1} 감소 · MP {2}\n충전 {3}회 · {4}초마다 회복 · {5:0.0}초 잠금 · 물자 비용 연결 대기\n최대 지정 거리 {6:0.##}m"),
             ["SkillSniperVulnerability"] = ("Mark vulnerability", "타겟 지정"),

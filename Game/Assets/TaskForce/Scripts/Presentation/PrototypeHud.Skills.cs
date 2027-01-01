@@ -471,7 +471,7 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillSniperFocusedStatusTooltip", label, rank.DirectHealthLoss, rank.Energy,
-                        rank.Charges, rank.Cooldown, definition.UseLock, actor.AttackRange);
+                        actor.EffectiveCharges(definition, rank.Charges), cooldown, definition.UseLock, actor.AttackRange);
                 }
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,
@@ -589,7 +589,8 @@ namespace TaskForce.Rts
                 var orders = actor.InstallationOwner.SkillOrders;
                 Add("SkillTooltipMp", orders.EnergyCost(definition, rank, now), showZero: true);
                 Add("SkillTooltipCd", orders.CooldownFor(definition, rank, now));
-                if (rank.Charges > 1) Add("SkillTooltipCharges", rank.Charges);
+                int charges = actor.EffectiveCharges(definition, rank.Charges);
+                if (charges > 1) Add("SkillTooltipCharges", charges);
             }
             else details.Add(UiText.Get("SkillPassive"));
             Add("SkillTooltipDuration", rank.Duration);
