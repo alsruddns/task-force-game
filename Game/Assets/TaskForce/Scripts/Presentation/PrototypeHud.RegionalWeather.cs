@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         private SupplyScanMapGraphic mapSupplyScan;
         private SurveyFacilityMapGraphic mapSurveyFacilities;
         private SurveyConcealmentMapGraphic mapSurveySignals;
+        private AbyssWormMapGraphic mapAbyssWorms;
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
         private RawImage mapSight, mapLayeredSight;
@@ -90,6 +91,14 @@ namespace TaskForce.Rts
             mapSurveySignals.raycastTarget = false;
             mapSurveySignals.color = new Color(.7f, .91f, 1f, .95f);
             SetMapRect(mapSurveySignals.rectTransform, Vector2.zero, Vector2.one);
+
+            var worms = new GameObject("Minimap Abyss Worms", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(AbyssWormMapGraphic));
+            worms.transform.SetParent(interior, false);
+            mapAbyssWorms = worms.GetComponent<AbyssWormMapGraphic>();
+            mapAbyssWorms.raycastTarget = false;
+            mapAbyssWorms.color = new Color(1f, .74f, .18f, .95f);
+            SetMapRect(mapAbyssWorms.rectTransform, Vector2.zero, Vector2.one);
 
             var supportFacilities = new GameObject("Minimap general support facilities", typeof(RectTransform),
                 typeof(CanvasRenderer), typeof(SupportFacilityMapGraphic));
@@ -370,6 +379,7 @@ namespace TaskForce.Rts
             mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
             mapSurveyFacilities.Show(bounds, encounter, Time.timeAsDouble);
             mapSurveySignals.Show(bounds, encounter, Time.timeAsDouble);
+            mapAbyssWorms.Show(bounds, encounter, Time.timeAsDouble);
             mapSupportFacilities.Show(bounds, encounter, Time.timeAsDouble);
             mapStaticSupport.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
@@ -491,6 +501,12 @@ namespace TaskForce.Rts
     {
         protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
             encounter.ReadSurveyConcealmentMarkers(points, now);
+    }
+
+    internal sealed class AbyssWormMapGraphic : MinimapPointGraphic
+    {
+        protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
+            encounter.ReadAbyssWormMarkers(points, now);
     }
 
     internal abstract class MinimapPointGraphic : MaskableGraphic

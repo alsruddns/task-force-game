@@ -18724,6 +18724,80 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - expected.Length));
         }
 
+        [UnityTest]
+        public IEnumerator IsolatedRosterMinimapTracksWormOnlyWithinInventoryLight()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.AbyssWormId);
+            var worm = encounter.Actors.First(actor => actor.Alive && actor.IsAbyssWorm && actor.SpawnWave == wave);
+            worm.SetOrder(Order.Stop);
+            Time.timeScale = 0;
+            Vector3 origin = command.SquadMembers[0].transform.position;
+            Vector3 center = origin + Vector3.forward * 10;
+            var points = new List<Vector3>();
+            var graphic = Object.FindFirstObjectByType<AbyssWormMapGraphic>();
+            Assert.That(graphic, Is.Not.Null);
+
+            MoveWorm(center);
+            encounter.AddTestFlare(center);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.CanExploreMapPoint(center), Is.True);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now, out _), Is.False);
+            Assert.That(graphic.MarkerCount, Is.Zero);
+
+            var flare = InventoryCatalog.FindPickup("flare");
+            Assert.That(encounter.PlaceInventoryLight(origin, center, flare), Is.True);
+            yield return null;
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now, out var marker), Is.True);
+            Assert.That(marker, Is.EqualTo(center));
+            encounter.ReadAbyssWormMarkers(points, now);
+            Assert.That(points, Does.Contain(center));
+            Assert.That(graphic.MarkerCount, Is.EqualTo(points.Count));
+
+            MoveWorm(center + Vector3.forward * (flare.Magnitude + 1));
+            yield return null;
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now, out _), Is.False);
+            Assert.That(graphic.MarkerCount, Is.Zero);
+
+            MoveWorm(center);
+            yield return null;
+            Assert.That(graphic.MarkerCount, Is.Positive);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, now + flare.Duration + 1, out _), Is.False);
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            string id = worm.WorldEntityId.ToString("N");
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            Time.timeScale = 0;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            worm = encounter.Actors.Single(actor => actor.WorldEntityId.ToString("N") == id);
+            Assert.That(worm.IsBuriedAbyssWorm, Is.True);
+            Assert.That(encounter.TryReadAbyssWormMarker(worm, Time.timeAsDouble, out marker), Is.True);
+            Assert.That(marker, Is.EqualTo(center));
+            Assert.That(Object.FindFirstObjectByType<AbyssWormMapGraphic>().MarkerCount, Is.Positive);
+
+            void MoveWorm(Vector3 point)
+            {
+                var movement = worm.GetComponent<CreatureNavigation>();
+                var state = movement.Snapshot;
+                state.anchor = point;
+                movement.RestoreDirectMovement(state);
+            }
+        }
+
         private static (int Wave, List<SurvivalWaveRun.SpawnRequest> Selected) SpawnRegularWaveFixture(UnitCommand command, string requiredId)
         {
             var encounter = command.ActiveEncounter;

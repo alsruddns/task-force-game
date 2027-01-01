@@ -24,11 +24,13 @@ namespace TaskForce.Rts
         internal bool TryStartAbyssWormEmergence() =>
             IsAbyssWorm && CanReceiveMatchEffects && Time.timeScale > 0 && abyssWormEmergence.TryStart(Time.timeAsDouble);
 
-        internal void DrawAbyssWormEmergence(Camera view, double now)
+        internal void DrawAbyssWormEmergence(Camera view, double now, bool positionVisible)
         {
             if (!IsAbyssWorm || !Alive) return;
             var phase = abyssWormEmergence.PhaseAt(now);
-            if (phase != AbyssWormEmergencePhase.Underground)
+            // The brief ground warning is independent of the continuous position marker.
+            if (phase == AbyssWormEmergencePhase.Warning ||
+                (phase == AbyssWormEmergencePhase.Exposed && positionVisible))
                 CreatureTerrainVisual.DrawWorm(view, creatureNavigation.Snapshot.anchor, phase, abyssWormEmergence.Remaining(now));
         }
 

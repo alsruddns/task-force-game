@@ -19,6 +19,24 @@ namespace TaskForce.Rts
 
         internal void InvalidateExplorationShade() => nextShadeRefresh = 0;
 
+        internal bool TryReadAbyssWormMarker(Combatant actor, double now, out Vector3 point)
+        {
+            point = default;
+            if (MatchEnded || actor == null || !actor.isActiveAndEnabled || !actor.Alive || !actor.IsAbyssWorm ||
+                squadVision == null) return false;
+
+            if (!IsCreaturePresented(actor, now)) return false;
+            point = actor.CreatureMarkerPosition;
+            return true;
+        }
+
+        internal void ReadAbyssWormMarkers(System.Collections.Generic.List<Vector3> markers, double now)
+        {
+            markers.Clear();
+            foreach (var actor in Actors)
+                if (TryReadAbyssWormMarker(actor, now, out var point)) markers.Add(point);
+        }
+
         internal void BindExplorationCamera(Camera camera)
         {
             if (camera == null || !CoreMatch || supportMap == null) return;

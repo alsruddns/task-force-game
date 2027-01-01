@@ -233,11 +233,13 @@ namespace TaskForce.Rts
             return reconRadar.Covers(point, now) || CanSquadSee(point);
         }
 
-        internal bool IsCreaturePresented(Combatant enemy)
+        internal bool IsCreaturePresented(Combatant enemy) => IsCreaturePresented(enemy, Time.timeAsDouble);
+
+        private bool IsCreaturePresented(Combatant enemy, double now)
         {
             if (enemy == null || enemy.CreatureConcealed || squadVision == null) return false;
             return enemy.IsBuriedAbyssWorm
-                ? enemy.Alive && FlareVision.Covers(enemy.CreatureMarkerPosition, Time.timeAsDouble, RevealSource.InventoryIllumination)
+                ? enemy.Alive && FlareVision.Covers(enemy.CreatureMarkerPosition, now, RevealSource.InventoryIllumination)
                 : IsSpotted(enemy);
         }
 
@@ -381,7 +383,14 @@ namespace TaskForce.Rts
             terrainCues.Draw(view, now);
             foreach (var actor in Actors)
             {
-                actor.DrawAbyssWormEmergence(view, now);
+                bool worm = actor.IsAbyssWorm;
+                Vector3 markerPosition = actor.CreatureMarkerPosition;
+                if (worm)
+                {
+                    bool positionVisible = TryReadAbyssWormMarker(actor, now, out markerPosition);
+                    actor.DrawAbyssWormEmergence(view, now, positionVisible);
+                    if (!positionVisible) continue;
+                }
                 if (TryReadSurveyConcealmentMarker(actor, now, out var signal))
                 {
                     Vector3 markerPoint = view.WorldToScreenPoint(signal + Vector3.up * 2.25f);
@@ -392,10 +401,10 @@ namespace TaskForce.Rts
                             "DisplayWorldCaption", UiText.Get("DisplaySurveyConcealment"));
                     }
                 }
-                if (!actor.Alive || (actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
+                if (!actor.Alive || (!worm && actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
                 if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
                     SupplyMarkers.DrawIncoming(view, landing, remaining);
-                Vector3 p = view.WorldToScreenPoint(actor.CreatureMarkerPosition + Vector3.up * 2.25f);
+                Vector3 p = view.WorldToScreenPoint(markerPosition + Vector3.up * 2.25f);
                 if (p.z <= 0) continue;
                 Color marker = contrast ? (actor.Enemy ? new Color(1f, .76f, .25f) : new Color(.35f, .73f, 1f))
                     : actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
