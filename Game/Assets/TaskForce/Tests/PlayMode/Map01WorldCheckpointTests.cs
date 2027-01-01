@@ -4574,6 +4574,151 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LogisticsGearEquipsAndRestoresArmorAndLightFrame()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LogisticsEquip-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Equipment delivery";
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                const string armorId = "armor.heavy";
+                const string frameId = EquipmentContent.LightFrameId;
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var skill = ClassSkills.LogisticsGearSupply;
+                var collector = command.SquadMembers[0];
+                var receiver = command.SquadMembers[2];
+                string receiverId = receiver.UnitId;
+                var receiverActor = receiver.GetComponent<Combatant>();
+                // Open LV3 requests without consuming the fixture's per-ID budget via periodic loot.
+                encounter.Evacuation.Advance(1891);
+                int armorCount = encounter.Farming.CombinedGearTierThree(armorId);
+                int frameCount = encounter.Farming.CombinedGearTierThree(frameId);
+
+                Request(command.SquadMembers[0], armorId);
+                Request(command.SquadMembers[1], frameId);
+                yield return new WaitForSeconds(5.2f);
+                var armorCrate = Delivery(armorId);
+                var frameCrate = Delivery(frameId);
+                var armor = armorCrate.MarkerItem;
+                var frame = frameCrate.MarkerItem;
+                var formerArmor = collector.Inventory.At(UnitInventory.ArmorSlot);
+                Assert.That(armorCrate.Equipment.Kind, Is.EqualTo(ItemKind.Armor));
+                Assert.That(frameCrate.Equipment.Kind, Is.EqualTo(ItemKind.Part));
+
+                Pickup(armorCrate);
+                Assert.That(collector.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.Dropped &&
+                    crate.MarkerItem == formerArmor), Is.True);
+                Pickup(frameCrate);
+
+                Vector3 adjacent = collector.transform.position + Vector3.right * 2;
+                Assert.That(receiver.Navigation.Agent.Warp(adjacent), Is.True);
+                selection.SelectSingle(receiver, false);
+                if (receiver.Inventory.At(UnitInventory.ArmorSlot) != null)
+                    Assert.That(command.DropEquipment(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                float baseWalk = receiverActor.WalkSpeed;
+                selection.SelectSingle(collector, false);
+                Assert.That(command.TransferInventory(collector, receiver, UnitInventory.ArmorSlot, 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(receiver.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+                Assert.That(receiverActor.MaximumShield, Is.EqualTo(armor.Definition.Armor.Shield));
+                float armoredWalk = baseWalk + armor.Definition.Armor.MoveStat * Map01Layout.MetersPerSecondPerStat;
+                Assert.That(receiverActor.WalkSpeed, Is.EqualTo(armoredWalk).Within(.001));
+                Assert.That(command.TransferInventory(collector, receiver, FrameSlot(collector), 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(receiver.Inventory.At(FrameSlot(receiver)), Is.SameAs(frame));
+
+                selection.SelectSingle(receiver, false);
+                Assert.That(command.UseInventorySlot(FrameSlot(receiver)), Is.EqualTo(SupplyActionResult.Treating));
+                receiver.Inventory.AdvanceUse(receiverActor, Time.timeAsDouble + 1.01);
+                Assert.That(receiver.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Frame), Is.SameAs(frame));
+                float expectedWalk = armoredWalk + frame.Definition.Part.Value.Move * Map01Layout.MetersPerSecondPerStat;
+                Assert.That(receiverActor.WalkSpeed, Is.EqualTo(expectedWalk).Within(.001));
+                Assert.That(encounter.Farming.CombinedGearTierThree(armorId), Is.EqualTo(armorCount + 1));
+                Assert.That(encounter.Farming.CombinedGearTierThree(frameId), Is.EqualTo(frameCount + 1));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                receiver = command.SquadMembers.Single(unit => unit.UnitId == receiverId);
+                receiverActor = receiver.GetComponent<Combatant>();
+                Assert.That(receiver.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armor.InstanceId));
+                Assert.That(receiver.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Frame).InstanceId, Is.EqualTo(frame.InstanceId));
+                Assert.That(receiverActor.MaximumShield, Is.EqualTo(armor.Definition.Armor.Shield));
+                Assert.That(receiverActor.WalkSpeed, Is.EqualTo(expectedWalk).Within(.001));
+                Assert.That(encounter.Farming.CombinedGearTierThree(armorId), Is.EqualTo(armorCount + 1));
+                Assert.That(encounter.Farming.CombinedGearTierThree(frameId), Is.EqualTo(frameCount + 1));
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.LogisticsGear), Is.False);
+
+                void Request(SquadUnit supplier, string id)
+                {
+                    supplier.Progression.AwardExperience(10000);
+                    selection.SelectSingle(supplier, false);
+                    Assert.That(command.InvestSkill(supplier, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(skill.TryRank(supplier.Progression, out var ranked), Is.True);
+                    var origin = supplier.transform.position;
+                    for (int x = -24; x <= 24; x++)
+                    for (int z = -12; z <= 12; z++)
+                    {
+                        var requested = new SkillTarget(origin + new Vector3(x, 0, z));
+                        if (!encounter.TryPlanLogisticsSupply(supplier, skill, requested, ranked, out var planned) ||
+                            planned.SupplyBundles.Single().id != id) continue;
+                        Assert.That(command.UseSkill(supplier, skill, requested, false), Is.EqualTo(SkillResult.Preparing));
+                        return;
+                    }
+                    Assert.Fail($"No eligible supply position for {id}");
+                }
+
+                SupplyCrate Delivery(string id) => encounter.SupplyCrates.Single(crate =>
+                    crate.Source == SupplySource.LogisticsGear && crate.MarkerItem?.Definition.Id == id);
+
+                void Pickup(SupplyCrate crate)
+                {
+                    Assert.That(collector.Navigation.Agent.Warp(crate.Position), Is.True);
+                    selection.SelectSingle(collector, false);
+                    command.PickupSupply(crate, false);
+                    Assert.That(crate.IsEmpty, Is.True);
+                }
+
+                int FrameSlot(SquadUnit unit) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(slot => unit.Inventory.At(slot)?.InstanceId == frame.InstanceId);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GearSupplyResumesOnceAndKeepsCatalogOwnership()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GearSupply-" + Guid.NewGuid().ToString("N"));
