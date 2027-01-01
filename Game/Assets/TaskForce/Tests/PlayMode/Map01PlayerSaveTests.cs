@@ -1094,6 +1094,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterResearchSelectionCancelsOnlyResearchAndRestoresActiveOwner()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var owner = command.SquadMembers[0];
+            var ally = command.SquadMembers[1];
+            var research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            encounter.Evacuation.Advance(research.AvailableAt - encounter.Evacuation.Elapsed);
+            Assert.That(Map01Probe.ApproachObjective(command, research), Is.True);
+            Assert.That(MoveOutsideContact(owner, research, encounter), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            var outcomes = new List<SkillResult>();
+            command.ObjectiveInteractionChanged += (_, result) => outcomes.Add(result);
+
+            Assert.That(command.ApproachObjective(research, append: false), Is.EqualTo(SkillResult.Moving));
+            Assert.That(command.ApproachObjective(research, append: true), Is.EqualTo(SkillResult.Queued));
+            owner.SkillOrders.QueueMove(owner.transform.position, (_, _) => true);
+            Assert.That(owner.SkillOrders.Pending, Is.EqualTo(3));
+            selection.SelectSingle(ally, true);
+            Assert.That(owner.SkillOrders.CurrentObjectiveId, Is.EqualTo(research.Id));
+
+            command.CycleActiveSkillUnit();
+            Assert.That(command.ActiveSkillUnit, Is.SameAs(ally));
+            Assert.That(outcomes.Count(result => result == SkillResult.Cancelled), Is.EqualTo(1));
+            Assert.That(owner.SkillOrders.Pending, Is.EqualTo(1));
+            Assert.That(owner.SkillOrders.CurrentObjectiveId, Is.Null);
+            Assert.That(owner.Navigation.HasDestination, Is.False);
+            Assert.That(research.Completed, Is.False);
+            owner.SkillOrders.Cancel();
+
+            selection.SelectSingle(owner, false);
+            Assert.That(command.ApproachObjective(research, append: false), Is.EqualTo(SkillResult.Moving));
+            selection.SelectSingle(ally, false);
+            Assert.That(owner.SkillOrders.Pending, Is.Zero);
+            Assert.That(outcomes.Count(result => result == SkillResult.Cancelled), Is.EqualTo(2));
+            selection.SelectSingle(owner, false);
+            Assert.That(command.ApproachObjective(research, append: false), Is.EqualTo(SkillResult.Moving));
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+            Assert.That(saved.squad.members[0].deferred.Single().targetObjective, Is.EqualTo(research.Id));
+            Assert.That(saved.completedObjectives, Is.Empty);
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            owner = command.SquadMembers[0];
+            research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            Assert.That(command.ActiveSkillUnit, Is.SameAs(owner));
+            outcomes.Clear();
+            command.ObjectiveInteractionChanged += (_, result) => outcomes.Add(result);
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (owner.SkillOrders.Pending > 0 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { research.Id }));
+            Assert.That(outcomes.Count(result => result == SkillResult.Applied), Is.EqualTo(1));
+            Assert.That(command.InteractWithObjective(research), Is.False);
+            Assert.That(SurvivalObjectiveRules.ExperienceFor(encounter.SideObjectives.Capture()), Is.EqualTo(40));
+            Assert.That(profile.MatchHistoryCount, Is.Zero);
+
+            static bool MoveOutsideContact(SquadUnit member, SurvivalObjectives.Site site, Encounter encounter)
+            {
+                for (int direction = 0; direction < 8; direction++)
+                {
+                    Vector3 offset = Quaternion.Euler(0, direction * 45, 0) * Vector3.forward *
+                        (encounter.ObjectiveContactRange + 8);
+                    if (MapRoute.TryGround(MapRoute.Flat(site.Point + offset), out var ground) &&
+                        encounter.SameSupportFloor(ground, site.Point) &&
+                        member.Navigation.CanReachDirectlyFrom(ground, site.Point) && member.Navigation.Agent.Warp(ground) &&
+                        encounter.ObjectiveVisible(site) && !encounter.CanInteractWithObjective(member, site))
+                        return true;
+                }
+                return false;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion() =>
             WorldObjectiveApproachAndContinue(SurvivalObjectiveRules.Research, "ObjectiveResearchReceived");
 

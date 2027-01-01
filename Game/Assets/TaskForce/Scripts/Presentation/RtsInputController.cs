@@ -185,7 +185,11 @@ namespace TaskForce.Rts
             selection.SelectionChanged += ClearGroupTap;
             selection.SelectionChanged += ClearRangePreview;
             selection.SelectionChanged += CancelInventoryTargetOnSelection;
-            if (command != null) command.ItemAimRequested += BeginItemAim;
+            if (command != null)
+            {
+                command.ItemAimRequested += BeginItemAim;
+                selection.SelectionChanged += command.CancelResearchOutsideActiveSelection;
+            }
         }
 
         private void CancelInventoryTargetOnSelection()
@@ -212,6 +216,7 @@ namespace TaskForce.Rts
                 selection.SelectionChanged -= ClearGroupTap;
                 selection.SelectionChanged -= ClearRangePreview;
                 selection.SelectionChanged -= CancelInventoryTargetOnSelection;
+                if (command != null) selection.SelectionChanged -= command.CancelResearchOutsideActiveSelection;
             }
             ClearGroupTap();
             if (activeActions != null)

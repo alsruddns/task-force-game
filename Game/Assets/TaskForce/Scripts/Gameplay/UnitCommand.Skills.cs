@@ -33,10 +33,26 @@ namespace TaskForce.Rts
             {
                 if (unit == null || unit.HasExtracted || unit.SkillOrders == null ||
                     !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive) continue;
-                if (next) { activeSkillUnit = unit; return; }
+                if (next)
+                {
+                    activeSkillUnit = unit;
+                    CancelResearchOutsideActiveSelection();
+                    return;
+                }
                 next = unit == current;
             }
             activeSkillUnit = null;
+            CancelResearchOutsideActiveSelection();
+        }
+
+        internal void CancelResearchOutsideActiveSelection()
+        {
+            // Restore stages selection while paused, before its saved orders may receive input.
+            if (!AcceptsWorldInput || !HasMapSettlement) return;
+            var member = ActiveSkillUnit;
+            foreach (var unit in SquadMembers)
+                if (unit != null && unit != member)
+                    unit.SkillOrders?.CancelObjective(SurvivalObjectiveRules.Research);
         }
 
         internal void ToggleAuxiliarySkills() => AuxiliarySkills = !AuxiliarySkills;

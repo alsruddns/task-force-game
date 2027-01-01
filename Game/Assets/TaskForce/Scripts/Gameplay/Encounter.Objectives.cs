@@ -108,6 +108,7 @@ namespace TaskForce.Rts
                 return SkillResult.InvalidTarget;
             if (Time.timeScale <= 0 || !CanHandleInventory(member) || !member.GetComponent<Combatant>().CanUseSkill)
                 return SkillResult.Blocked;
+            if (site.Id == SurvivalObjectiveRules.Research && !member.IsSelected) return SkillResult.Cancelled;
             if (!CanInteractWithObjective(member, site)) return SkillResult.Moving;
             return InteractWithObjective(member, site) ? SkillResult.Applied : SkillResult.InvalidTarget;
         }

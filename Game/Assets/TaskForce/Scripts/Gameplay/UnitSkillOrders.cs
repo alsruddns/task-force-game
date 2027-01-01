@@ -829,6 +829,34 @@ namespace TaskForce.Rts
             if (recharges.TryGetValue(definition, out var recharge)) recharge.ScaleRemaining(now, multiplier);
         }
 
+        internal void CancelObjective(string id)
+        {
+            Action<SkillResult> report = null;
+            bool interrupted = current?.ObjectiveId == id;
+            if (interrupted)
+            {
+                report = current.ReportObjective;
+                if (walking) actor.ApplyOrder(Order.Stop, null);
+                InterruptCurrent();
+            }
+
+            bool removed = interrupted;
+            for (int remaining = pending.Count; remaining > 0; remaining--)
+            {
+                var request = pending.Dequeue();
+                if (request.ObjectiveId == id)
+                {
+                    removed = true;
+                    report ??= request.ReportObjective;
+                }
+                else pending.Enqueue(request);
+            }
+
+            if (!removed) return;
+            if (interrupted || Pending == 0) Result = SkillResult.Cancelled;
+            report?.Invoke(SkillResult.Cancelled);
+        }
+
         internal bool Cancel()
         {
             bool hadOrder = Pending > 0;
