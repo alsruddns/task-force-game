@@ -76,7 +76,8 @@ namespace TaskForce.Rts
                 (saved.cycles - 1L) * ScheduledLootSession.IntervalSeconds > checkpoint.farmElapsed + .001 ||
                 checkpoint.entities.farm.cycles != 0 || saved.fixedGenerators != checkpoint.entities.farm.generators)
                 return null;
-            var restored = ScheduledLootSession.Restore(saved, scheduledCatalog);
+            var restored = ScheduledLootSession.Restore(saved, scheduledCatalog,
+                IsolatedRoleRoster ? DevelopmentSupplySchedule.IsTierThreeGearRequest : null);
             if (restored == null) return null;
             foreach (var row in saved.successful)
                 if (!scheduledDefinitions.ContainsKey(row.id)) return null;

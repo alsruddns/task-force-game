@@ -73,6 +73,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.Q) => LogisticsLoadTraining,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
+            (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.R) => LogisticsGearSupply,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.W) => StaticSupport,
             (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.Q) => StaticSupportDurationTraining,
@@ -534,7 +535,8 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true,
             damageClassification: new(GameDamageType.Explosive, GameDamageSource.Skill));
 
-        internal const string LogisticsBasicSupplyId = "logistics-basic-supply", LogisticsSpecialSupplyId = "logistics-special-supply";
+        internal const string LogisticsBasicSupplyId = "logistics-basic-supply", LogisticsSpecialSupplyId = "logistics-special-supply",
+            LogisticsGearSupplyId = "logistics-gear-supply";
         internal const double LogisticsSupplyDelay = 5, LogisticsTrainedCooldownFactor = .85;
         internal const float LogisticsSupplyRange = 300;
 
@@ -542,6 +544,9 @@ namespace TaskForce.Rts
             GrowthSkill.W, "SkillLogisticsBasicSupply", 60);
         internal static readonly SkillDefinition LogisticsSpecialSupply = LogisticsSupply(LogisticsSpecialSupplyId,
             GrowthSkill.E, "SkillLogisticsSpecialSupply", 70);
+        internal static readonly SkillDefinition LogisticsGearSupply = LogisticsSupply(LogisticsGearSupplyId,
+            GrowthSkill.R, "SkillLogisticsGearSupply", 100, baseCooldown: 300);
+
         internal static readonly SkillDefinition LogisticsSupplyShare = new("logistics-supply-share", GrowthSkill.Training,
             SupplyShareRules.RequiredRank, SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
             null, (actor, _, _) => actor.CanToggleSupplyShare, labelKey: "SkillLogisticsShare",
@@ -552,18 +557,19 @@ namespace TaskForce.Rts
             new[] { new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0) },
             null, passive: true, labelKey: "SkillLogisticsLoadTraining");
 
-        private static SkillDefinition LogisticsSupply(string id, GrowthSkill slot, string label, int energy)
+        private static SkillDefinition LogisticsSupply(string id, GrowthSkill slot, string label, int energy, int baseCooldown = 180)
         {
             var ranks = new SkillRankData[GrowthInvestment.Limit];
             for (int i = 0; i < ranks.Length; i++)
-                ranks[i] = new SkillRankData(energy, 180 - i * 20, range: LogisticsSupplyRange,
+                ranks[i] = new SkillRankData(energy, baseCooldown - i * 20, range: LogisticsSupplyRange,
                     preparation: LogisticsSupplyDelay, delay: LogisticsSupplyDelay);
             return new SkillDefinition(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.MapPoint, ranks, null,
                 (actor, target, _) => actor.CanCommitLogisticsSupply(target), labelKey: label,
                 tryCommit: (actor, target, _) => actor.DeliverLogisticsSupplies(slot, target));
         }
 
-        internal static bool IsLogisticsSupply(string id) => id is LogisticsBasicSupplyId or LogisticsSpecialSupplyId;
+        internal static bool IsLogisticsConsumable(string id) => id is LogisticsBasicSupplyId or LogisticsSpecialSupplyId;
+        internal static bool IsLogisticsSupply(string id) => IsLogisticsConsumable(id) || id == LogisticsGearSupplyId;
         internal static bool IsSupplyDelivery(string id) => id == RadioSupplyId || IsLogisticsSupply(id);
 
         internal const string RadioSupplyId = "training-supply-support";

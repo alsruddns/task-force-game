@@ -189,6 +189,167 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GearSupplyResumesOnceAndKeepsCatalogOwnership()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GearSupply-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Gear supply";
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var supplier = command.SquadMembers[0];
+                var skill = ClassSkills.LogisticsGearSupply;
+                var weights = SkillCatalog.LogisticsGearWeights;
+                Assert.That((weights.catalog, weights.armor, weights.parts), Is.EqualTo((1, 1, 1)));
+                for (int level = 1; level <= 4; level++)
+                {
+                    Assert.That(skill.TryGetRank(level, out var data), Is.True);
+                    Assert.That((data.Energy, data.Cooldown, data.Range, data.Preparation),
+                        Is.EqualTo((100, 320d - 20 * level, 300f, 5d)));
+                }
+                supplier.Progression.AwardExperience(10000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(supplier.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(supplier.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                // Advance the fixture's clocks and generate one production cycle after the LV3 threshold.
+                encounter.Evacuation.Advance(1891);
+                typeof(Encounter).GetField("farmStarted", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(encounter, Time.timeAsDouble - 1891);
+                encounter.AdvanceFarm(1891);
+
+                var groups = new System.Collections.Generic.HashSet<DevelopmentGearGroup>();
+                Vector3? requested = null;
+                var origin = supplier.transform.position;
+                Assert.That(skill.TryRank(supplier.Progression, out var ranked), Is.True);
+                for (int x = -24; x <= 24; x++)
+                for (int z = -12; z <= 12; z++)
+                {
+                    var position = origin + new Vector3(x, 0, z);
+                    if (!encounter.TryPlanLogisticsSupply(supplier, skill, new SkillTarget(position), ranked, out var order))
+                        continue;
+                    var entry = order.SupplyBundles.Single();
+                    var item = DevelopmentSupplySchedule.CatalogSupplyRecord(entry.id) ?? InventoryCatalog.FindPickup(entry.id);
+                    Assert.That(entry.quantity, Is.EqualTo(1));
+                    Assert.That(item, Is.Not.Null);
+                    if (DevelopmentSupplySchedule.IsCatalogSupplyRecord(item))
+                    {
+                        groups.Add(DevelopmentGearGroup.CatalogRecords);
+                        if (item.Level == 3) requested ??= position;
+                    }
+                    else groups.Add(item.Kind == ItemKind.Armor ? DevelopmentGearGroup.Armor : DevelopmentGearGroup.Parts);
+                    if (groups.Count == 3 && requested.HasValue) break;
+                }
+                Assert.That(groups.Count, Is.EqualTo(3));
+                Assert.That(requested, Is.Not.Null, "An uncapped LV3 catalog record in the existing candidate pool");
+
+                var actor = supplier.GetComponent<Combatant>();
+                double energy = actor.Energy;
+                command.GetComponent<UnitSelection>().SelectSingle(supplier, false);
+                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(skill));
+                Assert.That(command.UseSkill(supplier, skill, new SkillTarget(origin + Vector3.right * 301), false),
+                    Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(supplier.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(command.UseSkill(supplier, skill, new SkillTarget(requested.Value), false),
+                    Is.EqualTo(SkillResult.Preparing));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(supplier.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out var landing, out var time), Is.True);
+                Assert.That(time, Is.EqualTo(5).Within(.05));
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var pending = before.squad.members[0].DeferredOrders.Single();
+                string id = pending.supplyBundles.Single().id;
+                var record = DevelopmentSupplySchedule.CatalogSupplyRecord(id);
+                Assert.That(record.Level, Is.EqualTo(3));
+                int worldCount = encounter.Farming.CombinedGearTierThree(id);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                supplier = command.SquadMembers[0];
+                actor = supplier.GetComponent<Combatant>();
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                Assert.That(supplier.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out var restoredLanding, out _), Is.True);
+                Assert.That(restoredLanding, Is.EqualTo(landing));
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.LogisticsGear), Is.False);
+                yield return new WaitForSeconds(5.2f);
+                var crate = encounter.SupplyCrates.Single(value => value.Source == SupplySource.LogisticsGear);
+                Assert.That(crate.Position, Is.EqualTo(landing));
+                Assert.That(crate.MarkerItem.Definition, Is.SameAs(record));
+                Assert.That(actor.Energy, Is.InRange(energy - 100, energy - 99));
+                Assert.That(supplier.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(255).Within(.5));
+                Assert.That(encounter.Farming.CombinedGearTierThree(id), Is.EqualTo(worldCount + 1));
+
+                var ownedId = crate.MarkerItem.InstanceId;
+                var collector = command.SquadMembers[1];
+                Assert.That(collector.Navigation.Agent.Warp(crate.Position), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(collector, false);
+                command.PickupSupply(crate, false);
+                Assert.That(crate.IsEmpty, Is.True);
+                var collected = Enumerable.Range(0, UnitInventory.GeneralSlots).Select(collector.Inventory.At)
+                    .Single(item => item?.InstanceId == ownedId);
+                Assert.That(collected.Definition.Kind, Is.EqualTo(ItemKind.InventoryOnly));
+                Assert.That(encounter.Farming.CombinedGearTierThree(id), Is.EqualTo(worldCount + 1));
+
+                // The same per-ID budget backs requests and the production world's LV3 candidate filters.
+                if (worldCount == 0)
+                    Assert.That(encounter.Farming.TryDeliverGearTierThree(id, () => true), Is.True);
+                Assert.That(encounter.Farming.TryDeliverGearTierThree(id, () => throw new InvalidOperationException("Capped")), Is.False);
+                Assert.That(encounter.CaptureCheckpoint(out var collectedSave, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(collectedSave.entities.farm.deliveredGearTierThree.Single(entry => entry.id == id).count,
+                    Is.EqualTo(2 - worldCount));
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Farming.CombinedGearTierThree(id), Is.EqualTo(2));
+                Assert.That(encounter.SupplyCrates.Any(value => value.Source == SupplySource.LogisticsGear), Is.False);
+                collector = command.SquadMembers[1];
+                var owned = Enumerable.Range(0, UnitInventory.GeneralSlots).Select(collector.Inventory.At)
+                    .Single(item => item?.InstanceId == ownedId);
+                Assert.That(owned.Definition, Is.SameAs(record));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SupplySharingMovesOnlyLooseOwnedItemsInFormationOrderAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupplyShare-" + Guid.NewGuid().ToString("N"));

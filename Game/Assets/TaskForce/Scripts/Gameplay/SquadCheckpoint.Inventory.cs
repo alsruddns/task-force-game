@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         public string id, definition;
         public int loaded, rounds, charges;
         public bool malfunction, boxAcquired, installationState;
+        [System.Runtime.Serialization.OptionalField] public bool logisticsCatalogRecord;
         public double installationMaximum, installationHealth, installationEnergy;
         public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining, malfunctionRemaining;
         public ItemCheckpoint[] parts, contents;
@@ -47,6 +48,7 @@ namespace TaskForce.Rts
         {
             id = InstanceId.ToString("N"), definition = Definition.Id, loaded = LoadedMagazines, rounds = LoadedRounds,
             charges = Charges, malfunction = GameMalfunctionRemaining(now) > 0,
+            logisticsCatalogRecord = DevelopmentSupplySchedule.IsCatalogSupplyRecord(Definition),
             malfunctionRemaining = GameMalfunctionRemaining(now), boxAcquired = boxAcquired,
             installationState = InstallationMaximum.HasValue, installationMaximum = InstallationMaximum ?? 0,
             installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
@@ -64,8 +66,10 @@ namespace TaskForce.Rts
                 id == Guid.Empty || !ids.Add(id) || data.parts == null || data.contents == null ||
                 data.parts.Length > PartSlotCount || data.contents.Length > UnitInventory.BoxCapacity ||
                 (nested && (data.parts.Length > 0 || data.contents.Length > 0))) return null;
-            var definition = resolve(data.definition);
-            if (definition == null) return null;
+            var definition = resolve(data.logisticsCatalogRecord
+                ? DevelopmentSupplySchedule.CatalogSupplyRecordSavePrefix + data.definition : data.definition);
+            if (definition == null || (data.logisticsCatalogRecord && !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)))
+                return null;
             bool primary = definition.Kind == ItemKind.Primary;
             bool box = definition.Kind == ItemKind.MagazineBox;
             if ((!primary && (data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||

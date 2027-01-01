@@ -109,7 +109,8 @@ namespace TaskForce.Rts
         internal int BundleQuantity(string id) => bundleQuantities.Get(id);
         internal int SuccessfulItems(string id) => successful.TryGetValue(id, out int count) ? count : 0;
         internal int SuccessfulTierThree(string id) => tierThree.TryGetValue(id, out int count) ? count : 0;
-        internal int CombinedTierThree(string id) => SuccessfulTierThree(id) + deliveredTierThree.GetValueOrDefault(id);
+        internal int DeliveredTierThree(string id) => deliveredTierThree.GetValueOrDefault(id);
+        internal int CombinedTierThree(string id) => SuccessfulTierThree(id) + DeliveredTierThree(id);
 
         internal bool TryDeliverTierThree(string id, Func<bool> deliver)
         {

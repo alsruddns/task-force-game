@@ -291,6 +291,7 @@ namespace TaskForce.Rts
         private static readonly Lazy<RoleSkillLoadoutsAsset> Loadouts = new(Load);
         private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
+        internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);

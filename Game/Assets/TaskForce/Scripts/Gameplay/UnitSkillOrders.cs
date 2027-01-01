@@ -382,7 +382,7 @@ namespace TaskForce.Rts
                 return false;
             }
             var supplyQuantities = saved.supplyQuantities?.ToArray();
-            if (ClassSkills.IsLogisticsSupply(skill?.Id) && (supplyQuantities == null || supplyQuantities.Length == 0))
+            if (ClassSkills.IsLogisticsConsumable(skill?.Id) && (supplyQuantities == null || supplyQuantities.Length == 0))
             {
                 if (!LogisticsSupplyBundle.Valid(skill.Investment, saved.supplyBundles, null))
                 {

@@ -34,6 +34,9 @@ namespace TaskForce.Rts
 
         internal static bool Valid(GrowthSkill slot, LogisticsSupplyBundle[] contents, SupplyBundleQuantities.Entry[] saved)
         {
+            if (slot == GrowthSkill.R)
+                return contents is { Length: 1 } && contents[0].quantity == 1 &&
+                    DevelopmentSupplySchedule.RequestTier(contents[0].id) > 0 && (saved == null || saved.Length == 0);
             if (slot is not (GrowthSkill.W or GrowthSkill.E) || contents?.Length != Count(slot)) return false;
             var quantities = Quantities(slot).Restore(saved);
             if (quantities == null) return false;
@@ -225,14 +228,50 @@ namespace TaskForce.Rts
             int seed = unchecked(matchSeed ^ System.BitConverter.SingleToInt32Bits((float)Evacuation.Elapsed) ^
                 System.BitConverter.SingleToInt32Bits(point.x) * 397 ^
                 System.BitConverter.SingleToInt32Bits(point.z) ^ source.DeploymentMember.Id ^ (int)skill.Investment);
-            var bundles = LogisticsSupplyBundle.Roll(skill.Investment, new System.Random(seed), out var quantities);
+            var random = new System.Random(seed);
+            SupplyBundleQuantities.Entry[] quantities = null;
+            LogisticsSupplyBundle[] bundles;
+            if (skill.Investment == GrowthSkill.R)
+            {
+                if (Farming == null || Evacuation == null) return false;
+                var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
+                string id = DevelopmentSupplySchedule.RollGearRequest(SkillCatalog.LogisticsGearWeights.Roll(random),
+                    Evacuation.Elapsed, random, GearRequestCapped, tiers);
+                if (id == null) return false;
+                bundles = new[] { new LogisticsSupplyBundle { id = id, quantity = 1 } };
+            }
+            else bundles = LogisticsSupplyBundle.Roll(skill.Investment, random, out quantities);
             order = new SkillTarget(landing.Point, supplyRequestedPoint: point, supplyBundles: bundles, supplyQuantities: quantities);
             return true;
         }
 
         internal bool DeliverLogisticsSupplies(GrowthSkill slot, SkillTarget target) =>
             IsolatedRoleRoster && LogisticsSupplyBundle.Valid(slot, target.SupplyBundles, target.SupplyQuantities) &&
-            DeliverConsumableSupply(target.Point, target.SupplyBundles);
+            (slot == GrowthSkill.R
+                ? DeliverGearRequest(target.Point, target.SupplyBundles[0].id)
+                : DeliverConsumableSupply(target.Point, target.SupplyBundles));
+
+        private bool GearRequestCapped(string id) =>
+            (ScheduledLoot?.CombinedTierThree(id) ?? Farming.CombinedGearTierThree(id)) >= ScheduledLootSession.TierThreePerId;
+
+        private bool DeliverGearRequest(Vector3 landing, string id)
+        {
+            if (Farming == null || Evacuation == null || farmPositions == null) return false;
+            var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
+            if (!DevelopmentSupplySchedule.AllowsGearRequest(id, Evacuation.Elapsed, tiers) ||
+                !farmPositions.FindFloor(landing, out int floor) || !farmPositions.TryResolve(landing, floor, out var point))
+                return false;
+            var definition = DevelopmentSupplySchedule.CatalogSupplyRecord(id) ?? CheckpointItemLookup()(id);
+            if (definition == null) return false;
+            return definition.Level != 3 ? Publish()
+                : ScheduledLoot?.TryDeliverTierThree(id, Publish) ?? Farming.TryDeliverGearTierThree(id, Publish);
+
+            bool Publish()
+            {
+                AddInventoryCrate(point, definition, 1, SupplySource.LogisticsGear);
+                return true;
+            }
+        }
 
         internal LogisticsSupplyBundle[] CaptureRadioSupplies(bool legacy) =>
             farmSupplies?.treatment is { IsValid: true } treatment && farmSupplies.infectionCure is { IsValid: true } cure

@@ -7,6 +7,21 @@ namespace TaskForce.Rts
 {
     internal enum DevelopmentGearGroup { Armor, Parts, CatalogRecords }
 
+    [Serializable]
+    internal struct LogisticsGearWeights
+    {
+        public int catalog, armor, parts;
+        internal bool Valid => catalog >= 0 && armor >= 0 && parts >= 0 &&
+            (long)catalog + armor + parts is > 0 and <= int.MaxValue;
+
+        internal DevelopmentGearGroup Roll(System.Random random)
+        {
+            int ticket = random.Next(catalog + armor + parts);
+            return ticket < catalog ? DevelopmentGearGroup.CatalogRecords :
+                ticket < catalog + armor ? DevelopmentGearGroup.Armor : DevelopmentGearGroup.Parts;
+        }
+    }
+
     internal sealed class DevelopmentSupplySchedule
     {
         private const int SeedSalt = 0x51a601;
@@ -63,6 +78,12 @@ namespace TaskForce.Rts
             .Where(entry => entry.Status == EquipmentCatalogStatus.FarmDisplay)
             .ToDictionary(entry => entry.Id, ItemDefinition.ForTrainingSupplyRecord, StringComparer.Ordinal);
 
+        internal const string CatalogSupplyRecordSavePrefix = "logistics-record/";
+
+        internal static ItemDefinition ResolveSavedCatalogRecord(string id) =>
+            id != null && id.StartsWith(CatalogSupplyRecordSavePrefix, StringComparison.Ordinal)
+                ? CatalogSupplyRecord(id.Substring(CatalogSupplyRecordSavePrefix.Length)) : null;
+
         internal static ItemDefinition CatalogSupplyRecord(string id) =>
             id != null && CatalogSupplyRecords.TryGetValue(id, out var record) ? record : null;
 
@@ -78,6 +99,8 @@ namespace TaskForce.Rts
                 if (candidate.Id == id && IsTrainingArmor(id)) return candidate.Tier;
             return 0;
         }
+
+        internal static bool IsTierThreeGearRequest(string id) => RequestTier(id) == 3;
 
         // Old QA16 saves can contain these items from the former R delivery pool.
         internal static bool IsLegacyGearRequestItem(string id, double elapsed, FarmTierPolicy? tiers = null) =>

@@ -220,7 +220,8 @@ namespace TaskForce.Rts
             (ClassSkills.IsLogisticsSupply(skill)
                 ? kind == "skill" && stage is 0 or 2 && CheckpointNumber.Vector(supplyRequestedPoint) &&
                     remaining <= ClassSkills.LogisticsSupplyDelay && LogisticsSupplyBundle.Valid(
-                        skill == ClassSkills.LogisticsBasicSupplyId ? GrowthSkill.W : GrowthSkill.E, supplyBundles, supplyQuantities)
+                        skill == ClassSkills.LogisticsBasicSupplyId ? GrowthSkill.W :
+                            skill == ClassSkills.LogisticsSpecialSupplyId ? GrowthSkill.E : GrowthSkill.R, supplyBundles, supplyQuantities)
                 : (supplyQuantities == null || supplyQuantities.Length == 0) &&
                   (skill == ClassSkills.RadioSupplyId
                       ? kind == "skill" && stage is 0 or 2 && RadioSupplyManifest.AllowsLegacy(supplyBundles, training: false)

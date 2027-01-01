@@ -12,6 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ae8c8414d7644dcbab00bd0c61860d1, type: 3}
   m_Name: RoleSkillLoadouts
   m_EditorClassIdentifier:
+  logisticsGearWeights:
+    catalog: 1
+    armor: 1
+    parts: 1
   supplySharing:
     radius: 9
     interval: 1

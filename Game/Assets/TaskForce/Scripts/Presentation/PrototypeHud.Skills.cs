@@ -387,10 +387,19 @@ namespace TaskForce.Rts
             double cooldown = orders.CooldownFor(definition, rank, now);
             if (ClassSkills.IsSupplyDelivery(definition.Id))
             {
-                string detail = ClassSkills.IsLogisticsSupply(definition.Id)
-                    ? UiText.Get("SkillLogisticsSupplyTooltip", label, LogisticsSupplyBundle.Count(definition.Investment),
-                        rank.Range, rank.Preparation, energy, cooldown)
-                    : UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
+                string detail;
+                if (definition.Id == ClassSkills.LogisticsGearSupplyId)
+                {
+                    var weights = SkillCatalog.LogisticsGearWeights;
+                    double total = (double)weights.catalog + weights.armor + weights.parts;
+                    detail = UiText.Get("SkillLogisticsGearTooltip", label, rank.Range, rank.Preparation, energy, cooldown,
+                        weights.catalog / total, weights.armor / total, weights.parts / total);
+                }
+                else
+                    detail = ClassSkills.IsLogisticsConsumable(definition.Id)
+                        ? UiText.Get("SkillLogisticsSupplyTooltip", label, LogisticsSupplyBundle.Count(definition.Investment),
+                            rank.Range, rank.Preparation, energy, cooldown)
+                        : UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
                 if (orders.TrySupplyPreview(now, out _, out double remaining))
                     detail += "\n" + UiText.Get("SkillRadioSupplyCountdown", remaining);
                 return detail;

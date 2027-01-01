@@ -110,6 +110,9 @@ namespace TaskForce.Rts
                 }
             var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
             var survivingInitial = new Dictionary<string, int>(StringComparer.Ordinal);
+            var survivingGear = new Dictionary<string, int>(StringComparer.Ordinal);
+            if ((!IsolatedRoleRoster || saved.scheduledLoot != null) && saved.farm.deliveredGearTierThree is { Length: > 0 })
+                return false;
             int initialRecipients = IsolatedRoleRoster
                 ? squadMembers.Count(member => member.Traits.Equipped(CommonTrait.InitialSupplies)) : 0;
             foreach (var supply in saved.supplies)
@@ -139,6 +142,24 @@ namespace TaskForce.Rts
                     survivingInitial.TryGetValue(id, out int remaining);
                     if (remaining >= initialRecipients) return false;
                     survivingInitial[id] = remaining + 1;
+                }
+
+                if (supply.source == SupplySource.LogisticsGear)
+                {
+                    var definition = items[0].Definition;
+                    if (!IsolatedRoleRoster || items.Length != 1 || supply.generatedQuantity != 1 ||
+                        !DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, checkpoint.elapsed,
+                            result.ScheduledLoot?.TierPolicy ?? result.Farm.TierPolicy) ||
+                        (definition.Kind is not (ItemKind.Armor or ItemKind.Part) &&
+                            !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition))) return false;
+                    if (definition.Level == 3)
+                    {
+                        int delivered = result.ScheduledLoot?.DeliveredTierThree(definition.Id) ??
+                            result.Farm.DeliveredGearTierThree(definition.Id);
+                        int ground = survivingGear.GetValueOrDefault(definition.Id) + 1;
+                        if (ground > delivered) return false;
+                        survivingGear[definition.Id] = ground;
+                    }
                 }
 
                 var kind = items[0].Definition.Kind;

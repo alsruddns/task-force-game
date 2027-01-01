@@ -6,7 +6,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon, SilenceEvent, FixedTree }
-    internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa, InitialSuppliesQa }
+    internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa, InitialSuppliesQa, LogisticsGear }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]
@@ -594,7 +594,7 @@ namespace TaskForce.Rts
         public int specialSupplyVersion, specialPlaced, specialSkippedUnavailable, specialSkippedFuel, specialUnplaced;
         public int equipmentVersion, armorPlaced, equipmentReserved, armorUnplaced;
         public int displayEquipmentPlaced, displayEquipmentUnplaced;
-        public ScheduledLootCheckpoint.ItemSuccess[] displayEquipmentTierThree;
+        public ScheduledLootCheckpoint.ItemSuccess[] displayEquipmentTierThree, deliveredGearTierThree;
         public int partsReservationVersion, partsTierOneReserved, partsTierTwoReserved, partsTierThreeReserved;
         public int lightFramesPlaced, advancedOpticsPlaced, partsUnplaced, otherPartsPlaced;
         public ScheduledLootCheckpoint.ItemSuccess[] armorTierThree;

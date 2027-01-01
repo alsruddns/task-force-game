@@ -61,7 +61,26 @@ namespace TaskForce.Rts
         private bool HasApprovedEquipment => equipmentVersion != FarmEquipmentVersion.Legacy;
         private FarmPartsVersion partsVersion;
         private FarmLootLedger lootLedger;
+        private Dictionary<string, int> deliveredGearTierThree = new(StringComparer.Ordinal);
         private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
+
+        internal int DeliveredGearTierThree(string id) => deliveredGearTierThree.GetValueOrDefault(id);
+
+        internal int CombinedGearTierThree(string id) => DeliveredGearTierThree(id) +
+            armorTierThree.GetValueOrDefault(id) + displayTierThree.GetValueOrDefault(id) + (id switch
+            {
+                EquipmentContent.LightFrameId => lightFramesPlaced,
+                EquipmentContent.AdvancedOpticId => advancedOpticsPlaced,
+                _ => 0
+            });
+
+        internal bool TryDeliverGearTierThree(string id, Func<bool> publish)
+        {
+            if (!DevelopmentSupplySchedule.IsTierThreeGearRequest(id) ||
+                CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId || !publish()) return false;
+            deliveredGearTierThree[id] = DeliveredGearTierThree(id) + 1;
+            return true;
+        }
         private Dictionary<string, int> displayTierThree = new(StringComparer.Ordinal);
         private Dictionary<string, int> otherEquipmentTierThree = new(StringComparer.Ordinal);
         internal FarmTierPolicy TierPolicy { get; private set; }
@@ -197,6 +216,8 @@ namespace TaskForce.Rts
             specialSupplyVersion = (int)this.specialSupplyVersion, specialPlaced = SpecialPlaced,
             specialSkippedUnavailable = SpecialSkippedUnavailable, specialSkippedFuel = SpecialSkippedFuel,
             specialUnplaced = SpecialUnplaced,
+            deliveredGearTierThree = deliveredGearTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
             equipmentVersion = (int)equipmentVersion, armorPlaced = ArmorPlaced,
             equipmentReserved = EquipmentReserved, armorUnplaced = ArmorUnplaced,
             armorTierThree = armorTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
@@ -294,6 +315,11 @@ namespace TaskForce.Rts
             restored.otherPartsPlaced = saved.otherPartsPlaced;
             restored.lightFramesPlaced = saved.lightFramesPlaced;
             restored.advancedOpticsPlaced = saved.advancedOpticsPlaced;
+            restored.deliveredGearTierThree = new(StringComparer.Ordinal);
+            foreach (var entry in saved.deliveredGearTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
+                if (string.IsNullOrEmpty(entry.id) || !DevelopmentSupplySchedule.IsTierThreeGearRequest(entry.id) ||
+                    entry.count < 1 || entry.count > ScheduledLootSession.TierThreePerId - restored.CombinedGearTierThree(entry.id) ||
+                    !restored.deliveredGearTierThree.TryAdd(entry.id, entry.count)) return null;
             restored.partsUnplaced = saved.partsUnplaced;
             restored.PartsTierOneReserved = saved.partsTierOneReserved;
             restored.PartsTierTwoReserved = saved.partsTierTwoReserved;
@@ -534,14 +560,13 @@ namespace TaskForce.Rts
 
         private ItemDefinition PickApprovedPart(int tier, Random choices)
         {
-            bool frameEligible = lightFramesPlaced < ScheduledLootSession.TierThreePerId;
+            bool frameEligible = CombinedGearTierThree(EquipmentContent.LightFrameId) < ScheduledLootSession.TierThreePerId;
             if (partsVersion == FarmPartsVersion.Reservations) return null;
             if (partsVersion == FarmPartsVersion.FrameOnly)
                 return tier == 3 && frameEligible ? EquipmentContent.Find(EquipmentContent.LightFrameId) : null;
 
             return PickApprovedLoosePart(tier, choices, item => InApprovedPartPool(item) &&
-                (item.Level != 3 || (item.Id == EquipmentContent.LightFrameId ? frameEligible :
-                    advancedOpticsPlaced < ScheduledLootSession.TierThreePerId)));
+                (item.Level != 3 || CombinedGearTierThree(item.Id) < ScheduledLootSession.TierThreePerId));
         }
 
         internal static ItemDefinition PickApprovedLoosePart(int tier, Random choices, Func<ItemDefinition, bool> eligiblePart)
@@ -606,7 +631,7 @@ namespace TaskForce.Rts
                 }
 
                 var item = PickApprovedArmor(TierPolicy.TierAt(seconds, choices.Next(100)), choices,
-                    equipmentVersion, id => armorTierThree.GetValueOrDefault(id) >= ScheduledLootSession.TierThreePerId);
+                    equipmentVersion, id => CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId);
                 var roll = new Roll(ApprovedArmorGroup, new FarmPolicy.Entry(item.Id, 1), -1, seconds, item.Tier);
                 var resolved = resolve(roll, item.Tier, choices);
                 if (!resolved.HasValue || resolved.Value.Definition.Kind != ItemKind.Armor ||
@@ -633,7 +658,7 @@ namespace TaskForce.Rts
                 _ => choices
             };
             return PickDisplayEquipmentForTier(category, requestedTier, itemChoices,
-                id => displayTierThree.GetValueOrDefault(id) >= ScheduledLootSession.TierThreePerId);
+                id => CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId);
         }
 
         internal static ItemDefinition PickDisplayEquipmentForTier(PrimaryClass category, int requestedTier,

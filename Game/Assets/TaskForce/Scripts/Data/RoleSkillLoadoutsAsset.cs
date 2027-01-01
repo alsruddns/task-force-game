@@ -31,6 +31,10 @@ namespace TaskForce.Rts
         }
 
         [SerializeField] private SupplyShareRules supplySharing;
+        [SerializeField] private LogisticsGearWeights logisticsGearWeights;
+
+        internal LogisticsGearWeights LogisticsGearWeights => logisticsGearWeights.Valid ? logisticsGearWeights :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have invalid gear request weights.");
 
         internal SupplyShareRules SupplySharing => supplySharing.Valid ? supplySharing :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid supply sharing rules.");

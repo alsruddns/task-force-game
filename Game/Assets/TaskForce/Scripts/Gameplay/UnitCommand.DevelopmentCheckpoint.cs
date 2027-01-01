@@ -85,7 +85,8 @@ namespace TaskForce.Rts
             "treatment" => ItemDefinition.ForSupply(settings.supplies.treatment),
             "infection-cure" => ItemDefinition.ForSupply(settings.supplies.infectionCure),
             InventoryCatalog.StartingArmorId => DevelopmentStartingArmor,
-            _ => DevelopmentSupplySchedule.CatalogSupplyRecord(id) ?? InventoryCatalog.FindPickup(id)
+            _ => DevelopmentSupplySchedule.ResolveSavedCatalogRecord(id) ??
+                DevelopmentSupplySchedule.CatalogSupplyRecord(id) ?? InventoryCatalog.FindPickup(id)
         };
 
         private bool DevelopmentPointInMap(Vector3 point) =>
