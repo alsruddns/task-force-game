@@ -36,7 +36,7 @@ namespace TaskForce.Rts
         {
             if (slot == GrowthSkill.R)
                 return contents is { Length: 1 } && contents[0].quantity == 1 &&
-                    DevelopmentSupplySchedule.RequestTier(contents[0].id) > 0 && (saved == null || saved.Length == 0);
+                    DevelopmentSupplySchedule.RequestTier(contents[0].id, expandedCatalog: true) > 0 && (saved == null || saved.Length == 0);
             if (slot is not (GrowthSkill.W or GrowthSkill.E) || contents?.Length != Count(slot)) return false;
             var quantities = Quantities(slot).Restore(saved);
             if (quantities == null) return false;
@@ -236,7 +236,7 @@ namespace TaskForce.Rts
                 if (Farming == null || Evacuation == null) return false;
                 var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
                 string id = DevelopmentSupplySchedule.RollGearRequest(SkillCatalog.LogisticsGearWeights.Roll(random),
-                    Evacuation.Elapsed, random, GearRequestCapped, tiers);
+                    Evacuation.Elapsed, random, GearRequestCapped, tiers, Farming.CatalogWeights);
                 if (id == null) return false;
                 bundles = new[] { new LogisticsSupplyBundle { id = id, quantity = 1 } };
             }
@@ -258,7 +258,7 @@ namespace TaskForce.Rts
         {
             if (Farming == null || Evacuation == null || farmPositions == null) return false;
             var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
-            if (!DevelopmentSupplySchedule.AllowsGearRequest(id, Evacuation.Elapsed, tiers) ||
+            if (!DevelopmentSupplySchedule.AllowsGearRequest(id, Evacuation.Elapsed, tiers, Farming.CatalogWeights.HasValue) ||
                 !farmPositions.FindFloor(landing, out int floor) || !farmPositions.TryResolve(landing, floor, out var point))
                 return false;
             var definition = DevelopmentSupplySchedule.CatalogSupplyRecord(id) ?? CheckpointItemLookup()(id);

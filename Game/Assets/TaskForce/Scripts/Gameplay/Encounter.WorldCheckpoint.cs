@@ -158,7 +158,7 @@ namespace TaskForce.Rts
                     var definition = items[0].Definition;
                     if (!IsolatedRoleRoster || items.Length != 1 || supply.generatedQuantity != 1 ||
                         !DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, checkpoint.elapsed,
-                            result.ScheduledLoot?.TierPolicy ?? result.Farm.TierPolicy) ||
+                            result.ScheduledLoot?.TierPolicy ?? result.Farm.TierPolicy, result.Farm.CatalogWeights.HasValue) ||
                         (definition.Kind is not (ItemKind.Armor or ItemKind.Part) &&
                             !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition))) return false;
                     if (definition.Level == 3)

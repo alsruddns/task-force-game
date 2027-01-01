@@ -68,14 +68,14 @@ namespace TaskForce.Rts
         internal static bool Allows(ItemDefinition item) =>
             UnitCommand.DevelopmentFixedItem(item) || IsTrainingArmor(item?.Id);
 
-        internal static bool AllowsGearRequest(string id, double elapsed, FarmTierPolicy? tiers = null)
+        internal static bool AllowsGearRequest(string id, double elapsed, FarmTierPolicy? tiers = null, bool expandedCatalog = false)
         {
-            int tier = RequestTier(id);
+            int tier = RequestTier(id, expandedCatalog);
             return tier > 0 && tier <= (tiers ?? FarmTierPolicy.Default).MaximumTierAt(elapsed);
         }
 
         private static readonly IReadOnlyDictionary<string, ItemDefinition> CatalogSupplyRecords = ApprovedEquipmentCatalog.Entries
-            .Where(entry => entry.Status == EquipmentCatalogStatus.FarmDisplay)
+            .Where(entry => entry.IsIsolatedWorldCatalogItem)
             .ToDictionary(entry => entry.Id, ItemDefinition.ForTrainingSupplyRecord, StringComparer.Ordinal);
 
         internal const string CatalogSupplyRecordSavePrefix = "logistics-record/";
@@ -90,9 +90,24 @@ namespace TaskForce.Rts
         internal static bool IsCatalogSupplyRecord(ItemDefinition item) =>
             item?.Kind == ItemKind.InventoryOnly && item.SameDefinition(CatalogSupplyRecord(item.Id));
 
-        internal static int RequestTier(string id)
+        internal static ItemDefinition PickCatalogRecord(EquipmentCatalogCategory category, int requestedTier,
+            System.Random random, Func<string, bool> capped)
         {
-            if (CatalogSupplyRecord(id) is { } record) return record.Level;
+            for (int tier = requestedTier; tier >= 1; tier--)
+            {
+                var eligible = ApprovedEquipmentCatalog.Entries.Where(entry => entry.IsIsolatedWorldCatalogItem &&
+                    entry.Category == category && entry.Tier == tier && (tier != 3 || capped?.Invoke(entry.Id) != true)).ToArray();
+                if (eligible.Length != 0) return CatalogSupplyRecord(eligible[random.Next(eligible.Length)].Id);
+            }
+            return null;
+        }
+
+        internal static bool IsLegacyCatalogRecord(string id) =>
+            ApprovedEquipmentCatalog.TryGet(id, out var entry) && entry.Status == EquipmentCatalogStatus.FarmDisplay;
+
+        internal static int RequestTier(string id, bool expandedCatalog = false)
+        {
+            if ((expandedCatalog || IsLegacyCatalogRecord(id)) && CatalogSupplyRecord(id) is { } record) return record.Level;
             foreach (var part in EquipmentContent.ApprovedParts)
                 if (part.Id == id) return part.Level;
             foreach (var candidate in FarmPolicy.ApprovedArmors)
@@ -100,7 +115,9 @@ namespace TaskForce.Rts
             return 0;
         }
 
-        internal static bool IsTierThreeGearRequest(string id) => RequestTier(id) == 3;
+        internal static bool IsTierThreeGearRequest(string id) => IsTierThreeGearRequest(id, expandedCatalog: false);
+
+        internal static bool IsTierThreeGearRequest(string id, bool expandedCatalog) => RequestTier(id, expandedCatalog) == 3;
 
         // Old QA16 saves can contain these items from the former R delivery pool.
         internal static bool IsLegacyGearRequestItem(string id, double elapsed, FarmTierPolicy? tiers = null) =>
@@ -112,7 +129,7 @@ namespace TaskForce.Rts
             group is DevelopmentGearGroup.Armor or DevelopmentGearGroup.Parts or DevelopmentGearGroup.CatalogRecords;
 
         internal static string RollGearRequest(DevelopmentGearGroup group, double elapsed, System.Random random,
-            Func<string, bool> capped = null, FarmTierPolicy? tiers = null)
+            Func<string, bool> capped = null, FarmTierPolicy? tiers = null, FarmCatalogWeights? catalogWeights = null)
         {
             if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
             int tier = (tiers ?? FarmTierPolicy.Default).TierAt(elapsed, random.Next(100));
@@ -120,11 +137,13 @@ namespace TaskForce.Rts
             {
                 DevelopmentGearGroup.Parts => FarmSession.PickApprovedLoosePart(tier, random,
                     item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id,
+                DevelopmentGearGroup.CatalogRecords when catalogWeights is { } weights =>
+                    PickCatalogRecord(weights.Roll(random.Next(100)), tier, random, capped)?.Id,
                 DevelopmentGearGroup.CatalogRecords => FarmSession.PickDisplayEquipmentForTier(
                     EquipmentContent.RollPrimaryClass(random.Next(100)), tier, random, capped)?.Id,
                 _ => FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id
             };
-            return AllowsGearRequest(id, elapsed, tiers) ? id : null;
+            return AllowsGearRequest(id, elapsed, tiers, catalogWeights.HasValue) ? id : null;
         }
 
         private static int Seed(DevelopmentEnvironment environment) => environment.Capture().Seed ^ SeedSalt;

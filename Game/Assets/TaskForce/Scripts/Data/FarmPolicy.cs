@@ -39,6 +39,37 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    public struct FarmCatalogWeights
+    {
+        [Range(0, 100)] public int automatic, shotgun, machine, sniper, semiAuto;
+        [Range(0, 100)] public int flame, energy, grenade, mortar;
+
+        internal static FarmCatalogWeights Default => new()
+        {
+            automatic = 35, shotgun = 15, machine = 8, sniper = 8, semiAuto = 8,
+            flame = 6, energy = 6, grenade = 8, mortar = 6
+        };
+
+        internal bool Valid => (uint)automatic <= 100 && (uint)shotgun <= 100 &&
+            (uint)machine <= 100 && (uint)sniper <= 100 && (uint)semiAuto <= 100 &&
+            (uint)flame <= 100 && (uint)energy <= 100 && (uint)grenade <= 100 && (uint)mortar <= 100 &&
+            automatic + shotgun + machine + sniper + semiAuto + flame + energy + grenade + mortar == 100;
+
+        internal EquipmentCatalogCategory Roll(int ticket)
+        {
+            if ((uint)ticket >= 100) throw new ArgumentOutOfRangeException(nameof(ticket));
+            if ((ticket -= automatic) < 0) return EquipmentCatalogCategory.Automatic;
+            if ((ticket -= shotgun) < 0) return EquipmentCatalogCategory.Shotgun;
+            if ((ticket -= machine) < 0) return EquipmentCatalogCategory.Machine;
+            if ((ticket -= sniper) < 0) return EquipmentCatalogCategory.Sniper;
+            if ((ticket -= semiAuto) < 0) return EquipmentCatalogCategory.SemiAuto;
+            if ((ticket -= flame) < 0) return EquipmentCatalogCategory.Flamethrower;
+            if ((ticket -= energy) < 0) return EquipmentCatalogCategory.EnergyWeapon;
+            return ticket < grenade ? EquipmentCatalogCategory.GrenadeLauncher : EquipmentCatalogCategory.Mortar;
+        }
+    }
+
+    [Serializable]
     public sealed class FarmPolicy
     {
         [Serializable]
@@ -82,6 +113,8 @@ namespace TaskForce.Rts
             levelTwoAt = levelTwoAt, levelThreeAt = levelThreeAt, levelTwoChance = levelTwoChance,
             lateLevelTwoChance = lateLevelTwoChance, levelThreeChance = levelThreeChance
         };
+        public FarmCatalogWeights isolatedCatalogWeights = FarmCatalogWeights.Default;
+
         [Min(0)] public int levelThreeLimit = 2, generatorLimit = 2;
 
         internal const int DefaultRadioReserveQuantity = 8, DefaultRadioRecoveryQuantity = 2;
@@ -149,7 +182,7 @@ namespace TaskForce.Rts
         {
             if (regions < 1 || minimumPerRegion < 1 || intervalSeconds <= 0 ||
                 startingRolls < (long)regions * minimumPerRegion || repeatRolls < (long)regions * minimumPerRegion ||
-                !TierPolicy.Valid || levelThreeLimit < 0 || generatorLimit < 0 ||
+                !TierPolicy.Valid || !isolatedCatalogWeights.Valid || levelThreeLimit < 0 || generatorLimit < 0 ||
                 groupAttempts < 1 || !ValidTable(consumables) || extraGroups == null || extraGroups.Length != 3) return false;
             var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var group in extraGroups)

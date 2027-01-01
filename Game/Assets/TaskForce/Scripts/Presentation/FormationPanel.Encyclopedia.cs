@@ -334,10 +334,15 @@ namespace TaskForce.Rts
             {
                 if (runtimeIds.Contains(entry.Id)) continue;
                 bool future = entry.Status == EquipmentCatalogStatus.Future;
+                bool isolatedCatalog = entry.IsIsolatedWorldCatalogItem &&
+                    (command.ActiveEncounter is { } encounter ? encounter.Farming?.CatalogWeights != null : command.Map01RosterTest);
                 string status = entry.Status == EquipmentCatalogStatus.LuckyDrawOnly ? "EncyclopediaLuckyDrawOnly" :
+                    isolatedCatalog ? "EncyclopediaIsolatedCatalogStock" :
                     future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending";
                 string detail = UiText.Get(status,
                     entry.Tier, UiText.Get(entry.IsPart ? "EncyclopediaItemPart" : "EncyclopediaItemGear"));
+                if (isolatedCatalog && entry.Status == EquipmentCatalogStatus.LuckyDrawOnly)
+                    detail += "\n" + UiText.Get("EncyclopediaIsolatedCatalogSources");
                 if (entry.DesignValues is EquipmentDesignValues values)
                 {
                     detail += "\n\n" + EquipmentDesignDetail(values);

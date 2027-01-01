@@ -42,7 +42,8 @@ namespace TaskForce.Rts
                 installationVersion: scheduledLootQa ? FarmInstallationVersion.Legacy : FarmInstallationVersion.OccupiedStation,
                 otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.NightVision,
                 specialSupplyVersion: scheduledLootQa ? FarmSpecialSupplyVersion.Legacy : FarmSpecialSupplyVersion.InventoryOnlyItems,
-                equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.CloseAndSupportDisplay,
+                equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy :
+                    IsolatedRoleRoster ? FarmEquipmentVersion.IsolatedCatalogRecords : FarmEquipmentVersion.CloseAndSupportDisplay,
                 partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ShotgunAmmoPart);
             if (!scheduledLootQa)
             {

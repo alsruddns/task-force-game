@@ -141,13 +141,13 @@ namespace TaskForce.Rts.Tests
                     Assert.That(entry.Status, Is.EqualTo(status));
                     Assert.That(panel.TryFollowEncyclopediaEntry(0, id), Is.True, id);
                     Assert.That(Map01Probe.DetailContains(UiText.IsKorean ? entry.Korean : entry.English), Is.True);
-                    string statusKey = level == 1 ? "EncyclopediaCatalogFuture" : "EncyclopediaLuckyDrawOnly";
+                    string statusKey = level == 1 ? "EncyclopediaIsolatedCatalogStock" : "EncyclopediaLuckyDrawOnly";
                     Assert.That(Map01Probe.DetailContains(UiText.Get(statusKey, level,
                         UiText.Get("EncyclopediaItemGear"))), Is.True);
                     Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewHp", min, max, interval)), Is.True);
                     Assert.That(Map01Probe.DetailContains(UiText.DamageTooltip(GameDamageType.Explosive)), Is.True);
                     Assert.That(DevelopmentSupplySchedule.RequestTier(id), Is.Zero);
-                    Assert.That(DevelopmentSupplySchedule.CatalogSupplyRecord(id), Is.Null);
+                    Assert.That(DevelopmentSupplySchedule.IsLegacyCatalogRecord(id), Is.False);
                     Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
                 }
             }

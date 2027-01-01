@@ -5,7 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition, NoCandidate }
-    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
+    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay, IsolatedCatalogRecords }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
     internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement, NightVision }
@@ -58,6 +58,7 @@ namespace TaskForce.Rts
         private bool HasApprovedOtherGear => otherGearVersion != FarmOtherGearVersion.Legacy;
         private FarmSpecialSupplyVersion specialSupplyVersion;
         private FarmEquipmentVersion equipmentVersion;
+        internal FarmCatalogWeights? CatalogWeights { get; private set; }
         private bool HasApprovedEquipment => equipmentVersion != FarmEquipmentVersion.Legacy;
         private FarmPartsVersion partsVersion;
         private FarmLootLedger lootLedger;
@@ -76,7 +77,7 @@ namespace TaskForce.Rts
 
         internal bool TryDeliverGearTierThree(string id, Func<bool> publish)
         {
-            if (!DevelopmentSupplySchedule.IsTierThreeGearRequest(id) ||
+            if (!DevelopmentSupplySchedule.IsTierThreeGearRequest(id, CatalogWeights.HasValue) ||
                 CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId || !publish()) return false;
             deliveredGearTierThree[id] = DeliveredGearTierThree(id) + 1;
             return true;
@@ -195,6 +196,7 @@ namespace TaskForce.Rts
             this.otherGearVersion = otherGearVersion;
             this.specialSupplyVersion = specialSupplyVersion;
             this.equipmentVersion = equipmentVersion;
+            CatalogWeights = equipmentVersion == FarmEquipmentVersion.IsolatedCatalogRecords ? policy.isolatedCatalogWeights : null;
             this.partsVersion = partsVersion;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
@@ -204,7 +206,8 @@ namespace TaskForce.Rts
 
         internal FarmCheckpoint Capture(CheckpointRandom positions) => new()
         {
-            tierPolicy = TierPolicy, bundleQuantities = bundleQuantities.Capture(),
+            tierPolicy = TierPolicy, catalogWeights = CatalogWeights.GetValueOrDefault(),
+            bundleQuantities = bundleQuantities.Capture(),
             cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
             missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
@@ -237,6 +240,10 @@ namespace TaskForce.Rts
             if (saved?.Valid != true || !saved.tierPolicy.TryRestore(out var tiers)) return null;
             var restored = (FarmSession)MemberwiseClone();
             restored.TierPolicy = tiers;
+            bool expandedCatalog = saved.equipmentVersion == (int)FarmEquipmentVersion.IsolatedCatalogRecords;
+            if (expandedCatalog ? CatalogWeights == null || !saved.catalogWeights.Valid :
+                !saved.catalogWeights.Equals(default(FarmCatalogWeights))) return null;
+            restored.CatalogWeights = expandedCatalog ? saved.catalogWeights : null;
             restored.bundleQuantities = bundleQuantities.Restore(saved.bundleQuantities);
             if (restored.bundleQuantities == null || restored.bundleQuantities.Get("generator") != 1) return null;
             var ledger = saved.lootLedger;
@@ -283,8 +290,9 @@ namespace TaskForce.Rts
             var displayCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var entry in saved.displayEquipmentTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
                 if (entry.count is < 1 or > ScheduledLootSession.TierThreePerId ||
-                    !InventoryCatalog.FarmDisplayEquipment.Any(item => item.Id == entry.id && item.Level == 3 &&
-                        InDisplayPool(item.Category, (FarmEquipmentVersion)saved.equipmentVersion)) ||
+                    !(expandedCatalog ? DevelopmentSupplySchedule.CatalogSupplyRecord(entry.id)?.Level == 3 :
+                        InventoryCatalog.FarmDisplayEquipment.Any(item => item.Id == entry.id && item.Level == 3 &&
+                            InDisplayPool(item.Category, (FarmEquipmentVersion)saved.equipmentVersion))) ||
                     !displayCounts.TryAdd(entry.id, entry.count)) return null;
             if (displayCounts.Values.Sum(value => (long)value) > saved.displayEquipmentPlaced) return null;
 
@@ -317,7 +325,7 @@ namespace TaskForce.Rts
             restored.advancedOpticsPlaced = saved.advancedOpticsPlaced;
             restored.deliveredGearTierThree = new(StringComparer.Ordinal);
             foreach (var entry in saved.deliveredGearTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
-                if (string.IsNullOrEmpty(entry.id) || !DevelopmentSupplySchedule.IsTierThreeGearRequest(entry.id) ||
+                if (string.IsNullOrEmpty(entry.id) || !DevelopmentSupplySchedule.IsTierThreeGearRequest(entry.id, expandedCatalog) ||
                     entry.count < 1 || entry.count > ScheduledLootSession.TierThreePerId - restored.CombinedGearTierThree(entry.id) ||
                     !restored.deliveredGearTierThree.TryAdd(entry.id, entry.count)) return null;
             restored.partsUnplaced = saved.partsUnplaced;
@@ -362,7 +370,7 @@ namespace TaskForce.Rts
 
         private bool ValidEquipmentCounts(FarmCheckpoint saved)
         {
-            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.CloseAndSupportDisplay || saved.armorPlaced < 0 ||
+            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.IsolatedCatalogRecords || saved.armorPlaced < 0 ||
                 saved.equipmentReserved < 0 || saved.armorUnplaced < 0 || saved.displayEquipmentPlaced < 0 ||
                 saved.displayEquipmentUnplaced < 0 || (long)saved.armorUnplaced + saved.displayEquipmentUnplaced > saved.unplaced ||
                 (saved.equipmentVersion < (int)FarmEquipmentVersion.AutomaticDisplay &&
@@ -647,8 +655,13 @@ namespace TaskForce.Rts
 
         private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices, Random closeAndSupportChoices)
         {
-            var category = EquipmentContent.RollPrimaryClass(choices.Next(100));
+            int categoryTicket = choices.Next(100);
             int requestedTier = TierPolicy.TierAt(seconds, choices.Next(100));
+            if (CatalogWeights is { } weights)
+                return DevelopmentSupplySchedule.PickCatalogRecord(weights.Roll(categoryTicket), requestedTier, choices,
+                    id => CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId);
+
+            var category = EquipmentContent.RollPrimaryClass(categoryTicket);
             if (!InDisplayPool(category, equipmentVersion)) return null;
 
             var itemChoices = category switch

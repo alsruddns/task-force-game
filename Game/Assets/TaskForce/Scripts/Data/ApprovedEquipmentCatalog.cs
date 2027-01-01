@@ -94,6 +94,9 @@ namespace TaskForce.Rts
             ReviewValues = reviewValues;
         }
 
+        internal bool IsIsolatedWorldCatalogItem => Status is EquipmentCatalogStatus.FarmDisplay or EquipmentCatalogStatus.LuckyDrawOnly ||
+            (Tier == 1 && !IsPart && (DesignValues.HasValue || ReviewValues.HasValue));
+
         internal bool IsPart => Category >= EquipmentCatalogCategory.Optic && Category <= EquipmentCatalogCategory.AmmoFlame;
         internal IReadOnlyList<string> RoleIds => ApprovedEquipmentCatalog.RolesFor(Category);
         internal IReadOnlyList<string> LuckyDrawRoleIds => Category == EquipmentCatalogCategory.Automatic &&
@@ -166,7 +169,8 @@ namespace TaskForce.Rts
             new("primary.support", "Basic machine gun", "기본 기관총", 1, EquipmentCatalogCategory.Machine, designValues: new EquipmentDesignValues(80, 95, .3f, 250, 100, 3f)),
             new("primary.tempest", "Tempest", "Tempest", 2, EquipmentCatalogCategory.Machine, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(110, 130, .3f, 250, 100, 3f, move: .05f)),
             new("primary.cyclone", "Cyclone", "Cyclone", 3, EquipmentCatalogCategory.Machine, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(140, 190, .25f, 300, 150, 2.5f, criticalPoints: 10)),
-            new("primary.semi-basic", "Basic semi-auto rifle", "기본 반자동소총", 1, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
+            new("primary.semi-basic", "Basic semi-auto rifle", "기본 반자동소총", 1, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future,
+                designValues: new EquipmentDesignValues(135, 150, .75f, 400, 25, 1.5f)),
             new("primary.dusk", "Dusk", "Dusk", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,
                 designValues: new EquipmentDesignValues(210, 230, .7f, 450, 25, 1.5f)),
             new("primary.kestrel", "Kestrel", "Kestrel", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.LuckyDrawOnly,

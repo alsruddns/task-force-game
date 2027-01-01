@@ -5850,6 +5850,137 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NineCatalogWeightsShareWorldAndLogisticsLedger()
+        {
+            var weights = FarmCatalogWeights.Default;
+            Assert.That(weights.Valid, Is.True);
+            EquipmentCatalogCategory[] categories = { EquipmentCatalogCategory.Automatic, EquipmentCatalogCategory.Shotgun,
+                EquipmentCatalogCategory.Machine, EquipmentCatalogCategory.Sniper, EquipmentCatalogCategory.SemiAuto,
+                EquipmentCatalogCategory.Flamethrower, EquipmentCatalogCategory.EnergyWeapon,
+                EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogCategory.Mortar };
+            int[] counts = { 35, 15, 8, 8, 8, 6, 6, 8, 6 };
+            int boundary = 0;
+            foreach (var (category, index) in categories.Select((category, index) => (category, index)))
+            {
+                int weight = counts[index];
+                Assert.That(Enumerable.Range(boundary, weight).All(ticket => weights.Roll(ticket) == category), Is.True);
+                boundary += weight;
+            }
+            var random = new System.Random(1);
+            Assert.That(DevelopmentSupplySchedule.PickCatalogRecord(EquipmentCatalogCategory.Mortar, 3, random, _ => true).Id,
+                Is.EqualTo("primary.atlas"));
+            Assert.That(DevelopmentSupplySchedule.PickCatalogRecord(EquipmentCatalogCategory.Optic, 3, random, null), Is.Null);
+
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-NineCatalog-" + Guid.NewGuid().ToString("N"));
+            float savedScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Nine catalog groups";
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.Farming.CatalogWeights, Is.EqualTo(weights));
+                var supplier = command.SquadMembers[0];
+                var selection = command.GetComponent<UnitSelection>();
+                var skill = ClassSkills.LogisticsGearSupply;
+                supplier.Progression.AwardExperience(10000);
+                selection.SelectSingle(supplier, false);
+                Assert.That(command.InvestSkill(supplier, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(skill.TryRank(supplier.Progression, out var rank), Is.True);
+
+                int elapsed = 1891;
+                encounter.AdvanceFarm(elapsed);
+                SupplyCrate world = FindWorldRecord();
+                while (world == null && elapsed < 2521)
+                {
+                    elapsed = encounter.Farming.NextLootRoundSeconds + 1;
+                    encounter.AdvanceFarm(elapsed);
+                    world = FindWorldRecord();
+                }
+                Assert.That(world, Is.Not.Null, "World LV3 record from an added category with one delivery slot remaining");
+                encounter.Evacuation.Advance(elapsed);
+                typeof(Encounter).GetField("farmStarted", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(encounter, Time.timeAsDouble - elapsed);
+
+                SupplyCrate FindWorldRecord() => encounter.SupplyCrates.FirstOrDefault(crate =>
+                    crate.Source == SupplySource.Farm && crate.MarkerItem?.Definition is { Level: 3 } item &&
+                    IsNewCategory(item.Id) && encounter.Farming.CombinedGearTierThree(item.Id) == 1);
+                var worldItem = world.MarkerItem;
+                string definitionId = worldItem.Definition.Id;
+                Assert.That(DevelopmentSupplySchedule.IsCatalogSupplyRecord(worldItem.Definition), Is.True);
+                Assert.That(worldItem.Definition.Weapon, Is.Null);
+                Vector3 origin = supplier.transform.position;
+                SkillTarget? request = null;
+                for (int x = -24; x <= 24 && !request.HasValue; x++)
+                for (int z = -24; z <= 24 && !request.HasValue; z++)
+                {
+                    var target = new SkillTarget(origin + new Vector3(x, 0, z));
+                    if (encounter.TryPlanLogisticsSupply(supplier, skill, target, rank, out var order) &&
+                        order.SupplyBundles.Single().id == definitionId)
+                        request = target;
+                }
+                Assert.That(request.HasValue, Is.True, definitionId);
+                Assert.That(command.UseSkill(supplier, skill, request.Value, false), Is.EqualTo(SkillResult.Preparing));
+                yield return new WaitForSeconds(5.2f);
+                var delivery = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LogisticsGear &&
+                    crate.MarkerItem?.Definition.Id == definitionId);
+                var deliveredId = delivery.MarkerItem.InstanceId;
+                Assert.That(delivery.MarkerItem.Definition, Is.SameAs(worldItem.Definition));
+                Assert.That(encounter.Farming.CombinedGearTierThree(definitionId), Is.EqualTo(2));
+                Assert.That(encounter.Farming.TryDeliverGearTierThree(definitionId, () => throw new InvalidOperationException()), Is.False);
+
+                Assert.That(supplier.Navigation.Agent.Warp(world.Position), Is.True);
+                command.PickupSupply(world, false);
+                Assert.That(world.IsEmpty, Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => supplier.Inventory.At(index) == worldItem);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(encounter.Farming.CatalogWeights, Is.EqualTo(weights));
+                Assert.That(encounter.Farming.CombinedGearTierThree(definitionId), Is.EqualTo(2));
+                Assert.That(command.SquadMembers[0].Inventory.At(slot).InstanceId, Is.EqualTo(worldItem.InstanceId));
+                Assert.That(encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LogisticsGear)
+                    .MarkerItem.InstanceId, Is.EqualTo(deliveredId));
+            }
+            finally
+            {
+                Time.timeScale = savedScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static bool IsNewCategory(string id) => ApprovedEquipmentCatalog.TryGet(id, out var entry) &&
+                entry.Category is EquipmentCatalogCategory.SemiAuto or EquipmentCatalogCategory.Flamethrower or
+                    EquipmentCatalogCategory.EnergyWeapon or EquipmentCatalogCategory.GrenadeLauncher or EquipmentCatalogCategory.Mortar;
+        }
+
+        [UnityTest]
         public IEnumerator Map01LogisticsGearEquipsAndRestoresArmorAndLightFrame()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LogisticsEquip-" + Guid.NewGuid().ToString("N"));
