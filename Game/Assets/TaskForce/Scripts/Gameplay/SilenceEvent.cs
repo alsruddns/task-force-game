@@ -106,6 +106,14 @@ namespace TaskForce.Rts
                 CreatureLives.ActiveHiveSummons + (HasLiveSilence ? 1 : 0);
         }
 
+        private void RearmSilenceBeforePopulationGrowth()
+        {
+            // A defeat can lower the count between ticks. Sample it before the next spawn batch can hide that drop.
+            if (silenceEvent.aboveThreshold && SurvivalWaves != null && Roaming != null &&
+                CountActiveForSilence() <= SilenceEventState.Threshold)
+                silenceEvent.aboveThreshold = false;
+        }
+
         private void ObserveSilenceEvent()
         {
             if (SurvivalWaves == null || Roaming == null) return;

@@ -6371,6 +6371,78 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedRosterSilenceRearmsBeforeWaveReplacesLostPopulationAfterContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "rifleman", "tank-crew" }, 0, profile), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            // Save between the population drop and its next environment tick.
+            encounter.ObserveSilencePopulation(SilenceEventState.Threshold + 1, finalWave: false);
+            Guid prior = encounter.SilenceEntityId;
+            Assert.That(prior, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(encounter.RemoveSilenceEntity(prior), Is.True);
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(checkpoint.silenceEvent.aboveThreshold, Is.True);
+            var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.SilenceEntity, Is.Null);
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 1L)));
+
+            // Stage the wave ledger at 400, with the next authored higher-grade slot already due.
+            // Preview records earlier slots without materializing hundreds of actors.
+            var waves = encounter.SurvivalWaves;
+            var plan = waves.PreviewCopy();
+            var settings = command.MinimapLayout.survivalWaves;
+            int higher = 0;
+            for (int wave = 1; higher < SilenceEventState.Threshold && wave < settings.waves.Length; wave++)
+            {
+                double end = wave * settings.intervalSeconds + settings.spreadSeconds + .1;
+                plan.Advance(end - plan.Snapshot.elapsed, Record);
+                for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < wave &&
+                    higher < SilenceEventState.Threshold; frame++) plan.Advance(.001, Record);
+            }
+            var staged = plan.Snapshot;
+            Assert.That(higher, Is.EqualTo(SilenceEventState.Threshold));
+            Assert.That(staged.issued, Is.Positive);
+            staged.defeated.level1 = staged.generated.level1;
+            Assert.That(waves.TryRestore(staged), Is.True);
+            encounter.Evacuation.Advance(staged.elapsed - encounter.StatisticsTime);
+            Assert.That(encounter.CountActiveForSilence(), Is.EqualTo(400));
+            Assert.That(waves.Wave, Is.LessThan(waves.WaveCount));
+
+            yield return null;
+            Assert.That(encounter.CountActiveForSilence(), Is.GreaterThan(400));
+            Guid current = encounter.SilenceEntityId;
+            Assert.That(current, Is.Not.EqualTo(Guid.Empty).And.Not.EqualTo(prior));
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 2L)));
+            yield return null;
+            Assert.That(encounter.SilenceEntityId, Is.EqualTo(current));
+            Assert.That(encounter.Actors.Count(actor => actor.Alive &&
+                actor.Monster?.Id == Map01MonsterDesignCatalog.SilenceId), Is.EqualTo(1));
+
+            bool Record(SurvivalWaveRun.SpawnRequest request)
+            {
+                if (request.Grade < 2) return true;
+                if (higher == SilenceEventState.Threshold) return false;
+                higher++;
+                return true;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SilenceEventEntityFollowsItsPositionAndRestoresOnceThroughMapMenu()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

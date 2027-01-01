@@ -98,6 +98,7 @@ namespace TaskForce.Rts
                 WorldTime.Advance(delta);
                 if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
                 RegionalWeatherVisible = true;
+                RearmSilenceBeforePopulationGrowth();
                 AdvanceSurvivalWaves(delta);
                 AdvanceRoaming(delta);
                 ObserveSilenceEvent();

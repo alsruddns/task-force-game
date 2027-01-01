@@ -68,6 +68,7 @@ namespace TaskForce.Rts
             }
             if (!TryPlanHiveSummonPositions(owner, now, out var positions)) return false;
 
+            RearmSilenceBeforePopulationGrowth();
             for (int i = 0; i < definitions.Length; i++)
             {
                 var child = SpawnResolved(positions[i], monster: definitions[i]);
