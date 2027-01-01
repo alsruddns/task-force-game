@@ -20,7 +20,8 @@ namespace TaskForce.Rts
             var unit = rangePreviewSource;
             if (unit == null || unit != command.ActiveSkillUnit || !command.IsMapPreview ||
                 !command.AcceptsWorldInput || command.SandboxMember != null || Time.timeScale <= 0 ||
-                cameraHud?.SkillInvestmentOpen == true || cameraHud?.LiveGrowthPlanOpen == true ||
+                cameraHud?.SkillInvestmentOpen == true || cameraHud?.AttributeInvestmentOpen == true ||
+                cameraHud?.LiveGrowthPlanOpen == true ||
                 cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true ||
                 !unit.TryGetComponent<Combatant>(out var actor)) return null;
 
@@ -37,6 +38,21 @@ namespace TaskForce.Rts
             float width = aimedSkill == ClassSkills.RiotBreakthrough ? ClassSkills.RiotBreakthroughWidth : rank.AreaWidth;
             return distance > 0 || rank.AreaRadius > 0 || width > 0
                 ? (origin, distance, rank.AreaRadius, width, false) : null;
+        }
+
+        internal Vector3? ReadSkillEffectCenter(Vector3 point)
+        {
+            if (ReadRangePreview() is not { Radius: > 0 } || aimedSkill == null ||
+                !CheckpointNumber.Vector(point) || command.MinimapLayout?.Bounds.Contains(MapRoute.Flat(point)) != true)
+                return null;
+            if (aimedSkill.Target != SkillTargetKind.Placement) return point;
+
+            var actor = skillSource.GetComponent<Combatant>();
+            var target = new SkillTarget(point, yaw: placementYaw);
+            if (!actor.CanTargetFacilitySkill(aimedSkill, target, Time.timeAsDouble) ||
+                !aimedSkill.TryRank(skillSource.Progression, out var rank) ||
+                aimedSkill.HasBenefit?.Invoke(actor, target, rank) == false) return null;
+            return point;
         }
 
         internal Vector3[] ReadGrenadierSequencePreview(Vector3 point)
@@ -67,7 +83,7 @@ namespace TaskForce.Rts
                 if (!IsOverUi(position) && TryPickGround(position, out var point))
                 {
                     GUI.color = RangeCueColor(effect: true);
-                    if (preview.Radius > 0)
+                    if (ReadSkillEffectCenter(point) is Vector3 centerPoint)
                     {
                         if (aimedSkill?.Id == ClassSkills.GrenadierSequenceId)
                         {
@@ -75,8 +91,8 @@ namespace TaskForce.Rts
                                 foreach (var center in centers)
                                     DrawRangeRing(camera, center, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
                         }
-                        else DrawRangeRing(camera, point, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
-                        DrawRangeLabel(camera, point, 8, "RangePreviewRadius", preview.Radius);
+                        else DrawRangeRing(camera, centerPoint, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
+                        DrawRangeLabel(camera, centerPoint, 8, "RangePreviewRadius", preview.Radius);
                     }
                     if (preview.Width > 0)
                         DrawRangeCorridor(camera, preview.Origin, point, preview.Distance, preview.Width);
@@ -86,7 +102,8 @@ namespace TaskForce.Rts
         }
 
         private bool SupportsInventoryRangePreview => command.AcceptsWorldInput && Time.timeScale > 0 &&
-            cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true &&
+            cameraHud?.SkillInvestmentOpen != true && cameraHud?.AttributeInvestmentOpen != true &&
+            cameraHud?.LiveGrowthPlanOpen != true &&
             cameraHud?.MapNotesOpen != true && command.GetComponent<FormationPanel>()?.BlocksWorldInput != true;
 
         internal WorldRangePreview? ReadManualAidRangePreview()
@@ -102,9 +119,11 @@ namespace TaskForce.Rts
 
         internal WorldRangePreview? ReadSupportInstallationRangePreview(Vector3? cursor = null)
         {
-            bool smoke = aimedItem?.Definition.Effect == ItemEffect.SmokeArea;
-            float radius = smoke ? aimedItem.Definition.Magnitude :
-                WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, aimedItem?.Definition.Installation);
+            var definition = aimedItem?.Definition;
+            bool smoke = definition?.Effect == ItemEffect.SmokeArea;
+            bool light = definition?.Effect is ItemEffect.Flare or ItemEffect.FlareTool;
+            float radius = smoke || light ? definition.Magnitude :
+                WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, definition?.Installation);
             if (radius <= 0 || itemSource == null || rangePreviewSource != itemSource ||
                 !SupportsInventoryRangePreview || !command.TryGetInvestmentTarget(itemSource, out var actor) || !actor.CanUseSkill ||
                 itemSource.Inventory.IsUsing || itemSource.Inventory.At(itemSlot) != aimedItem)
@@ -113,12 +132,16 @@ namespace TaskForce.Rts
             Vector3 origin = itemSource.transform.position;
             if (command.FloorRules is { } floors && floors.FloorAt(origin) > floors.DisplayedFloor) return null;
 
-            Vector3? center = cursor is Vector3 point &&
-                (smoke ? command.ActiveEncounter.CanPlaceInventorySmoke(actor, point, aimedItem.Definition, out _) :
-                    command.ActiveEncounter.CanTargetInstallation(actor, point, aimedItem.Definition.Installation, placementYaw, Time.timeAsDouble))
-                ? point : null;
-            return new WorldRangePreview(origin, smoke ? aimedItem.Definition.PointRange : 0, center, radius,
-                effectLabel: aimedItem.Definition.Installation == InstallationKind.SupplyStorage
+            var encounter = command.ActiveEncounter;
+            Vector3? center = cursor is Vector3 point && (definition.Effect switch
+            {
+                ItemEffect.SmokeArea => encounter.CanPlaceInventorySmoke(actor, point, definition, out _),
+                ItemEffect.Flare or ItemEffect.FlareTool => encounter.CanPlaceInventoryLight(origin, point, definition),
+                _ => encounter.CanTargetInstallation(actor, point, definition.Installation, placementYaw, Time.timeAsDouble)
+            }) ? point : null;
+            float distance = light ? Encounter.InventoryLightRange : smoke ? definition.PointRange : 0;
+            return new WorldRangePreview(origin, distance, center, radius,
+                effectLabel: definition.Installation == InstallationKind.SupplyStorage
                     ? "RangePreviewInteraction" : "RangePreviewRadius");
         }
 
@@ -152,9 +175,11 @@ namespace TaskForce.Rts
         {
             var mode = command.Display.ColorVision;
             if (mode == ColorVisionMode.Off)
-                return effect ? new Color(1, .88f, .53f) : new Color(.62f, .92f, 1);
+                return effect ? new Color(1, .88f, .53f, .8f) : new Color(.62f, .92f, 1, .8f);
             var palette = ColorVisionPalette.For(mode);
-            return effect ? palette.Effect : palette.Range;
+            var cue = effect ? palette.Effect : palette.Range;
+            cue.a = .9f;
+            return cue;
         }
 
         private void DrawWorldRangePreview(Camera camera, WorldRangePreview preview)

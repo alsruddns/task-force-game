@@ -177,15 +177,15 @@ namespace TaskForce.Rts
 
         internal const float InventoryLightRange = 300;
 
+        internal bool CanPlaceInventoryLight(Vector3 origin, Vector3 point, ItemDefinition item) =>
+            item.Effect is (ItemEffect.Flare or ItemEffect.FlareTool) &&
+            squadVision != null && farmLayout != null && CheckpointNumber.Vector(point) &&
+            farmLayout.Bounds.Contains(MapRoute.Flat(point)) &&
+            (MapRoute.Flat(point) - MapRoute.Flat(origin)).sqrMagnitude <= InventoryLightRange * InventoryLightRange;
+
         internal bool PlaceInventoryLight(Vector3 origin, Vector3 point, ItemDefinition item)
         {
-            var position = new Vector2(point.x, point.z);
-            var offset = position - new Vector2(origin.x, origin.z);
-            if (item.Effect is not (ItemEffect.Flare or ItemEffect.FlareTool) ||
-                squadVision == null || farmLayout == null ||
-                !float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
-                !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > InventoryLightRange * InventoryLightRange)
-                return false;
+            if (!CanPlaceInventoryLight(origin, point, item)) return false;
 
             AddPlanarReveal(point, item.Magnitude, item.Duration, RevealSource.InventoryIllumination, item.AreaMovementSlow);
             return true;

@@ -4743,6 +4743,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IlluminationAndScoutPlacementShowDistinctRangeCues()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Support range preview QA";
+            Click("Add Scout (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var scout = command.SquadMembers.Single();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(scout, false);
+            var input = command.GetComponent<RtsInputController>();
+            var light = new ItemInstance(InventoryCatalog.FindPickup("flare"));
+            Assert.That(scout.Inventory.TryStore(light), Is.True);
+            Click("Inventory F1");
+
+            Vector3 origin = scout.transform.position;
+            Vector3 lightPoint = origin + Vector3.forward * 10;
+            var preview = input.ReadSupportInstallationRangePreview(lightPoint).Value;
+            Assert.That(preview.Origin, Is.EqualTo(origin));
+            Assert.That(preview.Distance, Is.EqualTo(Encounter.InventoryLightRange));
+            Assert.That(preview.EffectCenter, Is.EqualTo(lightPoint));
+            Assert.That(preview.Radius, Is.EqualTo(light.Definition.Magnitude));
+            Assert.That(preview.DistanceLabel, Is.Not.EqualTo(preview.EffectLabel));
+            Assert.That(input.ReadSupportInstallationRangePreview(origin + Vector3.forward *
+                (Encounter.InventoryLightRange + 1)).Value.EffectCenter, Is.Null);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ReadSupportInstallationRangePreview(lightPoint), Is.Null);
+            Assert.That(scout.Inventory.At(0), Is.SameAs(light));
+
+            Vector3 placement = Map01Probe.CampfirePad;
+            Assert.That(scout.Navigation.TrySpawnPosition(placement + Vector3.back * 8, .6f, out var start), Is.True);
+            Assert.That(scout.Navigation.Agent.Warp(start), Is.True);
+            Assert.That(command.InvestSkill(scout, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            yield return null;
+            Click("Skill W");
+            Assert.That(ClassSkills.ReconRadar.TryRank(scout.Progression, out var rank), Is.True);
+            Assert.That(input.ReadRangePreview(), Is.EqualTo((scout.transform.position, 0f, rank.AreaRadius, 0f, false)));
+            Assert.That(input.ReadSkillEffectCenter(placement), Is.EqualTo(placement));
+            Assert.That(input.ReadSkillEffectCenter(placement + Vector3.up * 100), Is.Null);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ReadSkillEffectCenter(placement), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator RangePreviewShowsExistingSelectionAndSkillDimensionsAndClears()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -4779,7 +4832,7 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(scout.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             input.PressSkill(GrowthSkill.W, append: false);
-            Assert.That(input.ReadRangePreview(), Is.EqualTo((scout.transform.position, 1f, 300f, 0f, false)));
+            Assert.That(input.ReadRangePreview(), Is.EqualTo((scout.transform.position, 0f, 300f, 0f, false)));
             selection.SelectSingle(radio, false);
             Assert.That(input.ReadRangePreview(), Is.Null);
 
