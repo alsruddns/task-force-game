@@ -19,6 +19,8 @@ namespace TaskForce.Rts
         }
         private readonly List<Footprint> placements = new();
         internal float PlacementWidth => layout.previewPlacementWidth;
+        internal float FacilityWorkReach => float.IsFinite(layout.facilityWorkReach) && layout.facilityWorkReach >= .1f
+            ? layout.facilityWorkReach : Encounter.PlacementReach;
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private MapFloorSurface[] surfaces;
         [SerializeField] internal GeneralJumpLink[] generalJumpLinks;

@@ -17615,6 +17615,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FacilityApproachResumesThenBuildsAndRepairsFromContact()
+        {
+            const string name = "Facility walking reservation";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = name;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var actor = encounter.SquadCombatants.Single();
+            var unit = actor.InstallationOwner;
+            unit.Progression.AwardExperience(450);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Vector3 point = Map01Probe.CampfirePad;
+            Assert.That(unit.Navigation.TrySpawnPosition(point + Vector3.back * 8, .6f, out var start), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+            var definition = InventoryCatalog.FindPickup("rest-site");
+            var item = new ItemInstance(definition)
+            {
+                InstallationHealth = definition.Magnitude * .5,
+                InstallationMaximum = definition.Magnitude
+            };
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            Assert.That(command.PlaceInventoryFlare(unit, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+            Assert.That(unit.Navigation.HasDestination, Is.True);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationApproaching"));
+            encounter.AdvanceInstallations(Time.timeAsDouble + definition.Duration + .1, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(unit.Inventory.At(0), Is.SameAs(item));
+            Assert.That(encounter.CancelInstallationOrder(actor), Is.True);
+            Assert.That(unit.Navigation.HasDestination, Is.False);
+            Assert.That(unit.Inventory.At(0), Is.SameAs(item));
+
+            Assert.That(command.PlaceInventoryFlare(unit, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            Assert.That(saved.installationOrders.Single().approaching, Is.True);
+            Assert.That(saved.installationOrders.Single().remaining, Is.Zero);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null, "The saved Map01 sortie should resume.");
+            SkipRoamingFixture(encounter);
+            actor = encounter.SquadCombatants.Single();
+            unit = actor.InstallationOwner;
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(unit.Navigation.HasDestination, Is.True);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationApproaching"));
+
+            Assert.That(unit.Navigation.Agent.Warp(unit.Navigation.Destination), Is.True);
+            double arrival = Time.timeAsDouble;
+            encounter.AdvanceInstallations(arrival, .01f);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InventoryInstalling"));
+            encounter.AdvanceInstallations(arrival + definition.Duration - .05, .01f);
+            Assert.That(unit.Inventory.At(0), Is.Not.Null);
+            encounter.AdvanceInstallations(arrival + definition.Duration + .05, .01f);
+            Assert.That(unit.Inventory.At(0), Is.Null);
+            var facility = encounter.Installations.Single();
+
+            yield return null;
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+            double energy = actor.Energy;
+            double health = facility.Health;
+            Assert.That(command.UseSkill(unit, ClassSkills.InstallationRepair, new SkillTarget(default, structure: facility), false),
+                Is.EqualTo(SkillResult.Moving));
+            encounter.AdvanceInstallations(Time.timeAsDouble, .01f);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(facility.Health - health, Is.EqualTo(.01).Within(.001));
+            Assert.That(unit.Navigation.Agent.Warp(unit.Navigation.Destination), Is.True);
+            unit.SkillOrders.Advance(Time.timeAsDouble);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+            health = facility.Health;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .1f);
+            Assert.That(actor.Energy, Is.EqualTo(energy - .1).Within(.001));
+            Assert.That(facility.Health - health, Is.EqualTo(5.1).Within(.001));
+        }
+
+        [UnityTest]
         public IEnumerator EngineerRepairsOneEligibleFacilityWhenLowestHealthRatiosTie()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

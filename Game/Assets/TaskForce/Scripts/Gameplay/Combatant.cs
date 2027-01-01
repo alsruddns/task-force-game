@@ -442,7 +442,7 @@ namespace TaskForce.Rts
                 if (!Enemy)
                 {
                     if (!ordinaryTravel) CancelMagazineAction();
-                    encounter.CancelInstallationOrder(this);
+                    encounter.CancelInstallationOrder(this, stopApproach: false);
                 }
             }
             var inventory = squadMember?.Inventory;

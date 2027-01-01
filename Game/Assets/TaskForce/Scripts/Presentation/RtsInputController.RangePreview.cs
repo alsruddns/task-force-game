@@ -33,7 +33,7 @@ namespace TaskForce.Rts
 
             float distance = aimedSkill == ClassSkills.SniperFocusedStatus || aimedSkill == ClassSkills.RifleFocusPreview
                 ? actor.AttackRange
-                : aimedSkill == ClassSkills.EngineerBarricade ? Encounter.PlacementReach : rank.Range;
+                : aimedSkill.Target == SkillTargetKind.Placement ? 0 : rank.Range;
             float width = aimedSkill == ClassSkills.RiotBreakthrough ? ClassSkills.RiotBreakthroughWidth : rank.AreaWidth;
             return distance > 0 || rank.AreaRadius > 0 || width > 0
                 ? (origin, distance, rank.AreaRadius, width, false) : null;
@@ -115,9 +115,9 @@ namespace TaskForce.Rts
 
             Vector3? center = cursor is Vector3 point &&
                 (smoke ? command.ActiveEncounter.CanPlaceInventorySmoke(actor, point, aimedItem.Definition, out _) :
-                    command.ActiveEncounter.CanPlaceInstallation(actor, point, aimedItem.Definition.Installation))
+                    command.ActiveEncounter.CanTargetInstallation(actor, point, aimedItem.Definition.Installation, placementYaw, Time.timeAsDouble))
                 ? point : null;
-            return new WorldRangePreview(origin, smoke ? aimedItem.Definition.PointRange : Encounter.PlacementReach, center, radius,
+            return new WorldRangePreview(origin, smoke ? aimedItem.Definition.PointRange : 0, center, radius,
                 effectLabel: aimedItem.Definition.Installation == InstallationKind.SupplyStorage
                     ? "RangePreviewInteraction" : "RangePreviewRadius");
         }

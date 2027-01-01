@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             internal float Yaw;
             internal int Slot;
             internal double EndsAt;
-            internal bool AutomaticRepair;
+            internal bool AutomaticRepair, Approaching;
 
             internal static InstallationOrder Place(int slot, ItemInstance item, Vector3 point, float yaw, double now) =>
                 new() { Action = InstallationAction.Place, Item = item, Slot = slot, Point = point, Yaw = yaw,
@@ -71,13 +71,50 @@ namespace TaskForce.Rts
         internal static bool IsLandSupportKit(InstallationKind? kind) =>
             kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
 
-        private static bool IsOrdinarySupportPlacement(InstallationKind? kind) => IsLandSupportKit(kind) ||
-            kind is InstallationKind.Barricade or InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire;
+        private bool CanContinueSupportPlacement(Combatant actor, InstallationOrder order, double now)
+        {
+            var inventory = actor.InstallationOwner?.Inventory;
+            return inventory != null && !inventory.IsUsing && inventory.At(order.Slot) == order.Item &&
+                CanTargetInstallation(actor, order.Point, order.Item.Definition.Installation, order.Yaw, now) &&
+                (order.Approaching || CanWorkAtInstallation(actor.transform.position, order.Point,
+                    order.Item.Definition.Installation, order.Yaw));
+        }
 
-        private bool CanContinueOrdinarySupportPlacement(Combatant actor, InstallationOrder order, double now) =>
-            CanContinueSupportKitPlacement(actor.InstallationOwner?.Inventory, actor.transform.position, order) &&
-            CanPlaceInstallationAt(supportFloors, actor.transform.position, order.Point, now,
-                order.Item.Definition.Installation, order.Yaw);
+        internal bool CanTargetInstallation(Combatant actor, Vector3 point, InstallationKind? kind, float yaw, double now) =>
+            actor != null && actor.CanUseSkill && supportFloors != null && float.IsFinite(yaw) &&
+            SameSupportFloor(actor.transform.position, point) &&
+            (kind == InstallationKind.Barricade ? supportFloors.CheckBarricadePlacement(point, yaw, now) :
+                supportFloors.CheckPlacement(point, now)) == MapPlacementResult.Placed;
+
+        internal bool CanWorkAtInstallation(Vector3 origin, Vector3 point, InstallationKind? kind, float yaw)
+        {
+            if (supportFloors == null || !SameSupportFloor(origin, point)) return false;
+            var closest = InstallationWorkEdge(point, kind, yaw, origin, outside: false);
+            float reach = supportFloors.FacilityWorkReach;
+            return MapRoute.Flat(origin - closest).sqrMagnitude <= reach * reach &&
+                !Physics.Linecast(origin + Vector3.up * .45f, closest + Vector3.up * .45f,
+                    LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore);
+        }
+
+        internal Vector3 InstallationWorkEdge(Vector3 point, InstallationKind? kind, float yaw, Vector3 toward, bool outside)
+        {
+            float width = supportFloors.PlacementWidth;
+            Vector2 half = kind == InstallationKind.Barricade
+                ? new Vector2(.45f, .2f) * width : Vector2.one * (.325f * width);
+            var rotation = Quaternion.Euler(0, yaw, 0);
+            var direction = Quaternion.Inverse(rotation) * (toward - point);
+            var nearest = new Vector3(Mathf.Clamp(direction.x, -half.x, half.x), 0,
+                Mathf.Clamp(direction.z, -half.y, half.y));
+            if (outside)
+            {
+                // Find the edge in this direction, then sample the adjacent walkable ground.
+                var horizontal = new Vector3(direction.x, 0, direction.z).normalized;
+                if (horizontal == Vector3.zero) horizontal = Vector3.forward;
+                float scale = Mathf.Max(Mathf.Abs(horizontal.x) / half.x, Mathf.Abs(horizontal.z) / half.y);
+                nearest = horizontal * (1 / scale + supportFloors.FacilityWorkReach * .55f);
+            }
+            return point + rotation * nearest;
+        }
 
         internal static bool WithinInstallationPlacementReach(Vector3 origin, Vector3 point) =>
             (point - origin).sqrMagnitude <= PlacementReach * PlacementReach;
@@ -109,7 +146,7 @@ namespace TaskForce.Rts
 
         internal bool CanPlaceRadioNetwork(Combatant actor, Vector3 point, double now)
         {
-            if (actor.ClassRole != ClassSkills.Radio || !CanPlaceInstallation(actor, point)) return false;
+            if (actor.ClassRole != ClassSkills.Radio || !CanTargetInstallation(actor, point, null, 0, now)) return false;
             string owner = actor.InstallationOwner.UnitId;
             foreach (var network in radioNetworks)
                 if (network.State.owner == owner && network.EndsAt > now) return false;
@@ -118,7 +155,8 @@ namespace TaskForce.Rts
 
         internal bool PlaceRadioNetwork(Combatant actor, Vector3 point, int rank, double now)
         {
-            if (!CanPlaceRadioNetwork(actor, point, now) || !ClassSkills.RadioNetwork.TryGetRank(rank, out var data))
+            if (!CanPlaceRadioNetwork(actor, point, now) || !CanWorkAtInstallation(actor.transform.position, point, null, 0) ||
+                !ClassSkills.RadioNetwork.TryGetRank(rank, out var data))
                 return false;
             return CreateRadioNetwork(new RadioNetworkCheckpoint
             {
@@ -223,26 +261,38 @@ namespace TaskForce.Rts
 
         internal bool CanPlaceEngineerFacility(Combatant actor, InstallationKind kind, Vector3 point, SkillRankData rank) =>
             actor.ClassRole == ClassSkills.Engineer && InstalledStructure.IsEngineerFacility(kind) &&
-            rank.InstallationPreview is { } rules && CanPlaceInstallation(actor, point) &&
+            rank.InstallationPreview is { } rules && CanTargetInstallation(actor, point, kind, 0, Time.timeAsDouble) &&
             EngineerFacilitiesOwned(actor.InstallationOwner, kind) < rules.SimultaneousLimit;
 
         internal bool PlaceEngineerFacility(Combatant actor, InstallationKind kind, Vector3 point, float yaw, SkillRankData rank) =>
-            CanPlaceEngineerFacility(actor, kind, point, rank) &&
+            CanPlaceEngineerFacility(actor, kind, point, rank) && CanWorkAtInstallation(actor.transform.position, point, kind, yaw) &&
             CreateInstallation(actor, kind, point, yaw, rank.InstallationHealth);
 
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point, float yaw = 0) =>
-            CanPlaceInstallation(actor, point, InstallationKind.Barricade, yaw) && SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
+            CanTargetInstallation(actor, point, InstallationKind.Barricade, yaw, Time.timeAsDouble) &&
+            SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
 
         internal bool PlaceSkillBarricade(Combatant actor, Vector3 point, float yaw, int life) =>
-            CanPlaceSkillBarricade(actor, point, yaw) && CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
+            CanPlaceSkillBarricade(actor, point, yaw) && CanWorkAtInstallation(actor.transform.position, point, InstallationKind.Barricade, yaw) &&
+            CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
 
         internal bool BeginItemInstallation(Combatant actor, int slot, ItemInstance item, Vector3 point, float yaw, double now)
         {
             if (item?.Definition.Installation == null || actor.InstallationOwner?.Inventory?.At(slot) != item ||
                 (item.Definition.Installation == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
-                !CanPlaceInstallation(actor, point, item.Definition.Installation, yaw) || !float.IsFinite(yaw)) return false;
-            actor.SetOrder(Order.Stop);
-            installationOrders[actor] = InstallationOrder.Place(slot, item, point, yaw, now);
+                !CanTargetInstallation(actor, point, item.Definition.Installation, yaw, now)) return false;
+            var order = InstallationOrder.Place(slot, item, point, yaw, now);
+            if (!CanWorkAtInstallation(actor.transform.position, point, item.Definition.Installation, yaw))
+            {
+                var command = GetComponent<UnitCommand>();
+                if (command == null || !command.TryInstallationApproach(actor.InstallationOwner, point, item.Definition.Installation, yaw))
+                    return false;
+                actor.InstallationOwner.SkillOrders.Cancel();
+                CancelInstallationOrder(actor, stopApproach: false);
+                order.Approaching = true;
+            }
+            else actor.SetOrder(Order.Stop);
+            installationOrders[actor] = order;
             return true;
         }
 
@@ -272,11 +322,8 @@ namespace TaskForce.Rts
 
         internal bool CanPlaceSurveyFacility(Combatant actor, Vector3 point, double now)
         {
-            if (!IsolatedRoleRoster || MatchEnded || supportFloors == null || !CheckpointNumber.Vector(point)) return false;
-            var origin = actor.transform.position;
-            float reach = ClassSkills.SurveyFacilityRules.reach;
-            if ((point - origin).sqrMagnitude > reach * reach || supportFloors.FloorAt(point) != supportFloors.FloorAt(origin) ||
-                supportFloors.CheckPlacement(point, now) != MapPlacementResult.Placed) return false;
+            if (!IsolatedRoleRoster || MatchEnded || !CanTargetInstallation(actor, point, InstallationKind.SurveyFacility, 0, now))
+                return false;
             foreach (var value in installations)
                 if (value.Kind == InstallationKind.SurveyFacility && value.Owner == actor.InstallationOwner &&
                     value.Active && value.ExpiresAt > now) return false;
@@ -284,6 +331,8 @@ namespace TaskForce.Rts
         }
 
         internal bool PlaceSurveyFacility(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
+            CanPlaceSurveyFacility(actor, point, Time.timeAsDouble) &&
+            CanWorkAtInstallation(actor.transform.position, point, InstallationKind.SurveyFacility, yaw) &&
             CreateInstallation(actor, InstallationKind.SurveyFacility, point, yaw, rank.InstallationHealth,
                 revealRadius: rank.AreaRadius, remaining: rank.Duration);
 
@@ -357,11 +406,11 @@ namespace TaskForce.Rts
         }
 
         internal bool CanPlaceReconRadar(Combatant actor, Vector3 point) =>
-            CanPlaceInstallation(actor, point) &&
+            CanTargetInstallation(actor, point, InstallationKind.ReconRadar, 0, Time.timeAsDouble) &&
             ReconRadarStatus(actor.InstallationOwner, Time.timeAsDouble).Active < ReconRadarLimit;
 
         internal bool PlaceReconRadar(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
-            CanPlaceReconRadar(actor, point) &&
+            CanPlaceReconRadar(actor, point) && CanWorkAtInstallation(actor.transform.position, point, InstallationKind.ReconRadar, yaw) &&
             CreateInstallation(actor, InstallationKind.ReconRadar, point, yaw, rank.InstallationHealth,
                 revealRadius: rank.AreaRadius, remaining: rank.Duration);
 
@@ -531,9 +580,17 @@ namespace TaskForce.Rts
             IsAlliedRepairTarget(value) && CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
             actor.Energy > 0 && value.Health < value.MaximumHealth;
 
+        internal bool CanTargetManualRepair(Combatant actor, InstalledStructure value) =>
+            IsAlliedRepairTarget(value) && actor.CanUseSkill && actor.CanRepairInstallations && actor.Energy > 0 &&
+            value.Health < value.MaximumHealth && SameSupportFloor(actor.transform.position, value.transform.position);
+
+        internal bool CanWorkOnRepair(Combatant actor, InstalledStructure value) =>
+            CanTargetManualRepair(actor, value) && CanWorkAtInstallation(actor.transform.position, value.transform.position,
+                value.Kind, value.transform.eulerAngles.y);
+
         internal bool BeginRepair(Combatant actor, InstalledStructure value)
         {
-            if (!CanRepairInstallation(actor, value)) return false;
+            if (!CanWorkOnRepair(actor, value)) return false;
             installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Repair, Target = value };
             return true;
         }
@@ -553,7 +610,7 @@ namespace TaskForce.Rts
             if (installationOrders.TryGetValue(actor, out var order))
                 return order.Action switch
                 {
-                    InstallationAction.Place => "InventoryInstalling",
+                    InstallationAction.Place => order.Approaching ? "InstallationApproaching" : "InventoryInstalling",
                     InstallationAction.Recover => "InstallationRecovering",
                     _ => "InstallationRepairing"
                 };
@@ -565,7 +622,7 @@ namespace TaskForce.Rts
         internal (bool Recovering, double Remaining)? SupportInstallationProgress(Combatant actor, double now)
         {
             if (actor == null || !installationOrders.TryGetValue(actor, out var order) ||
-                !ShowsSupportInstallationFeedback(order)) return null;
+                order.Approaching || !ShowsSupportInstallationFeedback(order)) return null;
             return (order.Action == InstallationAction.Recover, Math.Max(0, order.EndsAt - now));
         }
 
@@ -580,11 +637,13 @@ namespace TaskForce.Rts
                 actor.InstallationOwner?.ReportInstallationWork(result);
         }
 
-        internal bool CancelInstallationOrder(Combatant actor)
+        internal bool CancelInstallationOrder(Combatant actor, bool stopApproach = true)
         {
             bool cancelled = installationOrders.Remove(actor, out var order);
             if (cancelled)
             {
+                if (order.Approaching && stopApproach && actor.Current == Order.Move)
+                    actor.ApplyOrder(Order.Stop, null);
                 if (order.AutomaticRepair) actor.InstallationOwner.SkillOrders.MarkManualOrder();
                 ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
             }
@@ -592,8 +651,8 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
-        private static bool CanContinueInstallation(Combatant actor) => actor != null && actor.CanUseSkill &&
-            actor.Current == Order.Stop && actor.InstallationOwner?.HasExtracted == false;
+        private static bool CanContinueInstallation(Combatant actor, bool approaching = false) => actor != null && actor.CanUseSkill &&
+            actor.Current == (approaching ? Order.Move : Order.Stop) && actor.InstallationOwner?.HasExtracted == false;
 
         internal void AdvanceInstallations(double now, float seconds)
         {
@@ -614,18 +673,28 @@ namespace TaskForce.Rts
                 if (!installationOrders.TryGetValue(actor, out var order)) continue;
                 bool canContinue = order.Action switch
                 {
-                    InstallationAction.Place when IsOrdinarySupportPlacement(order.Item?.Definition.Installation) =>
-                        CanContinueOrdinarySupportPlacement(actor, order, now),
+                    InstallationAction.Place => CanContinueSupportPlacement(actor, order, now),
                     InstallationAction.Recover => CanContinueRecovery(actor, order.Target),
                     InstallationAction.Repair => order.AutomaticRepair
                         ? CanContinueAutomaticRepair(actor, order.Target)
-                        : CanRepairInstallation(actor, order.Target),
+                        : CanWorkOnRepair(actor, order.Target),
                     _ => true
                 };
-                if (!CanContinueInstallation(actor) || !canContinue)
+                if (!CanContinueInstallation(actor, order.Approaching) || !canContinue)
                 {
-                    installationOrders.Remove(actor);
-                    ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
+                    CancelInstallationOrder(actor);
+                    continue;
+                }
+
+                if (order.Approaching)
+                {
+                    if (CanWorkAtInstallation(actor.transform.position, order.Point, order.Item.Definition.Installation, order.Yaw))
+                    {
+                        actor.ApplyOrder(Order.Stop, null);
+                        order.Approaching = false;
+                        order.EndsAt = now + order.Item.Definition.Duration;
+                    }
+                    else if (actor.InstallationOwner.Navigation.PathFinished(out _)) CancelInstallationOrder(actor);
                     continue;
                 }
 
@@ -646,7 +715,7 @@ namespace TaskForce.Rts
                 if (now < order.EndsAt) continue;
                 installationOrders.Remove(actor);
                 var result = InstallationWorkResult.Interrupted;
-                if (order.Action == InstallationAction.Place && CanPlaceInstallation(actor, order.Point, order.Item.Definition.Installation, order.Yaw))
+                if (order.Action == InstallationAction.Place)
                 {
                     var item = order.Item;
                     if (actor.InstallationOwner.Inventory.TryUsePointItem(actor, order.Slot, item,

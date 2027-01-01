@@ -347,7 +347,7 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
-                    details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, rank.Range,
+                    details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, actor.FacilityWorkReach,
                         rank.AreaRadius, rank.Duration, SupportEnergy(), cooldown) + "\n" +
                         UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
                     if (active > 0)
@@ -363,7 +363,7 @@ namespace TaskForce.Rts
                     var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
                     int active = command.ActiveEncounter.SkillBarricadesOwned(actor.InstallationOwner);
                     details = UiText.Get("SkillBarricadeTooltip", label, rank.InstallationHealth, rank.Preparation,
-                        Encounter.PlacementReach) + "\n" +
+                        actor.FacilityWorkReach) + "\n" +
                         UiText.Get("SkillBarricadeCharges", state.Energy, state.Charges, state.Maximum);
                     if (state.Seconds > 0)
                         details += " · " + UiText.Get("SkillBarricadeNextCharge", Math.Ceiling(state.Seconds));
@@ -406,7 +406,7 @@ namespace TaskForce.Rts
                         rank.Duration, rank.CreatureActionSpeedBonus * 100,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
-                    details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
+                    details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, actor.FacilityWorkReach, rank.Preparation,
                         rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown) +
                         "\n" + UiText.Get("SkillSurveyConcealmentRadius", rank.AreaRadius);
                 else if (definition == ClassSkills.SurveyEnergyTraining)
@@ -419,7 +419,7 @@ namespace TaskForce.Rts
                     details = UiText.Get("GrowthEnergyRecoveryBonus", MatchCoreRules.RolePassiveStats(actor.ClassRole,
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q), 0).EnergyRecovery);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
-                    details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
+                    details = UiText.Get("SkillRadioNetworkTooltip", label, actor.FacilityWorkReach, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, SupportEnergy(), cooldown);
@@ -434,7 +434,7 @@ namespace TaskForce.Rts
                         ? InstallationKind.EngineerAirFacility : InstallationKind.EngineerGroundFacility;
                     int count = command.ActiveEncounter.EngineerFacilitiesOwned(actor.InstallationOwner, kind);
                     details = UiText.Get("SkillEngineerFacilityPlacement", label, count, preview.SimultaneousLimit,
-                        rank.InstallationHealth, preview.ResourceCeiling, rank.Range, rank.Preparation, rank.Energy,
+                        rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, rank.Energy,
                         rank.Cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
                 else if (definition == ClassSkills.RadioAreaSequencePreview)
@@ -570,7 +570,8 @@ namespace TaskForce.Rts
             Add("SkillTooltipDuration", rank.Duration);
             Add("SkillTooltipPreparation", rank.Preparation);
             Add("SkillTooltipDelay", rank.Delay);
-            Add("SkillTooltipRange", rank.Range);
+            if (UnitCommand.IsFacilityApproach(definition)) Add("SkillTooltipWorkReach", actor.FacilityWorkReach);
+            else Add("SkillTooltipRange", rank.Range);
             Add("SkillTooltipRadius", rank.AreaRadius);
             Add("SkillTooltipHeal", rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
                 actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)));

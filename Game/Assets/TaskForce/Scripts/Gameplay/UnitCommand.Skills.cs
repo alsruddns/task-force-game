@@ -85,7 +85,9 @@ namespace TaskForce.Rts
                 target = landing;
             }
             return source.SkillOrders.Submit(skill, target, append, Time.timeAsDouble,
-                (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
+                (point, range) => IsFacilityApproach(skill)
+                    ? TryFacilitySkillApproach(source, skill, target.Structure, point, target.Yaw)
+                    : TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
         }
 
         internal event Action<string, SkillResult> ObjectiveInteractionChanged;
@@ -252,8 +254,41 @@ namespace TaskForce.Rts
             IsMapPreview && (DevelopmentTrainingActive ? DevelopmentMapOrdersAvailable : AcceptsWorldInput)
                 ? MoveFormation(target, queued: true) : default;
 
+        internal static bool IsFacilityApproach(SkillDefinition skill) =>
+            skill?.Target == SkillTargetKind.Placement || skill == ClassSkills.InstallationRepair;
+
+        internal static InstallationKind? PlacementKind(SkillDefinition skill) =>
+            skill == ClassSkills.EngineerBarricade ? InstallationKind.Barricade :
+            skill == ClassSkills.EngineerAirInstallation ? InstallationKind.EngineerAirFacility :
+            skill == ClassSkills.EngineerGroundInstallation ? InstallationKind.EngineerGroundFacility :
+            skill == ClassSkills.ReconRadar ? InstallationKind.ReconRadar :
+            skill?.Id == ClassSkills.SurveyFacilityId ? InstallationKind.SurveyFacility : null;
+
+        private bool TryFacilitySkillApproach(SquadUnit unit, SkillDefinition skill, InstalledStructure site, Vector3 point, float yaw) =>
+            skill == ClassSkills.InstallationRepair
+                ? site != null && TryInstallationApproach(unit, point, site.Kind, site.transform.eulerAngles.y)
+                : TryInstallationApproach(unit, point, PlacementKind(skill), yaw);
+
+        internal bool TryInstallationApproach(SquadUnit unit, Vector3 point, InstallationKind? kind, float yaw,
+            Encounter restoring = null)
+        {
+            var encounter = restoring ?? ActiveEncounter;
+            if (encounter?.PlacementFloors == null || !encounter.SameSupportFloor(unit.transform.position, point)) return false;
+            Vector3 direction = unit.transform.position - point;
+            direction.y = 0;
+            if (direction.sqrMagnitude < .0001f) direction = Vector3.forward;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 sample = encounter.InstallationWorkEdge(point, kind, yaw,
+                    point + Quaternion.Euler(0, 45 * i, 0) * direction, outside: true);
+                if (TryQueuedMove(unit.Navigation, sample, 0, requireContact: true,
+                    canWorkFrom: candidate => encounter.CanWorkAtInstallation(candidate, point, kind, yaw))) return true;
+            }
+            return false;
+        }
+
         private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false,
-            MapFloorRules movementFloors = null)
+            MapFloorRules movementFloors = null, Func<Vector3, bool> canWorkFrom = null)
         {
             if (!navigation.IsReady) return false;
             var agent = navigation.Agent;
@@ -281,6 +316,7 @@ namespace TaskForce.Rts
                 NavMesh.SamplePosition(location, out var hit, snap, filters) &&
                 (movementFloors == null || movementFloors.AllowsMoveSnap(target, hit.position)) &&
                 (range <= 0 || (target - hit.position).sqrMagnitude <= range * range) &&
+                canWorkFrom?.Invoke(hit.position) != false &&
                 (!requireContact || (!NavMesh.Raycast(hit.position, target, out _, filters) &&
                     !Physics.Linecast(hit.position + Vector3.up * .45f, target + Vector3.up * .45f,
                         LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore))) &&

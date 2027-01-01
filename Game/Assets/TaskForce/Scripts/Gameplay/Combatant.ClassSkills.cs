@@ -709,6 +709,16 @@ namespace TaskForce.Rts
 
         internal bool StartInstallationRepair(InstalledStructure target) => encounter.BeginRepair(this, target);
 
+        internal bool CanTargetFacilitySkill(SkillDefinition skill, SkillTarget target, double now) =>
+            skill == ClassSkills.InstallationRepair ? encounter.CanTargetManualRepair(this, target.Structure)
+                : encounter.CanTargetInstallation(this, target.Point, UnitCommand.PlacementKind(skill), target.Yaw, now);
+
+        internal float FacilityWorkReach => encounter?.PlacementFloors?.FacilityWorkReach ?? Encounter.PlacementReach;
+
+        internal bool CanWorkOnFacilitySkill(SkillDefinition skill, SkillTarget target) =>
+            skill == ClassSkills.InstallationRepair ? encounter.CanWorkOnRepair(this, target.Structure)
+                : encounter.CanWorkAtInstallation(transform.position, target.Point, UnitCommand.PlacementKind(skill), target.Yaw);
+
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 

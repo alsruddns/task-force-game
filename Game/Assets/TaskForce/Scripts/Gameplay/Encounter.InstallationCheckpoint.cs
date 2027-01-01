@@ -9,7 +9,7 @@ namespace TaskForce.Rts
     {
         public string unit, reference;
         public int slot;
-        public bool recover, repair, automaticRepair;
+        public bool recover, repair, automaticRepair, approaching;
         public Vector3 point;
         public float yaw;
         public double remaining;
@@ -18,7 +18,7 @@ namespace TaskForce.Rts
 
         internal bool ValidFor(FacilityRetrievalPolicy retrieval) => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
-            (!automaticRepair || repair) && (repair ? !recover && slot == -1 && remaining == 0 :
+            (!automaticRepair || repair) && (!approaching || (!recover && !repair && remaining == 0)) && (repair ? !recover && slot == -1 && remaining == 0 :
                 recover ? slot == -1 && retrieval.AllowsRemaining(remaining) :
                 slot >= 0 && slot < UnitInventory.GeneralSlots);
     }
@@ -55,13 +55,12 @@ namespace TaskForce.Rts
             var rows = new List<InstallationOrderCheckpoint>(installationOrders.Count);
             foreach (var (actor, order) in installationOrders)
             {
-                if (!CanContinueInstallation(actor)) continue;
-                if (order.Action == InstallationAction.Place && IsOrdinarySupportPlacement(order.Item?.Definition.Installation) &&
-                    !CanContinueOrdinarySupportPlacement(actor, order, now)) continue;
+                if (!CanContinueInstallation(actor, order.Approaching)) continue;
+                if (order.Action == InstallationAction.Place && !CanContinueSupportPlacement(actor, order, now)) continue;
                 bool recover = order.Action == InstallationAction.Recover;
                 bool repair = order.Action == InstallationAction.Repair;
                 if (recover && !CanContinueRecovery(actor, order.Target)) continue;
-                if (repair && !CanRepairInstallation(actor, order.Target)) continue;
+                if (repair && !(order.AutomaticRepair ? CanRepairInstallation(actor, order.Target) : CanWorkOnRepair(actor, order.Target))) continue;
                 if (order.AutomaticRepair && !CanContinueAutomaticRepair(actor, order.Target, checkManualFrame: false)) continue;
                 rows.Add(new InstallationOrderCheckpoint
                 {
@@ -71,7 +70,8 @@ namespace TaskForce.Rts
                     recover = recover,
                     repair = repair,
                     automaticRepair = order.AutomaticRepair,
-                    remaining = repair ? 0 : CheckpointNumber.Remaining(order.EndsAt, now),
+                    approaching = order.Approaching,
+                    remaining = repair || order.Approaching ? 0 : CheckpointNumber.Remaining(order.EndsAt, now),
                     point = order.Point,
                     yaw = order.Yaw
                 });
@@ -82,12 +82,14 @@ namespace TaskForce.Rts
         private bool RestoreInstallationOrder(InstallationOrderCheckpoint row, Combatant actor,
             IReadOnlyDictionary<string, InstalledStructure> structures, double now)
         {
-            if (!CanContinueInstallation(actor)) return false;
+            if (!CanContinueInstallation(actor, row.approaching) &&
+                !(row.approaching && CanContinueInstallation(actor))) return false;
             var order = new InstallationOrder { EndsAt = now + row.remaining };
             if (row.repair)
             {
                 var target = Find(structures, row.reference);
-                if (!SupportsRepairCheckpoint(target?.Kind) || !CanRepairInstallation(actor, target)) return false;
+                if (!SupportsRepairCheckpoint(target?.Kind) ||
+                    !(row.automaticRepair ? CanRepairInstallation(actor, target) : CanWorkOnRepair(actor, target))) return false;
                 // Automatic work can yield to an already-restored manual order or an invalid target.
                 if (row.automaticRepair && !CanContinueAutomaticRepair(actor, target, checkManualFrame: false)) return true;
                 order.Action = InstallationAction.Repair;
@@ -108,8 +110,28 @@ namespace TaskForce.Rts
                 var item = inventory?.At(row.slot);
                 if (!SupportsInstallationCheckpoint(item?.Definition.Installation) || item.InstanceId.ToString("N") != row.reference ||
                     row.remaining > item.Definition.Duration || inventory.IsUsing ||
-                    !CanPlaceInstallation(actor, row.point, item.Definition.Installation, row.yaw))
+                    !CanTargetInstallation(actor, row.point, item.Definition.Installation, row.yaw, now))
                     return false;
+                bool inContact = CanWorkAtInstallation(actor.transform.position, row.point, item.Definition.Installation, row.yaw);
+                if (row.approaching)
+                {
+                    if (inContact)
+                    {
+                        actor.ApplyOrder(Order.Stop, null);
+                        order.EndsAt = now + item.Definition.Duration;
+                    }
+                    else
+                    {
+                        if (GetComponent<UnitCommand>()?.TryInstallationApproach(actor.InstallationOwner, row.point,
+                                item.Definition.Installation, row.yaw, restoring: this) != true)
+                        {
+                            actor.ApplyOrder(Order.Stop, null);
+                            return false;
+                        }
+                        order.Approaching = true;
+                    }
+                }
+                else if (!inContact) return false;
                 order.Action = InstallationAction.Place;
                 order.Item = item;
                 order.Slot = row.slot;

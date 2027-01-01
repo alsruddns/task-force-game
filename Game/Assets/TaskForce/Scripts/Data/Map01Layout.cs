@@ -295,6 +295,7 @@ namespace TaskForce.Rts
         }
         [Min(1f)] public float floorHeight = 5f;
         [Min(.1f)] public float previewPlacementWidth = 2f;
+        [Min(.1f)] public float facilityWorkReach = 1f;
 
         [Range(24, 96)] public int explorationShadeCells = 64;
         [Min(.2f)] public float explorationShadeRefreshSeconds = .5f;

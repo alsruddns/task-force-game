@@ -93,7 +93,7 @@ namespace TaskForce.Rts
                 aimedSkill?.Id == ClassSkills.SurveyFacilityId ? actor.CanPlaceSurveyFacility(point) :
                 facility.HasValue ? aimedSkill.TryRank(unit.Progression, out var rank) &&
                     actor.CanPlaceEngineerFacility(facility.Value, point, rank) :
-                    encounter.CanPlaceInstallation(actor, point, aimedItem?.Definition.Installation, placementYaw);
+                    encounter.CanTargetInstallation(actor, point, aimedItem?.Definition.Installation, placementYaw, Time.timeAsDouble);
             float width = rules.PlacementWidth;
             bool barricade = aimedSkill == ClassSkills.EngineerBarricade ||
                 aimedItem?.Definition.Installation == InstallationKind.Barricade;

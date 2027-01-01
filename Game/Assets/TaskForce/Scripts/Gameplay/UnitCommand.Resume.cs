@@ -189,7 +189,7 @@ namespace TaskForce.Rts
                 bool groundPickupContact = supply != null && (clearGroundSupply ||
                     row.kind == "world" && supply.RequiresGroundContact);
                 bool allySupportContact = row.kind == "skill" && skill?.RequiresContact == true && ally != null;
-                bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true ||
+                bool contact = row.kind is "boarding" or "recovery" or "objective" || IsFacilityApproach(skill) || skill?.RequiresContact == true ||
                     groundPickupContact;
                 float pointContactRadius = objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius;
                 bool pointApproach = row.kind is "boarding" or "objective";
@@ -202,8 +202,10 @@ namespace TaskForce.Rts
                     (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
                     RestorePath(unit.Navigation, saved.destination, contact));
                 if (!queue.RestoreRequest(row, now, ally, monster, structure, supply,
-                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move",
-                        movementFloors: row.kind == "move" ? movementFloors : null),
+                    (point, radius) => IsFacilityApproach(skill)
+                        ? TryFacilitySkillApproach(unit, skill, structure, point, row.yaw)
+                        : TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move",
+                            movementFloors: row.kind == "move" ? movementFloors : null),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
                     pointContact, pointContactRadius,
                     supply == null ? null : clearGroundSupply

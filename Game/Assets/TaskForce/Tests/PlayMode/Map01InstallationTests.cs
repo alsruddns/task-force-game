@@ -43,7 +43,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
-        public void RecoveryKitAimShowsPlacementReachAndValidEffectRadius()
+        public void RecoveryKitAimShowsEffectRadiusWithoutPlacementRangeLimit()
         {
             var selection = Object.FindFirstObjectByType<UnitSelection>();
             Assert.That(engineer.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("rest-site"))), Is.True);
@@ -51,10 +51,10 @@ namespace TaskForce.Rts.Tests
 
             var preview = input.ReadSupportInstallationRangePreview(Pad).Value;
             Assert.That(preview.Origin, Is.EqualTo(engineer.transform.position));
-            Assert.That(preview.Distance, Is.EqualTo(Encounter.PlacementReach));
+            Assert.That(preview.Distance, Is.Zero);
             Assert.That(preview.Radius, Is.EqualTo(10));
             Assert.That(preview.EffectCenter, Is.EqualTo(Pad));
-            Assert.That(input.ReadSupportInstallationRangePreview(Pad + Vector3.forward * 10).Value.EffectCenter, Is.Null);
+            Assert.That(input.ReadSupportInstallationRangePreview(Pad + Vector3.forward * 10000).Value.EffectCenter, Is.Null);
 
             selection.SelectSingle(partner, false);
             selection.SelectSingle(engineer, false);
@@ -62,6 +62,55 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
             input.ConfirmInventoryPoint(Pad);
             Assert.That(input.ReadSupportInstallationRangePreview(Pad), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator FacilityHudLabelsContactAsWorkDistanceInsteadOfCastRange()
+        {
+            Assert.That(command.InvestSkill(engineer, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            var button = GameObject.Find("Skill Q");
+            var trigger = button.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            foreach (var entry in trigger.triggers)
+                if (entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter) entry.callback.Invoke(pointer);
+            yield return null;
+            Assert.That(ClassSkills.EngineerBarricade.TryRank(engineer.Progression, out var rank), Is.True);
+            string expected = UiText.Get("SkillBarricadeTooltip", UiText.Get("SkillBarricade"), rank.InstallationHealth,
+                rank.Preparation, actor.FacilityWorkReach);
+            Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(expected));
+
+            Press("Skill Q");
+            Assert.That(input.ReadRangePreview(), Is.Null);
+        }
+
+        [Test]
+        public void FacilitySkillWalksThenPreparesBeforeSpending()
+        {
+            engineer.Progression.AwardExperience(450);
+            Assert.That(command.InvestSkill(engineer, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(engineer.Navigation.TrySpawnPosition(Pad + Vector3.back * 8, .6f, out var start), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(start), Is.True);
+            Physics.SyncTransforms();
+            Assert.That(encounter.CanPlaceSkillBarricade(actor, Pad), Is.True);
+            double energy = actor.Energy;
+            var skill = ClassSkills.EngineerBarricade;
+            Assert.That(skill.TryRank(engineer.Progression, out var rank), Is.True);
+            var target = new SkillTarget(Pad);
+            Assert.That(command.UseSkill(engineer, skill, target, false), Is.EqualTo(SkillResult.Moving));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(encounter.Installations, Is.Empty);
+
+            Assert.That(engineer.Navigation.Agent.Warp(engineer.Navigation.Destination), Is.True);
+            Physics.SyncTransforms();
+            double arrived = Time.timeAsDouble;
+            engineer.SkillOrders.Advance(arrived);
+            Assert.That(engineer.SkillOrders.Result, Is.EqualTo(SkillResult.Preparing));
+            engineer.SkillOrders.Advance(arrived + rank.Preparation - .05);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            engineer.SkillOrders.Advance(arrived + rank.Preparation + .05);
+            Assert.That(engineer.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(energy - rank.Energy).Within(.001));
+            Assert.That(encounter.Installations, Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -72,7 +121,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad), Is.EqualTo(SupplyActionResult.Installing));
 
             double startedAt = Time.timeAsDouble;
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 6), Is.True);
             encounter.AdvanceInstallations(startedAt + .5, .01f);
             Assert.That(encounter.SupportInstallationProgress(actor, startedAt + .5), Is.Null);
 
@@ -89,7 +138,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(engineer.Inventory.TryStore(item), Is.True);
             Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad), Is.EqualTo(SupplyActionResult.Installing));
             double now = Time.timeAsDouble;
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 6), Is.True);
 
             encounter.AdvanceInstallations(now + .25, .01f);
             Assert.That(encounter.SupportInstallationProgress(actor, now + .25), Is.Null);

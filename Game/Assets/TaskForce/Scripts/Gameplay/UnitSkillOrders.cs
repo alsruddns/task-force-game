@@ -391,9 +391,10 @@ namespace TaskForce.Rts
             target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
 
         private bool InSkillRange(SkillDefinition skill, SkillTarget target, Vector3 point, SkillRankData rank) =>
-            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation or SkillTargetKind.MapPoint or SkillTargetKind.Monster || skill.Id == ClassSkills.RadioSupplyId ||
-                (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
-            (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
+            UnitCommand.IsFacilityApproach(skill) ? actor.CanWorkOnFacilitySkill(skill, target) :
+                (skill.Target is SkillTargetKind.Installation or SkillTargetKind.MapPoint or SkillTargetKind.Monster || skill.Id == ClassSkills.RadioSupplyId ||
+                    (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
+                (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
 
         internal bool TryApplyAutomaticMedicine(SkillDefinition skill, SkillTarget target, MedicalReserve reserve, double now)
         {
@@ -726,6 +727,8 @@ namespace TaskForce.Rts
             if (preparing) rank = preparedRank;
             if (!recharge.CanSpend(now)) return RejectCurrent(SkillResult.Cooldown);
             if (actor.Energy < EnergyCost(skill, rank, now)) return RejectCurrent(SkillResult.Energy);
+            if (UnitCommand.IsFacilityApproach(skill) && !actor.CanTargetFacilitySkill(skill, current.Target, now))
+                return RejectCurrent(SkillResult.InvalidTarget);
             if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
 
             if (!InSkillRange(skill, current.Target, destination, rank))
