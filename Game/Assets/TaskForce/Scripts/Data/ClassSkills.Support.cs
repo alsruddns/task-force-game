@@ -161,6 +161,7 @@ namespace TaskForce.Rts
             (GrenadierRole, GrowthSkill.W) => SkillCatalog.Find(GrenadierSlowAreaId),
             (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
             (GrenadierRole, GrowthSkill.R) => SkillCatalog.Find(GrenadierSequenceId),
+            (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.Q) => SkillCatalog.Find("rifle-marksmanship"),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.R) => SkillCatalog.Find(MarksmanAuraId),
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,

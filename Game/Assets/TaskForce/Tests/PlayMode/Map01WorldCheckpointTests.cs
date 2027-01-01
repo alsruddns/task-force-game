@@ -103,6 +103,118 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MarksmanInvestsInTheSharedMarksmanshipPassiveAndResumes()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarksmanQ-" + Guid.NewGuid().ToString("N"));
+            var settings = InputSystem.settings;
+            var previousBackground = settings.backgroundBehavior;
+            var previousEditor = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode =
+                    InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Shared passive";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.MarksmanRoleId);
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var marksman = command.SquadMembers[0];
+                var rifleman = command.SquadMembers[1];
+                long marksmanId = marksman.DeploymentMember.Id;
+                long riflemanId = rifleman.DeploymentMember.Id;
+                var common = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
+                Assert.That(ClassSkills.Resolve(marksman.DeploymentMember.RoleId, GrowthSkill.Q), Is.SameAs(common));
+                var actor = marksman.GetComponent<Combatant>();
+                Assert.That(actor.MarksmanshipBonuses, Is.EqualTo((0d, 0d, 0d)));
+                marksman.Progression.AwardExperience(450);
+                var startingPoints = marksman.Progression.SkillPoints;
+                var riflemanPoints = rifleman.Progression.SkillPoints;
+                Assert.That(startingPoints, Is.GreaterThan(2));
+
+                command.GetComponent<UnitSelection>().SelectSingle(marksman, false);
+                var input = command.GetComponent<RtsInputController>();
+                input.enabled = false;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.O));
+                InputSystem.Update();
+                Assert.That(input.ReadControlShortcuts(command.GetComponent<FormationPanel>(), keyboard, focused: true), Is.True);
+                Hover("Growth Q");
+                yield return null;
+                var preview = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>();
+                Assert.That(preview.text, Does.Contain(UiText.Get(common.LabelKey)));
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipNext", 1)));
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipRank", 4)));
+                Assert.That(preview.text, Does.Contain(UiText.Get("SkillTooltipAccuracy", 10d)));
+                ClickRosterTestButton("Invest Q");
+                ClickRosterTestButton("Invest Q");
+                Assert.That(marksman.Progression.SkillPoints, Is.EqualTo(startingPoints - 2));
+                Assert.That(marksman.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+                Assert.That(rifleman.Progression.SkillPoints, Is.EqualTo(riflemanPoints));
+                Assert.That(actor.MarksmanshipBonuses, Is.EqualTo((.05d, .1d, 4d)));
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                Hover("Skill Q");
+                yield return null;
+                var current = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(current, Is.EqualTo(UiText.Get("TrainingTooltip", UiText.Get(common.LabelKey),
+                    2, 5d, 10d, 400d)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                marksman = command.SquadMembers.Single(member => member.DeploymentMember.Id == marksmanId);
+                rifleman = command.SquadMembers.Single(member => member.DeploymentMember.Id == riflemanId);
+                Assert.That(marksman.DeploymentMember.RoleId, Is.EqualTo(DevelopmentRoleCatalog.MarksmanRoleId));
+                Assert.That(marksman.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+                Assert.That(marksman.Progression.SkillPoints, Is.EqualTo(startingPoints - 2));
+                Assert.That(marksman.GetComponent<Combatant>().MarksmanshipBonuses,
+                    Is.EqualTo(ClassSkills.Marksmanship(ClassSkills.Rifleman, 2)));
+                Assert.That(rifleman.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+                Assert.That(rifleman.Progression.SkillPoints, Is.EqualTo(riflemanPoints));
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = previousBackground;
+                settings.editorInputBehaviorInPlayMode = previousEditor;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Hover(string name)
+            {
+                var trigger = GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                trigger.triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                    .callback.Invoke(data);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01AutoGrowthHoldsUnavailableSkillAcrossResumeUntilPlanIsEdited()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-AutoSkillInvestment-" + Guid.NewGuid().ToString("N"));
