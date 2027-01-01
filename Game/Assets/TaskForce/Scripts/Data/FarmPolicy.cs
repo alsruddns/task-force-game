@@ -129,6 +129,18 @@ namespace TaskForce.Rts
             new("mobility-up", 5), new("stamina", 5, 2)
         };
 
+        public Entry[] basicSupplies = ApprovedBasicSupplies
+            .Select(entry => new Entry(entry.id, entry.weight, entry.quantity)).ToArray();
+
+        private static bool ValidBasicSupplies(Entry[] table) =>
+            ValidTable(table) && table.Select(entry => entry.id)
+                .SequenceEqual(ApprovedBasicSupplies.Select(entry => entry.id)) &&
+            table.All(entry => entry.quantity <= 100);
+
+        internal static bool ValidBasicSupplyWeights(int[] weights) =>
+            weights.Length == ApprovedBasicSupplies.Length &&
+            weights.All(weight => weight is >= 1 and <= 100) && weights.Sum() == 100;
+
         internal static readonly Entry[] LegacySpecialSupplies =
         {
             new(EquipmentContent.GrenadeId, 30, 2), new("flare", 25, 2), new(EquipmentContent.MineId, 20, 2),
@@ -190,7 +202,7 @@ namespace TaskForce.Rts
             if (regions < 1 || minimumPerRegion < 1 || intervalSeconds <= 0 ||
                 startingRolls < (long)regions * minimumPerRegion || repeatRolls < (long)regions * minimumPerRegion ||
                 !TierPolicy.Valid || !isolatedCatalogWeights.Valid || levelThreeLimit < 0 || generatorLimit < 0 ||
-                groupAttempts < 1 || !ValidTable(consumables) || extraGroups == null || extraGroups.Length != 3) return false;
+                groupAttempts < 1 || !ValidBasicSupplies(basicSupplies) || !ValidTable(consumables) || extraGroups == null || extraGroups.Length != 3) return false;
             var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var group in extraGroups)
                 if (group == null || string.IsNullOrWhiteSpace(group.id) || !ids.Add(group.id) ||

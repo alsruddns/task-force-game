@@ -48,6 +48,7 @@ namespace TaskForce.Rts
 
         private readonly FarmPolicy policy;
         private SupplyBundleQuantities bundleQuantities;
+        internal FarmPolicy.Entry[] BasicSupplies { get; private set; }
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
@@ -186,7 +187,8 @@ namespace TaskForce.Rts
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
-            bundleQuantities = DefaultBundleQuantities(specialSupplyVersion);
+            bundleQuantities = DefaultBundleQuantities(specialSupplyVersion, policy.basicSupplies);
+            BasicSupplies = BuildBasicSupplies(policy.basicSupplies.Select(entry => entry.weight).ToArray());
             TierPolicy = policy.TierPolicy;
             this.regions = regions;
             this.approvedBasicSupply = approvedBasicSupply;
@@ -206,6 +208,7 @@ namespace TaskForce.Rts
         {
             tierPolicy = TierPolicy, catalogWeights = CatalogWeights.GetValueOrDefault(),
             bundleQuantities = bundleQuantities.Capture(),
+            basicSupplyWeights = BasicSupplies.Select(entry => entry.weight).ToArray(),
             cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
             missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
@@ -242,9 +245,13 @@ namespace TaskForce.Rts
             if (expandedCatalog ? CatalogWeights == null || !saved.catalogWeights.Valid :
                 !saved.catalogWeights.Equals(default(FarmCatalogWeights))) return null;
             restored.CatalogWeights = expandedCatalog ? saved.catalogWeights : null;
-            restored.bundleQuantities = DefaultBundleQuantities((FarmSpecialSupplyVersion)saved.specialSupplyVersion)
-                .Restore(saved.bundleQuantities);
+            var basicWeights = saved.basicSupplyWeights;
+            if (basicWeights is { Length: > 0 } && !FarmPolicy.ValidBasicSupplyWeights(basicWeights)) return null;
+            // Checkpoints made before weights were configurable used the approved defaults.
+            restored.bundleQuantities = DefaultBundleQuantities((FarmSpecialSupplyVersion)saved.specialSupplyVersion,
+                FarmPolicy.ApprovedBasicSupplies).Restore(saved.bundleQuantities);
             if (restored.bundleQuantities == null || restored.bundleQuantities.Get("generator") != 1) return null;
+            restored.BasicSupplies = restored.BuildBasicSupplies(basicWeights);
             var ledger = saved.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
             if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
@@ -438,7 +445,7 @@ namespace TaskForce.Rts
                 RoundBoundary?.Invoke(seconds, false);
                 int guaranteed = approvedBasicSupply ? SlotCount(LootGroup.Basic, seconds) :
                     Cycles == 0 ? policy.startingRolls : policy.repeatRolls;
-                var supplies = approvedBasicSupply ? FarmPolicy.ApprovedBasicSupplies : policy.consumables;
+                var supplies = approvedBasicSupply ? BasicSupplies : policy.consumables;
                 Cycles++;
                 next += policy.intervalSeconds;
                 int level = seconds >= TierPolicy.levelThreeAt ? 3 : seconds >= TierPolicy.levelTwoAt ? 2 : 1;
@@ -527,8 +534,12 @@ namespace TaskForce.Rts
             }
         }
 
-        private SupplyBundleQuantities DefaultBundleQuantities(FarmSpecialSupplyVersion version) =>
-            new(FarmPolicy.ApprovedBasicSupplies.Concat(SpecialSupplyPool(version)).Select(entry => (entry.id, entry.quantity))
+        private FarmPolicy.Entry[] BuildBasicSupplies(int[] weights) =>
+            FarmPolicy.ApprovedBasicSupplies.Select((entry, index) => new FarmPolicy.Entry(entry.id,
+                weights is { Length: > 0 } ? weights[index] : entry.weight, bundleQuantities.Get(entry.id))).ToArray();
+
+        private SupplyBundleQuantities DefaultBundleQuantities(FarmSpecialSupplyVersion version, FarmPolicy.Entry[] basicSupplies) =>
+            new(basicSupplies.Concat(SpecialSupplyPool(version)).Select(entry => (entry.id, entry.quantity))
                 .Concat(FarmPolicy.ApprovedInstallationLoot.Select(entry => (entry.Id, entry.Quantity)))
                 .Concat(policy.consumables.Select(entry => ("legacy/" + entry.id, entry.quantity)))
                 .Concat(policy.extraGroups.SelectMany(group => group.entries.Select(entry =>

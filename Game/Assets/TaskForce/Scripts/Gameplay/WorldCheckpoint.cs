@@ -629,6 +629,7 @@ namespace TaskForce.Rts
         public FarmTierPolicy tierPolicy;
         public FarmCatalogWeights catalogWeights;
         public SupplyBundleQuantities.Entry[] bundleQuantities;
+        [System.Runtime.Serialization.OptionalField] public int[] basicSupplyWeights;
         public int cycles, next, levelThree, generators, guaranteed, spawned, consumables, missing, unplaced;
         public int basicSupplyVersion, installationVersion, installationPlaced, installationSkippedReserved;
         public int otherEquipmentVersion, otherEquipmentPlaced;

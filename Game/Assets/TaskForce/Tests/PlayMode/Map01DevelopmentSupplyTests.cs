@@ -17,6 +17,115 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SharedBasicSupplyPolicyKeepsWeightsAndNextRoundOnContinue()
+        {
+            float originalScale = Time.timeScale;
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-BasicSupplyPolicy-" + System.Guid.NewGuid().ToString("N"));
+            var profile = new TraitProfile();
+            var originalTables = new System.Collections.Generic.Dictionary<FarmPolicy, FarmPolicy.Entry[]>();
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Configure(command.MinimapLayout.farming, "treatment", 3);
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<UnityEngine.UI.InputField>().text = "Basic supply policy";
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
+                var skill = ClassSkills.LogisticsBasicSupply;
+                var target = new SkillTarget(unit.transform.position);
+                Assert.That(command.UseSkill(unit, skill, target, false), Is.EqualTo(SkillResult.Preparing));
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                string json = JsonUtility.ToJson(before);
+                var pending = before.squad.members.Single().DeferredOrders.Single();
+                Assert.That(pending.supplyQuantities.Single(row => row.id == "treatment").quantity, Is.EqualTo(3));
+                Assert.That(before.entities.farm.basicSupplyWeights, Is.EqualTo(new[] { 1, 1, 93, 1, 1, 1, 1, 1 }));
+                Assert.That(before.entities.supplies.Any(row => row.source == SupplySource.Farm &&
+                    row.items[0].definition == "treatment" && row.generatedQuantity == 3),
+                    Is.True);
+
+                encounter.AdvanceFarm(210);
+                Assert.That(encounter.CaptureCheckpoint(out var uninterrupted, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Configure(command.MinimapLayout.farming, "energy", 4);
+                var saved = MapMatchCheckpoint.DecodePayload(json);
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.Farming.BasicSupplies.Single(row => row.id == "treatment").weight, Is.EqualTo(93));
+                Assert.That(encounter.Farming.BasicSupplies.Single(row => row.id == "treatment").quantity, Is.EqualTo(3));
+                unit = command.SquadMembers.Single();
+                Assert.That(skill.TryGetRank(1, out var rank), Is.True);
+                Assert.That(encounter.TryPlanLogisticsSupply(unit, skill, target, rank, out var order), Is.True);
+                Assert.That(order.SupplyQuantities.Single(row => row.id == "treatment").quantity, Is.EqualTo(3));
+                Assert.That(order.SupplyQuantities.Single(row => row.id == "energy").quantity, Is.EqualTo(2));
+
+                encounter.AdvanceFarm(210);
+                encounter.AdvanceFarm(210);
+                Assert.That(encounter.CaptureCheckpoint(out var continued, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(continued.entities.farm.cycles, Is.EqualTo(before.entities.farm.cycles + 1));
+                Assert.That(continued.entities.farm.cycles, Is.EqualTo(uninterrupted.entities.farm.cycles));
+                Assert.That(continued.entities.farm.choice, Is.EqualTo(uninterrupted.entities.farm.choice));
+                Assert.That(continued.entities.farm.position, Is.EqualTo(uninterrupted.entities.farm.position));
+                Assert.That(FarmCrates(continued), Is.EqualTo(FarmCrates(uninterrupted)));
+                Assert.That(before.entities.supplies.Where(IsBasicRecovery).Select(row => row.id),
+                    Is.SubsetOf(continued.entities.supplies.Where(IsBasicRecovery).Select(row => row.id)));
+
+                var legacy = MapMatchCheckpoint.DecodePayload(json);
+                legacy.entities.farm.basicSupplyWeights = null;
+                var legacyFarm = encounter.Farming.RestorePreview(legacy.entities.farm);
+                Assert.That(legacyFarm, Is.Not.Null);
+                Assert.That(legacyFarm.BasicSupplies.Single(row => row.id == "treatment").weight, Is.EqualTo(20));
+            }
+            finally
+            {
+                foreach (var entry in originalTables) entry.Key.basicSupplies = entry.Value;
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            void Configure(FarmPolicy policy, string preferred, int quantity)
+            {
+                originalTables.TryAdd(policy, policy.basicSupplies);
+                policy.basicSupplies = FarmPolicy.ApprovedBasicSupplies.Select(entry => new FarmPolicy.Entry(entry.id,
+                    entry.id == preferred ? 93 : 1, entry.id == preferred ? quantity : entry.quantity)).ToArray();
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+
+            static bool IsBasicRecovery(SupplyCheckpoint row) => row.source == SupplySource.Farm &&
+                row.items[0].definition is "treatment" or "infection-cure" or "energy" or "stamina";
+
+            static (string, int, Vector3)[] FarmCrates(MapMatchCheckpoint checkpoint) => checkpoint.entities.supplies
+                .Where(IsBasicRecovery)
+                .OrderBy(row => row.position.x).ThenBy(row => row.position.z)
+                .Select(row => (row.items[0].definition, row.generatedQuantity, row.position)).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator ReservedSuppliesKeepTheirQuantitiesAcrossBalanceChanges()
         {
             float previousScale = Time.timeScale;
