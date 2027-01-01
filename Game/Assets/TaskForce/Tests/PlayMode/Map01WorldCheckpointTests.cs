@@ -5428,6 +5428,100 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RadioSurveyBrightensOnlyEligibleTerrainAndResumesUntilExpiry()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RadioShade-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio terrain survey";
+                ClickRosterTestButton("Map01 Test Add radio-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var radio = command.SquadMembers.Single();
+                var center = Map01Probe.CampfirePad;
+                Assert.That(encounter.PlacementFloors.FloorAt(center), Is.EqualTo(1));
+                var shade = encounter.ReadExplorationShade();
+                int width = shade.width;
+                var bounds = encounter.ExplorationShadeBounds;
+                var coarsePoints = Enumerable.Range(0, width * width)
+                    .Select(cell => Encounter.GroundExplorationSamplePoint(bounds, width, cell % width, cell / width)).ToArray();
+                var remote = coarsePoints.First(point => Vector3.Distance(point, center) > 1400 &&
+                    UnityEngine.AI.NavMesh.SamplePosition(point, out _, 2, UnityEngine.AI.NavMesh.AllAreas));
+                Assert.That(UnityEngine.AI.NavMesh.SamplePosition(remote, out var nav, 2, UnityEngine.AI.NavMesh.AllAreas), Is.True);
+                Assert.That(radio.Navigation.Agent.Warp(nav.position), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(radio, false);
+                encounter.InvalidateExplorationShade();
+
+                int groundCell = FindCell(bounds, width, center);
+                Assert.That(ShadeAlpha(groundCell), Is.GreaterThan(0));
+                Assert.That(encounter.CanSquadSee(center), Is.False);
+                int outside = Array.FindIndex(coarsePoints, point => Vector3.Distance(point, center) > 550 &&
+                    !encounter.LayeredExplorationShadeBounds.Contains(MapRoute.Flat(point)) && !encounter.CanExploreMapPoint(point));
+                Assert.That(outside, Is.GreaterThanOrEqualTo(0));
+                Assert.That(encounter.ReadExplorationShade().GetPixels32()[outside].a, Is.GreaterThan(0));
+
+                Assert.That(command.InvestSkill(radio, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(center)), Is.EqualTo(SkillResult.Applied));
+                var survey = encounter.ActiveRadioSurveys(Time.timeAsDouble).Single();
+                Assert.That(ShadeAlpha(groundCell), Is.Zero);
+                Assert.That(ShadeAlpha(outside), Is.GreaterThan(0));
+                Assert.That(encounter.CanSquadSee(center), Is.False);
+                Assert.That(GameObject.Find("Minimap exploration shade").GetComponent<RawImage>().texture,
+                    Is.SameAs(encounter.ReadExplorationShade()));
+                Assert.That(input.CameraController.ViewCamera.GetComponent<Map01ExplorationCamera>().Encounter,
+                    Is.SameAs(encounter));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                var restored = encounter.ActiveRadioSurveys(Time.timeAsDouble).Single();
+                Assert.That((restored.Id, restored.Center, restored.Radius), Is.EqualTo((survey.Id, survey.Center, survey.Radius)));
+                Assert.That(ShadeAlpha(groundCell), Is.Zero);
+                Assert.That(encounter.ActiveRadioSurveys(restored.ExpiresAt), Is.Empty);
+                Assert.That(ShadeAlpha(groundCell), Is.GreaterThan(0));
+
+                byte ShadeAlpha(int cell) => encounter.ReadExplorationShade().GetPixels32()[cell].a;
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static int FindCell(Rect bounds, int size, Vector3 point)
+            {
+                var uv = (MapRoute.Flat(point) - bounds.min) / bounds.size;
+                return Mathf.FloorToInt(uv.y * size) * size + Mathf.FloorToInt(uv.x * size);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticSupportSharesExplorationShadeAndSupplyVisibilityAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01StaticExploration-" + Guid.NewGuid().ToString("N"));

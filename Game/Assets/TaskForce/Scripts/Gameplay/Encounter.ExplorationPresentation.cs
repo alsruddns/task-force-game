@@ -67,6 +67,8 @@ namespace TaskForce.Rts
             bool resize = explorationShade == null || explorationShade.width != size;
             int displayFloor = supportFloors?.DisplayedFloor ?? 1;
             bool floorChanged = displayFloor != sampledDisplayFloor;
+            double now = Time.timeAsDouble;
+            ActiveRadioSurveys(now);
             double refreshClock = Time.unscaledTimeAsDouble;
             if (!resize && !floorChanged && refreshClock < nextShadeRefresh) return explorationShade;
 
@@ -87,7 +89,7 @@ namespace TaskForce.Rts
 
             sampledDisplayFloor = displayFloor;
             SampleExploration(ExplorationShadeBounds, size, shadeSamples, LayeredExplorationShadeBounds,
-                layeredPoints, layeredSamples, Time.timeAsDouble);
+                layeredPoints, layeredSamples, now);
             UploadShade(explorationShade, shadeSamples, shadePixels, resize);
             if (layeredShade != null) UploadShade(layeredShade, layeredSamples, layeredPixels, resize);
             return explorationShade;

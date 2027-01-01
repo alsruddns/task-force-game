@@ -286,8 +286,14 @@ namespace TaskForce.Rts
         {
             squadVision.CopyObservers(explorationObservers, Weather?.Sight ?? 0, explorationClock: WorldTime);
             if (!MatchEnded)
+            {
                 foreach (var marker in staticSupport)
                     if (marker.ExpiresAt > now) explorationObservers.Add(marker.Sight);
+                // Survey observers are only used to draw terrain; the existing item and creature paths are separate.
+                foreach (var area in radioSurveys.Areas)
+                    explorationObservers.Add(new SquadVision.ObserverSight(area.Center,
+                        supportFloors?.FloorAt(area.Center) ?? 1, area.Radius));
+            }
             explorationReveals.Clear();
             foreach (var area in FlareVision.Areas)
                 if (FlareVision.IsActive(area, now)) explorationReveals.Add(area);

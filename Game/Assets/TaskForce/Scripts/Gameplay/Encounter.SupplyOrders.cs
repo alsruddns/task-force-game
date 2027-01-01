@@ -352,12 +352,15 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             radioSurveys.RemoveExpired(now);
             radioSurveys.Add(new FlareVision.RevealArea(point, rank.AreaRadius, now + rank.Duration, planar: true, owner.UnitId));
+            InvalidateExplorationShade();
             return true;
         }
 
         internal IReadOnlyList<FlareVision.RevealArea> ActiveRadioSurveys(double now)
         {
+            int previousCount = radioSurveys.Areas.Count;
             radioSurveys.RemoveExpired(now);
+            if (radioSurveys.Areas.Count != previousCount) InvalidateExplorationShade();
             return radioSurveys.Areas;
         }
 
