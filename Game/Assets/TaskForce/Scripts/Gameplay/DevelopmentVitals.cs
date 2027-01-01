@@ -25,7 +25,7 @@ namespace TaskForce.Rts
         private ShieldSupportTuning shieldTuning;
         private SupportEffectWindow shieldWindow, recoveryWindow, movementWindow;
         private float movementBonus;
-        private bool protectionActive;
+        private BioProtectionTuning protectionTuning;
 
         internal UnitProgression Progression { get; }
         private readonly int baseHealth;
@@ -42,7 +42,7 @@ namespace TaskForce.Rts
         internal void RestoreEnergy(double amount)
         {
             Energy = Math.Clamp(Energy + amount, 0, MaximumEnergy);
-            if (Energy == 0) protectionActive = false;
+            if (Energy == 0) protectionTuning = default;
         }
         private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
@@ -53,7 +53,7 @@ namespace TaskForce.Rts
             Energy = Math.Min(Energy, MaximumEnergy);
         }
         internal double Shield => shieldWindow.IsActive(clock) ? shield : 0;
-        internal bool ProtectionActive => protectionActive;
+        internal bool ProtectionActive => protectionTuning.Present;
         internal bool ImmuneToGameInfection => MatchCoreRules.HasGameInfectionImmunity(
             pyro ? MatchCoreRules.PyroSpecialistId : MatchCoreRules.BioEnhancedOperativeId,
             Progression.SkillRank(GrowthSkill.Q), vaccine: false);
@@ -63,7 +63,7 @@ namespace TaskForce.Rts
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => MoveWithBonus(0);
         internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (protectionActive ? ClassSkills.BioProtectionMoveMultiplier : 1);
+            (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (ProtectionActive ? protectionTuning.moveMultiplier : 1);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
         internal double WRemaining => CheckpointNumber.Remaining(w.ReadyAt, clock);
         internal double ERemaining => CheckpointNumber.Remaining(e.ReadyAt, clock);
@@ -104,8 +104,10 @@ namespace TaskForce.Rts
                 Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + timedRecovery);
 
                 double energyRecovery = EnergyRecovery + energyRecoveryBonus;
-                (Energy, protectionActive) = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery,
-                    ClassSkills.BioProtectionDrain, seconds, protectionActive);
+                var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery,
+                    protectionTuning.upkeep, seconds, ProtectionActive);
+                Energy = upkeep.Energy;
+                if (!upkeep.Active) protectionTuning = default;
             }
             clock = now;
             if (pyroExercise.Maximum > 0) pyroExercise.Update(clock, PyroCharges, PyroRechargeSeconds);
@@ -119,7 +121,7 @@ namespace TaskForce.Rts
                 var skill = pyro ? ClassSkills.PlasmaProtection : ClassSkills.BioRegeneration;
                 if (!skill.TryRank(Progression, out var rank)) return null;
                 return (rank.Energy, rank.Cooldown, rank.Duration, rank.ShieldCapacity,
-                    ClassSkills.BioRecoveryTotal(rank, Training >= 3));
+                    ClassSkills.BioRecoveryTotal(rank, Training >= ClassSkills.BioRecoveryTrainingRank));
             }
         }
 
@@ -146,8 +148,9 @@ namespace TaskForce.Rts
         {
             get
             {
-                int rank = Progression.SkillRank(GrowthSkill.E);
-                return !pyro && rank > 0 ? (ClassSkills.BioProtectionReduction(rank), ClassSkills.BioProtectionDrain, ClassSkills.BioProtectionMoveMultiplier) : null;
+                if (pyro || !ClassSkills.BioProtection.TryRank(Progression, out var rank)) return null;
+                var protection = ProtectionActive ? protectionTuning : rank.BioProtection;
+                return (protection.reduction, protection.upkeep, protection.moveMultiplier);
             }
         }
 
@@ -176,8 +179,9 @@ namespace TaskForce.Rts
             if (!AdvanceTo(now) || rank == 0 || Health <= 0) return false;
             if (!pyro)
             {
-                if (!protectionActive && Energy <= 0) return false;
-                protectionActive = !protectionActive;
+                if (!ClassSkills.BioProtection.TryRank(Progression, out var protection) || (!ProtectionActive && Energy <= 0))
+                    return false;
+                protectionTuning = ProtectionActive ? default : protection.BioProtection;
                 return true;
             }
 
@@ -199,7 +203,7 @@ namespace TaskForce.Rts
         internal void ApplyResolvedHealthLoss(double amount, double now)
         {
             if (!double.IsFinite(amount) || amount <= 0 || !AdvanceTo(now) || Health <= 0) return;
-            if (protectionActive && ProtectionPreview is { } protection) amount *= 1 - protection.Reduction;
+            if (ProtectionActive) amount *= 1 - protectionTuning.reduction;
             double absorbed = Math.Min(Shield, amount);
             shield -= absorbed;
             ApplyDirectHealthLoss(amount - absorbed);
@@ -208,14 +212,14 @@ namespace TaskForce.Rts
         internal void ApplyDirectHealthLoss(double amount)
         {
             Health = Math.Max(0, Health - amount);
-            if (Health == 0) protectionActive = false;
+            if (Health == 0) protectionTuning = default;
         }
 
         internal void ClearRevivalEffects()
         {
             shield = recoveryRate = 0;
             shieldWindow = recoveryWindow = movementWindow = default;
-            protectionActive = false;
+            protectionTuning = default;
         }
 
 
@@ -268,7 +272,7 @@ namespace TaskForce.Rts
         internal DevelopmentVitalsCheckpoint Capture() => new()
         {
             role = pyro ? "pyro-specialist" : "bio-enhanced-operative", progress = Progression.CaptureProgress(),
-            health = Health, energy = Energy, protection = protectionActive, shield = Shield,
+            health = Health, energy = Energy, protection = ProtectionActive, protectionTuning = protectionTuning, shield = Shield,
             shieldRemaining = shieldWindow.Remaining(clock),
             shieldTuning = shieldWindow.IsActive(clock) ? shieldTuning : default,
             recoveryRate = recoveryWindow.IsActive(clock) ? recoveryRate : 0,
@@ -300,7 +304,9 @@ namespace TaskForce.Rts
                 saved.movementBonus > .2f || saved.movementRemaining > 7 ||
                 (state.pyro ? saved.protection :
                     saved.shieldRemaining > 0 || saved.movementRemaining > 0) ||
-                (saved.protection && (saved.health <= 0 || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) == 0))) return null;
+                (!saved.protection && saved.protectionTuning.Present) ||
+                (saved.protection && (saved.health <= 0 || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) == 0 ||
+                    (saved.protectionTuning.Present && !saved.protectionTuning.Valid)))) return null;
 
             state.w = RestoreRecharge(saved.w, now);
             state.e = RestoreRecharge(saved.e, now);
@@ -313,7 +319,7 @@ namespace TaskForce.Rts
                 (state.pyro && state.bioExercise.Maximum != 0) || state.bioExercise.ReadyAt - now > 90) return null;
             state.Health = saved.health;
             state.Energy = saved.energy;
-            state.protectionActive = saved.protection;
+            state.protectionTuning = BioProtectionTuning.Restore(saved.protection, saved.protectionTuning, progress.SkillRank(GrowthSkill.E));
             state.shield = saved.shield;
             state.shieldTuning = saved.shieldRemaining > 0 ? shieldTuning : default;
             state.shieldWindow = SupportEffectWindow.Restore(now, saved.shieldRemaining);
@@ -340,6 +346,7 @@ namespace TaskForce.Rts
         public ShieldSupportTuning shieldTuning;
         public float movementBonus;
         public bool protection;
+        [System.Runtime.Serialization.OptionalField] public BioProtectionTuning protectionTuning;
         public RechargeCheckpoint w, e, selfAid, bioExercise, pyroExercise;
     }
 

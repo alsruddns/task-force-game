@@ -9,8 +9,8 @@ namespace TaskForce.Rts
         internal static int LegacyPlasmaCapacity(int rank) => LegacyPlasmaCapacities[rank - 1];
         internal static double LegacyBioRecoveryRate(int rank, bool trained) =>
             (100 + rank * 100) * (trained ? 120 : 100) / 100 / LegacyBioRecoveryDuration;
-        internal const double BioProtectionDrain = 1.5;
-        internal const float BioProtectionMoveMultiplier = .5f;
+        internal const int BioStabilizationTrainingRank = 2, BioRecoveryTrainingRank = 3;
+        internal const int BioRecoveryTrainingBonusPercent = 20;
 
         internal static SkillDefinition PlasmaProtection => SkillCatalog.Find("pyro-plasma-protection");
 
@@ -29,20 +29,7 @@ namespace TaskForce.Rts
 
         internal static SkillDefinition BioRegeneration => SkillCatalog.Find("bio-self-regeneration");
 
-        internal static readonly SkillDefinition BioProtection = new("bio-mutation-protection", GrowthSkill.E, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[]
-            {
-                new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0)
-            }, (actor, _, _) => actor.ToggleBioProtection(),
-            (actor, _, _) => actor.CanToggleBioProtection, labelKey: "SkillBioProtection");
-
-        internal static double BioProtectionReduction(int rank) => rank switch
-        {
-            1 => .50,
-            2 => .60,
-            3 or 4 => .70,
-            _ => 0
-        };
+        internal static SkillDefinition BioProtection => SkillCatalog.Find("bio-mutation-protection");
 
         internal static SkillDefinition InfiltrationMovement => SkillCatalog.Find("infiltration-movement-training");
 
@@ -91,7 +78,7 @@ namespace TaskForce.Rts
         };
 
         internal static int BioRecoveryTotal(SkillRankData rank, bool trained) =>
-            rank.Healing * (trained ? 120 : 100) / 100;
+            rank.Healing * (trained ? 100 + BioRecoveryTrainingBonusPercent : 100) / 100;
 
         private static SkillRankData[] PyroMovementRanks()
         {

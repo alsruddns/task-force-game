@@ -80,6 +80,34 @@ namespace TaskForce.Rts
             (remaining == 0 || surfaced == (remaining <= ExposureSeconds));
     }
 
+    [System.Serializable]
+    internal struct BioProtectionTuning
+    {
+        public double reduction, upkeep;
+        public float moveMultiplier;
+
+        internal BioProtectionTuning(double reduction, double upkeep, float moveMultiplier)
+        {
+            this.reduction = reduction;
+            this.upkeep = upkeep;
+            this.moveMultiplier = moveMultiplier;
+        }
+
+        internal bool Present => reduction != 0 || upkeep != 0 || moveMultiplier != 0;
+        internal bool Valid => double.IsFinite(reduction) && reduction is >= 0 and <= 1 &&
+            CheckpointNumber.Time(upkeep) && upkeep > 0 &&
+            float.IsFinite(moveMultiplier) && moveMultiplier is >= 0 and <= 1;
+
+        internal static BioProtectionTuning Restore(bool enabled, BioProtectionTuning saved, int learnedRank)
+        {
+            if (!enabled) return default;
+            if (saved.Present) return saved;
+            // Old checkpoints recorded the toggle and learned rank only.
+            double reduction = learnedRank switch { 1 => .50, 2 => .60, 3 or 4 => .70, _ => 0 };
+            return new BioProtectionTuning(reduction, 1.5, .5f);
+        }
+    }
+
     // The caller owns the game clock, effect magnitude, and activation rules.
     [System.Serializable]
     internal struct ShieldSupportTuning

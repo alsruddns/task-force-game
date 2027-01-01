@@ -189,6 +189,132 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01BioTrainingAndProtectionUseSavedTuningAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01BioTraining-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            var skill = ClassSkills.BioProtection;
+            var ranks = (SkillRankData[])typeof(SkillDefinition).GetField("ranks", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(skill);
+            var original = ranks[0];
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Bio training";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var bio = command.SquadMembers[1];
+                var actor = bio.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(bio, false);
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(skill));
+                Assert.That(ranks.Select(rank => rank.BioProtection.reduction), Is.EqualTo(new[] { .5, .6, .7, .7 }));
+                var oldSave = BioProtectionTuning.Restore(true, default, 2);
+                Assert.That((oldSave.reduction, oldSave.upkeep, oldSave.moveMultiplier), Is.EqualTo((.6, 1.5, .5f)));
+
+                bio.Progression.AwardExperience(10000);
+                double initialMp = actor.Energy;
+                int capacity = actor.MaximumEnergy;
+                double recovery = actor.RecoveryRate(GrowthAttribute.Energy);
+                Assert.That(command.InvestSkill(bio, GrowthSkill.Training, 1), Is.Not.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(bio, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(capacity));
+                Assert.That(command.InvestSkill(bio, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(capacity + 50));
+                Assert.That(actor.Energy, Is.EqualTo(initialMp));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(recovery + .5));
+                Assert.That(command.InvestSkill(bio, GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
+
+                Assert.That(command.InvestSkill(bio, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(bio, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(actor, 100d);
+                Assert.That(command.UseSkill(bio, ClassSkills.BioRegeneration, default, false), Is.EqualTo(SkillResult.Applied));
+                float walk = actor.WalkSpeed;
+                double now = Time.timeAsDouble;
+                Assert.That(command.UseSkill(bio, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(walk * .5f).Within(.003f));
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(before.squad.members[1].bioRecoveryRate, Is.EqualTo(80));
+                Assert.That(before.squad.members[1].bioProtectionTuning.upkeep, Is.EqualTo(1.5));
+
+                var asset = UnityEngine.Object.Instantiate(Resources.Load<SkillDefinitionAsset>("Skills/BioProtection"));
+                try
+                {
+                    var values = (SkillDefinitionAsset.Rank[])typeof(SkillDefinitionAsset)
+                        .GetField("ranks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(asset);
+                    values[0] = new SkillDefinitionAsset.Rank
+                    {
+                        charges = 1, protectionReduction = .25, protectionUpkeep = 2.75, protectionMoveMultiplier = .8f
+                    };
+                    Assert.That(asset.Build().TryGetRank(1, out var retuned), Is.True);
+                    ranks[0] = retuned;
+                }
+                finally { UnityEngine.Object.Destroy(asset); }
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                bio = command.SquadMembers[1];
+                actor = bio.GetComponent<Combatant>();
+                Assert.That(bio.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(capacity + 50));
+                Assert.That((actor.ActiveBioProtection.reduction, actor.ActiveBioProtection.upkeep, actor.ActiveBioProtection.moveMultiplier),
+                    Is.EqualTo((.5, 1.5, .5f)));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(walk * .5f).Within(.003f));
+                double savedMp = actor.Energy;
+                actor.Recover(1, now);
+                Assert.That(actor.Energy, Is.EqualTo(savedMp + recovery + .5 - 1.5).Within(.001));
+
+                command.GetComponent<UnitSelection>().SelectSingle(bio, false);
+                Assert.That(command.UseSkill(bio, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.BioProtectionActive, Is.False);
+                Assert.That(command.UseSkill(bio, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That((actor.ActiveBioProtection.reduction, actor.ActiveBioProtection.upkeep, actor.ActiveBioProtection.moveMultiplier),
+                    Is.EqualTo((.25, 2.75, .8f)));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(walk * .8f).Within(.003f));
+                double mp = actor.Energy;
+                actor.Recover(1);
+                Assert.That(actor.Energy, Is.EqualTo(mp + recovery + .5 - 2.75).Within(.001));
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill E").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                string detail = UiText.Get("SkillBioProtectionTooltip", UiText.Get(skill.LabelKey), "ON", 25, 2.75, 20);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(detail));
+            }
+            finally
+            {
+                ranks[0] = original;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01InfiltrationTrainingUsesSharedStealthAndRestoresMovementAndFallState()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Infiltration-" + Guid.NewGuid().ToString("N"));

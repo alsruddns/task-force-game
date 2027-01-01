@@ -146,7 +146,7 @@ namespace TaskForce.Rts
                     traits?.WeatherResistance ?? 0) -
                 (titanSlowUntil > 0 ? Map01MonsterDesignCatalog.TitanSlowPenalty : 0),
             squadMember?.Inventory?.ReserveCount ?? 0, (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1) *
-                (BioProtectionActive ? ClassSkills.BioProtectionMoveMultiplier : 1), ActionBlocked,
+                (BioProtectionActive ? ActiveBioProtection.moveMultiplier : 1), ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
@@ -641,7 +641,7 @@ namespace TaskForce.Rts
             if (incomingHealthLoss > 0 && BioProtectionActive && !bypassBioProtection)
             {
                 // The incoming result caps HP loss to current HP. Reduce the eligible overflow before clamping.
-                double reduction = ClassSkills.BioProtectionReduction(ClassRank(GrowthSkill.E));
+                double reduction = ActiveBioProtection.reduction;
                 incomingHealthLoss = System.Math.Min(beforeHp, (result.Amount - result.ShieldLoss) * (1 - reduction));
                 result = new DamageResult(result.Hit, result.Critical, result.Amount, result.ShieldLoss, incomingHealthLoss);
             }
@@ -754,12 +754,12 @@ namespace TaskForce.Rts
                 double energySpent = 0;
                 if (BioProtectionActive)
                 {
-                    const double drain = ClassSkills.BioProtectionDrain;
+                    double drain = ActiveBioProtection.upkeep;
                     var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery, drain, seconds, active: true);
                     double activeSeconds = upkeep.Active ? seconds : Energy > 0 ? Energy / (drain - energyRecovery) : 0;
                     energySpent = drain * activeSeconds;
                     Energy = upkeep.Energy;
-                    if (!upkeep.Active) SetBioProtection(false);
+                    if (!upkeep.Active) SetBioProtection(default);
                 }
                 else Energy = System.Math.Min(MaximumEnergy, Energy + seconds * energyRecovery);
                 encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth,

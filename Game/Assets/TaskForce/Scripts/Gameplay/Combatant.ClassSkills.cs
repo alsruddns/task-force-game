@@ -8,7 +8,8 @@ namespace TaskForce.Rts
         private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
         private double plasmaShield, bioRecoveryRate, bioRecoveryDuration;
         private ShieldSupportTuning plasmaTuning;
-        internal bool BioProtectionActive { get; private set; }
+        internal BioProtectionTuning ActiveBioProtection { get; private set; }
+        internal bool BioProtectionActive => ActiveBioProtection.Present;
         private double gameActionLockUntil;
         internal double GameActionLockRemaining(double now) => CheckpointNumber.Remaining(gameActionLockUntil, now);
         internal double BioAdaptationRecovery => ClassRole == MatchCoreRules.BioEnhancedOperativeId ? RolePassives.HealthRecovery : 0;
@@ -31,15 +32,15 @@ namespace TaskForce.Rts
         internal bool CanToggleBioProtection => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
             ClassRank(GrowthSkill.E) > 0 && (BioProtectionActive || Energy > 0);
 
-        internal void ToggleBioProtection()
+        internal void ToggleBioProtection(BioProtectionTuning tuning)
         {
-            if (CanToggleBioProtection) SetBioProtection(!BioProtectionActive);
+            if (CanToggleBioProtection) SetBioProtection(BioProtectionActive ? default : tuning);
         }
 
-        private void SetBioProtection(bool active)
+        private void SetBioProtection(BioProtectionTuning tuning)
         {
-            if (BioProtectionActive == active) return;
-            BioProtectionActive = active;
+            if (BioProtectionActive == tuning.Present) return;
+            ActiveBioProtection = tuning;
             RefreshInventoryWalkSpeed();
         }
 
@@ -75,7 +76,7 @@ namespace TaskForce.Rts
         {
             if (!CanStartBioRegeneration) return;
             bioRecoveryDuration = rank.Duration;
-            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= 3) / bioRecoveryDuration;
+            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank) / bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Start(now, bioRecoveryDuration);
         }
 
@@ -87,7 +88,7 @@ namespace TaskForce.Rts
 
         private void ClearIsolatedVitalEffects()
         {
-            BioProtectionActive = false;
+            ActiveBioProtection = default;
             supplyShare = default;
             gameActionLockUntil = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
@@ -105,9 +106,10 @@ namespace TaskForce.Rts
                     saved.gameActionLockRemaining > DevelopmentSupportState.TrainingActionLockSeconds + .000001 ||
                     saved.order != Order.Stop || saved.hasDestination || saved.sprint || saved.DeferredOrders.Length != 0)))
                 return false;
+            if (!saved.bioProtection && saved.bioProtectionTuning.Present) return false;
             if (saved.bioProtection && (!isolatedFixture || saved.life != SquadLife.Active ||
-                saved.role != MatchCoreRules.BioEnhancedOperativeId || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) < 1))
-                return false;
+                saved.role != MatchCoreRules.BioEnhancedOperativeId || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) < 1 ||
+                (saved.bioProtectionTuning.Present && !saved.bioProtectionTuning.Valid))) return false;
             if (saved.plasmaRemaining > 0 || saved.plasmaShield > 0 || saved.plasmaTuning.Present)
             {
                 int learned = progress.SkillRank(GrowthSkill.W);
@@ -521,7 +523,7 @@ namespace TaskForce.Rts
         private void StopEnergyUpkeep()
         {
             itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
-            SetBioProtection(false);
+            SetBioProtection(default);
         }
 
         private void ClearStimulant()

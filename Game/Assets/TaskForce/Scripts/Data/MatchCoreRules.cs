@@ -47,7 +47,7 @@ namespace TaskForce.Rts
                     return (0, 0, ClassSkills.InfiltrationMovement.TryGetRank(rank, out var move) ? move.MovementBonus : 0, 0);
                 case BioEnhancedOperativeId:
                     double recovery = rank switch { 1 => .5, 2 => .75, 3 => 1, 4 => 1.5, _ => 0 };
-                    return trainingRank >= 2 ? (recovery, .5, 0, 50) : (recovery, 0, 0, 0);
+                    return trainingRank >= ClassSkills.BioStabilizationTrainingRank ? (recovery, .5, 0, 50) : (recovery, 0, 0, 0);
                 default:
                     return default;
             }

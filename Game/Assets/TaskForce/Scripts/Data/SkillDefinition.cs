@@ -26,6 +26,7 @@ namespace TaskForce.Rts
     internal readonly struct SkillRankData
     {
         internal readonly int VirtualInventoryUnits, AreaEventCount, ShieldCapacity;
+        internal readonly BioProtectionTuning BioProtection;
         internal readonly InstallationPreviewRules? InstallationPreview;
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
@@ -38,12 +39,13 @@ namespace TaskForce.Rts
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
             double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
             int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null,
-            int shieldCapacity = 0)
+            int shieldCapacity = 0, BioProtectionTuning bioProtection = default)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
             AreaEventCount = areaEventCount;
             ShieldCapacity = shieldCapacity;
+            BioProtection = bioProtection;
             InstallationPreview = installationPreview;
             Cooldown = cooldown;
             Charges = charges;

@@ -314,6 +314,21 @@ namespace TaskForce.Rts
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }
 
+            if (role == MatchCoreRules.BioEnhancedOperativeId && rank >= 1)
+            {
+                var stabilization = MatchCoreRules.RolePassiveStats(role, 0, ClassSkills.BioStabilizationTrainingRank);
+                string energy = UiText.Get("GrowthBioStabilization", stabilization.EnergyCapacity, stabilization.EnergyRecovery);
+                string detail = UiText.Get(rank >= ClassSkills.BioStabilizationTrainingRank
+                    ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", energy);
+                if (rank >= ClassSkills.BioStabilizationTrainingRank)
+                {
+                    string recovery = UiText.Get("GrowthBioRegeneration", ClassSkills.BioRecoveryTrainingBonusPercent);
+                    detail += " · " + UiText.Get(rank >= ClassSkills.BioRecoveryTrainingRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", recovery);
+                }
+                return detail;
+            }
+
             if (role == MatchCoreRules.InfiltrationSpecialistId && rank >= 1)
             {
                 if (rank < ClassSkills.ReconStealthTrainingRank)

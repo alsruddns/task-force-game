@@ -192,16 +192,18 @@ namespace TaskForce.Rts
                         rules.interval, rules.radius, rules.donorMinimum, rules.recipientMaximum);
                 }
                 else if (definition == ClassSkills.BioProtection)
+                {
+                    var protection = actor.BioProtectionActive ? actor.ActiveBioProtection : rank.BioProtection;
                     details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
-                        ClassSkills.BioProtectionReduction(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E)) * 100,
-                        ClassSkills.BioProtectionDrain);
+                        protection.reduction * 100, protection.upkeep, (1 - protection.moveMultiplier) * 100);
+                }
                 else if (definition == ClassSkills.RescueAid)
                     details = UiText.Get("SkillRescueAidTooltip", rank.Healing, SupportEnergy(), cooldown, rank.Range);
                 else if (definition == ClassSkills.BioAdaptation)
                     details = UiText.Get("SkillBioAdaptationTooltip", label, actor.BioAdaptationRecovery);
                 else if (definition == ClassSkills.BioRegeneration)
                     details = UiText.Get("SkillBioRegenerationTooltip", label, ClassSkills.BioRecoveryTotal(rank,
-                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= 3), rank.Duration, SupportEnergy(), cooldown);
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank), rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.PyroMovement)
                     details = UiText.Get("SkillPyroMovementTooltip", label, rank.MovementBonus, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
@@ -642,6 +644,13 @@ namespace TaskForce.Rts
                 {
                     string state = UiText.Get(actor.MachineSecondaryHealthActive ? "SkillRadarOn" : "SkillRadarOff");
                     skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", ClassSkills.MachineSecondaryHealthEnergyPerSecond)}";
+                }
+                else if (definition == ClassSkills.BioProtection)
+                {
+                    var protection = actor.BioProtectionActive ? actor.ActiveBioProtection :
+                        definition.TryRank(unit.Progression, out var bioRank) ? bioRank.BioProtection : default;
+                    string state = actor.BioProtectionActive ? "ON" : "OFF";
+                    skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", protection.upkeep)}";
                 }
                 else if (definition == ClassSkills.ItemRadar)
                 {
