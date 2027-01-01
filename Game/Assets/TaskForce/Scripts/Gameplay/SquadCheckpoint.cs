@@ -86,7 +86,9 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class SquadMemberCheckpoint
     {
-        internal const int CurrentBalanceRevision = 3;
+        private const int FirstIsolatedRosterBalanceRevision = 3;
+        internal const int CatalogPassiveBalanceRevision = 4;
+        internal const int CurrentBalanceRevision = CatalogPassiveBalanceRevision;
         public int balanceRevision;
         public int memberId, generation, floor;
         public string unitId, role, label, name;
@@ -144,7 +146,7 @@ namespace TaskForce.Rts
             balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
             !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) &&
             (temporaryRescue ? role == SurvivalObjectiveRules.RescueRoleId && !leader :
-                MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision == CurrentBalanceRevision &&
+                MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision >= FirstIsolatedRosterBalanceRevision &&
                     MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) &&
             !string.IsNullOrWhiteSpace(label) &&
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&

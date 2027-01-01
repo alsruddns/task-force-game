@@ -440,7 +440,7 @@ namespace TaskForce.Rts
             return detail;
         }
 
-        internal static string EquipmentReviewDetail(EquipmentReviewValues values)
+        internal static string EquipmentReviewDetail(EquipmentReviewValues values, bool equipped = false)
         {
             string detail = UiText.Get("EncyclopediaReviewOnly") + "\n" + UiText.DamageTooltip(values.Type) + "\n" +
                 UiText.Get("EncyclopediaReviewHp", values.MinimumHp, values.MaximumHp, values.Interval);
@@ -449,12 +449,14 @@ namespace TaskForce.Rts
             detail += "\n" + UiText.Get("EncyclopediaReviewCapacity", Display(values.Capacity),
                 Display(values.RecoveryDelay, "EncyclopediaReviewSeconds"));
             if (values.Move is float move) detail += "\n" + UiText.Get("EncyclopediaReviewMove", move);
+            string passiveState = UiText.Get(equipped ? "InventoryCatalogPassiveActive" : "InventoryCatalogPassiveWhenEquipped");
             if (values.MaximumMpBonus is int mp)
-                detail += "\n" + UiText.Get(mp == 0 ? "EncyclopediaReviewNoExtra" : "EncyclopediaReviewMp", mp);
+                detail += "\n" + (mp == 0 ? UiText.Get("EncyclopediaReviewNoExtra") : UiText.Get("InventoryCatalogPassiveMp", mp, passiveState));
             if (values.BurnBonusPercent is float burn) detail += "\n" + UiText.Get("EncyclopediaReviewBurn", burn);
-            if (values.MpRecoveryPerSecond is float recovery) detail += "\n" + UiText.Get("EncyclopediaReviewMpRecovery", recovery);
+            if (values.MpRecoveryPerSecond is float recovery)
+                detail += "\n" + UiText.Get("InventoryCatalogPassiveRecovery", recovery, passiveState);
             if (values.ActiveCooldownReductionPercent is float cooldownReduction)
-                detail += "\n" + UiText.Get("EncyclopediaReviewActiveCooldown", cooldownReduction);
+                detail += "\n" + UiText.Get("InventoryCatalogPassiveCooldown", cooldownReduction, passiveState);
             return detail;
 
             static string Display(float? value, string unit = null) => value.HasValue

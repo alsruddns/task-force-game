@@ -7663,6 +7663,128 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CatalogPassivesApplyOnlyWhileEquippedAndSurviveContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogPassives-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Equipment passives";
+                ClickRosterTestButton("Map01 Test Add " + MatchCoreRules.EnergySpecialistId);
+                ClickRosterTestButton("Map01 Test Add " + MatchCoreRules.BioEnhancedOperativeId);
+                ClickRosterTestButton("Map01 Test Add " + ClassSkills.MortarRole);
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 4");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var energyUnit = command.SquadMembers[0];
+                var bioUnit = command.SquadMembers[1];
+                var mortarUnit = command.SquadMembers[2];
+                var energyActor = energyUnit.GetComponent<Combatant>();
+                var bioActor = bioUnit.GetComponent<Combatant>();
+                var mortarActor = mortarUnit.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                double baseRecovery = energyActor.RecoveryRate(GrowthAttribute.Energy);
+                int baseCapacity = bioActor.MaximumEnergy;
+                double originalEnergy = bioActor.Energy;
+                int novaSlot = Store(energyUnit, "primary.nova");
+                int ruinSlot = Store(bioUnit, "primary.ruin");
+                int ragnarokSlot = Store(mortarUnit, "primary.ragnarok");
+                Assert.That(energyActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery));
+                Assert.That(bioActor.MaximumEnergy, Is.EqualTo(baseCapacity));
+
+                Equip(energyUnit, novaSlot);
+                Assert.That(energyActor.TrySpendEnergy(10), Is.True);
+                double energyBeforeTick = energyActor.Energy;
+                energyActor.Recover(1);
+                Assert.That(energyActor.Energy - energyBeforeTick, Is.EqualTo(baseRecovery + .5).Within(.0001));
+                Equip(bioUnit, ruinSlot);
+                Assert.That(bioActor.MaximumEnergy, Is.EqualTo(baseCapacity + 50));
+                Assert.That(bioActor.Energy, Is.EqualTo(originalEnergy));
+
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var legacy, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                foreach (var row in legacy.squad.members) row.balanceRevision = 3;
+                legacy.squad.members.Single(row => row.unitId == bioUnit.UnitId).maximumEnergy = baseCapacity;
+                Assert.That(command.ActiveEncounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Ok));
+                bioActor.ReceiveInstallationEnergy(1000);
+                Assert.That(bioActor.Energy, Is.EqualTo(baseCapacity + 50));
+
+                mortarUnit.Progression.AwardExperience(450);
+                Assert.That(mortarUnit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                var aid = SkillCatalog.SelfAid;
+                Assert.That(aid.TryRank(mortarUnit.Progression, out var rank), Is.True);
+                double baseCooldown = mortarUnit.SkillOrders.CooldownFor(aid, rank, Time.timeAsDouble);
+                Equip(mortarUnit, ragnarokSlot);
+                mortarActor.ReceiveDirectHealthDamage(40);
+                Assert.That(command.UseSkill(mortarUnit, aid, default, false), Is.EqualTo(SkillResult.Applied));
+                double activeCooldown = mortarUnit.SkillOrders.Read(aid, Time.timeAsDouble).Seconds;
+                Assert.That(activeCooldown, Is.EqualTo(baseCooldown * .9).Within(.001));
+                Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                Assert.That(mortarUnit.SkillOrders.CooldownFor(aid, rank, Time.timeAsDouble), Is.EqualTo(baseCooldown));
+                Assert.That(mortarUnit.SkillOrders.Read(aid, Time.timeAsDouble).Seconds, Is.EqualTo(activeCooldown).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                mortarUnit = command.SquadMembers[2];
+                energyUnit = command.SquadMembers[0];
+                bioUnit = command.SquadMembers[1];
+                energyActor = energyUnit.GetComponent<Combatant>();
+                bioActor = bioUnit.GetComponent<Combatant>();
+                selection = command.GetComponent<UnitSelection>();
+                Assert.That(energyActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery + .5).Within(.0001));
+                Assert.That(bioActor.MaximumEnergy, Is.EqualTo(baseCapacity + 50));
+                Assert.That(bioActor.Energy, Is.EqualTo(baseCapacity + 50));
+                Assert.That(mortarUnit.SkillOrders.Read(aid, Time.timeAsDouble).Seconds, Is.EqualTo(activeCooldown).Within(.5));
+                selection.SelectSingle(energyUnit, false);
+                Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                Assert.That(energyActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery));
+                selection.SelectSingle(bioUnit, false);
+                Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                Assert.That(bioActor.MaximumEnergy, Is.EqualTo(baseCapacity));
+                Assert.That(bioActor.Energy, Is.EqualTo(baseCapacity));
+
+                void Equip(SquadUnit unit, int slot)
+                {
+                    selection.SelectSingle(unit, false);
+                    Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                }
+
+                static int Store(SquadUnit unit, string id)
+                {
+                    var item = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord(id));
+                    Assert.That(unit.Inventory.TryStore(item), Is.True);
+                    return Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot => unit.Inventory.At(slot) == item);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01NewRoleCatalogSlotResumesAndPreservesItemOwnership()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogSlot-" + Guid.NewGuid().ToString("N"));
@@ -9367,7 +9489,8 @@ namespace TaskForce.Rts.Tests
                     UiText.Get("EncyclopediaItemGear"))), Is.True);
                 Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewBurn", 10)), Is.True);
                 Assert.That(panel.TryFollowEncyclopediaEntry(0, "primary.nova"), Is.True);
-                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMpRecovery", .5)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("InventoryCatalogPassiveRecovery", .5,
+                    UiText.Get("InventoryCatalogPassiveWhenEquipped"))), Is.True);
                 Assert.That(Map01Probe.DetailContains(UiText.Role(MatchCoreRules.EnergySpecialistId, "")), Is.True);
                 ClickRosterTestButton("Encyclopedia Back");
                 ClickRosterTestButton("Encyclopedia Back");
@@ -9420,8 +9543,10 @@ namespace TaskForce.Rts.Tests
                 Assert.That(energyDrop.IsEmpty, Is.True);
                 int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => energy.Inventory.At(index) == record);
                 Assert.That(record.Definition.Weapon, Is.Null);
-                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
                 Assert.That(owner.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery));
+                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                double equippedRecovery = baseRecovery + (record.Definition.Id == "primary.nova" ? .5 : 0);
+                Assert.That(owner.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(equippedRecovery).Within(.0001));
 
                 ClickRosterTestButton("Pause Match");
                 ClickRosterTestButton("Save and End Match Session");
@@ -9438,7 +9563,9 @@ namespace TaskForce.Rts.Tests
                 encounter = command.ActiveEncounter;
                 Assert.That(encounter, Is.Not.Null);
                 energy = command.SquadMembers[1];
-                var restored = energy.Inventory.At(slot);
+                var restored = energy.Inventory.DisplayEquipment;
+                Assert.That(energy.GetComponent<Combatant>().RecoveryRate(GrowthAttribute.Energy),
+                    Is.EqualTo(equippedRecovery).Within(.0001));
                 Assert.That(restored.InstanceId, Is.EqualTo(record.InstanceId));
                 Assert.That(restored.Owner, Is.SameAs(energy.Inventory));
                 Assert.That(restored.Definition, Is.SameAs(record.Definition));

@@ -7,6 +7,16 @@ namespace TaskForce.Rts
         internal ItemInstance DisplayEquipment { get; private set; }
         internal ItemInstance DevelopmentStartingItem { get; private set; }
 
+        internal (int EnergyCapacity, float EnergyRecovery, double CooldownReduction) CatalogPassives
+        {
+            get
+            {
+                var review = DisplayEquipment?.Definition.CatalogReview;
+                return (review?.MaximumMpBonus ?? 0, review?.MpRecoveryPerSecond ?? 0,
+                    (review?.ActiveCooldownReductionPercent ?? 0) / 100d);
+            }
+        }
+
         internal static ItemDefinition StartingItemRecordDefinition(DevelopmentRole design, string id) =>
             !string.IsNullOrEmpty(id) && id == design?.ApprovedStartingItem.CatalogId &&
             ApprovedEquipmentCatalog.TryGet(id, out var entry) ? ItemDefinition.ForTrainingStarter(entry) : null;

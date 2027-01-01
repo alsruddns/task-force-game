@@ -56,10 +56,12 @@ namespace TaskForce.Rts.Tests
                 Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewCapacity",
                     "15", UiText.Get("EncyclopediaReviewSeconds", 2))), Is.True);
                 AssertEntry("primary.ruin", 3, 230, 260, .65f);
-                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMp", 50)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("InventoryCatalogPassiveMp", 50,
+                    UiText.Get("InventoryCatalogPassiveWhenEquipped"))), Is.True);
                 AssertEntry("primary.atlas", 2, 400, 450, 2f);
                 AssertEntry("primary.ragnarok", 3, 550, 600, 2f);
-                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewActiveCooldown", 10)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("InventoryCatalogPassiveCooldown", 10,
+                    UiText.Get("InventoryCatalogPassiveWhenEquipped"))), Is.True);
                 for (int index = 0; index <= 6; index++)
                     Click("Encyclopedia Back");
 

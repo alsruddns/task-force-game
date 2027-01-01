@@ -147,6 +147,8 @@ namespace TaskForce.Rts
                 mp += MatchCoreRules.RuntimeTrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Q),
                     progress.SkillRank(GrowthSkill.Training));
             if (row.balanceRevision >= 3) mp += inventory.EnergyPackBonuses.Capacity;
+            if (row.balanceRevision >= SquadMemberCheckpoint.CatalogPassiveBalanceRevision)
+                mp += inventory.CatalogPassives.EnergyCapacity;
             double shield = MatchCoreRules.RuntimeShieldCapacity(row.role, progress.SkillRank(GrowthSkill.Training),
                 inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) + traitRun.ShieldCapacityBonus;
             if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||

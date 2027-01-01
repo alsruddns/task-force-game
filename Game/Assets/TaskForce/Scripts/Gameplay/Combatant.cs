@@ -16,6 +16,7 @@ namespace TaskForce.Rts
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (traits?.EnergyCapacityBonus ?? 0) + (int)Passive(ItemEffect.VitalModule) +
                     (squadMember?.Inventory?.EnergyPackBonuses.Capacity ?? 0) +
+                    (squadMember?.Inventory?.CatalogPassives.EnergyCapacity ?? 0) +
                     MatchCoreRules.RuntimeTrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Q), ClassRank(GrowthSkill.Training)), 0) : 0;
         private UnitProgression progression;
         private int externalHealth, externalEnergy;
@@ -55,7 +56,9 @@ namespace TaskForce.Rts
             (encounter?.MatchNaturalRecovery.PerSecond(attribute) ?? MatchCoreRules.RecoveryPerSecond) +
             (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
-                ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
+                ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) +
+                    (squadMember?.Inventory?.CatalogPassives.EnergyRecovery ?? 0) +
+                    ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
                     RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble) +
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
@@ -393,6 +396,11 @@ namespace TaskForce.Rts
                 if (AtNight) encounter.InvalidateCarriedSight();
             }
             RefreshInventoryWalkSpeed();
+            if (Energy > MaximumEnergy)
+            {
+                Energy = MaximumEnergy;
+                HealthChanged?.Invoke();
+            }
             encounter.ObserveEncyclopediaInventory(squadMember.Inventory);
         }
 

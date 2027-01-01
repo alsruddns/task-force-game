@@ -23,9 +23,10 @@ namespace TaskForce.Rts
         internal static double CriticalDamageAt(int rank) => CriticalDamage + rank * CriticalDamagePerRank;
         internal static float CooldownReductionAt(int rank) => rank * MasteryPerRank;
 
-        internal static double SkillCooldownFactor(int masteryRank, float communications, float radioNetwork, float leaderAura) =>
+        internal static double SkillCooldownFactor(int masteryRank, float communications, float radioNetwork,
+            float leaderAura, double equipmentReduction = 0) =>
             System.Math.Clamp(1d - communications - System.Math.Max(radioNetwork, leaderAura) -
-                CooldownReductionAt(masteryRank), 0, 1);
+                CooldownReductionAt(masteryRank) - equipmentReduction, 0, 1);
 
 
         internal static int RequiredLevel(GrowthSkill skill, int currentRank) =>

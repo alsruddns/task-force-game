@@ -36,7 +36,7 @@ namespace TaskForce.Rts
         }
     }
 
-    // Approved review values may be incomplete and never supply gameplay stats.
+    // Review values may be incomplete. Only the explicitly wired resource and cooldown passives affect equipped characters.
     internal readonly struct EquipmentReviewValues
     {
         internal readonly GameDamageType Type;

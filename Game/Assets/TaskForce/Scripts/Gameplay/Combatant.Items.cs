@@ -40,7 +40,8 @@ namespace TaskForce.Rts
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
         internal double SkillCooldownFactorAt(double now) =>
             GrowthInvestment.SkillCooldownFactor(AttributeRank(GrowthAttribute.Mastery), Passive(ItemEffect.Communications),
-                RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction);
+                RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction,
+                squadMember?.Inventory?.CatalogPassives.CooldownReduction ?? 0);
         // This subtotal belongs to the character sheet. The leader aura has its own display.
         internal (long Capacity, int Bonus) CartridgeCapacityStat
         {

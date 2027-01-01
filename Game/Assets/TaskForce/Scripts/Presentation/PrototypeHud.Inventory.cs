@@ -248,7 +248,8 @@ namespace TaskForce.Rts
                         ? "InventoryCatalogSlotDescription" : "InventoryCatalogIncompatible";
                 string description = UiText.Get(descriptionKey);
                 catalog = item.Definition.CatalogReview is EquipmentReviewValues review
-                    ? description + "\n" + FormationPanel.EquipmentReviewDetail(review) : description;
+                    ? description + "\n" + FormationPanel.EquipmentReviewDetail(review, item == inventorySubject.DisplayEquipment)
+                    : description;
             }
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
                 catalog = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
