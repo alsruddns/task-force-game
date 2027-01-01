@@ -238,15 +238,18 @@ namespace TaskForce.Rts
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             if (item?.Definition.Kind == ItemKind.InventoryOnly)
-                catalog = UiText.Get("InventoryOnlyDescription");
+                catalog = item.Definition.CatalogReview is EquipmentReviewValues review
+                    ? UiText.Get("InventoryOnlyDescription") + "\n" + FormationPanel.EquipmentReviewDetail(review)
+                    : UiText.Get("InventoryOnlyDescription");
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
                 catalog = UiText.Get("InventoryManualAidTooltip", UnitCommand.ManualAidRange, item.Definition.UseTime);
             string details = UiText.AppendDamageTooltip(catalog, damage);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
             int extraLine = catalog != null && damage != null ? 16 : 0;
-            panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, 102 + extraLine);
-            inventoryDamageTooltip.rectTransform.sizeDelta = catalog == null ? new Vector2(160, 22) : new Vector2(274, 88 + extraLine);
+            int catalogHeight = item?.Definition.CatalogReview != null ? 154 : 102;
+            panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, catalogHeight + extraLine);
+            inventoryDamageTooltip.rectTransform.sizeDelta = catalog == null ? new Vector2(160, 22) : new Vector2(274, catalogHeight - 14 + extraLine);
             panel.gameObject.SetActive(details != null);
         }
 

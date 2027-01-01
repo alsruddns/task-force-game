@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         public int loaded, rounds, charges;
         public bool malfunction, boxAcquired, installationState;
         [System.Runtime.Serialization.OptionalField] public bool logisticsCatalogRecord;
+        [System.Runtime.Serialization.OptionalField] public bool luckyDrawCatalogRecord;
         public double installationMaximum, installationHealth, installationEnergy;
         public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining, malfunctionRemaining;
 
@@ -91,6 +92,7 @@ namespace TaskForce.Rts
             id = InstanceId.ToString("N"), definition = Definition.Id, loaded = LoadedMagazines, rounds = LoadedRounds,
             charges = Charges, malfunction = GameMalfunctionRemaining(now) > 0,
             logisticsCatalogRecord = DevelopmentSupplySchedule.IsCatalogSupplyRecord(Definition),
+            luckyDrawCatalogRecord = LuckyDrawReward.IsExclusiveRecord(Definition),
             malfunctionRemaining = GameMalfunctionRemaining(now), boxAcquired = boxAcquired,
             installationState = InstallationMaximum.HasValue, installationMaximum = InstallationMaximum ?? 0,
             installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
@@ -117,9 +119,12 @@ namespace TaskForce.Rts
         {
             if (string.IsNullOrEmpty(data.definition) || !Guid.TryParseExact(data.id, "N", out var id) ||
                 id == Guid.Empty || !ids.Add(id)) return null;
-            var definition = resolve(data.logisticsCatalogRecord
-                ? DevelopmentSupplySchedule.CatalogSupplyRecordSavePrefix + data.definition : data.definition);
-            if (definition == null || (data.logisticsCatalogRecord && !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)))
+            if (data.logisticsCatalogRecord && data.luckyDrawCatalogRecord) return null;
+            string lookupId = data.logisticsCatalogRecord ? DevelopmentSupplySchedule.CatalogSupplyRecordSavePrefix + data.definition :
+                data.luckyDrawCatalogRecord ? LuckyDrawReward.ExclusiveSavePrefix + data.definition : data.definition;
+            var definition = resolve(lookupId);
+            if (definition == null || (data.logisticsCatalogRecord && !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)) ||
+                (data.luckyDrawCatalogRecord && !LuckyDrawReward.IsExclusiveRecord(definition)))
                 return null;
             bool primary = definition.Kind == ItemKind.Primary;
             bool box = definition.Kind == ItemKind.MagazineBox;

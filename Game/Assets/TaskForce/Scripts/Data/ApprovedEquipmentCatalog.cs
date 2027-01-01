@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         GrenadeLauncher, Flamethrower, EnergyWeapon, Mortar
     }
 
-    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay }
+    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay, LuckyDrawOnly }
 
     // Catalog values. Only the approved character movement bonus is used in play.
     internal readonly struct EquipmentDesignValues
@@ -43,11 +43,12 @@ namespace TaskForce.Rts
         internal readonly int MinimumHp, MaximumHp;
         internal readonly float Interval;
         internal readonly int? Range, Radius, Capacity, MaximumMpBonus;
-        internal readonly float? RecoveryDelay, Move;
+        internal readonly float? RecoveryDelay, Move, BurnBonusPercent, MpRecoveryPerSecond;
 
         internal EquipmentReviewValues(GameDamageType type, int minimumHp, int maximumHp, float interval,
             int? range = null, int? radius = null, int? capacity = null, float? recoveryDelay = null,
-            float? move = null, int? maximumMpBonus = null)
+            float? move = null, int? maximumMpBonus = null, float? burnBonusPercent = null,
+            float? mpRecoveryPerSecond = null)
         {
             Type = type;
             MinimumHp = minimumHp;
@@ -59,6 +60,8 @@ namespace TaskForce.Rts
             RecoveryDelay = recoveryDelay;
             Move = move;
             MaximumMpBonus = maximumMpBonus;
+            BurnBonusPercent = burnBonusPercent;
+            MpRecoveryPerSecond = mpRecoveryPerSecond;
         }
     }
 
@@ -111,12 +114,17 @@ namespace TaskForce.Rts
             { "engineer", "riot-control", "javelin" });
         private static readonly IReadOnlyList<string> MachineRoles = Array.AsReadOnly(new[] { "machine-gunner" });
 
+        private static readonly IReadOnlyList<string> FlameRoles = Array.AsReadOnly(new[] { MatchCoreRules.PyroSpecialistId });
+        private static readonly IReadOnlyList<string> EnergyRoles = Array.AsReadOnly(new[] { MatchCoreRules.EnergySpecialistId });
+
         internal static IReadOnlyList<string> RolesFor(EquipmentCatalogCategory category) => category switch
         {
             EquipmentCatalogCategory.Automatic => AutomaticRoles,
             EquipmentCatalogCategory.Sniper => SniperRoles,
             EquipmentCatalogCategory.Shotgun => ShotgunRoles,
             EquipmentCatalogCategory.Machine => MachineRoles,
+            EquipmentCatalogCategory.Flamethrower => FlameRoles,
+            EquipmentCatalogCategory.EnergyWeapon => EnergyRoles,
             _ => Array.Empty<string>()
         };
 
@@ -156,9 +164,21 @@ namespace TaskForce.Rts
                 reviewValues: new(GameDamageType.Explosive, 230, 260, .65f, maximumMpBonus: 50)),
             // GDD v336 and ITEM_DESIGN v17 approve these LV1 starters as disabled catalog entries.
             new("primary.flamethrower-basic", "Basic flamethrower", "기본 화염방사기", 1,
-                EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future),
+                EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Fire, 70, 85, .5f, range: 60, capacity: 60, recoveryDelay: 2.5f)),
+            new("primary.ember", "Ember", "Ember", 2, EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Fire, 95, 110, .5f, range: 70, capacity: 60, recoveryDelay: 2.5f)),
+            new("primary.inferno", "Inferno", "Inferno", 3, EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Fire, 120, 140, .5f, range: 80, capacity: 60, recoveryDelay: 2.5f,
+                    burnBonusPercent: 10)),
             new("primary.energy-weapon-basic", "Basic energy weapon", "기본 에너지무기", 1,
-                EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.Future),
+                EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Energy, 80, 100, .6f, range: 300, capacity: 50, recoveryDelay: 1.5f)),
+            new("primary.pulse", "Pulse", "Pulse", 2, EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Energy, 110, 130, .55f, range: 350, capacity: 50, recoveryDelay: 1.5f)),
+            new("primary.nova", "Nova", "Nova", 3, EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.LuckyDrawOnly,
+                reviewValues: new(GameDamageType.Energy, 140, 160, .5f, range: 400, capacity: 50, recoveryDelay: 1.5f,
+                    mpRecoveryPerSecond: .5f)),
             new("primary.mortar-basic", "Basic mortar", "기본 박격포", 1,
                 EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.Future,
                 reviewValues: new(GameDamageType.Explosive, 300, 350, 2f, range: 700, radius: 10,

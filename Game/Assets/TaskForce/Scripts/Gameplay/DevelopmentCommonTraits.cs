@@ -10,9 +10,22 @@ namespace TaskForce.Rts
         private const int TierTwo = 2, TierThree = 3;
         private const int SeedSalt = 0x4C445257;
 
+        internal const string ExclusiveSavePrefix = "lucky-draw-record/";
+        private static readonly IReadOnlyDictionary<string, ItemDefinition> ExclusiveRecords = ApprovedEquipmentCatalog.Entries
+            .Where(entry => entry.Status == EquipmentCatalogStatus.LuckyDrawOnly)
+            .ToDictionary(entry => entry.Id, ItemDefinition.ForTrainingSupplyRecord, StringComparer.Ordinal);
+
+        internal static ItemDefinition ResolveExclusiveRecord(string key) =>
+            key != null && key.StartsWith(ExclusiveSavePrefix, StringComparison.Ordinal) &&
+            ExclusiveRecords.TryGetValue(key.Substring(ExclusiveSavePrefix.Length), out var item) ? item : null;
+
+        internal static bool IsExclusiveRecord(ItemDefinition item) =>
+            item?.Kind == ItemKind.InventoryOnly && ExclusiveRecords.TryGetValue(item.Id, out var saved) && item == saved;
+
         internal static IEnumerable<EquipmentCatalogEntry> Candidates(string role, int tier) =>
             ApprovedEquipmentCatalog.Entries.Where(entry => entry.Tier == tier && !entry.IsPart &&
-                entry.Status == EquipmentCatalogStatus.FarmDisplay && entry.RoleIds.Contains(role));
+                (entry.Status is EquipmentCatalogStatus.FarmDisplay or EquipmentCatalogStatus.LuckyDrawOnly) &&
+                entry.RoleIds.Contains(role));
 
         internal static string UnavailableReason(string role) =>
             Candidates(role, TierTwo).Any() ? null : "LuckyDrawMissingTierTwo";
@@ -45,8 +58,9 @@ namespace TaskForce.Rts
             var random = new System.Random(unchecked(matchSeed ^ SeedSalt ^ (member.Id * 397)));
             if (SelectCandidate(Candidates(member.RoleId, TierTwo).ToArray(),
                 Candidates(member.RoleId, TierThree).ToArray(), random) is not { } candidate) return null;
-            var item = new ItemInstance(DevelopmentSupplySchedule.CatalogSupplyRecord(candidate.Id),
-                restoredId: ItemId(run, member.Id));
+            var definition = ExclusiveRecords.GetValueOrDefault(candidate.Id) ??
+                DevelopmentSupplySchedule.CatalogSupplyRecord(candidate.Id);
+            var item = new ItemInstance(definition, restoredId: ItemId(run, member.Id));
             return new SupplyCrate(position, new[] { item }, pickupDistance, SupplySource.LuckyDrawQa);
         }
 
@@ -56,7 +70,7 @@ namespace TaskForce.Rts
             if (crate.storage != SupplyStorage.Loose || crate.generatedQuantity != 1 || crate.revision != 0 ||
                 items.Length != 1 || !Guid.TryParseExact(runId, "N", out var run)) return false;
             var item = items[0];
-            return DevelopmentSupplySchedule.IsCatalogSupplyRecord(item.Definition) &&
+            return (IsExclusiveRecord(item.Definition) || DevelopmentSupplySchedule.IsCatalogSupplyRecord(item.Definition)) &&
                 item.Definition.Level is TierTwo or TierThree && members.Any(member =>
                     member.Traits.Equipped(CommonTrait.LuckyDraw) &&
                     item.InstanceId == ItemId(run, member.State.memberId) &&

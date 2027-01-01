@@ -334,7 +334,9 @@ namespace TaskForce.Rts
             {
                 if (runtimeIds.Contains(entry.Id)) continue;
                 bool future = entry.Status == EquipmentCatalogStatus.Future;
-                string detail = UiText.Get(future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending",
+                string status = entry.Status == EquipmentCatalogStatus.LuckyDrawOnly ? "EncyclopediaLuckyDrawOnly" :
+                    future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending";
+                string detail = UiText.Get(status,
                     entry.Tier, UiText.Get(entry.IsPart ? "EncyclopediaItemPart" : "EncyclopediaItemGear"));
                 if (entry.DesignValues is EquipmentDesignValues values)
                 {
@@ -344,8 +346,13 @@ namespace TaskForce.Rts
                     yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
                 }
                 else if (entry.ReviewValues is EquipmentReviewValues review)
-                    yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail + "\n\n" +
-                        EquipmentReviewDetail(review), entry.Id);
+                {
+                    detail += "\n\n" + EquipmentReviewDetail(review);
+                    if (entry.RoleIds.Count > 0)
+                        detail += "\n\n" + UiText.Get("EncyclopediaCompatible",
+                            string.Join(", ", entry.RoleIds.Select(role => UiText.Role(role, role))));
+                    yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
+                }
                 else yield return new EncyclopediaEntry(future ? EquipmentCatalogTitle(entry) : "?", detail);
             }
         }
@@ -364,7 +371,7 @@ namespace TaskForce.Rts
             return detail;
         }
 
-        private static string EquipmentReviewDetail(EquipmentReviewValues values)
+        internal static string EquipmentReviewDetail(EquipmentReviewValues values)
         {
             string detail = UiText.Get("EncyclopediaReviewOnly") + "\n" + UiText.DamageTooltip(values.Type) + "\n" +
                 UiText.Get("EncyclopediaReviewHp", values.MinimumHp, values.MaximumHp, values.Interval);
@@ -375,6 +382,8 @@ namespace TaskForce.Rts
             if (values.Move is float move) detail += "\n" + UiText.Get("EncyclopediaReviewMove", move);
             if (values.MaximumMpBonus is int mp)
                 detail += "\n" + UiText.Get(mp == 0 ? "EncyclopediaReviewNoExtra" : "EncyclopediaReviewMp", mp);
+            if (values.BurnBonusPercent is float burn) detail += "\n" + UiText.Get("EncyclopediaReviewBurn", burn);
+            if (values.MpRecoveryPerSecond is float recovery) detail += "\n" + UiText.Get("EncyclopediaReviewMpRecovery", recovery);
             return detail;
 
             static string Display(float? value, string unit = null) => value.HasValue

@@ -8000,6 +8000,121 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NewClassLuckyDrawRecordsRemainSeparateFromNormalSupplyAndRestore()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ClassCatalogReward-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var panel = command.GetComponent<FormationPanel>();
+                ClickRosterTestButton("Formation Encyclopedia");
+                Assert.That(panel.TryFollowEncyclopediaEntry(0, "primary.inferno"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaLuckyDrawOnly", 3,
+                    UiText.Get("EncyclopediaItemGear"))), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewBurn", 10)), Is.True);
+                Assert.That(panel.TryFollowEncyclopediaEntry(0, "primary.nova"), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMpRecovery", .5)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Role(MatchCoreRules.EnergySpecialistId, "")), Is.True);
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+                ClickRosterTestButton("Encyclopedia Back");
+
+                foreach (string id in new[] { "primary.ember", "primary.inferno", "primary.pulse", "primary.nova" })
+                {
+                    Assert.That(InventoryCatalog.FindPickup(id), Is.Null, id);
+                    Assert.That(DevelopmentSupplySchedule.RequestTier(id), Is.Zero, id);
+                }
+
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Class records";
+                ClickRosterTestButton("Map01 Test Add " + MatchCoreRules.PyroSpecialistId);
+                ClickRosterTestButton("Map01 Test Add " + MatchCoreRules.EnergySpecialistId);
+                ClickRosterTestButton("Leader 1");
+                for (int member = 1; member <= 2; member++)
+                {
+                    ClickRosterTestButton("Formation Traits " + member);
+                    while (GameObject.Find("Test trait lucky-draw") == null &&
+                        GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                        ClickRosterTestButton("Next test traits");
+                    ClickRosterTestButton("Test trait lucky-draw");
+                    ClickRosterTestButton("Close Traits");
+                }
+
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var pyro = command.SquadMembers[0];
+                var energy = command.SquadMembers[1];
+                Assert.That(pyro.Inventory.DevelopmentStartingItem.Definition.Id, Is.EqualTo("primary.flamethrower-basic"));
+                Assert.That(energy.Inventory.DevelopmentStartingItem.Definition.Id, Is.EqualTo("primary.energy-weapon-basic"));
+                var fireDrop = RewardFor(encounter, pyro);
+                var energyDrop = RewardFor(encounter, energy);
+                Assert.That(new[] { "primary.ember", "primary.inferno" }, Does.Contain(fireDrop.MarkerItem.Definition.Id));
+                Assert.That(new[] { "primary.pulse", "primary.nova" }, Does.Contain(energyDrop.MarkerItem.Definition.Id));
+                string[] arguments = Environment.GetCommandLineArgs();
+                int seedFlag = Array.IndexOf(arguments, "-tfFarmSeed");
+                if (seedFlag >= 0 && seedFlag + 1 < arguments.Length && arguments[seedFlag + 1] == "10")
+                    Assert.That(energyDrop.MarkerItem.Definition.Id, Is.EqualTo("primary.nova"));
+
+                var owner = energy.GetComponent<Combatant>();
+                double baseRecovery = owner.RecoveryRate(GrowthAttribute.Energy);
+                var record = energyDrop.MarkerItem;
+                var groundId = fireDrop.MarkerItem.InstanceId;
+                command.GetComponent<UnitSelection>().SelectSingle(energy, false);
+                command.PickupSupply(energyDrop, false);
+                Assert.That(energyDrop.IsEmpty, Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => energy.Inventory.At(index) == record);
+                Assert.That(record.Definition.Weapon, Is.Null);
+                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+                Assert.That(owner.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baseRecovery));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                energy = command.SquadMembers[1];
+                var restored = energy.Inventory.At(slot);
+                Assert.That(restored.InstanceId, Is.EqualTo(record.InstanceId));
+                Assert.That(restored.Owner, Is.SameAs(energy.Inventory));
+                Assert.That(restored.Definition, Is.SameAs(record.Definition));
+                Assert.That(encounter.SupplyCrates.Single(supply => supply.Source == SupplySource.LuckyDrawQa)
+                    .MarkerItem.InstanceId, Is.EqualTo(groundId));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static SupplyCrate RewardFor(Encounter encounter, SquadUnit unit) =>
+                encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LuckyDrawQa &&
+                    crate.MarkerItem.InstanceId == LuckyDrawReward.ItemId(Guid.ParseExact(encounter.RunId, "N"),
+                        unit.DeploymentMember.Id));
+        }
+
+        [UnityTest]
         public IEnumerator Map01LuckyDrawUsesExpandedCandidatesAndIndependentTierThreeLedger()
         {
             var lv2 = LuckyDrawReward.Candidates("rifleman", 2).ToArray();
