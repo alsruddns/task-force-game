@@ -609,10 +609,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(UiText.DisplayPartEffect(quick.Definition), Does.Contain("-0.5"));
             Assert.That(UiText.DisplayPartEffect(ammo.Definition), Does.Contain("+20%"));
 
-            var incompatible = new ItemInstance(common ? shotgunAmmo : commonAmmo).CaptureItem(0);
+            var incompatible = new ItemInstance(common ? shotgunAmmo : commonAmmo).CaptureNestedItem(0);
             row.parts = new[] { incompatible };
             Assert.That(ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0), Is.Null);
-            row.parts = new[] { ammo.CaptureItem(0), incompatible };
+            row.parts = new[] { ammo.CaptureNestedItem(0), incompatible };
             Assert.That(ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0), Is.Null);
         }
 
@@ -622,8 +622,8 @@ namespace TaskForce.Rts.Tests
         {
             var inventory = new UnitInventory("rifleman", new CombatArmor());
             var host = inventory.At(UnitInventory.PrimarySlot).CaptureItem(0);
-            var first = new ItemInstance(Find(firstId)).CaptureItem(0);
-            var second = new ItemInstance(Find(secondId)).CaptureItem(0);
+            var first = new ItemInstance(Find(firstId)).CaptureNestedItem(0);
+            var second = new ItemInstance(Find(secondId)).CaptureNestedItem(0);
             host.parts = new[] { first, second };
             Assert.That(ItemInstance.FromCheckpoint(host, Find, new HashSet<Guid>(), 0, 0), Is.Null);
             host.parts = new[] { first };

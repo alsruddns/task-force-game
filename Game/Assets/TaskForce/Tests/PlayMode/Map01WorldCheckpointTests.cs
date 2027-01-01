@@ -4574,6 +4574,100 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ItemCheckpointPreservesLegacyContentsAndAttachedFrame()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ItemCheckpoint-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Inventory save";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers.Single();
+                var encounter = command.ActiveEncounter;
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var frame = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId));
+                member.Inventory.At(UnitInventory.PrimarySlot).ExchangePart(PartClass.Frame, frame);
+
+                var boxId = Guid.NewGuid();
+                var contentIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
+                string legacyBox = "{\"id\":\"" + boxId.ToString("N") + "\",\"definition\":\"ammo.box\",\"parts\":[],\"contents\":[" +
+                    string.Join(",", contentIds.Select(id => "{\"id\":\"" + id.ToString("N") +
+                        "\",\"definition\":\"ammo.common\",\"contents\":[],\"parts\":[]}")) + "]}";
+                var legacy = JsonUtility.FromJson<ItemCheckpoint>(legacyBox);
+                Assert.That(ItemCheckpoint.RegisterIds(legacy, new()), Is.True);
+                var duplicate = JsonUtility.FromJson<ItemCheckpoint>(legacyBox.Replace(contentIds[1].ToString("N"), contentIds[0].ToString("N")));
+                Assert.That(ItemCheckpoint.RegisterIds(duplicate, new()), Is.False);
+                var extraChild = JsonUtility.FromJson<ItemCheckpoint>(legacyBox.Replace(
+                    "\"contents\":[],\"parts\":[]", "\"contents\":[],\"parts\":[{\"definition\":\"ammo.common\"}]"));
+                Assert.That(ItemCheckpoint.RegisterIds(extraChild, new()), Is.False);
+                var box = ItemInstance.FromCheckpoint(legacy, InventoryCatalog.FindPickup, new(), Time.timeAsDouble, 0);
+                Assert.That(box, Is.Not.Null);
+                Assert.That(box.BoxContents.Select(item => item.InstanceId), Is.EqualTo(contentIds));
+                Assert.That(member.Inventory.TryStore(box), Is.True);
+
+                var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical")) { ReuseReadyAt = Time.timeAsDouble + 40 };
+                Assert.That(member.Inventory.TryStore(kit), Is.True);
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(member.Inventory.TryStore(lockerItem), Is.True);
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                Assert.That(command.PlaceInventoryFlare(member, SlotOf(member.Inventory, lockerItem), lockerItem, pad),
+                    Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+                var locker = encounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+                Assert.That(encounter.TransferInstallationStorage(member.GetComponent<Combatant>(), locker, true, SlotOf(member.Inventory, box)), Is.True);
+                Assert.That(encounter.TransferInstallationStorage(member.GetComponent<Combatant>(), locker, true, SlotOf(member.Inventory, kit)), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers.Single();
+                var restoredFrame = member.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Frame);
+                Assert.That(restoredFrame.InstanceId, Is.EqualTo(frame.InstanceId));
+                locker = command.ActiveEncounter.Installations.Single(site => site.Kind == InstallationKind.SupplyStorage);
+                var restoredBox = locker.Storage.At(0);
+                Assert.That(restoredBox.InstanceId, Is.EqualTo(boxId));
+                Assert.That(restoredBox.Owner, Is.SameAs(locker.Storage));
+                Assert.That(restoredBox.BoxContents.Select(item => item.InstanceId), Is.EqualTo(contentIds));
+                Assert.That(restoredBox.BoxContents.All(item => item.Container == restoredBox), Is.True);
+                var restoredKit = locker.Storage.At(1);
+                Assert.That(restoredKit.InstanceId, Is.EqualTo(kit.InstanceId));
+                Assert.That(restoredKit.ReuseReadyAt - Time.timeAsDouble, Is.EqualTo(40).Within(1));
+
+                static int SlotOf(UnitInventory inventory, ItemInstance item) =>
+                    Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot => inventory.At(slot) == item);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LogisticsGearEquipsAndRestoresArmorAndLightFrame()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LogisticsEquip-" + Guid.NewGuid().ToString("N"));

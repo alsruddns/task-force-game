@@ -21,7 +21,7 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
-    internal sealed class ItemCheckpoint
+    internal class ItemCheckpointValues
     {
         public string id, definition;
         public int loaded, rounds, charges;
@@ -29,7 +29,6 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] public bool logisticsCatalogRecord;
         public double installationMaximum, installationHealth, installationEnergy;
         public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining, malfunctionRemaining;
-        public ItemCheckpoint[] parts, contents;
 
         internal bool ValidTemporaryShield(ItemDefinition definition)
         {
@@ -47,21 +46,47 @@ namespace TaskForce.Rts
                 Math.Abs(shieldReady - shieldExpires -
                     (InventoryCatalog.TemporaryShieldCooldown - InventoryCatalog.TemporaryShieldDuration)) <= tolerance;
         }
+    }
 
-        internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids, bool nested = false)
+    [Serializable]
+    internal sealed class NestedItemCheckpoint : ItemCheckpointValues
+    {
+        // Keep the legacy JSON fields so unexpected grandchildren can still be rejected.
+        public ItemCheckpointValues[] parts = Array.Empty<ItemCheckpointValues>(), contents = Array.Empty<ItemCheckpointValues>();
+
+        internal bool HasValidShape => parts is { Length: 0 } && contents is { Length: 0 };
+    }
+
+    [Serializable]
+    internal sealed class ItemCheckpoint : ItemCheckpointValues
+    {
+        public NestedItemCheckpoint[] parts, contents;
+
+        internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids)
         {
-            if (item == null || !WorldIdentity.Add(item.id, ids) || string.IsNullOrWhiteSpace(item.definition) ||
-                item.parts == null || item.contents == null) return false;
-            if (nested) return item.parts.Length == 0 && item.contents.Length == 0;
-            return item.parts.Length <= ItemInstance.PartSlotCount && item.contents.Length <= UnitInventory.BoxCapacity &&
-                item.parts.All(part => RegisterIds(part, ids, nested: true)) &&
-                item.contents.All(content => RegisterIds(content, ids, nested: true));
+            return item != null && !string.IsNullOrWhiteSpace(item.definition) && WorldIdentity.Add(item.id, ids) &&
+                item.parts is { Length: <= ItemInstance.PartSlotCount } &&
+                item.contents is { Length: <= UnitInventory.BoxCapacity } &&
+                item.parts.All(RegisterNested) && item.contents.All(RegisterNested);
+
+            bool RegisterNested(NestedItemCheckpoint child) => child?.HasValidShape == true &&
+                !string.IsNullOrWhiteSpace(child.definition) && WorldIdentity.Add(child.id, ids);
         }
     }
 
     internal sealed partial class ItemInstance
     {
-        internal ItemCheckpoint CaptureItem(double now) => new()
+        internal ItemCheckpoint CaptureItem(double now)
+        {
+            var item = CaptureValues<ItemCheckpoint>(now);
+            item.parts = parts.Where(part => part != null).Select(part => part.CaptureNestedItem(now)).ToArray();
+            item.contents = BoxContents.Select(content => content.CaptureNestedItem(now)).ToArray();
+            return item;
+        }
+
+        internal NestedItemCheckpoint CaptureNestedItem(double now) => CaptureValues<NestedItemCheckpoint>(now);
+
+        private T CaptureValues<T>(double now) where T : ItemCheckpointValues, new() => new()
         {
             id = InstanceId.ToString("N"), definition = Definition.Id, loaded = LoadedMagazines, rounds = LoadedRounds,
             charges = Charges, malfunction = GameMalfunctionRemaining(now) > 0,
@@ -71,18 +96,27 @@ namespace TaskForce.Rts
             installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
             reuseRemaining = CheckpointNumber.Remaining(ReuseReadyAt, now),
             shieldReady = CheckpointNumber.Remaining(ShieldReadyAt, now), shieldExpires = CheckpointNumber.Remaining(ShieldExpiresAt, now),
-            shieldRemaining = ShieldExpiresAt > now ? ShieldRemaining : 0,
-            parts = parts.Where(item => item != null).Select(item => item.CaptureItem(now)).ToArray(),
-            contents = BoxContents.Select(item => item.CaptureItem(now)).ToArray()
+            shieldRemaining = ShieldExpiresAt > now ? ShieldRemaining : 0
         };
 
         internal static ItemInstance FromCheckpoint(ItemCheckpoint data, Func<string, ItemDefinition> resolve,
-            HashSet<Guid> ids, double now, int magazineBonus, bool nested = false)
+            HashSet<Guid> ids, double now, int magazineBonus)
         {
-            if (data == null || string.IsNullOrEmpty(data.definition) || !Guid.TryParseExact(data.id, "N", out var id) ||
-                id == Guid.Empty || !ids.Add(id) || data.parts == null || data.contents == null ||
-                data.parts.Length > PartSlotCount || data.contents.Length > UnitInventory.BoxCapacity ||
-                (nested && (data.parts.Length > 0 || data.contents.Length > 0))) return null;
+            if (data?.parts == null || data.contents == null || data.parts.Length > PartSlotCount ||
+                data.contents.Length > UnitInventory.BoxCapacity) return null;
+            return RestoreItem(data, data.parts, data.contents, resolve, ids, now, magazineBonus);
+        }
+
+        private static ItemInstance RestoreNested(NestedItemCheckpoint data, Func<string, ItemDefinition> resolve,
+            HashSet<Guid> ids, double now) =>
+            data?.HasValidShape != true ? null : RestoreItem(data, Array.Empty<NestedItemCheckpoint>(),
+                Array.Empty<NestedItemCheckpoint>(), resolve, ids, now, 0);
+
+        private static ItemInstance RestoreItem(ItemCheckpointValues data, NestedItemCheckpoint[] parts,
+            NestedItemCheckpoint[] contents, Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now, int magazineBonus)
+        {
+            if (string.IsNullOrEmpty(data.definition) || !Guid.TryParseExact(data.id, "N", out var id) ||
+                id == Guid.Empty || !ids.Add(id)) return null;
             var definition = resolve(data.logisticsCatalogRecord
                 ? DevelopmentSupplySchedule.CatalogSupplyRecordSavePrefix + data.definition : data.definition);
             if (definition == null || (data.logisticsCatalogRecord && !DevelopmentSupplySchedule.IsCatalogSupplyRecord(definition)))
@@ -93,8 +127,8 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Time(data.malfunctionRemaining) ||
                 data.malfunctionRemaining > ItemInstance.GameMalfunctionRecoverySeconds + .000001 ||
                 (!data.malfunction && data.malfunctionRemaining != 0) ||
-                (!primary && !definition.IsDisplayEquipment && data.parts.Length != 0) ||
-                (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
+                (!primary && !definition.IsDisplayEquipment && parts.Length != 0) ||
+                (!box && (data.boxAcquired || contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
                 (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > EquipmentContent.LightToolCharges : data.charges != 0) ||
                 !CheckpointNumber.Time(data.reuseRemaining) || (definition.Reusable ? data.reuseRemaining > definition.Cooldown + .000001 : data.reuseRemaining != 0) ||
@@ -119,16 +153,16 @@ namespace TaskForce.Rts
             if (data.malfunction)
                 item.RestoreGameMalfunction(now, data.malfunctionRemaining > 0
                     ? data.malfunctionRemaining : GameMalfunctionRecoverySeconds);
-            foreach (var partData in data.parts)
+            foreach (var partData in parts)
             {
-                var part = FromCheckpoint(partData, resolve, ids, now, 0, nested: true);
+                var part = RestoreNested(partData, resolve, ids, now);
                 if (part?.Definition.Part is not PartStats stats || item.Attached(stats.Class) != null ||
                     !item.Definition.SupportsInventoryPart(part.Definition)) return null;
                 item.ExchangePart(stats.Class, part);
             }
-            foreach (var magazineData in data.contents)
+            foreach (var magazineData in contents)
             {
-                var magazine = FromCheckpoint(magazineData, resolve, ids, now, 0, nested: true);
+                var magazine = RestoreNested(magazineData, resolve, ids, now);
                 if (magazine?.Definition.Kind != ItemKind.Magazine) return null;
                 item.PutMagazine(magazine);
             }
