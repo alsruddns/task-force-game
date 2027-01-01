@@ -636,10 +636,16 @@ namespace TaskForce.Rts
                 {
                     if (actor.RunTraits.Equipped(CommonTrait.InitialSupplies))
                         supplyCrates.AddRange(InitialSupplyReward.Create(actor.transform.position, resolve, equipmentPickupDistance));
-                    if (actor.RunTraits.Equipped(CommonTrait.LuckyDraw) &&
-                        LuckyDrawReward.Create(RunId, matchSeed, actor.InstallationOwner.DeploymentMember,
-                            actor.transform.position, equipmentPickupDistance) is { } reward)
-                        supplyCrates.Add(reward);
+                    if (actor.RunTraits.Equipped(CommonTrait.LuckyDraw))
+                    {
+                        var reward = LuckyDrawReward.Create(RunId, matchSeed, actor.InstallationOwner.DeploymentMember,
+                            actor.transform.position, equipmentPickupDistance);
+                        if (reward != null) supplyCrates.Add(reward);
+                        var definition = reward?.MarkerItem.Definition;
+                        Farming?.RecordEquipmentLoot(SupplySource.LuckyDrawQa,
+                            definition == null ? FarmEquipmentBucket.Unknown : FarmEquipmentLootRow.BucketFor(definition),
+                            definition?.Level ?? 0, definition == null ? FarmPlacement.NoCandidate : FarmPlacement.Spawned);
+                    }
                 }
             }
             if (coreMatch && map != null) GenerateTreeVariants();

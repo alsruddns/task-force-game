@@ -217,7 +217,7 @@ namespace TaskForce.Rts
         }
 
         internal bool TryPlanLogisticsSupply(SquadUnit source, SkillDefinition skill, SkillTarget requested,
-            SkillRankData rank, out SkillTarget order)
+            SkillRankData rank, out SkillTarget order, bool recordMissingCandidate = false)
         {
             order = default;
             if (!IsolatedRoleRoster || source.DeploymentMember?.RoleId != DevelopmentRoleCatalog.LogisticsRoleId ||
@@ -236,8 +236,13 @@ namespace TaskForce.Rts
                 if (Farming == null || Evacuation == null) return false;
                 var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
                 string id = DevelopmentSupplySchedule.RollGearRequest(SkillCatalog.LogisticsGearWeights.Roll(random),
-                    Evacuation.Elapsed, random, GearRequestCapped, tiers, Farming.CatalogWeights);
-                if (id == null) return false;
+                    Evacuation.Elapsed, random, GearRequestCapped, tiers, Farming.CatalogWeights, out var bucket, out int tier);
+                if (id == null)
+                {
+                    if (recordMissingCandidate)
+                        Farming.RecordEquipmentLoot(SupplySource.LogisticsGear, bucket, tier, FarmPlacement.NoCandidate);
+                    return false;
+                }
                 bundles = new[] { new LogisticsSupplyBundle { id = id, quantity = 1 } };
             }
             else bundles = LogisticsSupplyBundle.Roll(skill.Investment, random, out quantities);
@@ -258,13 +263,24 @@ namespace TaskForce.Rts
         {
             if (Farming == null || Evacuation == null || farmPositions == null) return false;
             var tiers = ScheduledLoot?.TierPolicy ?? Farming.TierPolicy;
-            if (!DevelopmentSupplySchedule.AllowsGearRequest(id, Evacuation.Elapsed, tiers, Farming.CatalogWeights.HasValue) ||
-                !farmPositions.FindFloor(landing, out int floor) || !farmPositions.TryResolve(landing, floor, out var point))
-                return false;
             var definition = DevelopmentSupplySchedule.CatalogSupplyRecord(id) ?? CheckpointItemLookup()(id);
-            if (definition == null) return false;
-            return definition.Level != 3 ? Publish()
+            if (definition == null ||
+                !DevelopmentSupplySchedule.AllowsGearRequest(id, Evacuation.Elapsed, tiers, Farming.CatalogWeights.HasValue))
+                return Record(false, FarmPlacement.Unsupported);
+            if (!farmPositions.FindFloor(landing, out int floor) || !farmPositions.TryResolve(landing, floor, out var point))
+                return Record(false, FarmPlacement.NoPosition);
+            bool placed = definition.Level != 3 ? Publish()
                 : ScheduledLoot?.TryDeliverTierThree(id, Publish) ?? Farming.TryDeliverGearTierThree(id, Publish);
+            return Record(placed, placed ? FarmPlacement.Spawned :
+                GearRequestCapped(id) ? FarmPlacement.Capped : FarmPlacement.Unsupported);
+
+            bool Record(bool success, FarmPlacement result)
+            {
+                Farming.RecordEquipmentLoot(SupplySource.LogisticsGear,
+                    definition == null ? FarmEquipmentBucket.Unknown : FarmEquipmentLootRow.BucketFor(definition),
+                    definition?.Level ?? 0, result);
+                return success;
+            }
 
             bool Publish()
             {

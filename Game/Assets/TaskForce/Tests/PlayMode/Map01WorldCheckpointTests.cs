@@ -5850,6 +5850,121 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01EquipmentDiagnosticsSeparateSourcesAndSurviveResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-EquipmentDiagnostics-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Equipment diagnostics";
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add grenadier");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 2");
+                while (GameObject.Find("Test trait lucky-draw") == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait lucky-draw");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var farm = encounter.Farming;
+                var first = farm.LootLedgerSnapshot();
+                Assert.That(first.equipmentDetailsKnown, Is.True);
+                Assert.That(first.equipmentHistoryPartial, Is.False);
+                var worldRows = first.equipmentDetails.Where(row => row.source == SupplySource.Farm).ToArray();
+                Assert.That(worldRows.Sum(row => row.counts.Attempts), Is.EqualTo(first.scheduled[(int)LootGroup.Equipment].Attempts));
+                Assert.That(worldRows.Sum(row => row.counts.piles), Is.EqualTo(first.scheduled[(int)LootGroup.Equipment].piles));
+                var lucky = first.equipmentDetails.Single(row => row.source == SupplySource.LuckyDrawQa);
+                Assert.That(lucky.bucket, Is.EqualTo(FarmEquipmentBucket.GrenadeLauncher));
+                Assert.That(lucky.counts.Attempts, Is.EqualTo(1));
+                Assert.That(lucky.counts.piles, Is.EqualTo(1));
+
+                var supplier = command.SquadMembers[0];
+                supplier.Progression.AwardExperience(10000);
+                command.GetComponent<UnitSelection>().SelectSingle(supplier, false);
+                Assert.That(command.InvestSkill(supplier, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = ClassSkills.LogisticsGearSupply;
+                Assert.That(skill.TryRank(supplier.Progression, out var rank), Is.True);
+                var origin = supplier.transform.position;
+                SkillTarget? request = null;
+                for (int x = -8; x <= 8 && !request.HasValue; x++)
+                for (int z = -8; z <= 8 && !request.HasValue; z++)
+                {
+                    var target = new SkillTarget(origin + new Vector3(x, 0, z));
+                    if (encounter.TryPlanLogisticsSupply(supplier, skill, target, rank, out _)) request = target;
+                }
+                Assert.That(request.HasValue, Is.True);
+                Assert.That(command.UseSkill(supplier, skill, request.Value, false), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(farm.LootLedgerSnapshot().equipmentDetails.Any(row => row.source == SupplySource.LogisticsGear), Is.False);
+                yield return new WaitForSeconds(5.2f);
+
+                var delivery = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.LogisticsGear);
+                var definition = delivery.MarkerItem.Definition;
+                var offMap = new SkillTarget(new Vector3(100000, 0, 100000), supplyBundles:
+                    new[] { new LogisticsSupplyBundle { id = definition.Id, quantity = 1 } });
+                Assert.That(encounter.DeliverLogisticsSupplies(GrowthSkill.R, offMap), Is.False);
+                var ledger = farm.LootLedgerSnapshot();
+                var logistics = ledger.equipmentDetails.Single(row => row.source == SupplySource.LogisticsGear);
+                Assert.That(logistics.bucket, Is.EqualTo(FarmEquipmentLootRow.BucketFor(definition)));
+                Assert.That(logistics.tier, Is.EqualTo(definition.Level));
+                Assert.That(logistics.counts.Attempts, Is.EqualTo(2));
+                Assert.That(logistics.counts.piles, Is.EqualTo(1));
+                Assert.That(logistics.counts.units, Is.EqualTo(1));
+                Assert.That(logistics.counts.noPosition, Is.EqualTo(1));
+                string details = JsonUtility.ToJson(ledger);
+
+                var legacy = farm.Capture(new CheckpointRandom(1));
+                legacy.lootLedger.equipmentDetailsKnown = false;
+                legacy.lootLedger.equipmentDetails = null;
+                var legacyLedger = farm.RestorePreview(legacy).LootLedgerSnapshot();
+                Assert.That(legacyLedger.equipmentHistoryPartial, Is.True);
+                Assert.That(legacyLedger.equipmentDetails, Is.Empty);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Open Loot Details");
+                ClickRosterTestButton("Open Equipment Loot Details");
+                string uiRow = $"Equipment loot {logistics.source} {logistics.bucket} {logistics.tier}";
+                for (int page = 0; page < 4 && GameObject.Find(uiRow) == null; page++)
+                    ClickRosterTestButton("Next Equipment Loot Page");
+                Assert.That(GameObject.Find(uiRow)?.GetComponent<Text>().text, Does.Contain("2 / 1 / 1"));
+                ClickRosterTestButton("Close Equipment Loot Details");
+                ClickRosterTestButton("Close Loot Details");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                Assert.That(JsonUtility.ToJson(command.ActiveEncounter.Farming.LootLedgerSnapshot()), Is.EqualTo(details));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SameCatalogIdFromTwoSourcesRetainsDistinctOwners()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CatalogOwners-" + Guid.NewGuid().ToString("N"));

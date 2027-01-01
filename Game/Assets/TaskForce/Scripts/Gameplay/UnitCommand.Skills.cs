@@ -75,7 +75,7 @@ namespace TaskForce.Rts
             if (ClassSkills.IsLogisticsSupply(skill?.Id))
             {
                 if (!skill.TryRank(source.Progression, out var rank)) return SkillResult.Locked;
-                if (!ActiveEncounter.TryPlanLogisticsSupply(source, skill, target, rank, out var order)) return SkillResult.InvalidTarget;
+                if (!ActiveEncounter.TryPlanLogisticsSupply(source, skill, target, rank, out var order, recordMissingCandidate: true)) return SkillResult.InvalidTarget;
                 target = order;
             }
             else if (skill?.Id == ClassSkills.RadioSupplyId)

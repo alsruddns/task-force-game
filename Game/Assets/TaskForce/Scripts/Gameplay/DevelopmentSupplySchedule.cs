@@ -129,20 +129,42 @@ namespace TaskForce.Rts
             group is DevelopmentGearGroup.Armor or DevelopmentGearGroup.Parts or DevelopmentGearGroup.CatalogRecords;
 
         internal static string RollGearRequest(DevelopmentGearGroup group, double elapsed, System.Random random,
-            Func<string, bool> capped = null, FarmTierPolicy? tiers = null, FarmCatalogWeights? catalogWeights = null)
+            Func<string, bool> capped = null, FarmTierPolicy? tiers = null, FarmCatalogWeights? catalogWeights = null) =>
+            RollGearRequest(group, elapsed, random, capped, tiers, catalogWeights, out _, out _);
+
+        internal static string RollGearRequest(DevelopmentGearGroup group, double elapsed, System.Random random,
+            Func<string, bool> capped, FarmTierPolicy? tiers, FarmCatalogWeights? catalogWeights,
+            out FarmEquipmentBucket bucket, out int rolledTier)
         {
+            rolledTier = 0;
+            bucket = FarmEquipmentBucket.Unknown;
             if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
-            int tier = (tiers ?? FarmTierPolicy.Default).TierAt(elapsed, random.Next(100));
-            string id = group switch
+            rolledTier = (tiers ?? FarmTierPolicy.Default).TierAt(elapsed, random.Next(100));
+
+            string id;
+            if (group == DevelopmentGearGroup.Parts)
             {
-                DevelopmentGearGroup.Parts => FarmSession.PickApprovedLoosePart(tier, random,
-                    item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id,
-                DevelopmentGearGroup.CatalogRecords when catalogWeights is { } weights =>
-                    PickCatalogRecord(weights.Roll(random.Next(100)), tier, random, capped)?.Id,
-                DevelopmentGearGroup.CatalogRecords => FarmSession.PickDisplayEquipmentForTier(
-                    EquipmentContent.RollPrimaryClass(random.Next(100)), tier, random, capped)?.Id,
-                _ => FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id
-            };
+                bucket = FarmEquipmentBucket.Parts;
+                id = FarmSession.PickApprovedLoosePart(rolledTier, random,
+                    item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id;
+            }
+            else if (group == DevelopmentGearGroup.Armor)
+            {
+                bucket = FarmEquipmentBucket.Armor;
+                id = FarmSession.PickApprovedArmor(rolledTier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id;
+            }
+            else if (catalogWeights is { } weights)
+            {
+                var category = weights.Roll(random.Next(100));
+                bucket = FarmEquipmentLootRow.BucketFor(category);
+                id = PickCatalogRecord(category, rolledTier, random, capped)?.Id;
+            }
+            else
+            {
+                var category = EquipmentContent.RollPrimaryClass(random.Next(100));
+                bucket = FarmEquipmentLootRow.BucketFor(category);
+                id = FarmSession.PickDisplayEquipmentForTier(category, rolledTier, random, capped)?.Id;
+            }
             return AllowsGearRequest(id, elapsed, tiers, catalogWeights.HasValue) ? id : null;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -253,12 +254,56 @@ namespace TaskForce.Rts
             "LootBasic", "LootSpecial", "LootEquipment", "LootParts", "LootOtherEquipment", "LootInstallation"
         };
 
+        private int equipmentLootPage = -1;
+
+        private void DrawEquipmentLootDetails(FarmLootLedger ledger)
+        {
+            StartSavePage("LootEquipmentBreakdown");
+            var rows = ledger.equipmentDetails.OrderBy(row => row.source).ThenBy(row => row.bucket).ThenBy(row => row.tier).ToArray();
+            const int rowsPerPage = 7;
+            int lastPage = Math.Max(0, (rows.Length - 1) / rowsPerPage);
+            equipmentLootPage = Math.Min(equipmentLootPage, lastPage);
+            Label(saveCard, UiText.Get(ledger.equipmentHistoryPartial ? "LootEquipmentPartial" : "LootEquipmentScope"),
+                24, 65, 630, 44, 15);
+            Label(saveCard, UiText.Get("LootEquipmentColumns"), 24, 121, 630, 30, 15);
+            int rowY = 154;
+            foreach (var row in rows.Skip(equipmentLootPage * rowsPerPage).Take(rowsPerPage))
+            {
+                string origin = UiText.Get(row.source switch
+                {
+                    SupplySource.Farm => "LootEquipmentWorld",
+                    SupplySource.LogisticsGear => "LootEquipmentLogistics",
+                    _ => "LootEquipmentLucky"
+                });
+                Label(saveCard, UiText.Get("LootEquipmentRow", origin, UiText.Get("LootBucket" + row.bucket),
+                    row.tier == 0 ? "–" : row.tier.ToString(CultureInfo.CurrentCulture),
+                    row.counts.Attempts, row.counts.piles, row.counts.units, row.counts.noCandidate,
+                    row.counts.capped, row.counts.noPosition, row.counts.skipped - row.counts.noCandidate - row.counts.capped),
+                    24, rowY, 630, 30, 14).gameObject.name = $"Equipment loot {row.source} {row.bucket} {row.tier}";
+                rowY += 34;
+            }
+            if (rows.Length == 0)
+                Label(saveCard, UiText.Get("LootEquipmentEmpty"), 24, 155, 630, 30, 15);
+            SaveButton(saveCard, "Close Equipment Loot Details", "SaveBack", 24, 444, 160,
+                () => { equipmentLootPage = -1; DrawLootDetails(); });
+            SaveButton(saveCard, "Previous Equipment Loot Page", "SavePrevious", 202, 444, 132,
+                () => { equipmentLootPage--; DrawLootDetails(); }).interactable = equipmentLootPage > 0;
+            SaveButton(saveCard, "Next Equipment Loot Page", "SaveNext", 350, 444, 132,
+                () => { equipmentLootPage++; DrawLootDetails(); }).interactable = equipmentLootPage < lastPage;
+            Label(saveCard, $"{equipmentLootPage + 1}/{lastPage + 1}", 525, 444, 80, 34, 15);
+        }
+
         private void DrawLootDetails()
         {
             var farm = command.ActiveEncounter?.Farming;
             var ledger = farm?.LootLedgerSnapshot();
             if (ledger == null) { DrawPause(); return; }
             lootDetailsOpen = true;
+            if (equipmentLootPage >= 0 && ledger.equipmentDetailsKnown)
+            {
+                DrawEquipmentLootDetails(ledger);
+                return;
+            }
             StartSavePage("SaveLootTitle");
 
             int roundSeconds = farm.LastLootRoundSeconds;
@@ -293,6 +338,9 @@ namespace TaskForce.Rts
             Label(saveCard, UiText.Get("LootLegacyCounts", ledger.legacy.piles, ledger.legacy.units,
                 ledger.legacy.skipped, ledger.legacy.noPosition), 24, 383, 630, 44, 16);
             SaveButton(saveCard, "Close Loot Details", "SaveBack", 24, 444, 190, DrawPause);
+            if (ledger.equipmentDetailsKnown)
+                SaveButton(saveCard, "Open Equipment Loot Details", "LootEquipmentBreakdown", 232, 444, 260,
+                    () => { equipmentLootPage = 0; DrawLootDetails(); });
 
             void DrawRow(int row, string label, int plan, FarmLootCounts counts)
             {
@@ -308,6 +356,7 @@ namespace TaskForce.Rts
         private void DrawPause()
         {
             lootDetailsOpen = cameraBookmarksOpen = confirmCameraBookmarkDelete = false;
+            equipmentLootPage = -1;
             StartSavePage("SavePaused");
             SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
             SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);

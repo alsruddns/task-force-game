@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum FarmPlacement { Spawned, Unsupported, NoPosition, NoCandidate }
+    internal enum FarmPlacement { Spawned, Unsupported, NoPosition, NoCandidate, Capped }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay, IsolatedCatalogRecords }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
     internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
@@ -150,9 +150,12 @@ namespace TaskForce.Rts
 
         internal void BeginLootLedger(bool fixedKnown, int fixedPiles, long fixedUnits) => lootLedger = new FarmLootLedger
         {
-            firstRecordedCycle = Cycles, fixedKnown = fixedKnown,
+            firstRecordedCycle = Cycles, fixedKnown = fixedKnown, equipmentDetailsKnown = CatalogWeights.HasValue,
             fixedSupplies = new FarmLootCounts { piles = fixedPiles, units = fixedUnits }
         };
+
+        internal void RecordEquipmentLoot(SupplySource source, FarmEquipmentBucket bucket, int tier, FarmPlacement result) =>
+            lootLedger?.RecordEquipment(source, bucket, tier, result);
 
         internal void RecordLegacySupport(FarmPlacement result) => RecordLoot(null, result, 1);
 
@@ -249,6 +252,8 @@ namespace TaskForce.Rts
             var ledger = saved.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
             if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
+            bool trackDetails = lootLedger?.equipmentDetailsKnown == true;
+            if (ledger?.equipmentDetailsKnown == true && !trackDetails) return null;
             if (!restored.ValidLootLedger(saved, ledger) || !restored.ValidEquipmentCounts(saved) ||
                 !restored.ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > (int)FarmSpecialSupplyVersion.InventoryOnlyItems ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
@@ -298,6 +303,12 @@ namespace TaskForce.Rts
 
             restored.lootLedger = ledger?.Snapshot() ??
                 (lootLedger == null ? null : new FarmLootLedger { firstRecordedCycle = saved.cycles });
+            if (trackDetails && !restored.lootLedger.equipmentDetailsKnown)
+            {
+                restored.lootLedger.equipmentDetailsKnown = true;
+                restored.lootLedger.equipmentHistoryPartial = true;
+                restored.lootLedger.equipmentDetails = Array.Empty<FarmEquipmentLootRow>();
+            }
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
             restored.Cycles = saved.cycles;
@@ -347,7 +358,7 @@ namespace TaskForce.Rts
         private bool ValidLootLedger(FarmCheckpoint saved, FarmLootLedger ledger)
         {
             if (ledger == null) return true;
-            if (ledger.firstRecordedCycle < 0 || ledger.firstRecordedCycle > saved.cycles ||
+            if (!ledger.ValidEquipmentDetails || ledger.firstRecordedCycle < 0 || ledger.firstRecordedCycle > saved.cycles ||
                 ledger.scheduled?.Length != FarmLootLedger.GroupCount || !ledger.fixedSupplies.Valid || !ledger.legacy.Valid ||
                 ledger.fixedSupplies.skipped != 0 || ledger.fixedSupplies.noPosition != 0 ||
                 (!ledger.fixedKnown && ledger.fixedSupplies.piles != 0))
@@ -622,12 +633,15 @@ namespace TaskForce.Rts
             {
                 if (choices.Next(100) >= ApprovedArmorWeight)
                 {
+                    FarmEquipmentBucket bucket = FarmEquipmentBucket.Unknown;
+                    int tier = 0;
                     var display = displayChoices == null ? null :
-                        PickDisplayEquipment(seconds, displayChoices, precisionChoices, closeAndSupportChoices);
+                        PickDisplayEquipment(seconds, displayChoices, precisionChoices, closeAndSupportChoices, out bucket, out tier);
                     if (display == null)
                     {
                         EquipmentReserved++;
                         RecordLoot(LootGroup.Equipment, FarmPlacement.NoCandidate);
+                        RecordEquipmentLoot(SupplySource.Farm, bucket, tier, FarmPlacement.NoCandidate);
                     }
                     else
                     {
@@ -647,21 +661,28 @@ namespace TaskForce.Rts
                 {
                     EquipmentReserved++;
                     RecordLoot(LootGroup.Equipment, FarmPlacement.Unsupported);
+                    RecordEquipmentLoot(SupplySource.Farm, FarmEquipmentBucket.Armor, item.Tier, FarmPlacement.Unsupported);
                     continue;
                 }
                 PlaceResolved(roll, resolved.Value, place);
             }
         }
 
-        private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices, Random closeAndSupportChoices)
+        private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices,
+            Random closeAndSupportChoices, out FarmEquipmentBucket bucket, out int requestedTier)
         {
             int categoryTicket = choices.Next(100);
-            int requestedTier = TierPolicy.TierAt(seconds, choices.Next(100));
+            requestedTier = TierPolicy.TierAt(seconds, choices.Next(100));
             if (CatalogWeights is { } weights)
-                return DevelopmentSupplySchedule.PickCatalogRecord(weights.Roll(categoryTicket), requestedTier, choices,
+            {
+                var catalogCategory = weights.Roll(categoryTicket);
+                bucket = FarmEquipmentLootRow.BucketFor(catalogCategory);
+                return DevelopmentSupplySchedule.PickCatalogRecord(catalogCategory, requestedTier, choices,
                     id => CombinedGearTierThree(id) >= ScheduledLootSession.TierThreePerId);
+            }
 
             var category = EquipmentContent.RollPrimaryClass(categoryTicket);
+            bucket = FarmEquipmentLootRow.BucketFor(category);
             if (!InDisplayPool(category, equipmentVersion)) return null;
 
             var itemChoices = category switch
@@ -756,6 +777,8 @@ namespace TaskForce.Rts
         private void PlaceResolved(Roll roll, Candidate selected, Func<Roll, Candidate, FarmPlacement> place)
         {
             var result = place(roll, selected);
+            if (roll.Group is ApprovedArmorGroup or DisplayEquipmentGroup)
+                RecordEquipmentLoot(SupplySource.Farm, FarmEquipmentLootRow.BucketFor(selected.Definition), selected.Level, result);
             if (lootLedger != null)
                 RecordLoot(ScheduledGroup(roll), result, SupplyCrate.BundleUnits(selected.Definition, roll.Quantity));
             switch (result)
