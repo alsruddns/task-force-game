@@ -189,6 +189,122 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MixedRosterDropsDisplacedArmorWithItsOwnIdentity()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01ArmorOwnership-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Armor ownership";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var army = command.SquadMembers;
+                var mortar = army[2];
+                var actor = mortar.GetComponent<Combatant>();
+                foreach (var unit in army)
+                {
+                    var armor = unit.Inventory.At(UnitInventory.ArmorSlot);
+                    Assert.That(armor.Definition.Id, Is.EqualTo(InventoryCatalog.StartingArmorId));
+                    Assert.That(armor.Definition.Armor.Defense, Is.EqualTo(40));
+                    var wearer = unit.GetComponent<Combatant>();
+                    Assert.That(wearer.MaximumShield, Is.EqualTo(40));
+                    Assert.That(wearer.Shield, Is.EqualTo(40));
+                }
+                Guid[] armorIds = army.Select(unit => unit.Inventory.At(UnitInventory.ArmorSlot).InstanceId).ToArray();
+                Assert.That(armorIds.Distinct().Count(), Is.EqualTo(3));
+                typeof(Combatant).GetField("shield", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(actor, CombatShield.FromCheckpoint(40, 17, 0, Time.timeAsDouble));
+
+                encounter.AdvanceFarm(1890);
+                var farmed = encounter.SupplyCrates.First(crate => crate.Source == SupplySource.Farm && !crate.IsEmpty &&
+                    crate.Equipment is { Kind: ItemKind.Armor } item && item.Id != InventoryCatalog.StartingArmorId &&
+                    item.Armor.Shield >= 17);
+                Guid farmedItemId = farmed.MarkerItem.InstanceId;
+                var armorDefinition = farmed.Equipment;
+                var point = farmed.Position;
+                var selection = command.GetComponent<UnitSelection>();
+                Assert.That(mortar.Navigation.Agent.Warp(point), Is.True);
+                selection.SelectSingle(mortar, false);
+                command.PickupSupply(farmed, false);
+                Assert.That(farmed.IsEmpty, Is.True);
+                Assert.That(encounter.SupplyCrates.Contains(farmed), Is.False);
+                Assert.That(mortar.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(farmedItemId));
+                Assert.That(actor.Shield, Is.EqualTo(17));
+                Assert.That(actor.MaximumShield, Is.EqualTo(armorDefinition.Armor.Shield));
+                var displaced = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == armorIds[2]);
+                Assert.That(displaced.Source, Is.EqualTo(SupplySource.Dropped));
+                Assert.That(displaced.EntityId, Is.Not.EqualTo(farmed.EntityId));
+
+                var rifle = army[0];
+                Assert.That(rifle.Navigation.Agent.Warp(point), Is.True);
+                selection.SelectSingle(rifle, false);
+                Assert.That(command.DropEquipment(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                selection.SelectSingle(mortar, false);
+                Assert.That(command.TransferInventory(mortar, rifle, UnitInventory.ArmorSlot, 1),
+                    Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(actor.MaximumShield, Is.Zero);
+                Assert.That(rifle.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(farmedItemId));
+                Assert.That(rifle.GetComponent<Combatant>().Shield, Is.Zero);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                army = command.SquadMembers;
+                rifle = army[0];
+                mortar = army[2];
+                displaced = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == armorIds[2]);
+                Assert.That(displaced.Source, Is.EqualTo(SupplySource.Dropped));
+                Assert.That(mortar.Inventory.At(UnitInventory.ArmorSlot), Is.Null);
+                Assert.That(army[1].Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorIds[1]));
+                Assert.That(rifle.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(farmedItemId));
+                Assert.That(encounter.SupplyCrates.Count(crate => crate.MarkerItem?.InstanceId == armorIds[0]), Is.EqualTo(1));
+                selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(rifle, false);
+                command.GetComponent<RtsInputController>().ToggleInventory();
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Inventory F8").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get(armorDefinition.LabelKey)));
+                selection.SelectSingle(mortar, false);
+                command.PickupSupply(displaced, false);
+                Assert.That(displaced.IsEmpty, Is.True);
+                Assert.That(mortar.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorIds[2]));
+                Assert.That(mortar.GetComponent<Combatant>().Shield, Is.Zero);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterMountsTheFarmedLightFrameOnACatalogLoadout()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01LightFrame-" + Guid.NewGuid().ToString("N"));

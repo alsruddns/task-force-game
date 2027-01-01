@@ -365,9 +365,13 @@ namespace TaskForce.Rts
 
         private SupplyActionResult CollectSquadSupply(SquadUnit receiver, SupplyCrate crate, bool alongRoute = false)
         {
+            // Displaced armor is player-owned gear dropped at the pickup point, not part of the generated supply.
+            System.Action<ItemInstance> dropArmor = crate.Source != SupplySource.Dropped && crate.Equipment?.Kind == ItemKind.Armor
+                ? armor => supplyCrates.Add(new SupplyCrate(crate.Position, armor, crate.PickupDistance, SupplySource.Dropped))
+                : null;
             var result = alongRoute ? crate.TakeLoose(receiver.Inventory, RecordAcquisition, allowPartial: true) :
                 crate.Take(receiver.Inventory, receiver.GetComponent<Combatant>().Alive,
-                    receiver.transform.position, RecordAcquisition, allowPartial: true);
+                    receiver.transform.position, RecordAcquisition, placeReplacement: dropArmor, allowPartial: true);
             if (crate.IsEmpty && supplyCrates.Remove(crate)) SupplyMarkerRemovalRevision++;
             return result;
 
