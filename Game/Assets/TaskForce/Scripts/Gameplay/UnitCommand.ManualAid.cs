@@ -32,7 +32,7 @@ namespace TaskForce.Rts
 
     public sealed partial class UnitCommand
     {
-        private const float ManualAidRange = 1;
+        internal const float ManualAidRange = 1;
         private sealed class ManualAidOrder
         {
             internal SquadUnit Source, Target;
@@ -60,13 +60,16 @@ namespace TaskForce.Rts
             if (!UsesManualAidTarget(item?.Definition))
                 return training ? UseDevelopmentItem(slot) : UseInventorySlot(slot);
 
-            if ((uint)slot >= UnitInventory.GeneralSlots || !CanProvideManualAid(source) ||
-                (source.Inventory.IsUsing && source.Inventory.AutomaticRecoveryPending == RecoveryItem.None))
-                return SupplyActionResult.ActionBlocked;
+            if (!CanAimManualAid(source, slot, item)) return SupplyActionResult.ActionBlocked;
 
             ItemAimRequested?.Invoke(source, slot, item);
             return SupplyActionResult.AimItem;
         }
+
+        internal bool CanAimManualAid(SquadUnit source, int slot, ItemInstance item) =>
+            (uint)slot < UnitInventory.GeneralSlots && UsesManualAidTarget(item?.Definition) &&
+            CanProvideManualAid(source) && source.Inventory.At(slot) == item &&
+            (!source.Inventory.IsUsing || source.Inventory.AutomaticRecoveryPending != RecoveryItem.None);
 
         private bool CanProvideManualAid(SquadUnit unit, bool restoring = false) =>
             unit != null && !unit.HasExtracted && unit.isActiveAndEnabled &&

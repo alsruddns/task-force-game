@@ -552,6 +552,103 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ManualRecoveryPreviewUsesPreparationDistanceAndClearsOnExit()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RecoveryRange-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Recovery range";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                var medic = command.SquadMembers[0];
+                var logistics = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                selection.SelectSingle(medic, false);
+                var actor = medic.GetComponent<Combatant>();
+                actor.ReceiveDirectHealthDamage(30);
+                Assert.That(command.InvestSkill(medic, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.FirstAid.TryRank(medic.Progression, out var rank), Is.True);
+                var item = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment));
+                Assert.That(medic.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => medic.Inventory.At(index) == item);
+                string itemButton = "Inventory F" + (slot + 1);
+                input.OpenDetailedInventory();
+                yield return null;
+
+                Hover(itemButton);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("InventoryManualAidTooltip", UnitCommand.ManualAidRange, item.Definition.UseTime)));
+                ClickRosterTestButton(itemButton);
+                var preview = input.ReadManualAidRangePreview();
+                Assert.That(preview.HasValue, Is.True);
+                Assert.That(preview.Value.Origin, Is.EqualTo(medic.transform.position));
+                Assert.That(preview.Value.Distance, Is.EqualTo(UnitCommand.ManualAidRange));
+                Assert.That(preview.Value.Radius, Is.Zero);
+                Assert.That(preview.Value.DistanceLabel, Is.EqualTo("RangePreviewAidPreparation"));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.ReadManualAidRangePreview(), Is.Null);
+
+                ClickRosterTestButton(itemButton);
+                selection.SelectSingle(logistics, false);
+                Assert.That(input.ReadManualAidRangePreview(), Is.Null);
+                selection.SelectSingle(medic, false);
+                yield return null;
+                ClickRosterTestButton(itemButton);
+                ClickRosterTestButton("Pause Match");
+                Assert.That(input.ReadManualAidRangePreview(), Is.Null);
+                ClickRosterTestButton("Resume Match");
+                yield return null;
+                Assert.That(input.ReadManualAidRangePreview(), Is.Null);
+
+                ClickRosterTestButton(itemButton);
+                input.ConfirmManualAidTarget(medic);
+                Assert.That(medic.Inventory.HasManualAidReservation(item), Is.True);
+                Assert.That(input.ReadManualAidRangePreview(), Is.Null);
+                Assert.That(command.CancelManualAid(), Is.True);
+
+                Hover("Skill Q");
+                yield return null;
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("RangePreviewSkill", rank.Range)));
+                ClickRosterTestButton("Skill Q");
+                Assert.That(input.ReadRangePreview()?.Distance, Is.EqualTo(rank.Range));
+                Assert.That(input.ReadRangePreview()?.Radius, Is.Zero);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Hover(string name)
+            {
+                var button = GameObject.Find(name);
+                Assert.That(button, Is.Not.Null, name);
+                var system = UnityEngine.EventSystems.EventSystem.current;
+                UnityEngine.EventSystems.ExecuteEvents.Execute(button,
+                    new UnityEngine.EventSystems.PointerEventData(system), UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));

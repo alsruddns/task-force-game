@@ -82,7 +82,7 @@ namespace TaskForce.Rts
                 return;
             }
             DrawSkillRangePreview();
-            DrawSupportInstallationRangePreview();
+            DrawSupportItemRangePreview();
             var rules = command.ActiveEncounter?.PlacementFloors;
             if (rules == null || !command.Display.Shows(HudDisplay.Placement) || !AimingInstallation || pointer == null ||
                 !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
@@ -291,7 +291,7 @@ namespace TaskForce.Rts
             if (UnitCommand.UsesManualAidTarget(aimedItem?.Definition))
             {
                 if (moveOrder.WasPressedThisFrame()) CancelGesture();
-                else if (select.WasPressedThisFrame()) ConfirmManualAidTarget(position);
+                else if (select.WasPressedThisFrame()) ConfirmManualAidTarget(PickUnit(position));
                 return;
             }
             if (keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
@@ -542,7 +542,7 @@ namespace TaskForce.Rts
             {
                 if (!overUi)
                 {
-                    if (UnitCommand.UsesManualAidTarget(aimedItem.Definition)) ConfirmManualAidTarget(position);
+                    if (UnitCommand.UsesManualAidTarget(aimedItem.Definition)) ConfirmManualAidTarget(PickUnit(position));
                     else ConfirmInventoryPoint(TryPickGround(position, out var itemPoint) ? itemPoint : null);
                 }
                 return;
@@ -626,9 +626,9 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void ConfirmManualAidTarget(Vector2 position)
+        internal void ConfirmManualAidTarget(SquadUnit recipient)
         {
-            var result = command.ConfirmManualAid(itemSource, itemSlot, aimedItem, PickUnit(position));
+            var result = command.ConfirmManualAid(itemSource, itemSlot, aimedItem, recipient);
             InventorySlotUsed?.Invoke(result);
             CancelGesture();
         }

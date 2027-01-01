@@ -85,14 +85,26 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
+        private bool SupportsInventoryRangePreview => command.AcceptsWorldInput && Time.timeScale > 0 &&
+            cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true &&
+            cameraHud?.MapNotesOpen != true && command.GetComponent<FormationPanel>()?.BlocksWorldInput != true;
+
+        internal WorldRangePreview? ReadManualAidRangePreview()
+        {
+            if (!AimingManualAid || itemSource == null || rangePreviewSource != itemSource ||
+                !SupportsInventoryRangePreview || !command.TryGetInvestmentTarget(itemSource, out _) ||
+                !command.CanAimManualAid(itemSource, itemSlot, aimedItem)) return null;
+
+            Vector3 origin = itemSource.transform.position;
+            if (command.FloorRules is { } floors && floors.FloorAt(origin) > floors.DisplayedFloor) return null;
+            return new WorldRangePreview(origin, UnitCommand.ManualAidRange, null, 0, "RangePreviewAidPreparation");
+        }
+
         internal WorldRangePreview? ReadSupportInstallationRangePreview(Vector3? cursor = null)
         {
             float radius = WorldRangePreview.SupportInstallationRadius(command.MinimapLayout, aimedItem?.Definition.Installation);
             if (radius <= 0 || itemSource == null || rangePreviewSource != itemSource ||
-                !command.AcceptsWorldInput || Time.timeScale <= 0 ||
-                cameraHud?.SkillInvestmentOpen == true || cameraHud?.LiveGrowthPlanOpen == true ||
-                cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true ||
-                !command.TryGetInvestmentTarget(itemSource, out var actor) || !actor.CanUseSkill ||
+                !SupportsInventoryRangePreview || !command.TryGetInvestmentTarget(itemSource, out var actor) || !actor.CanUseSkill ||
                 itemSource.Inventory.IsUsing || itemSource.Inventory.At(itemSlot) != aimedItem)
                 return null;
 
@@ -102,14 +114,16 @@ namespace TaskForce.Rts
             Vector3? center = cursor is Vector3 point &&
                 command.ActiveEncounter.CanPlaceInstallation(actor, point, aimedItem.Definition.Installation)
                 ? point : null;
-            return new WorldRangePreview(origin, Encounter.PlacementReach, center, radius);
+            return new WorldRangePreview(origin, Encounter.PlacementReach, center, radius,
+                effectLabel: aimedItem.Definition.Installation == InstallationKind.SupplyStorage
+                    ? "RangePreviewInteraction" : "RangePreviewRadius");
         }
 
-        private void DrawSupportInstallationRangePreview()
+        private void DrawSupportItemRangePreview()
         {
             var camera = cameraController.ViewCamera;
-            if (camera == null || ReadSupportInstallationRangePreview() is not { } preview) return;
-            if (pointer != null)
+            if (camera == null || (ReadManualAidRangePreview() ?? ReadSupportInstallationRangePreview()) is not { } preview) return;
+            if (preview.Radius > 0 && pointer != null)
             {
                 Vector2 screen = pointer.ReadValue<Vector2>();
                 if (!IsOverUi(screen) && TryPickGround(screen, out var point))
@@ -144,7 +158,7 @@ namespace TaskForce.Rts
             {
                 GUI.color = new Color(1, .88f, .53f);
                 DrawRangeRing(camera, center, preview.Radius, dashed: true);
-                DrawRangeLabel(camera, center, 8, "RangePreviewRadius", preview.Radius);
+                DrawRangeLabel(camera, center, 8, preview.EffectLabel, preview.Radius);
             }
             GUI.color = previous;
         }

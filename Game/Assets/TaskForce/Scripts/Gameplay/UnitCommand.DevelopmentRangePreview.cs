@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         internal readonly Vector3 Origin;
         internal readonly float Distance, Radius;
         internal readonly Vector3? EffectCenter;
-        internal readonly string DistanceLabel;
+        internal readonly string DistanceLabel, EffectLabel;
 
         internal static float SupportInstallationRadius(Map01Layout map, InstallationKind? kind) => kind switch
         {
@@ -20,13 +20,14 @@ namespace TaskForce.Rts
         };
 
         internal WorldRangePreview(Vector3 origin, float distance, Vector3? effectCenter, float radius,
-            string distanceLabel = "RangePreviewSkill")
+            string distanceLabel = "RangePreviewSkill", string effectLabel = "RangePreviewRadius")
         {
             Origin = origin;
             Distance = distance;
             EffectCenter = effectCenter;
             Radius = radius;
             DistanceLabel = distanceLabel;
+            EffectLabel = effectLabel;
         }
     }
 

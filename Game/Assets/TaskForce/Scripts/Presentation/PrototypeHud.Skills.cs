@@ -495,6 +495,13 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.Firepower)
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
 
+                if (details != null && rank.Range > 0 && (definition.Id is ClassSkills.FirstAidId or
+                    ClassSkills.InfectionTreatmentId or ClassSkills.ResurrectionId))
+                {
+                    details += "\n" + UiText.Get("RangePreviewSkill", rank.Range);
+                    expandedDetails = true;
+                }
+
                 if (actor.ActiveSkillSuppressed && definition != SkillCatalog.SelfAid && definition.Implemented && !definition.Passive &&
                     actor.InstallationOwner.SkillOrders.Read(definition, now).Status == SkillResult.Silenced)
                 {

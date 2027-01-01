@@ -239,6 +239,8 @@ namespace TaskForce.Rts
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             if (item?.Definition.Kind == ItemKind.InventoryOnly)
                 catalog = UiText.Get("InventoryOnlyDescription");
+            if (UnitCommand.UsesManualAidTarget(item?.Definition))
+                catalog = UiText.Get("InventoryManualAidTooltip", UnitCommand.ManualAidRange, item.Definition.UseTime);
             string details = UiText.AppendDamageTooltip(catalog, damage);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
