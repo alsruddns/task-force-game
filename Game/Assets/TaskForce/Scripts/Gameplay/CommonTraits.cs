@@ -37,7 +37,13 @@ namespace TaskForce.Rts
         internal bool RequiresHellClear => RequiredRole != null;
         internal bool Fits(string role) => RequiredRole == null || RequiredRole == role;
         internal readonly int UnlockExperience;
-        internal readonly double Cooldown;
+        private readonly double cooldown;
+        internal double Cooldown => Trait switch
+        {
+            CommonTrait.Escape => ApprovedCommonTraits.Value(Trait, 2),
+            CommonTrait.EnergyCycle => ApprovedCommonTraits.Value(Trait, 1),
+            _ => cooldown
+        };
 
         internal CommonTraitDefinition(CommonTrait trait, string id, int experience = 0, double cooldown = 0,
             string requiredRole = null, bool runtimeAvailable = true)
@@ -46,7 +52,7 @@ namespace TaskForce.Rts
             Id = id;
             LabelKey = "Trait" + trait;
             UnlockExperience = experience;
-            Cooldown = cooldown;
+            this.cooldown = cooldown;
             RequiredRole = requiredRole;
             RuntimeAvailable = runtimeAvailable;
         }
@@ -62,9 +68,9 @@ namespace TaskForce.Rts
             Array.AsReadOnly(new[]
             {
                 new CommonTraitDefinition(CommonTrait.LastStand, "last-stand", 250),
-                new CommonTraitDefinition(CommonTrait.Escape, "escape", 150, 120),
+                new CommonTraitDefinition(CommonTrait.Escape, "escape", 150),
                 new CommonTraitDefinition(CommonTrait.QuickHands, "quick-hands", 150, 60),
-                new CommonTraitDefinition(CommonTrait.EnergyCycle, "energy-cycle", 200, 60),
+                new CommonTraitDefinition(CommonTrait.EnergyCycle, "energy-cycle", 200),
                 new CommonTraitDefinition(CommonTrait.SurvivalInstinct, "survival-instinct", 200, 90),
                 new CommonTraitDefinition(CommonTrait.ResourceRecovery, "resource-recovery", 100),
                 new CommonTraitDefinition(CommonTrait.CombatInstinct, "rifle-combat-instinct", requiredRole: ClassSkills.Rifleman),
@@ -339,10 +345,10 @@ namespace TaskForce.Rts
     internal sealed class TraitRun
     {
         private readonly CommonTrait first, second;
-        private readonly System.Collections.Generic.Dictionary<CommonTrait, double> ready = new();
+        private readonly System.Collections.Generic.Dictionary<CommonTrait, (double ReadyAt, double Duration)> ready = new();
         private bool savedLife;
         private SupportEffectWindow lastStandBuff;
-        private static double LastStandDuration => ApprovedCommonTraits.Value(CommonTrait.LastStand, 3);
+        private LastStandTuning lastStandTuning;
         internal static double LastStandSurvivalHealth => ApprovedCommonTraits.Value(CommonTrait.LastStand, 0);
         private int combatInstinctStacks;
         private double combatInstinctExpires;
@@ -370,10 +376,13 @@ namespace TaskForce.Rts
         internal TraitCheckpoint CaptureTraits(double now) => new()
         {
             equipped = new[] { CommonTraits.Id(first), CommonTraits.Id(second) },
-            cooldowns = new[] { Seconds(first, now), Seconds(second, now) }, lastStand = savedLife, wasLow = wasLow,
+            cooldowns = new[] { Seconds(first, now), Seconds(second, now) },
+            cooldownDurations = new[] { ActiveCooldownDuration(first, now), ActiveCooldownDuration(second, now) },
+            lastStand = savedLife, wasLow = wasLow,
             instinctStacks = now < combatInstinctExpires ? combatInstinctStacks : 0,
             instinctRemaining = CheckpointNumber.Remaining(combatInstinctExpires, now),
-            developmentLastStandRemaining = lastStandBuff.Remaining(now)
+            developmentLastStandRemaining = lastStandBuff.Remaining(now),
+            lastStandTuning = lastStandBuff.IsActive(now) ? lastStandTuning : default
         };
 
         internal static TraitRun FromCheckpoint(TraitCheckpoint saved, string role, double now, bool development = false)
@@ -384,8 +393,11 @@ namespace TaskForce.Rts
                 !CommonTraits.ValidLoadout(role, first, second, development) || saved.instinctStacks is < 0 or > 50 ||
                 !CheckpointNumber.Time(saved.instinctRemaining) ||
                 !CheckpointNumber.Time(saved.developmentLastStandRemaining) ||
-                (saved.developmentLastStandRemaining > 0 &&
-                    (!saved.lastStand || saved.developmentLastStandRemaining > LastStandDuration))) return null;
+                (saved.cooldownDurations != null && saved.cooldownDurations.Length != CommonTraits.Slots)) return null;
+            double lastStandRemaining = saved.developmentLastStandRemaining;
+            var tuning = saved.lastStandTuning.Present ? saved.lastStandTuning : LastStandTuning.Legacy;
+            if (lastStandRemaining > 0 ? !saved.lastStand || !tuning.ValidFor(lastStandRemaining) : saved.lastStandTuning.Present)
+                return null;
             var run = new TraitRun(first, second);
             if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||
                 (saved.instinctStacks != 0 && !run.Equipped(CommonTrait.CombatInstinct))) return null;
@@ -395,12 +407,16 @@ namespace TaskForce.Rts
                 var definition = CommonTraits.Find(trait);
                 double cd = saved.cooldowns[slot];
                 double limit = definition?.Cooldown ?? 0;
-                if (trait == CommonTrait.EnergyCycle) limit = Math.Max(limit, ApprovedCommonTraits.Value(trait, 1));
-                if (!CheckpointNumber.Time(cd) || cd > limit) return null;
-                if (cd > 0) run.ready[trait] = now + cd;
+                bool configurable = trait is CommonTrait.Escape or CommonTrait.EnergyCycle;
+                double legacyMinimum = trait == CommonTrait.Escape ? 120 : trait == CommonTrait.EnergyCycle ? 60 : 0;
+                double duration = saved.cooldownDurations?[slot] ?? (cd > 0 ? Math.Max(limit, legacyMinimum) : 0);
+                if (!CheckpointNumber.Time(cd) || !CheckpointNumber.Time(duration) || cd > duration + .000001 ||
+                    (cd == 0 && duration != 0) || (!configurable && duration > limit)) return null;
+                if (cd > 0) run.ready[trait] = (now + cd, duration);
             }
             run.savedLife = saved.lastStand;
-            run.lastStandBuff = SupportEffectWindow.Restore(now, saved.developmentLastStandRemaining);
+            run.lastStandBuff = SupportEffectWindow.Restore(now, lastStandRemaining);
+            run.lastStandTuning = lastStandRemaining > 0 ? tuning : default;
             run.wasLow = saved.wasLow;
             run.combatInstinctStacks = saved.instinctStacks;
             run.combatInstinctExpires = CheckpointNumber.Deadline(saved.instinctRemaining, now);
@@ -412,16 +428,18 @@ namespace TaskForce.Rts
         internal bool Equipped(CommonTrait trait) => trait != CommonTrait.None && (trait == first || trait == second);
         internal bool Ready(CommonTrait trait, double now) => Equipped(trait) && Seconds(trait, now) == 0;
         internal double Seconds(CommonTrait trait, double now) =>
-            ready.TryGetValue(trait, out double remainingAt) ? Math.Max(0, remainingAt - now) : 0;
+            ready.TryGetValue(trait, out var cooldown) ? Math.Max(0, cooldown.ReadyAt - now) : 0;
+
+        private double ActiveCooldownDuration(CommonTrait trait, double now) =>
+            ready.TryGetValue(trait, out var cooldown) && now < cooldown.ReadyAt ? cooldown.Duration : 0;
         internal bool LastStandUsed => savedLife;
         internal double LastStandRemaining(double now) => lastStandBuff.Remaining(now);
 
         internal bool TrySpend(CommonTrait trait, double now)
         {
-            double cooldown = trait == CommonTrait.EnergyCycle ? ApprovedCommonTraits.Value(trait, 1) :
-                CommonTraits.Find(trait)?.Cooldown ?? 0;
+            double cooldown = CommonTraits.Find(trait)?.Cooldown ?? 0;
             if (cooldown <= 0 || !Ready(trait, now)) return false;
-            ready[trait] = now + cooldown;
+            ready[trait] = (now + cooldown, cooldown);
             return true;
         }
 
@@ -429,19 +447,20 @@ namespace TaskForce.Rts
         {
             if (!Equipped(CommonTrait.LastStand) || savedLife) return false;
             savedLife = true;
-            lastStandBuff = SupportEffectWindow.Start(now, LastStandDuration);
+            lastStandTuning = ApprovedCommonTraits.LastStandEffect;
+            lastStandBuff = SupportEffectWindow.Start(now, lastStandTuning.duration);
             return true;
         }
 
         internal float LastStandMove(double now) =>
-            lastStandBuff.IsActive(now) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 2) : 0;
+            lastStandBuff.IsActive(now) ? lastStandTuning.movement : 0;
 
         internal double LastStandRecoveryRate(double now) =>
-            lastStandBuff.IsActive(now) ? ApprovedCommonTraits.Value(CommonTrait.LastStand, 1) : 0;
+            lastStandBuff.IsActive(now) ? lastStandTuning.recovery : 0;
 
         internal double LastStandRecoveryDuring(double start, double end) =>
             lastStandBuff.ExpiresAt > 0 && lastStandBuff.ExpiresAt > start
-            ? lastStandBuff.RecoveryDuring(start, end, LastStandDuration, ApprovedCommonTraits.Value(CommonTrait.LastStand, 1))
+            ? lastStandBuff.RecoveryDuring(start, end, lastStandTuning.duration, lastStandTuning.recovery)
             : 0;
 
         internal bool ExpireLastStand(double now)
@@ -451,7 +470,11 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal void ClearLastStandBuff() => lastStandBuff = default;
+        internal void ClearLastStandBuff()
+        {
+            lastStandBuff = default;
+            lastStandTuning = default;
+        }
 
         internal bool ObserveLowHealth(bool low, bool canRestore, double now)
         {

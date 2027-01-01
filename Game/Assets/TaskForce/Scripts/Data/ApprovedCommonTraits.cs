@@ -32,6 +32,9 @@ namespace TaskForce.Rts
         internal static Entry Find(CommonTrait trait) => Catalog.Value.TryGetValue(trait, out var entry) ? entry : null;
         internal static float Value(CommonTrait trait, int index) => Catalog.Value[trait].Value(index);
 
+        internal static LastStandTuning LastStandEffect => new(Value(CommonTrait.LastStand, 3),
+            Value(CommonTrait.LastStand, 1), Value(CommonTrait.LastStand, 2));
+
         internal static int CartridgeCapacityStat(EquipmentCatalogCategory category)
         {
             int index = category switch
@@ -67,6 +70,14 @@ namespace TaskForce.Rts
                     entry.values == null || entry.values.Any(value => !float.IsFinite(value) || value < 0) ||
                     !result.TryAdd(trait, entry))
                     throw new InvalidOperationException("Invalid common trait balance entry.");
+                if (trait == CommonTrait.LastStand && (entry.values.Length != 5 ||
+                    entry.values[0] <= 0 || entry.values[3] <= 0 || entry.values[4] != 1))
+                    throw new InvalidOperationException("Last stand requires positive health and duration and one use per match.");
+                if (trait == CommonTrait.Escape && (entry.values.Length != 3 ||
+                    entry.values[0] > 100 || entry.values[1] > 100))
+                    throw new InvalidOperationException("Escape requires two percentages and a cooldown.");
+                if (trait == CommonTrait.EnergyCycle && (entry.values.Length != 2 || entry.values[0] > 100))
+                    throw new InvalidOperationException("Energy saving requires a percentage and a cooldown.");
                 if (trait == CommonTrait.LuckyDraw && (entry.values.Length != 2 ||
                     entry.values.Any(value => value != (int)value) || entry.values.Sum() != 100))
                     throw new InvalidOperationException("Lucky draw odds must be two whole percentages totaling 100.");

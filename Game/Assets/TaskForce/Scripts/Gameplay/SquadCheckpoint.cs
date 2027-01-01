@@ -193,6 +193,8 @@ namespace TaskForce.Rts
         public double instinctRemaining;
         // Retain the serialized name used before this duration was shared with the regular match.
         [System.Runtime.Serialization.OptionalField] public double developmentLastStandRemaining;
+        [System.Runtime.Serialization.OptionalField] public LastStandTuning lastStandTuning;
+        [System.Runtime.Serialization.OptionalField] public double[] cooldownDurations;
     }
 
     [Serializable]

@@ -144,6 +144,25 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001;
     }
 
+    [Serializable]
+    internal struct LastStandTuning
+    {
+        public double duration, recovery;
+        public float movement;
+
+        internal LastStandTuning(double duration, double recovery, float movement)
+        {
+            this.duration = duration;
+            this.recovery = recovery;
+            this.movement = movement;
+        }
+
+        internal static LastStandTuning Legacy => new(30, 5, .5f);
+        internal bool Present => duration != 0 || recovery != 0 || movement != 0;
+        internal bool ValidFor(double remaining) => CheckpointNumber.Time(duration) && remaining <= duration + .000001 &&
+            CheckpointNumber.Time(recovery) && CheckpointNumber.Time(movement);
+    }
+
     internal readonly struct MedicRecoveryEffect
     {
         // Persisted IDs are rank keys. Their historical numeric suffixes are fixed for save compatibility.

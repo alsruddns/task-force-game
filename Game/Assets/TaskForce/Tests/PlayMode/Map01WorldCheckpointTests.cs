@@ -5428,6 +5428,126 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SurvivalTraitRetuningKeepsStartedEffectsThroughContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SurvivalTraitTuning-" + Guid.NewGuid().ToString("N"));
+            var lastStand = ApprovedCommonTraits.Find(CommonTrait.LastStand);
+            var escape = ApprovedCommonTraits.Find(CommonTrait.Escape);
+            var originalLastStand = (float[])lastStand.values.Clone();
+            var originalEscape = (float[])escape.values.Clone();
+            var energySaving = ApprovedCommonTraits.Find(CommonTrait.EnergyCycle);
+            float originalEnergyCooldown = energySaving.values[1];
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                lastStand.values[1] = 8;
+                lastStand.values[2] = .65f;
+                lastStand.values[3] = 24;
+                escape.values[2] = 90;
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Survival trait tuning";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 1");
+                while (GameObject.Find("Test trait last-stand") == null)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait last-stand");
+                while (GameObject.Find("Test trait escape") == null)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait escape");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers.Single();
+                var actor = member.GetComponent<Combatant>();
+                Assert.That(actor.RunTraits.Equipped(CommonTrait.LastStand) && actor.RunTraits.Equipped(CommonTrait.Escape), Is.True);
+                member.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = 30 }, Time.timeAsDouble);
+                actor.ReceiveDirectHealthDamage(actor.CurrentHealth + 1, origin: MatchDamageOrigin.Environment);
+                double now = Time.timeAsDouble;
+                Assert.That(actor.Alive, Is.True);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(1));
+                Assert.That(actor.RunTraits.LastStandRecoveryRate(now), Is.EqualTo(8));
+                Assert.That(actor.RunTraits.LastStandMove(now), Is.EqualTo(.65f));
+                Assert.That(actor.RunTraits.LastStandRemaining(now), Is.EqualTo(24).Within(.05));
+                Assert.That(member.Navigation.CheckpointStamina, Is.EqualTo(member.Navigation.StaminaCapacity));
+                Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, now), Is.EqualTo(90).Within(.001));
+                Assert.That(escape.Details(UiText.IsKorean), Does.Contain("90"));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                lastStand.values[1] = 3;
+                lastStand.values[2] = .25f;
+                lastStand.values[3] = 8;
+                escape.values[2] = 25;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers.Single();
+                actor = member.GetComponent<Combatant>();
+                now = Time.timeAsDouble;
+                var run = actor.RunTraits;
+                Assert.That(run.LastStandUsed, Is.True);
+                Assert.That(run.LastStandRemaining(now), Is.InRange(23d, 24d));
+                Assert.That(run.LastStandRecoveryDuring(now, now + 1), Is.EqualTo(8).Within(.001));
+                Assert.That(run.LastStandMove(now), Is.EqualTo(.65f));
+                Assert.That(run.Seconds(CommonTrait.Escape, now), Is.InRange(89d, 90d));
+                Assert.That(escape.Details(UiText.IsKorean), Does.Contain("25"));
+
+                var legacy = run.CaptureTraits(now);
+                legacy.lastStandTuning = default;
+                legacy.cooldownDurations = null;
+                var restoredLegacy = TraitRun.FromCheckpoint(legacy, member.DeploymentMember.RoleId, now, development: true);
+                Assert.That(restoredLegacy, Is.Not.Null);
+                Assert.That(restoredLegacy.LastStandRecoveryRate(now), Is.EqualTo(5));
+                Assert.That(restoredLegacy.LastStandMove(now), Is.EqualTo(.5f));
+                Assert.That(restoredLegacy.Seconds(CommonTrait.Escape, now), Is.EqualTo(run.Seconds(CommonTrait.Escape, now)));
+
+                var fresh = new TraitRun(CommonTrait.LastStand, CommonTrait.Escape);
+                Assert.That(fresh.TrySaveLife(now), Is.True);
+                Assert.That(fresh.LastStandRemaining(now), Is.EqualTo(8).Within(.001));
+                Assert.That(fresh.LastStandRecoveryRate(now), Is.EqualTo(3));
+                Assert.That(fresh.TrySpend(CommonTrait.Escape, now), Is.True);
+                Assert.That(fresh.Seconds(CommonTrait.Escape, now), Is.EqualTo(25).Within(.001));
+
+                var savings = new TraitRun(CommonTrait.EnergyCycle, CommonTrait.None);
+                energySaving.values[1] = 40;
+                Assert.That(savings.TrySpend(CommonTrait.EnergyCycle, now), Is.True);
+                var savedSavings = savings.CaptureTraits(now);
+                energySaving.values[1] = 10;
+                var restoredSavings = TraitRun.FromCheckpoint(savedSavings, ClassSkills.Rifleman, now);
+                Assert.That(restoredSavings, Is.Not.Null);
+                Assert.That(restoredSavings.Seconds(CommonTrait.EnergyCycle, now), Is.EqualTo(40).Within(.001));
+            }
+            finally
+            {
+                Array.Copy(originalLastStand, lastStand.values, originalLastStand.Length);
+                Array.Copy(originalEscape, escape.values, originalEscape.Length);
+                energySaving.values[1] = originalEnergyCooldown;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SelfStimulantsShareMovementCooldownAndPersistPyroDisplay()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SelfStimulants-" + Guid.NewGuid().ToString("N"));
