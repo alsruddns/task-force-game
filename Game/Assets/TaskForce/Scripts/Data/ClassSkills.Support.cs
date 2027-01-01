@@ -60,6 +60,26 @@ namespace TaskForce.Rts
         internal const string PlasmaStormId = "plasma-storm";
         internal static SkillDefinition PlasmaStorm => SkillCatalog.Find(PlasmaStormId);
 
+        internal const string MortarRole = "mortar-specialist";
+        internal const string MortarPulseId = "mortar-area-pulse", MortarFieldId = "mortar-area-field";
+        internal const string MortarRadiusId = "mortar-area-radius", MortarRecoveryId = "mortar-cooldown-recovery";
+        private static DevelopmentSourceBuffRules MortarRules => DevelopmentRoleCatalog.Find(MortarRole).SourceBuff;
+
+        internal static double MortarRadiusBonus(int rank) => rank > 0 ? MortarRules.qReference[rank - 1] / 100d : 0;
+        internal static bool UsesMortarRadius(string id) => id is MortarPulseId or MortarFieldId;
+
+        private static readonly System.Lazy<SkillDefinition> MortarRadius = new(() =>
+            new SkillDefinition(MortarRadiusId, GrowthSkill.Q, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                System.Array.ConvertAll(MortarRules.qReference, points => new SkillRankData(0, 0, areaRadiusBonus: points / 100d)),
+                null, passive: true, labelKey: "SkillMortarRadius"));
+
+        private static readonly System.Lazy<SkillDefinition> MortarRecovery = new(() =>
+            new SkillDefinition(MortarRecoveryId, GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                System.Array.ConvertAll(MortarRules.values, points => new SkillRankData(MortarRules.cost, MortarRules.cooldown,
+                    duration: MortarRules.duration, cooldownProgressBonus: points / 100d)),
+                null, (actor, _, _) => actor.CanUseIsolatedVitalSkill(MortarRole), labelKey: "SkillMortarRecovery",
+                tryCommit: (actor, _, rank) => actor.TryApplyMortarRecovery(rank)));
+
         internal const string GrenadierRole = "grenadier";
         internal const string GrenadierSlowAreaId = "grenadier-slow-area", GrenadierAccelerationId = "grenadier-tactical-acceleration";
 
@@ -81,6 +101,7 @@ namespace TaskForce.Rts
         internal static string TimedCreatureAreaRole(string skillId) => skillId switch
         {
             GrenadierSlowAreaId => GrenadierRole,
+            MortarFieldId => MortarRole,
             InfiltrationFieldId => MatchCoreRules.InfiltrationSpecialistId,
             PlasmaStormId => MatchCoreRules.EnergySpecialistId,
             _ => null
@@ -116,6 +137,10 @@ namespace TaskForce.Rts
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.R) => MutationFrenzy,
+            (MortarRole, GrowthSkill.Q) => MortarRadius.Value,
+            (MortarRole, GrowthSkill.W) => SkillCatalog.Find(MortarPulseId),
+            (MortarRole, GrowthSkill.E) => MortarRecovery.Value,
+            (MortarRole, GrowthSkill.R) => SkillCatalog.Find(MortarFieldId),
             (GrenadierRole, GrowthSkill.W) => SkillCatalog.Find(GrenadierSlowAreaId),
             (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),

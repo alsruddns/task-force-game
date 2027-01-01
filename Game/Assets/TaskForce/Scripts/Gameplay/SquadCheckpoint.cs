@@ -107,7 +107,7 @@ namespace TaskForce.Rts
         public SupplyShareCheckpoint supplyShare;
         public BioProtectionTuning bioProtectionTuning;
         public MarksmanTimedBonus marksmanFocus, marksmanAura;
-        public TimedStatFraction grenadierAcceleration;
+        public TimedStatFraction grenadierAcceleration, mortarRecovery;
         public bool resonance;
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public ShieldSupportTuning plasmaTuning;

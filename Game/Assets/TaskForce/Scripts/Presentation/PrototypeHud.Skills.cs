@@ -164,6 +164,12 @@ namespace TaskForce.Rts
                 ? UiText.Get("GrenadierAccelerationStatus", acceleration.fraction * 100, Math.Ceiling(acceleration.remaining)) : null;
             string supportStats = marksman == null ? accelerationStatus :
                 accelerationStatus == null ? marksman : marksman + " | " + accelerationStatus;
+            var recovery = actor.MortarRecoveryAt(now);
+            if (recovery.Present)
+            {
+                string status = UiText.Get("MortarRecoveryStatus", recovery.fraction * 100, Math.Ceiling(recovery.remaining));
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
             bool showSupportStats = supportStats != null;
             if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {
@@ -227,6 +233,16 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.OverchargeId)
                     details = UiText.Get("SkillOverchargeTooltip", rank.Range, rank.AreaWidth, rank.AreaHealthLoss,
                         SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.MortarRadiusId)
+                    details = UiText.Get("SkillMortarRadiusTooltip", rank.AreaRadiusBonus * 100);
+                else if (definition.Id == ClassSkills.MortarRecoveryId)
+                    details = UiText.Get("SkillMortarRecoveryTooltip", rank.CooldownProgressBonus * 100,
+                        rank.Duration, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.MortarPulseId)
+                    details = UiText.Get("SkillMortarPulseTooltip", rank.Range, rank.AreaRadius, rank.AreaHealthLoss, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.MortarFieldId)
+                    details = UiText.Get("SkillMortarFieldTooltip", rank.Range, rank.AreaRadius, rank.AreaHealthLoss,
+                        rank.Tick, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.GrenadierSlowAreaId)
                     details = UiText.Get("SkillGrenadierSlowAreaTooltip", rank.Range, rank.AreaRadius,
                         rank.SlowFraction * 100, rank.Duration, SupportEnergy(), cooldown);

@@ -32,6 +32,7 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 resonance = ResonanceEnabled,
                 grenadierAcceleration = GrenadierAccelerationAt(now),
+                mortarRecovery = MortarRecoveryAt(now),
                 marksmanFocus = MarksmanFocusAt(now),
                 marksmanAura = CanReceiveMatchEffects ? marksmanAura.Capture(marksmanAuraWindow, now) : default,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
@@ -87,6 +88,9 @@ namespace TaskForce.Rts
             plasmaShield = saved.plasmaShield;
             RestoreMarksmanBonuses(saved, now);
             resonanceRequested = saved.resonance;
+            mortarRecovery = saved.mortarRecovery;
+            mortarRecoveryWindow = SupportEffectWindow.Restore(now, mortarRecovery.remaining);
+            mortarRecoveryObservedAt = now;
             grenadierAcceleration = saved.grenadierAcceleration;
             grenadierAccelerationWindow = SupportEffectWindow.Restore(now, grenadierAcceleration.remaining);
             plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);

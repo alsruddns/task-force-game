@@ -87,6 +87,37 @@ namespace TaskForce.Rts
             saved.plasmaTuning.Present ? saved.plasmaTuning :
                 new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(rank), ClassSkills.LegacyPlasmaDuration);
 
+        internal bool CanApplyMortarPulse(Vector3 point, SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(ClassSkills.MortarRole) && WithinStatusSkillRange(point, rank) && CanApplyMonsterAreaStatus(point);
+
+        private TimedStatFraction mortarRecovery;
+        private SupportEffectWindow mortarRecoveryWindow;
+        private double mortarRecoveryObservedAt;
+
+        internal TimedStatFraction MortarRecoveryAt(double now) =>
+            CanReceiveMatchEffects ? mortarRecovery.Capture(mortarRecoveryWindow, now) : default;
+
+        internal bool TryApplyMortarRecovery(SkillRankData rank)
+        {
+            if (!CanUseIsolatedVitalSkill(ClassSkills.MortarRole)) return false;
+            var effect = new TimedStatFraction { duration = rank.Duration, remaining = rank.Duration, fraction = rank.CooldownProgressBonus };
+            if (!effect.Valid) return false;
+            double now = Time.timeAsDouble;
+            mortarRecovery = effect;
+            mortarRecoveryWindow = SupportEffectWindow.Start(now, effect.duration);
+            mortarRecoveryObservedAt = now;
+            return true;
+        }
+
+        internal double TakeMortarRecoveryProgress(double now)
+        {
+            if (!mortarRecovery.Present || now <= mortarRecoveryObservedAt) return 0;
+            double extra = mortarRecoveryWindow.RecoveryDuring(mortarRecoveryObservedAt, now,
+                mortarRecovery.duration, mortarRecovery.fraction);
+            mortarRecoveryObservedAt = now;
+            return extra;
+        }
+
         private TimedStatFraction grenadierAcceleration;
         private SupportEffectWindow grenadierAccelerationWindow;
 
@@ -107,8 +138,8 @@ namespace TaskForce.Rts
         {
             ActiveBioProtection = default;
             resonanceRequested = false;
-            grenadierAcceleration = default;
-            grenadierAccelerationWindow = default;
+            grenadierAcceleration = mortarRecovery = default;
+            grenadierAccelerationWindow = mortarRecoveryWindow = default;
             supplyShare = default;
             marksmanFocus = marksmanAura = default;
             marksmanFocusWindow = marksmanAuraWindow = default;
@@ -122,6 +153,8 @@ namespace TaskForce.Rts
             bool isolatedFixture)
         {
             if (!ValidMarksmanBonuses(saved, progress, isolatedFixture)) return false;
+            if (saved.mortarRecovery.Present && (!isolatedFixture || saved.life != SquadLife.Active ||
+                saved.role != ClassSkills.MortarRole || progress.SkillRank(GrowthSkill.E) == 0 || !saved.mortarRecovery.Valid)) return false;
             if (saved.resonance && (!isolatedFixture || saved.life != SquadLife.Active ||
                 saved.role != MatchCoreRules.EnergySpecialistId || progress.SkillRank(GrowthSkill.W) == 0 || saved.energy <= 0)) return false;
             if (saved.grenadierAcceleration.Present && (!isolatedFixture || saved.life != SquadLife.Active ||

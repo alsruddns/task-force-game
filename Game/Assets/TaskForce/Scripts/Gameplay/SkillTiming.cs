@@ -41,6 +41,11 @@ namespace TaskForce.Rts
             }
         }
 
+        internal void AdvanceExtra(double now, double seconds)
+        {
+            if (Count < Maximum && ReadyAt != 0) ReadyAt = Math.Max(now, ReadyAt - seconds);
+        }
+
         internal void ScaleRemaining(double now, double multiplier)
         {
             if (ReadyAt > now && Count < Maximum) ReadyAt = now + (ReadyAt - now) * multiplier;
