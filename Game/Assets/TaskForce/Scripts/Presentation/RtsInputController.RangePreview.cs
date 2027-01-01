@@ -39,6 +39,15 @@ namespace TaskForce.Rts
                 ? (origin, distance, rank.AreaRadius, width, false) : null;
         }
 
+        internal Vector3[] ReadGrenadierSequencePreview(Vector3 point)
+        {
+            if (aimedSkill?.Id != ClassSkills.GrenadierSequenceId || ReadRangePreview() == null ||
+                skillSource == null || !skillSource.TryGetComponent<Combatant>(out var actor) ||
+                !aimedSkill.TryRank(skillSource.Progression, out var rank) ||
+                !actor.TryPlanGrenadierSequence(point, rank, out var centers, out _)) return null;
+            return centers;
+        }
+
         private void DrawSkillRangePreview()
         {
             if (ReadRangePreview() is not { } preview) return;
@@ -60,7 +69,13 @@ namespace TaskForce.Rts
                     GUI.color = new Color(1, .88f, .53f);
                     if (preview.Radius > 0)
                     {
-                        DrawRangeRing(camera, point, preview.Radius, dashed: true);
+                        if (aimedSkill?.Id == ClassSkills.GrenadierSequenceId)
+                        {
+                            if (ReadGrenadierSequencePreview(point) is { } centers)
+                                foreach (var center in centers)
+                                    DrawRangeRing(camera, center, preview.Radius, dashed: true);
+                        }
+                        else DrawRangeRing(camera, point, preview.Radius, dashed: true);
                         DrawRangeLabel(camera, point, 8, "RangePreviewRadius", preview.Radius);
                     }
                     if (preview.Width > 0)

@@ -587,6 +587,143 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GrenadierAreaSequenceResumesOnlyPendingPulses()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GrenadierSequence-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Independent areas";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add grenadier");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(skill.Id, Is.EqualTo(ClassSkills.GrenadierSequenceId));
+                Assert.That(skill.Implemented, Is.True);
+                Assert.That(skill.TryRank(member.Progression, out var rank), Is.True);
+                Assert.That((rank.Range, rank.AreaRadius, rank.AreaSpacing, rank.AreaEventCount, rank.Tick),
+                    Is.EqualTo((400f, 40f, 40f, 3, .5d)));
+                Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown), Is.EqualTo((1500, 100, 120d)));
+
+                var input = command.GetComponent<RtsInputController>();
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                var rButton = GameObject.Find("Skill R");
+                Assert.That(rButton, Is.Not.Null);
+                rButton.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillGrenadierSequenceTooltip", 400, 3, 40, 40, .5, 1500, 100, 120)));
+                var origin = member.transform.position;
+                var anchor = Ground(130);
+                Vector3[] centers = { anchor, Ground(170), Ground(210) };
+                var targets = new[] { Spawn(150), Spawn(225), Spawn(265) };
+                var ids = targets.Select(target => target.WorldEntityId).ToArray();
+                var hp = targets.Select(target => target.CurrentHealth).ToArray();
+
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.R, false);
+                var preview = input.ReadGrenadierSequencePreview(anchor);
+                Assert.That(preview, Has.Length.EqualTo(3));
+                for (int i = 0; i < centers.Length; i++)
+                    Assert.That(Vector2.Distance(MapRoute.Flat(preview[i]), MapRoute.Flat(centers[i])), Is.LessThan(.001f));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(origin)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(before.entities.infiltrationFields, Is.Null.Or.Empty);
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(anchor)), Is.EqualTo(SkillResult.Applied));
+                double now = Time.timeAsDouble;
+                Assert.That(actor.Energy, Is.EqualTo(mp - 100));
+                Assert.That(member.SkillOrders.Read(skill, now).Seconds, Is.EqualTo(120).Within(.05));
+                Assert.That(targets[0].CurrentHealth, Is.EqualTo(hp[0]));
+                encounter.AdvanceTimedCreatureAreas(now + .51);
+                Assert.That(targets[0].CurrentHealth, Is.EqualTo(hp[0] - 1500));
+                Assert.That(targets[1].CurrentHealth, Is.EqualTo(hp[1]));
+                Assert.That(encounter.CaptureCheckpoint(out var queued, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var pending = queued.entities.infiltrationFields;
+                Assert.That(pending, Has.Length.EqualTo(2));
+                for (int i = 0; i < pending.Length; i++)
+                    Assert.That(Vector2.Distance(MapRoute.Flat(pending[i].position), MapRoute.Flat(centers[i + 1])), Is.LessThan(.001f));
+                Assert.That(pending.Select(pulse => pulse.id).Distinct().Count(), Is.EqualTo(2));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[1];
+                Assert.That(member.GetComponent<Combatant>().Energy, Is.EqualTo(mp - 100).Within(.5));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.5));
+                targets = ids.Select(id => encounter.Actors.Single(target => target.WorldEntityId == id)).ToArray();
+                Assert.That(targets[0].CurrentHealth, Is.EqualTo(hp[0] - 1500));
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var pulses = resumed.entities.infiltrationFields;
+                Assert.That(pulses.Select(pulse => pulse.id), Is.EqualTo(pending.Select(pulse => pulse.id)));
+                now = Time.timeAsDouble;
+                encounter.AdvanceTimedCreatureAreas(now + pulses[0].Remaining + .01);
+                Assert.That(targets[0].CurrentHealth, Is.EqualTo(hp[0] - 3000));
+                Assert.That(targets[1].CurrentHealth, Is.EqualTo(hp[1]));
+                encounter.AdvanceTimedCreatureAreas(now + pulses[1].Remaining + .01);
+                Assert.That(targets[1].CurrentHealth, Is.EqualTo(hp[1] - 1500));
+                Assert.That(targets[2].CurrentHealth, Is.EqualTo(hp[2]));
+                Assert.That(encounter.CaptureCheckpoint(out var ended, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(ended.entities.infiltrationFields, Is.Null.Or.Empty);
+
+                Vector3 Ground(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * offset), out var ground), Is.True);
+                    return ground;
+                }
+
+                Combatant Spawn(float offset)
+                {
+                    var creature = encounter.SpawnMonster(Ground(offset), "experiment-giant");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MortarAreaAndCooldownProgressResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MortarArea-" + Guid.NewGuid().ToString("N"));

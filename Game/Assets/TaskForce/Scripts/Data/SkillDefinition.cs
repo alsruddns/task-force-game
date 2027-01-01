@@ -32,7 +32,7 @@ namespace TaskForce.Rts
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
         internal readonly double CreatureActionSpeedBonus, ActionSpeedBonus, AreaRadiusBonus, CooldownProgressBonus;
-        internal readonly float AreaWidth, AreaAngle;
+        internal readonly float AreaWidth, AreaAngle, AreaSpacing;
         internal float Range { get; private set; }
         internal readonly float VisualSpeed, MovementBonus, IntervalReduction, CooldownReduction, AttackBonus, SlowFraction;
         internal float AreaRadius { get; private set; }
@@ -59,7 +59,7 @@ namespace TaskForce.Rts
             int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null,
             int shieldCapacity = 0, BioProtectionTuning bioProtection = default, int manaReduction = 0,
             double creatureActionSpeedBonus = 0, float areaWidth = 0, float areaAngle = 0, double actionSpeedBonus = 0,
-            double areaRadiusBonus = 0, double cooldownProgressBonus = 0)
+            double areaRadiusBonus = 0, double cooldownProgressBonus = 0, float areaSpacing = 0)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
@@ -73,6 +73,7 @@ namespace TaskForce.Rts
             CooldownProgressBonus = cooldownProgressBonus;
             AreaWidth = areaWidth;
             AreaAngle = areaAngle;
+            AreaSpacing = areaSpacing;
             InstallationPreview = installationPreview;
             Cooldown = cooldown;
             Charges = charges;
@@ -212,7 +213,7 @@ namespace TaskForce.Rts
                     !Valid(rank.AreaRadiusBonus) || !Valid(rank.CooldownProgressBonus) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
-                    !Valid(rank.AreaRadius) || !Valid(rank.AreaWidth) || !Valid(rank.AreaAngle) || rank.AreaAngle > 360 ||
+                    !Valid(rank.AreaRadius) || !Valid(rank.AreaSpacing) || !Valid(rank.AreaWidth) || !Valid(rank.AreaAngle) || rank.AreaAngle > 360 ||
                     !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
                     !Valid(rank.SecondaryHealthFraction) || rank.SecondaryHealthFraction > 1 ||
                     !Valid(rank.SlowFraction) || rank.SlowFraction > 1 ||

@@ -87,6 +87,18 @@ namespace TaskForce.Rts
             saved.plasmaTuning.Present ? saved.plasmaTuning :
                 new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(rank), ClassSkills.LegacyPlasmaDuration);
 
+        internal bool TryPlanGrenadierSequence(Vector3 anchor, SkillRankData rank, out Vector3[] centers, out int floor)
+        {
+            centers = null;
+            floor = 0;
+            return CanUseIsolatedVitalSkill(ClassSkills.GrenadierRole) && WithinStatusSkillRange(anchor, rank) &&
+                encounter.TryPlanGrenadierSequence(transform.position, anchor, rank, out centers, out floor);
+        }
+
+        internal bool TryStartGrenadierSequence(Vector3 anchor, SkillRankData rank) =>
+            TryPlanGrenadierSequence(anchor, rank, out var centers, out int floor) &&
+            encounter.QueueGrenadierSequence(this, centers, floor, rank, Time.timeAsDouble);
+
         internal bool CanApplyMortarPulse(Vector3 point, SkillRankData rank) =>
             CanUseIsolatedVitalSkill(ClassSkills.MortarRole) && WithinStatusSkillRange(point, rank) && CanApplyMonsterAreaStatus(point);
 

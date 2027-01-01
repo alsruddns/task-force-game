@@ -80,7 +80,7 @@ namespace TaskForce.Rts
                 null, (actor, _, _) => actor.CanUseIsolatedVitalSkill(MortarRole), labelKey: "SkillMortarRecovery",
                 tryCommit: (actor, _, rank) => actor.TryApplyMortarRecovery(rank)));
 
-        internal const string GrenadierRole = "grenadier";
+        internal const string GrenadierRole = "grenadier", GrenadierSequenceId = "grenadier-area-sequence";
         internal const string GrenadierSlowAreaId = "grenadier-slow-area", GrenadierAccelerationId = "grenadier-tactical-acceleration";
 
         private static SkillDefinition CreateGrenadierAcceleration()
@@ -100,7 +100,7 @@ namespace TaskForce.Rts
 
         internal static string TimedCreatureAreaRole(string skillId) => skillId switch
         {
-            GrenadierSlowAreaId => GrenadierRole,
+            GrenadierSlowAreaId or GrenadierSequenceId => GrenadierRole,
             MortarFieldId => MortarRole,
             InfiltrationFieldId => MatchCoreRules.InfiltrationSpecialistId,
             PlasmaStormId => MatchCoreRules.EnergySpecialistId,
@@ -143,6 +143,7 @@ namespace TaskForce.Rts
             (MortarRole, GrowthSkill.R) => SkillCatalog.Find(MortarFieldId),
             (GrenadierRole, GrowthSkill.W) => SkillCatalog.Find(GrenadierSlowAreaId),
             (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
+            (GrenadierRole, GrowthSkill.R) => SkillCatalog.Find(GrenadierSequenceId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.R) => SkillCatalog.Find(MarksmanAuraId),
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,

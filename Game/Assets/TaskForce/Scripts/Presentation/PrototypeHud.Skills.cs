@@ -243,6 +243,9 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.MortarFieldId)
                     details = UiText.Get("SkillMortarFieldTooltip", rank.Range, rank.AreaRadius, rank.AreaHealthLoss,
                         rank.Tick, rank.Duration, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.GrenadierSequenceId)
+                    details = UiText.Get("SkillGrenadierSequenceTooltip", rank.Range, rank.AreaEventCount, rank.AreaRadius,
+                        rank.AreaSpacing, rank.Tick, rank.AreaHealthLoss, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.GrenadierSlowAreaId)
                     details = UiText.Get("SkillGrenadierSlowAreaTooltip", rank.Range, rank.AreaRadius,
                         rank.SlowFraction * 100, rank.Duration, SupportEnergy(), cooldown);

@@ -284,7 +284,7 @@ namespace TaskForce.Rts
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
-                    ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId or ClassSkills.MortarPulseId or ClassSkills.MortarRecoveryId ||
+                    ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId or ClassSkills.MortarPulseId or ClassSkills.MortarRecoveryId or ClassSkills.GrenadierSequenceId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)
@@ -296,7 +296,7 @@ namespace TaskForce.Rts
                     if (readiness != SkillResult.None) return Fail(readiness);
                     if (skill.HasBenefit?.Invoke(actor, target, rank) == false)
                         return Fail(skill == ClassSkills.InfiltrationFloorMove ||
-                            skill.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.MortarPulseId ||
+                            skill.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.MortarPulseId or ClassSkills.GrenadierSequenceId ||
                             ClassSkills.TimedCreatureAreaRole(skill.Id) != null
                             ? SkillResult.InvalidTarget : SkillResult.NoBenefit);
                 }
@@ -783,7 +783,7 @@ namespace TaskForce.Rts
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
-            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierSlowAreaId or ClassSkills.GrenadierAccelerationId or ClassSkills.MortarPulseId or ClassSkills.MortarFieldId or ClassSkills.MortarRecoveryId or "training-flare" or "training-binoculars";
+            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierSlowAreaId or ClassSkills.GrenadierAccelerationId or ClassSkills.GrenadierSequenceId or ClassSkills.MortarPulseId or ClassSkills.MortarFieldId or ClassSkills.MortarRecoveryId or "training-flare" or "training-binoculars";
 
         private void ApplyMortarRecoveryProgress(double now)
         {

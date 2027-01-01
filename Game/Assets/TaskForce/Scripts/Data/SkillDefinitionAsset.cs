@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease, MutationFrenzy, MarksmanFocus, MarksmanAura, MortarPulse }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease, MutationFrenzy, MarksmanFocus, MarksmanAura, MortarPulse, IndependentAreaSequence }
 
         [Serializable]
         internal struct Rank
@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             public int revivalPercent, healthRecovery;
             public int healing, shieldCapacity, areaHealthLoss, directHealthLoss, areaEventCount;
             public float tick;
-            public float range, areaRadius, areaWidth, areaAngle, movementBonus, slowFraction;
+            public float range, areaRadius, areaWidth, areaAngle, movementBonus, slowFraction, areaSpacing;
             public double protectionReduction, protectionUpkeep;
             public float protectionMoveMultiplier;
 
@@ -32,7 +32,7 @@ namespace TaskForce.Rts
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
                     directHealthLoss: directHealthLoss, areaEventCount: areaEventCount, areaWidth: areaWidth, areaAngle: areaAngle,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
-                    criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection, slowFraction: slowFraction, actionSpeedBonus: actionSpeedPoints / 100d);
+                    criticalDamageBonus: criticalDamagePoints / 100d, areaSpacing: areaSpacing, bioProtection: Protection, slowFraction: slowFraction, actionSpeedBonus: actionSpeedPoints / 100d);
         }
 
         [SerializeField] private string id;
@@ -78,6 +78,12 @@ namespace TaskForce.Rts
                 Array.Exists(data, rank => rank.Range <= 0 || rank.Charges != 1 || rank.Preparation != 0 ||
                     !new TimedCreatureAreaTuning(rank).ValidFor(id))))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid timed area ranks.");
+            if (effect == Effect.IndependentAreaSequence && (id != ClassSkills.GrenadierSequenceId ||
+                investment != GrowthSkill.R || requiredRank != 1 || data.Length != GrowthInvestment.Limit ||
+                Array.Exists(data, rank => rank.Range <= 0 || rank.AreaSpacing <= 0 || rank.Charges != 1 ||
+                    rank.Preparation != 0 || !new TimedCreatureAreaTuning(rank).ValidFor(id))))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four valid area-sequence ranks.");
+
             if (effect == Effect.MortarPulse && (investment != GrowthSkill.W || requiredRank != 1 ||
                 data.Length != GrowthInvestment.Limit || Array.Exists(data, rank => rank.Range <= 0 ||
                     rank.AreaRadius <= 0 || rank.AreaHealthLoss <= 0 || rank.Charges != 1 || rank.Preparation != 0)))
@@ -161,6 +167,11 @@ namespace TaskForce.Rts
                     SkillTargetKind.MapPoint, data, null,
                     (actor, target, rank) => actor.CanStartTimedCreatureArea(id, target.Point, rank), labelKey: labelKey, icon: icon,
                     tryCommit: (actor, target, rank) => actor.TryStartTimedCreatureArea(id, target.Point, rank)),
+                Effect.IndependentAreaSequence => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.MapPoint, data, null,
+                    (actor, target, rank) => actor.TryPlanGrenadierSequence(target.Point, rank, out _, out _),
+                    labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, target, rank) => actor.TryStartGrenadierSequence(target.Point, rank)),
                 Effect.MortarPulse => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.MapPoint, data, null,
                     (actor, target, rank) => actor.CanApplyMortarPulse(target.Point, rank), labelKey: labelKey, icon: icon,
