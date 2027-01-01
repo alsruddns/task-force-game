@@ -66,8 +66,12 @@ namespace TaskForce.Rts
             new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .2f, intervalReduction: .15f)
         };
 
-        private static readonly SkillDefinition RifleStimulant = Stimulant("rifle-stimulant", "SkillStimulant", SkillTargetKind.Self,
+        internal const string RifleStimulantId = "rifle-stimulant";
+        private static readonly SkillDefinition RifleStimulant = Stimulant(RifleStimulantId, "SkillStimulant", SkillTargetKind.Self,
             RifleStimulantRanks());
+
+        internal static float StimulantIntervalReference(int rank) =>
+            RifleStimulant.TryGetRank(rank, out var data) ? data.IntervalReduction : 0;
         internal const string MedicStimulantId = "medic-stimulant";
         private static readonly SkillDefinition MedicStimulant = new(MedicStimulantId, GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.Support, StimulantRanks, null,

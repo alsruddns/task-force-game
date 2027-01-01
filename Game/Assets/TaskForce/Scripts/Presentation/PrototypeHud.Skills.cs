@@ -357,8 +357,9 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.BioRegeneration)
                     details = UiText.Get("SkillBioRegenerationTooltip", label, ClassSkills.BioRecoveryTotal(rank,
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= ClassSkills.BioRecoveryTrainingRank), rank.Duration, SupportEnergy(), cooldown);
-                else if (definition == ClassSkills.PyroMovement)
-                    details = UiText.Get("SkillPyroMovementTooltip", label, rank.MovementBonus, rank.Duration, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.PyroMovementId)
+                    details = FormatRoutineSupportTooltip(actor, definition, rank, now) + "\n" +
+                        FormatPyroStimulantReference(progress.SkillRank(definition.Investment));
                 else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
                     details = FormatBinocularsTooltip(definition, rank, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.ReconRadar)
@@ -520,7 +521,7 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
                         SupportEnergy(), cooldown);
-                else if (definition.Id is "rifle-stimulant" or ClassSkills.MedicStimulantId || ClassSkills.IsSupplyDelivery(definition.Id))
+                else if (definition.Id is ClassSkills.RifleStimulantId or ClassSkills.MedicStimulantId || ClassSkills.IsSupplyDelivery(definition.Id))
                 {
                     expandedDetails = ClassSkills.IsSupplyDelivery(definition.Id);
                     details = FormatRoutineSupportTooltip(actor, definition, rank, now);
@@ -614,6 +615,7 @@ namespace TaskForce.Rts
             Add("SkillTooltipEvents", rank.AreaEventCount);
             Add("SkillTooltipGameHp", Math.Max(rank.DirectHealthLoss, Math.Max(rank.AreaHealthLoss, rank.ContactHealthLoss)));
             Add("SkillTooltipGameMp", rank.ManaReduction);
+            if (definition.Id == ClassSkills.PyroMovementId) details.Add(FormatPyroStimulantReference(level));
             return string.Join(" · ", details);
 
             void Add(string key, double value, bool showZero = false)
@@ -621,6 +623,9 @@ namespace TaskForce.Rts
                 if (value != 0 || showZero) details.Add(UiText.Get(key, value));
             }
         }
+
+        private static string FormatPyroStimulantReference(int rank) =>
+            UiText.Get("SkillPyroStimulantIntervalReference", ClassSkills.StimulantIntervalReference(rank));
 
         private static string FormatBinocularsTooltip(SkillDefinition definition, SkillRankData rank, int energy, double cooldown) =>
             UiText.Get("SkillBinocularsTooltip", UiText.Get(definition.LabelKey), rank.Range, rank.AreaRadius,

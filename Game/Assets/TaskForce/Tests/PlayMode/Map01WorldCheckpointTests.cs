@@ -5428,6 +5428,122 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SelfStimulantsShareMovementCooldownAndPersistPyroDisplay()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SelfStimulants-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Self stimulant support";
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 2");
+                for (int i = 1; i <= 2; i++)
+                {
+                    ClickRosterTestButton("Formation Traits " + i);
+                    while (GameObject.Find("Test trait cool-judgment") == null &&
+                        GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                        ClickRosterTestButton("Next test traits");
+                    ClickRosterTestButton("Test trait cool-judgment");
+                    ClickRosterTestButton("Close Traits");
+                }
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var pyro = command.SquadMembers[0];
+                var rifleman = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var pyroSkill = ClassSkills.PyroMovement;
+                var rifleSkill = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E);
+                var reference = UiText.Get("SkillPyroStimulantIntervalReference", .075f);
+
+                selection.SelectSingle(pyro, false);
+                pyro.Progression.AwardExperience(450);
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Hover("Growth E");
+                yield return null;
+                string preview = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                Assert.That(preview, Does.Contain(UiText.Get(pyroSkill.LabelKey)));
+                Assert.That(preview, Does.Contain(reference));
+                ClickRosterTestButton("Invest E");
+                ClickRosterTestButton("Invest E");
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                Assert.That(pyroSkill.TryRank(pyro.Progression, out var rank), Is.True);
+                Assert.That(rifleSkill.TryGetRank(2, out var common), Is.True);
+                Assert.That((rank.MovementBonus, rank.Duration, rank.Energy, rank.Cooldown),
+                    Is.EqualTo((common.MovementBonus, common.Duration, common.Energy, common.Cooldown)));
+                Assert.That(rank.IntervalReduction, Is.Zero);
+
+                var pyroActor = pyro.GetComponent<Combatant>();
+                var rifleActor = rifleman.GetComponent<Combatant>();
+                float baseSpeed = pyroActor.WalkSpeed;
+                double energy = pyroActor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(pyroActor.Energy, Is.EqualTo(energy - 90).Within(.001));
+                Assert.That(pyroActor.WalkSpeed - baseSpeed, Is.EqualTo(1f).Within(.001));
+                Assert.That(pyroActor.StimulantMovementAt(Time.timeAsDouble).Remaining, Is.EqualTo(7d).Within(.01));
+                Assert.That(rifleActor.StimulantMovementAt(Time.timeAsDouble).Bonus, Is.Zero);
+                Assert.That(pyro.SkillOrders.Read(pyroSkill, Time.timeAsDouble).Seconds, Is.EqualTo(40.5d).Within(.05));
+                Assert.That(rifleman.SkillOrders.CooldownFor(rifleSkill, common, Time.timeAsDouble), Is.EqualTo(40.5d).Within(.001));
+                Hover("Skill E");
+                yield return null;
+                var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(tooltip, Does.Contain(reference));
+                Assert.That(tooltip, Does.Contain(UiText.Get("SkillMovementBuffTooltip", UiText.Get(pyroSkill.LabelKey),
+                    rank.MovementBonus, rank.Duration, 90, 40.5d)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                pyro = command.SquadMembers[0];
+                pyroActor = pyro.GetComponent<Combatant>();
+                double now = Time.timeAsDouble;
+                var restored = pyroActor.StimulantMovementAt(now);
+                Assert.That(restored.Bonus, Is.EqualTo(.1f));
+                Assert.That(restored.Remaining, Is.InRange(6d, 7d));
+                Assert.That(pyroActor.WalkSpeed - baseSpeed, Is.EqualTo(1f).Within(.001));
+                Assert.That(pyro.SkillOrders.Read(pyroSkill, now).Seconds, Is.InRange(39d, 40.5d));
+                pyroActor.AdvanceClassSkills(now + restored.Remaining + .01, 0);
+                Assert.That(pyroActor.WalkSpeed, Is.EqualTo(baseSpeed).Within(.001));
+                Assert.That(pyroActor.StimulantActive, Is.False);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Hover(string name)
+            {
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(pointer);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LegacyRolePassivesKeepIndependentRanksAndTrainingEnergyCost()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LegacyRolePassives-" + Guid.NewGuid().ToString("N"));

@@ -22,11 +22,12 @@ namespace TaskForce.Rts
 
         internal static SkillDefinition PlasmaProtection => SkillCatalog.Find("pyro-plasma-protection");
 
+        internal const string PyroMovementId = "pyro-movement-support";
         private static readonly System.Lazy<SkillDefinition> IsolatedPyroMovement = new(() =>
-            new SkillDefinition("pyro-movement-support", GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+            new SkillDefinition(PyroMovementId, GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
                 PyroMovementRanks(), (actor, _, rank) => actor.ApplyStimulant(rank, UnityEngine.Time.timeAsDouble),
                 (actor, _, rank) => actor.CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) && actor.CanApplyStimulant(rank),
-                labelKey: "SkillStimulant"));
+                labelKey: "SkillPyroStimulant"));
         internal static SkillDefinition PyroMovement => IsolatedPyroMovement.Value;
 
         internal static readonly SkillDefinition BioAdaptation = new("bio-adaptation", GrowthSkill.Q, 1,
