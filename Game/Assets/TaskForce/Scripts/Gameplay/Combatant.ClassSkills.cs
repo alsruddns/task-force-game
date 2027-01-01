@@ -565,23 +565,28 @@ namespace TaskForce.Rts
             if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
                 !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
+            var activeSkill = squadMember?.SkillOrders?.CurrentSkill;
             ApplyMonsterAreaHealthStatus(center, floor, rank.AreaRadius, AreaHealthStatusAmount(rank, category),
                 classification, habitat, actionLockSeconds, resultEffectId: resultEffectId,
-                gradeBonus: ClassSkills.UsesGiantSlayer(resultEffectId) ? GiantSlayerTuning() : default);
+                gradeBonus: ClassSkills.UsesGiantSlayer(resultEffectId) ? GiantSlayerTuning() : default,
+                readout: activeSkill == null ? null : (activeSkill.Id, activeSkill.DamageClassification));
             return true;
         }
 
         internal void ApplyMonsterAreaHealthStatus(Vector3 center, int floor, float radius, double amount,
             GameDamageClassification classification, MonsterHabitat? habitat = null, double actionLockSeconds = 0,
             Func<Vector3, bool> blocked = null, string resultEffectId = null,
-            CreatureGradeHpTuning gradeBonus = default, double typedBonus = 0, bool periodic = false)
+            CreatureGradeHpTuning gradeBonus = default, double typedBonus = 0, bool periodic = false,
+            (string EffectId, GameDamageClassification Classification)? readout = null)
         {
             var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
             float radiusSquared = radius * radius;
             if (resultEffectId is ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId)
                 encounter.ApplyFantasyGroundSupplyArea(point, floor, radiusSquared, amount, blocked);
-            Guid? activationId = resultEffectId != null && !periodic ? Guid.NewGuid() : null;
+            if (periodic || readout?.Classification.Source != GameDamageSource.Skill ||
+                readout?.Classification.Application == GameDamageApplication.Sustained) readout = null;
+            Guid? activationId = !periodic && (resultEffectId != null || readout.HasValue) ? Guid.NewGuid() : null;
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
             {
@@ -591,11 +596,17 @@ namespace TaskForce.Rts
                     ? creature.GetComponent<CreatureNavigation>().Snapshot.anchor : creature.transform.position;
                 if (!IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
                         radiusSquared) || floors.FloorAt(position) != floor || blocked?.Invoke(position) == true) continue;
-                if (resultEffectId == null)
-                    creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
-                else
+                if (resultEffectId != null)
                     encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, resultEffectId,
                         classification, amount, typedBonus, gradeBonus.AtGrade(creature.MonsterGrade), activationId, periodic);
+                else
+                {
+                    double before = creature.CurrentHealth;
+                    creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
+                    if (readout is { } source)
+                        encounter.ReportCreatureSkillHealthChange(creature, squadMember.UnitId, source.EffectId,
+                            source.Classification, before, amount, activationId);
+                }
                 if (actionLockSeconds > 0 && creature.Alive)
                     creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }

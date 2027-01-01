@@ -62,6 +62,12 @@ namespace TaskForce.Rts
             double before = creature.CurrentHealth;
             creature.ReceiveDirectHealthDamage(SkillHealthAmount(amount, typedBonus, gradeBonus),
                 origin: MatchDamageOrigin.Status, classification: classification);
+            ReportCreatureSkillHealthChange(creature, sourceId, effectId, classification, before, amount, activationId, periodic);
+        }
+
+        internal void ReportCreatureSkillHealthChange(Combatant creature, string sourceId, string effectId,
+            GameDamageClassification classification, double before, double amount, Guid? activationId, bool periodic = false)
+        {
             double delta = creature.CurrentHealth - before;
             PublishHealthEffectResult(sourceId, creature.WorldEntityId.ToString("N"), effectId,
                 classification, delta, blocked: delta == 0 && amount > 0, activationId: activationId, periodic: periodic);

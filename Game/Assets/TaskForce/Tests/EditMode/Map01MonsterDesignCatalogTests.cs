@@ -267,7 +267,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(design.MovementStat, Is.EqualTo(3.1f));
             Assert.That(design.Defense, Is.EqualTo(50));
             Assert.That(design.CriticalDefensePercent, Is.Zero);
-            Assert.That(design.Experience, Is.EqualTo(30));
+            Assert.That(design.Experience, Is.Null);
+            Assert.That(MonsterDefinition.SilenceEventCreature.Experience, Is.EqualTo(50m));
+            Assert.That(MonsterDefinition.SilenceEventCreature.Experience, Is.EqualTo(MatchCoreRules.Reward(4)));
+            Assert.That(MonsterDefinition.FixedTreeCreature.Experience, Is.Zero);
             Assert.That(design.AttackMin, Is.EqualTo(200));
             Assert.That(design.AttackMax, Is.EqualTo(250));
             Assert.That(design.AttackInterval, Is.EqualTo(1.5f));

@@ -67,11 +67,16 @@ namespace TaskForce.Rts
         internal bool CanSpawnSpecialEvent => Id == Map01MonsterDesignCatalog.SilenceId;
         internal bool CanSpawnFixedTree => Id == Map01MonsterDesignCatalog.InfectedTreeId;
         internal bool HasEncyclopediaStats => CanSpawnRegularWave || CanSpawnSpecialEvent || CanSpawnFixedTree;
-        internal static readonly MonsterDefinition SilenceEventCreature = CreateExclusiveCreature(Map01MonsterDesignCatalog.Silence);
+        private static readonly Lazy<MonsterDefinition> SilenceEvent = new(() =>
+        {
+            var design = Map01MonsterDesignCatalog.Silence;
+            return CreateExclusiveCreature(design, MonsterCatalog.Live.GradeDefaults(design.Grade).xpHundredths);
+        });
+        internal static MonsterDefinition SilenceEventCreature => SilenceEvent.Value;
         internal static readonly MonsterDefinition FixedTreeCreature =
             CreateExclusiveCreature(Map01MonsterDesignCatalog.Find(Map01MonsterDesignCatalog.InfectedTreeId));
 
-        private static MonsterDefinition CreateExclusiveCreature(Map01MonsterDesign design)
+        private static MonsterDefinition CreateExclusiveCreature(Map01MonsterDesign design, int defaultXpHundredths = 0)
         {
             var entry = new MonsterCatalogAsset.Entry
             {
@@ -81,7 +86,7 @@ namespace TaskForce.Rts
             };
             return new MonsterDefinition(entry, new MonsterCatalogAsset.Grade
             {
-                level = design.Grade, xpHundredths = design.Experience.GetValueOrDefault() * 100
+                level = design.Grade, xpHundredths = design.Experience is int xp ? xp * 100 : defaultXpHundredths
             }, design);
         }
         internal bool CanSpawnDirectWave => MovementStat > 0 && (Habitat, Grade, Id) is
@@ -149,7 +154,8 @@ namespace TaskForce.Rts
         internal static MonsterCatalog Live => Source.Value;
         internal IEnumerable<MonsterDefinition> Definitions => byId.Values;
         internal double InjuryChanceForGrade(int grade) => byGrade[grade].injuryPercent / 100d;
-        internal decimal ExperienceForGrade(int grade) => byGrade[grade].xpHundredths / 100m;
+        internal MonsterCatalogAsset.Grade GradeDefaults(int grade) => byGrade[grade];
+        internal decimal ExperienceForGrade(int grade) => GradeDefaults(grade).xpHundredths / 100m;
         internal MonsterDefinition Find(string id) => id != null && byId.TryGetValue(id, out var value) ? value : null;
 
         internal MonsterDefinition FindEncounterDefinition(string id) => id switch

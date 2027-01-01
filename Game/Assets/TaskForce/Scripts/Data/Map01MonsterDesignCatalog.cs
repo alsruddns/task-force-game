@@ -145,7 +145,7 @@ namespace TaskForce.Rts
         internal const string SilenceId = "silence", InfectedTreeId = "infected-tree";
         // Special event metadata is deliberately absent from the regular design lookup and spawn pools.
         internal static readonly Map01MonsterDesign Silence = new(SilenceId, 4, 20000, 200, 250, 3.1f, 50, 0,
-            interval: 1.5f, size: Colossal, displayName: "Silence", experience: 30);
+            interval: 1.5f, size: Colossal, displayName: "Silence");
 
         internal static IEnumerable<Map01MonsterDesign> Definitions =>
             ById.Values;
