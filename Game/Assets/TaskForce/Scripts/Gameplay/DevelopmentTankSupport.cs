@@ -100,6 +100,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceTrainingTankSupport(double now, double seconds, int trainingRank)
         {
+            ReleaseUnavailableOccupant();
             Energy = Math.Min(MaximumEnergy, Energy + tankManaRecovery * seconds);
             double recovery = trainingRank >= 2 ? tankSupport.b2HealthRecovery * seconds : 0;
             if (tankRepairRank > 0)

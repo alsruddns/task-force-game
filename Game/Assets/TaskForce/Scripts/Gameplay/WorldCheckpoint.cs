@@ -551,9 +551,12 @@ namespace TaskForce.Rts
                 Math.Abs(bits - EncodeHealth(numeric)) <= 1 ? exact : double.NaN;
         }
 
-        private bool SeatStateValid => kind == InstallationKind.OccupiedStation
-            ? !stationRunning || (!string.IsNullOrEmpty(occupant) && energy > 0)
-            : string.IsNullOrEmpty(occupant) && !stationRunning;
+        private bool SeatStateValid => kind switch
+        {
+            InstallationKind.OccupiedStation => !stationRunning || (!string.IsNullOrEmpty(occupant) && energy > 0),
+            InstallationKind.TrainingTankSupport => !stationRunning,
+            _ => string.IsNullOrEmpty(occupant) && !stationRunning
+        };
 
         private bool StorageStateValid => kind == InstallationKind.SupplyStorage
             ? usesItem && storage?.Length == UnitInventory.StorageSlots && storage.All(slot => slot?.items != null)

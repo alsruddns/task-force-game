@@ -346,6 +346,7 @@ namespace TaskForce.Rts
             ["StationPauseCycle"] = ("Stop MP cycle", "MP 작동 정지"),
             ["StationOccupied"] = ("Seat occupied. Dismount before recovery.", "탑승 중. 하차 후 회수할 수 있습니다."),
             ["StationVacant"] = ("Seat vacant", "빈 좌석"),
+            ["TankSeatOccupant"] = ("Occupant: {0}", "탑승 대원: {0}"),
             ["InstallationSupplyStorage"] = ("Supply locker", "물자 보관함"),
             ["StorageOpen"] = ("Open locker", "보관함 열기"),
             ["StoragePanelTitle"] = ("Supply locker · {0}/{1} slots", "물자 보관함 · {0}/{1}칸"),

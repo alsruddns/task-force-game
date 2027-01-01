@@ -181,7 +181,8 @@ namespace TaskForce.Rts
             // Boarding deactivates a unit and removes it from the live selection.
             foreach (var unit in new System.Collections.Generic.List<SquadUnit>(selection.Selected))
             {
-                if (unit?.SkillOrders == null) continue;
+                if (unit?.SkillOrders == null || unit.Navigation.OccupiedStation?.Kind == InstallationKind.TrainingTankSupport)
+                    continue;
                 var status = unit.SkillOrders.QueuePointContact(evacuation.VisibleSite.Value, evacuation.BoardingRadius,
                     append, Time.timeAsDouble,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, requireContact: true),

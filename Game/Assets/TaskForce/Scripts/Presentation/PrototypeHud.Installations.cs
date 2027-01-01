@@ -108,7 +108,7 @@ namespace TaskForce.Rts
                     RefreshInstallationPanel();
                 }
                 else if (value.Kind == InstallationKind.Generator) encounter.BeginCharging(actor, value);
-                else if (value.Kind == InstallationKind.OccupiedStation)
+                else if (value.Kind is InstallationKind.OccupiedStation or InstallationKind.TrainingTankSupport)
                 {
                     encounter.ToggleStationSeat(actor, value);
                     RefreshInstallationPanel();
@@ -168,6 +168,8 @@ namespace TaskForce.Rts
             RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
             bool station = selected && value.Kind == InstallationKind.OccupiedStation;
+            bool tankSeat = selected && value.Kind == InstallationKind.TrainingTankSupport;
+            bool hasSeat = station || tankSeat;
             bool resourceControl = station && encounter.StationResourceQaEnabled;
             if (stationResource.gameObject.activeSelf != resourceControl)
             {
@@ -175,7 +177,7 @@ namespace TaskForce.Rts
                 PositionTop((RectTransform)installationCancel.transform, 8, 95, resourceControl ? 140 : 284, 28);
             }
             installationToggle.gameObject.SetActive(selected &&
-                value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.OccupiedStation);
+                (hasSeat || value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage));
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
@@ -216,8 +218,13 @@ namespace TaskForce.Rts
             if (value.Kind == InstallationKind.ReconRadar)
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
-            if (value.Kind == InstallationKind.TrainingTankSupport)
-                installationStatus.text = TankSupportStatus(value, Time.timeAsDouble);
+            if (tankSeat)
+            {
+                var occupant = value.Occupant?.InstallationOwner?.DeploymentMember;
+                installationStatus.text = TankSupportStatus(value, Time.timeAsDouble) + "\n" +
+                    (occupant == null ? UiText.Get("StationVacant") : UiText.Get("TankSeatOccupant",
+                        SurvivalSettlementText.MemberName(occupant.RoleId, occupant.RoleLabel, occupant.Name)));
+            }
             if (value.Kind == InstallationKind.SurveyFacility)
                 installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),
                     value.MaximumHealth, System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)));
@@ -229,8 +236,8 @@ namespace TaskForce.Rts
             else if (value.MaximumHealth > value.BaseMaximumHealth)
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanInteractWithInstallation(actor, value);
-            bool seated = station && actor != null && value.Occupant == actor;
-            installationToggle.interactable = station
+            bool seated = hasSeat && actor != null && value.Occupant == actor;
+            installationToggle.interactable = hasSeat
                 ? seated || encounter.CanBoardStation(actor, value)
                 : actor != null && (value.Kind == InstallationKind.Light ? value.CanToggleLight : available);
             if (station)
@@ -242,7 +249,7 @@ namespace TaskForce.Rts
             {
                 InstallationKind.Generator => "InstallationCharge",
                 InstallationKind.SupplyStorage => "StorageOpen",
-                InstallationKind.OccupiedStation => seated ? "StationExit" : "StationBoard",
+                InstallationKind.OccupiedStation or InstallationKind.TrainingTankSupport => seated ? "StationExit" : "StationBoard",
                 _ => value.LightOn ? "InstallationLightOff" : "InstallationLightOn"
             });
             bool recoveryFits = available && value.HasSupportRecoverySpace(actor.InstallationOwner.Inventory);

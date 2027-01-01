@@ -57,6 +57,7 @@ namespace TaskForce.Rts
         {
             if (Time.timeScale <= 0 || Evacuation?.CanBoard != true || unit == null || unit.HasExtracted ||
                 (!squad.Contains(unit) && unit != TemporaryRescueMember) ||
+                unit.Navigation.OccupiedStation?.Kind == InstallationKind.TrainingTankSupport ||
                 !unit.TryGetComponent<Combatant>(out var actor) || !actor.CanUseSkill)
                 return SkillResult.Blocked;
             AnnounceRescueArrival();

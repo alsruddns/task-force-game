@@ -90,6 +90,7 @@ namespace TaskForce.Rts
                 }
                 if (site.kind == InstallationKind.TrainingTankSupport)
                 {
+                    if (!string.IsNullOrEmpty(site.occupant)) return false;
                     var rules = ownerState.Design?.TankSupport;
                     if (rules == null || ownerState.Progression.SkillRank(GrowthSkill.W) == 0 || ownerState.TankSummonCooldown > 0 ||
                         site.owner != row.Owner.ToString(System.Globalization.CultureInfo.InvariantCulture) ||

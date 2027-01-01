@@ -185,7 +185,8 @@ namespace TaskForce.Rts
                     if (!seated.Add(placed.occupant) || !owners.TryGetValue(placed.occupant, out var seatedMember)) return false;
                     var row = seatedMember.State;
                     if (row.life != SquadLife.Active || row.floor != placed.floor || row.hasDestination ||
-                        row.DeferredOrders.Length != 0 || (row.position - placed.position).sqrMagnitude > PlacementReach * PlacementReach)
+                        row.DeferredOrders.Length != 0 || (row.position - placed.position).sqrMagnitude > PlacementReach * PlacementReach ||
+                        (placed.kind == InstallationKind.TrainingTankSupport && row.role != DevelopmentRoleCatalog.TankSupportRoleId))
                         return false;
                 }
                 var owner = owners[placed.owner];

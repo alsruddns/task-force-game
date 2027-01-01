@@ -30,9 +30,14 @@ namespace TaskForce.Rts
 
         internal void SetStationRunning(bool running) => StationRunning = running && Occupant != null && Energy > 0;
 
-        private void AdvanceStation(float seconds)
+        private void ReleaseUnavailableOccupant()
         {
             if (Occupant != null && !Occupant.CanReceiveMatchEffects) ReleaseSeat();
+        }
+
+        private void AdvanceStation(float seconds)
+        {
+            ReleaseUnavailableOccupant();
             if (StationRunning)
             {
                 Energy = System.Math.Max(0, Energy - seconds);
@@ -49,9 +54,15 @@ namespace TaskForce.Rts
 
         internal bool CanBoardStation(Combatant actor, InstalledStructure value)
         {
-            if (!SupportsOccupiedStation || value?.Kind != InstallationKind.OccupiedStation ||
-                value.Occupant != null || !CanUseInstallation(actor, value))
-                return false;
+            if (value == null || value.Occupant != null || !CanUseInstallation(actor, value)) return false;
+            bool eligible = value.Kind switch
+            {
+                InstallationKind.OccupiedStation => SupportsOccupiedStation,
+                InstallationKind.TrainingTankSupport => IsolatedRoleRoster &&
+                    actor.ClassRole == DevelopmentRoleCatalog.TankSupportRoleId && squad.Contains(actor.InstallationOwner),
+                _ => false
+            };
+            if (!eligible) return false;
             return actor.InstallationOwner.Navigation.IsReady && actor.InstallationOwner.Navigation.OccupiedStation == null &&
                 (actor.transform.position - value.transform.position).sqrMagnitude <= PlacementReach * PlacementReach &&
                 TryStationLanding(actor, value, out _);
@@ -61,7 +72,8 @@ namespace TaskForce.Rts
         {
             if (actor == null || value == null || MatchEnded || !value.Active) return false;
             if (value.Occupant == actor)
-                return TryStationLanding(actor, value, out var landing) && value.TryLeaveSeat(actor, landing);
+                return actor.CanReceiveMatchEffects && TryStationLanding(actor, value, out var landing) &&
+                    value.TryLeaveSeat(actor, landing);
             if (!CanBoardStation(actor, value)) return false;
             actor.SetOrder(Order.Stop);
             actor.InstallationOwner.Navigation.CancelSprint();
@@ -71,7 +83,7 @@ namespace TaskForce.Rts
 
         internal bool ToggleStationResource(Combatant actor, InstalledStructure value)
         {
-            if (!StationResourceQaEnabled || actor == null || value == null || value.Occupant != actor ||
+            if (!StationResourceQaEnabled || actor == null || value?.Kind != InstallationKind.OccupiedStation || value.Occupant != actor ||
                 !value.Active || !actor.CanReceiveMatchEffects)
                 return false;
             value.SetStationRunning(!value.StationRunning);

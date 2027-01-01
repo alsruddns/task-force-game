@@ -4223,6 +4223,157 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TankSeatPreservesOwnerOccupantAndPersonalEvacuation()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TankSeat-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support seat";
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Map01 Test Add tank-crew");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[0];
+                var rider = command.SquadMembers[1];
+                var rifle = command.SquadMembers[2];
+                var riderActor = rider.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, Map01Probe.CampfirePad, Vector3.back), Is.True);
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                var support = encounter.TankSupportFor(owner);
+                Assert.That(support, Is.Not.Null);
+                var supportId = support.EntityId;
+                var riderId = rider.UnitId;
+                var ownerId = owner.UnitId;
+                var armorId = rider.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
+                var supportPosition = support.transform.position;
+                double protection = support.DamageReduction;
+                Assert.That(protection, Is.GreaterThan(0));
+
+                input.SelectInstallation(support);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(rifle, supportPosition, Vector3.right), Is.True);
+                yield return SelectAndRefresh(rifle);
+                Assert.That(SeatButton().interactable, Is.False);
+                Assert.That(support.Occupant, Is.Null);
+
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(rider, supportPosition, Vector3.left), Is.True);
+                yield return SelectAndRefresh(rider);
+                Assert.That(SeatButton().interactable, Is.True);
+                ClickRosterTestButton("Operate installation");
+                Assert.That(support.Occupant, Is.SameAs(riderActor));
+                Assert.That(rider.Navigation.OccupiedStation, Is.SameAs(support));
+                Assert.That(rider.Navigation.HasDestination, Is.False);
+                Assert.That(support.Owner, Is.SameAs(owner));
+                Assert.That(support.DamageReduction, Is.EqualTo(protection));
+                Assert.That(support.transform.position, Is.EqualTo(supportPosition));
+                Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("TankSeatOccupant", SurvivalSettlementText.MemberName(
+                        rider.DeploymentMember.RoleId, rider.DeploymentMember.RoleLabel, rider.DeploymentMember.Name))));
+                yield return SelectAndRefresh(owner);
+                Assert.That(SeatButton().interactable, Is.False);
+                yield return SelectAndRefresh(rider);
+                ClickRosterTestButton("Operate installation");
+                Assert.That(support.Occupant, Is.Null);
+                Assert.That(rider.Navigation.OccupiedStation, Is.Null);
+                Assert.That(rider.UnitId, Is.EqualTo(riderId));
+                Assert.That(rider.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+                ClickRosterTestButton("Operate installation");
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var seated = checkpoint.entities.installations.Single(site => site.id == supportId.ToString("N"));
+                Assert.That(seated.occupant, Is.EqualTo(riderId));
+                seated.occupant = rifle.UnitId;
+                Assert.That(encounter.PreviewCheckpoint(checkpoint, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[0];
+                rider = command.SquadMembers[1];
+                riderActor = rider.GetComponent<Combatant>();
+                selection = command.GetComponent<UnitSelection>();
+                support = encounter.TankSupportFor(owner);
+                Assert.That(support.EntityId, Is.EqualTo(supportId));
+                Assert.That(support.Owner.UnitId, Is.EqualTo(ownerId));
+                Assert.That(support.Occupant, Is.SameAs(riderActor));
+                Assert.That(rider.Navigation.OccupiedStation, Is.SameAs(support));
+                Assert.That(rider.UnitId, Is.EqualTo(riderId));
+                Assert.That(rider.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+                Assert.That(support.DamageReduction, Is.EqualTo(protection));
+
+                encounter.Evacuation.Advance(3000 - encounter.StatisticsTime);
+                selection.SelectSingle(rider, false);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Blocked));
+                Assert.That(rider.SkillOrders.Pending, Is.Zero);
+                Assert.That(rider.HasExtracted, Is.False);
+
+                double hp = riderActor.CurrentHealth, mp = riderActor.Energy;
+                support.Damage(support.MaximumHealth * 2);
+                Assert.That(support.Active, Is.False);
+                Assert.That(support.Occupant, Is.Null);
+                Assert.That(rider.Navigation.OccupiedStation, Is.Null);
+                Assert.That(riderActor.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(riderActor.Energy, Is.EqualTo(mp));
+                Assert.That(rider.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+                Assert.That(encounter.TankSupportFor(owner), Is.Null);
+                Assert.That(owner.SkillOrders.Read(ClassSkills.TankSupportSummon, Time.timeAsDouble).Seconds,
+                    Is.EqualTo(ClassSkills.TankSupportRules.CooldownAtTrainingRank(GrowthSkill.W, 0)).Within(.05));
+                Assert.That(rider.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(rider.HasExtracted, Is.True);
+                Assert.That(command.SquadMembers.Count, Is.EqualTo(3));
+                Assert.That(command.SquadMembers.Count(unit => unit.HasExtracted), Is.EqualTo(1));
+
+                IEnumerator SelectAndRefresh(SquadUnit unit)
+                {
+                    selection.SelectSingle(unit, false);
+                    yield return new WaitForSecondsRealtime(.15f);
+                }
+
+                Button SeatButton() => GameObject.Find("Operate installation").GetComponent<Button>();
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterBindsGeneralRecoveryToTankSupportAndLight()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupportRecovery-" + Guid.NewGuid().ToString("N"));
