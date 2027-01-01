@@ -258,7 +258,10 @@ namespace TaskForce.Rts
         private void RequestWaveDestination(double now)
         {
             wavePathGoal = Target.transform.position;
-            if (!creatureNavigation.SetDestination(wavePathGoal))
+            bool accepted = UsesDirectCreatureMovement || IsAbyssWorm
+                ? creatureNavigation.SetDestination(wavePathGoal)
+                : creatureNavigation.SetMovingGroundDestination(wavePathGoal);
+            if (!accepted)
             {
                 // A game unit may briefly cross an edge while the walker still has a complete route.
                 if (!IsAbyssWorm && !retainedGroundRouteAfterRejection && creatureNavigation.HasUsableGroundRoute)

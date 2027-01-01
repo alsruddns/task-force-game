@@ -7428,7 +7428,20 @@ namespace TaskForce.Rts.Tests
                 Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
                 yield return null;
                 Assert.That(agent.velocity.x, Is.GreaterThan(.01f));
-                waypoint = nextWaypoint;
+                yield return WaitUntil(() => walker.transform.position.x > origin.x + 2 && agent.velocity.x > .1f,
+                    "The ground walker advances on the old route before the waypoint reverses.");
+                float beforeTurn = walker.transform.position.x;
+                Assert.That(movement.SetMovingGroundDestination(origin), Is.True);
+                Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
+                float furthestOldDirection = beforeTurn;
+                yield return WaitUntil(() =>
+                {
+                    furthestOldDirection = Mathf.Max(furthestOldDirection, walker.transform.position.x);
+                    return agent.velocity.x < -.1f;
+                }, "The next route turns back toward the new waypoint.");
+                Assert.That(furthestOldDirection, Is.LessThan(beforeTurn + agent.radius),
+                    "The walker should not carry its old forward momentum into the reversed route.");
+                waypoint = origin;
                 yield return WaitUntil(() => !agent.pathPending && agent.velocity.sqrMagnitude < .01f &&
                     (walker.transform.position - waypoint).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .2f, 2),
                     "Stop at the final reachable waypoint.");

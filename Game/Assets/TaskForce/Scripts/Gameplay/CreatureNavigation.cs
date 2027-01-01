@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         private NavMeshAgent groundAgent;
         private NavMeshPath groundRefreshPath;
+        private readonly Vector3[] firstGroundSegment = new Vector3[2];
         private float earlyRefreshDeadline = -1;
         private Rect bounds;
         private float speed;
@@ -66,7 +67,8 @@ namespace TaskForce.Rts
             float stopDistance = groundAgent.stoppingDistance;
             float minimumChange = Mathf.Max(stopDistance, groundAgent.radius);
             var previous = groundAgent.destination;
-            bool nearingArrival = groundAgent.remainingDistance <= stopDistance + groundAgent.speed * (scheduledRefresh - now);
+            bool nearingArrival = groundAgent.remainingDistance <= GroundRefreshHorizon(stopDistance, groundAgent.speed,
+                scheduledRefresh - now, MapRoute.Flat(groundAgent.velocity).sqrMagnitude, groundAgent.acceleration);
             bool changedFloorHeight = Mathf.Abs(point.y - previous.y) > minimumChange;
             if (!(nearingArrival && changedFloorHeight) &&
                 !NeedsEarlyGroundRefresh(MapRoute.Flat(transform.position), MapRoute.Flat(previous),
@@ -74,7 +76,7 @@ namespace TaskForce.Rts
 
             // Try at most once before the next scheduled refresh. A failed replacement leaves the valid route in place.
             earlyRefreshDeadline = scheduledRefresh;
-            return SetGroundDestination(point);
+            return SetMovingGroundDestination(point);
         }
 
         internal static bool NeedsEarlyGroundRefresh(Vector2 position, Vector2 previousGoal, Vector2 nextGoal,
@@ -92,18 +94,43 @@ namespace TaskForce.Rts
             return along < -minimumChange || (acrossSquared > minimumSquared && acrossSquared >= along * along);
         }
 
+        internal static float GroundRefreshHorizon(float stopDistance, float speed, float remainingSeconds,
+            float velocitySquared, float acceleration)
+        {
+            float brakingDistance = acceleration > 0 ? velocitySquared / (2 * acceleration) : 0;
+            return stopDistance + speed * remainingSeconds + brakingDistance;
+        }
+
+        internal static bool CoastsAwayFromGroundSegment(Vector2 velocity, Vector2 heading) =>
+            heading.sqrMagnitude > .0001f && Vector2.Dot(velocity, heading.normalized) < -.05f;
+
         internal bool HasUsableGroundRoute => HasCompleteGroundPath && !groundAgent.isPathStale;
 
-        private bool SetGroundDestination(Vector3 point)
+        internal bool SetMovingGroundDestination(Vector3 point) => SetGroundDestination(point, brakeOnReversal: true);
+
+        private bool SetGroundDestination(Vector3 point, bool brakeOnReversal = false)
         {
-            if (!HasCompleteGroundPath) return groundAgent.SetDestination(point);
-            if (!groundAgent.isPathStale && groundAgent.destination.Equals(point)) return true;
+            bool hasRoute = HasCompleteGroundPath;
+            bool checkMomentum = brakeOnReversal && groundAgent.isOnNavMesh && !groundAgent.isOnOffMeshLink &&
+                !groundAgent.pathPending && MapRoute.Flat(groundAgent.velocity).sqrMagnitude > .0025f;
+            if (!hasRoute && !checkMomentum) return groundAgent.SetDestination(point);
+            if (hasRoute && !groundAgent.isPathStale && groundAgent.destination.Equals(point)) return true;
 
             // A stale route can still carry the walker while its replacement is validated.
             groundRefreshPath ??= new NavMeshPath();
             if (!groundAgent.CalculatePath(point, groundRefreshPath) ||
                 groundRefreshPath.status != NavMeshPathStatus.PathComplete) return false;
-            return groundAgent.SetPath(groundRefreshPath);
+
+            bool coastingAway = false;
+            if (checkMomentum && groundRefreshPath.GetCornersNonAlloc(firstGroundSegment) >= 2)
+                coastingAway = CoastsAwayFromGroundSegment(MapRoute.Flat(groundAgent.velocity),
+                    MapRoute.Flat(firstGroundSegment[1] - firstGroundSegment[0]));
+
+            if (!groundAgent.SetPath(groundRefreshPath)) return false;
+            // Cancel only the stale momentum that points away from the accepted first segment.
+            // The agent still owns movement, turning and avoidance on the next step.
+            if (coastingAway) groundAgent.velocity = Vector3.zero;
+            return true;
         }
 
         internal bool HasLeapPath => HasCompleteGroundPath;

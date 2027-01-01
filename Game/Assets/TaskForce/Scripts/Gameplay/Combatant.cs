@@ -977,7 +977,7 @@ namespace TaskForce.Rts
                     agent.isStopped = false;
                     if (mapPursuit) RequestWaveDestination(now);
                     else if (IsAbyssWorm) agent.SetDestination(goal);
-                    else creatureNavigation.SetDestination(goal);
+                    else creatureNavigation.SetMovingGroundDestination(goal);
                     Requests++;
                 }
                 else if (!IsAbyssWorm && creatureNavigation.TryRefreshMovingGroundGoal(goal, Time.time, nextPath))
