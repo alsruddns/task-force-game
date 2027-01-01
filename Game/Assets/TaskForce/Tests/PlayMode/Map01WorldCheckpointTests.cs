@@ -7663,6 +7663,138 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CompanionPickerUsesSharedSupportCostsAndKeepsTheStartedRecharge()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CompanionSupportCost-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support costs";
+                ClickRosterTestButton("Map01 Test Add engineer");
+                ClickRosterTestButton("Map01 Test Add radio-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 1");
+                EquipTrait("energy-cycle");
+                EquipTrait("cool-judgment");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var engineer = command.SquadMembers[0];
+                var radio = command.SquadMembers[1];
+                var actor = engineer.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var encounter = command.ActiveEncounter;
+                engineer.Progression.AwardExperience(3000);
+                radio.Progression.AwardExperience(3000);
+                Assert.That(engineer.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(radio.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.RunTraits.Equipped(CommonTrait.EnergyCycle), Is.True);
+                Assert.That(actor.RunTraits.Equipped(CommonTrait.CoolJudgment), Is.True);
+
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(radio, point, Vector3.back), Is.True);
+                Assert.That(engineer.Navigation.Agent.Warp(radio.transform.position + Vector3.back * 3), Is.True);
+                selection.SelectSingle(radio, false);
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+                double deadline = Time.realtimeSinceStartupAsDouble + 4;
+                while (radio.SkillOrders.Result == SkillResult.Preparing && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert.That(radio.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(radio.SkillOrders.Read(ClassSkills.RadioNetwork, Time.timeAsDouble).Seconds, Is.EqualTo(60).Within(.15));
+                Assert.That(actor.RadioNetworkSeconds(Time.timeAsDouble), Is.Positive);
+
+                selection.SelectSingle(engineer, false);
+                var skill = ClassSkills.EngineerCompanion;
+                Assert.That(skill.TryRank(engineer.Progression, out var rank), Is.True);
+                Assert.That(engineer.SkillOrders.Read(skill, Time.timeAsDouble).Energy, Is.EqualTo(20));
+                Assert.That(engineer.SkillOrders.CooldownFor(skill, rank, Time.timeAsDouble), Is.EqualTo(24.3).Within(.001));
+                double energy = actor.Energy;
+                input.PressSkill(GrowthSkill.R, append: false);
+                Assert.That(input.ChoosingEngineerCompanion, Is.True);
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(actor.RunTraits.Ready(CommonTrait.EnergyCycle, Time.timeAsDouble), Is.True);
+                Assert.That(engineer.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(2));
+
+                input.PressSkill(GrowthSkill.R, append: false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support Companion Counts").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("SkillCompanionCounts", 0, 1, 2, 2, 20)));
+                Assert.That(GameObject.Find("Support Companion Cooldown").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("SkillTooltipCd", 24.3)));
+                energy = actor.Energy;
+                ClickRosterTestButton("Create Repair Companion");
+                double now = Time.timeAsDouble;
+                var started = engineer.SkillOrders.Read(skill, now);
+                Assert.That(encounter.RepairCompanions.Count, Is.EqualTo(1));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+                Assert.That(actor.RunTraits.Ready(CommonTrait.EnergyCycle, now), Is.False);
+                Assert.That(started.Charges, Is.EqualTo(1));
+                Assert.That(started.Energy, Is.EqualTo(40));
+                Assert.That(started.Seconds, Is.EqualTo(24.3).Within(.001));
+
+                input.PressSkill(GrowthSkill.R, append: false);
+                energy = actor.Energy;
+                input.ChooseEngineerCompanion(EngineerCompanionRole.Cargo);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(engineer.SkillOrders.Read(skill, now).Charges, Is.EqualTo(1));
+                Assert.That(MapRoute.TryGround(new Vector2(-1050, -1000), out var outside), Is.True);
+                Assert.That(engineer.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(actor.RadioNetworkSeconds(now), Is.Zero);
+                Assert.That(engineer.SkillOrders.CooldownFor(skill, rank, now), Is.EqualTo(27).Within(.001));
+                Assert.That(engineer.SkillOrders.Read(skill, now).Seconds, Is.EqualTo(started.Seconds).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                engineer = command.SquadMembers[0];
+                actor = engineer.GetComponent<Combatant>();
+                now = Time.timeAsDouble;
+                Assert.That(command.ActiveEncounter.RepairCompanions.Count, Is.EqualTo(1));
+                Assert.That(engineer.SkillOrders.Read(skill, now).Charges, Is.EqualTo(1));
+                Assert.That(engineer.SkillOrders.Read(skill, now).Seconds, Is.EqualTo(24.3).Within(.5));
+                Assert.That(actor.RunTraits.Ready(CommonTrait.EnergyCycle, now), Is.False);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void EquipTrait(string id)
+            {
+                string button = "Test trait " + id;
+                while (GameObject.Find(button) == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton(button);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CoolJudgmentShortensMedicAndScoutSupportAndKeepsSavedTimers()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportCooldown-" + Guid.NewGuid().ToString("N"));

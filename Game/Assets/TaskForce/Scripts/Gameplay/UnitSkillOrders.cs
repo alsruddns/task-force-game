@@ -405,7 +405,7 @@ namespace TaskForce.Rts
                 HandledManualOrderThisFrame || (skill == ClassSkills.InfectionTreatment && target.Ally?.IsInfected != true) ||
                 !skill.TryRank(unit.Progression, out var rank) || rank.Preparation != 0 ||
                 !CanReachSkillNow(skill, target, rank) || skill.HasBenefit?.Invoke(actor, target, rank) != true ||
-                !AutoMedicineRules.CanSpend(reserve, actor.Energy, actor.MaximumEnergy, actor.SkillEnergyCost(rank.Energy, now)))
+                !AutoMedicineRules.CanSpend(reserve, actor.Energy, actor.MaximumEnergy, EnergyCost(skill, rank, now)))
                 return false;
             var recharge = Recharge(skill, rank, now);
             if (!recharge.CanSpend(now)) return false;
@@ -768,9 +768,7 @@ namespace TaskForce.Rts
 
         private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now, double? cooldown = null)
         {
-            bool paid = skill == ClassSkills.EngineerCompanion
-                ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(BaseEnergyCost(skill, rank), now);
-            if (!paid) return false;
+            if (!actor.PaySkillEnergy(BaseEnergyCost(skill, rank), now)) return false;
             if (skill.Id is not (ClassSkills.TankSupportSummonId or ClassSkills.StaticSupportId))
                 recharge.Spend(now, cooldown ?? CooldownFor(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
@@ -798,11 +796,10 @@ namespace TaskForce.Rts
                 : rank.Energy;
 
         internal int EnergyCost(SkillDefinition skill, SkillRankData rank, double now) =>
-            skill == ClassSkills.EngineerCompanion ? rank.Energy : actor.SkillEnergyCost(BaseEnergyCost(skill, rank), now);
+            actor.SkillEnergyCost(BaseEnergyCost(skill, rank), now);
 
         internal double CooldownFor(SkillDefinition skill, SkillRankData rank, double now)
         {
-            if (skill == ClassSkills.EngineerCompanion) return rank.Cooldown;
             double traitFactor = UsesOrdinarySupportCooldown(skill.Id) || ClassSkills.IsLogisticsSupply(skill.Id)
                 ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
             if (ClassSkills.IsLogisticsSupply(skill.Id) && unit.Progression.SkillRank(GrowthSkill.Training) >= 4)
@@ -828,7 +825,7 @@ namespace TaskForce.Rts
         private static bool UsesOrdinarySupportCooldown(string id) => id is
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
             ClassSkills.MedicStimulantId or ClassSkills.ResurrectionId or ClassSkills.ReconRadarId or ClassSkills.ReconLeapId or
-            "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
+            "engineer-barricade" or ClassSkills.EngineerCompanionId or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
             ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierSlowAreaId or ClassSkills.GrenadierAccelerationId or ClassSkills.GrenadierSequenceId or ClassSkills.MortarPulseId or ClassSkills.MortarFieldId or ClassSkills.MortarRecoveryId or "training-flare" or "training-binoculars";

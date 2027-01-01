@@ -247,7 +247,8 @@ namespace TaskForce.Rts
             }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point, target.Yaw), labelKey: "SkillBarricade",
             tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
 
-        internal static readonly SkillDefinition EngineerCompanion = new("engineer-support-companion", GrowthSkill.R, 1,
+        internal const string EngineerCompanionId = "engineer-support-companion";
+        internal static readonly SkillDefinition EngineerCompanion = new(EngineerCompanionId, GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(40, 30, charges: 2) },
             null, (actor, target, _) => actor.CanCreateEngineerCompanion(target.CompanionRole), labelKey: "SkillEngineerCompanion",
             tryCommit: (actor, target, _) => actor.CreateEngineerCompanion(target.CompanionRole));

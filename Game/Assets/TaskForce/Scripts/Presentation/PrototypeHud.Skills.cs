@@ -9,7 +9,7 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform skillPanel, companionPicker;
-        private Text companionHeader, repairChoice, cargoChoice, cancelCompanionChoice;
+        private Text companionHeader, companionCooldown, repairChoice, cargoChoice, cancelCompanionChoice;
         private RectTransform sniperModePicker;
         private Text sniperModeHeader;
         private readonly Text[] sniperModeChoices = new Text[4];
@@ -91,15 +91,17 @@ namespace TaskForce.Rts
             trainingTooltip.raycastTarget = false;
             trainingTooltipPanel.gameObject.SetActive(false);
             companionPicker = CreatePanel("Support Companion Picker", skillPanel, new Vector2(.5f, 0),
-                new Vector2(0, -10), new Vector2(448, 70));
+                new Vector2(0, -10), new Vector2(448, 86));
             companionPicker.pivot = new Vector2(.5f, 1);
             companionHeader = CreateLabel("Support Companion Counts", companionPicker, 10, 5, 428);
             companionHeader.fontSize = 13;
-            var repair = CreateHudButton(companionPicker, "Create Repair Companion", 32, out repairChoice, 8, 155);
+            companionCooldown = CreateLabel("Support Companion Cooldown", companionPicker, 10, 25, 428);
+            companionCooldown.fontSize = 13;
+            var repair = CreateHudButton(companionPicker, "Create Repair Companion", 49, out repairChoice, 8, 155);
             repair.onClick.AddListener(() => input.ChooseEngineerCompanion(EngineerCompanionRole.Repair));
-            var cargo = CreateHudButton(companionPicker, "Create Cargo Companion", 32, out cargoChoice, 170, 155);
+            var cargo = CreateHudButton(companionPicker, "Create Cargo Companion", 49, out cargoChoice, 170, 155);
             cargo.onClick.AddListener(() => input.ChooseEngineerCompanion(EngineerCompanionRole.Cargo));
-            var cancel = CreateHudButton(companionPicker, "Cancel Companion Choice", 32, out cancelCompanionChoice, 332, 108);
+            var cancel = CreateHudButton(companionPicker, "Cancel Companion Choice", 49, out cancelCompanionChoice, 332, 108);
             cancel.onClick.AddListener(input.CancelEngineerCompanionChoice);
             companionPicker.gameObject.SetActive(false);
             sniperModePicker = CreatePanel("Sniper Mode Picker", skillPanel, new Vector2(.5f, 0),
@@ -739,9 +741,12 @@ namespace TaskForce.Rts
             if (input.ChoosingEngineerCompanion)
             {
                 var population = command.ActiveEncounter.SupportCompanionPopulation(unit);
-                var recharge = orders.Read(ClassSkills.EngineerCompanion, now);
+                var skill = ClassSkills.EngineerCompanion;
+                var recharge = orders.Read(skill, now);
                 companionHeader.text = UiText.Get("SkillCompanionCounts", population.Repair + population.Cargo,
                     population.Limit, recharge.Charges, recharge.Maximum, recharge.Energy);
+                companionCooldown.text = skill.TryRank(unit.Progression, out var rank)
+                    ? UiText.Get("SkillTooltipCd", orders.CooldownFor(skill, rank, now)) : string.Empty;
                 repairChoice.text = UiText.Get("SkillCompanionRepair", population.Repair, Encounter.SupportCompanionRoleLimit);
                 cargoChoice.text = UiText.Get("SkillCompanionCargo", population.Cargo, Encounter.SupportCompanionRoleLimit);
                 cancelCompanionChoice.text = UiText.Get("SkillCompanionCancel");
