@@ -634,7 +634,7 @@ namespace TaskForce.Rts
         }
 
         internal bool TryReconLeap(Vector3 point, float range) =>
-            CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);
+            CanStartReconLeap(point, range) && encounter.TryLandReconLeap(squadMember, point, range);
         internal SquadUnit InstallationOwner => squadMember;
         internal bool CanRepairInstallations => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 2;
         internal double InstallationHealthMultiplier => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 3

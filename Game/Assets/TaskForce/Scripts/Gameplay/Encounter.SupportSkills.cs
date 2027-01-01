@@ -95,13 +95,22 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool TryLandReconLeap(UnitNavigation navigation, Vector3 point, float range)
+        internal bool TryLandReconLeap(SquadUnit unit, Vector3 point, float range)
         {
-            if (supportMap == null || !supportMap.Bounds.Contains(new Vector2(point.x, point.z)) ||
-                !navigation.TryResolveSkillDestination(supportFloors, point, range, .2f, out var landing) ||
-                !supportFloors.SupportsLanding(landing))
-                return false;
-            return navigation.Agent.Warp(landing);
+            if (unit == null || supportMap == null || !supportMap.Bounds.Contains(MapRoute.Flat(point))) return false;
+
+            var navigation = unit.Navigation;
+            // Map01 has walkable NavMesh surfaces baked .25 m above the clicked ground.
+            if (!navigation.TryResolveSkillDestination(supportFloors, point, range, .3f, out var landing) ||
+                !supportMap.Bounds.Contains(MapRoute.Flat(landing)) ||
+                !supportFloors.TryResolveAreaFloor(landing, out int floor) || !supportFloors.SupportsLanding(landing) ||
+                !navigation.Agent.Warp(landing)) return false;
+
+            navigation.Stop();
+            unit.SetSightFloor(floor);
+            InvalidateExplorationShade();
+            nextMarkerScan = 0;
+            return true;
         }
 
         internal IEnumerable<Combatant> SupportUnits(Combatant caster, float radius)

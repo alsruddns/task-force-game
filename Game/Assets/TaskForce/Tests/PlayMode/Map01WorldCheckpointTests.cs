@@ -4223,6 +4223,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ScoutLeapAppliesBakedLandingAndSynchronizesFloorAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01ScoutLanding-" + Guid.NewGuid().ToString("N"));
+            GameObject deck = null;
+            UnityEngine.AI.NavMeshData deckMesh = null;
+            UnityEngine.AI.NavMeshDataInstance deckNavigation = default;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Scout landing";
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 2");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var scout = command.SquadMembers[0];
+                var actor = scout.GetComponent<Combatant>();
+                var scoutId = scout.UnitId;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var start = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(scout, start, Vector3.back), Is.True);
+                selection.SelectSingle(scout, false);
+                scout.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(scout, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                var upper = start + Vector3.right * 10 + Vector3.up * 5;
+                var size = new Vector3(12, 1, 12);
+                deck = new GameObject("Scout landing test floor") { layer = LayerMask.NameToLayer("Ground") };
+                deck.transform.position = upper - Vector3.up * .5f;
+                deck.AddComponent<BoxCollider>().size = size;
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", deck.AddComponent<MapFloorSurface>());
+                UnityEngine.Object.DontDestroyOnLoad(deck);
+                Physics.SyncTransforms();
+                var buildSource = new UnityEngine.AI.NavMeshBuildSource
+                {
+                    shape = UnityEngine.AI.NavMeshBuildSourceShape.Box,
+                    size = size,
+                    transform = Matrix4x4.Translate(Vector3.up * .25f) * deck.transform.localToWorldMatrix
+                };
+                var buildSettings = UnityEngine.AI.NavMesh.GetSettingsByID(scout.Navigation.Agent.agentTypeID);
+                deckMesh = UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(buildSettings,
+                    new System.Collections.Generic.List<UnityEngine.AI.NavMeshBuildSource> { buildSource },
+                    new Bounds(Vector3.zero, new Vector3(20, 8, 20)), upper, Quaternion.identity);
+                Assert.That(deckMesh, Is.Not.Null);
+                deckNavigation = UnityEngine.AI.NavMesh.AddNavMeshData(deckMesh);
+                Assert.That(scout.Navigation.TrySpawnPosition(upper, 1, out var bakedPoint), Is.True);
+                // Align the test collider to the baked height after NavMesh voxelization.
+                upper = bakedPoint - Vector3.up * .24f;
+                deck.transform.position = upper - Vector3.up * .5f;
+                Physics.SyncTransforms();
+                Assert.That(scout.Navigation.TrySpawnPosition(upper, .2f, out _), Is.False);
+                Assert.That(scout.Navigation.TrySpawnPosition(upper, .3f, out var landing), Is.True);
+
+                double startingMp = actor.Energy;
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(upper)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(scout.transform.position, Is.EqualTo(landing));
+                Assert.That(scout.SightFloor, Is.EqualTo(2));
+                Assert.That(scout.Navigation.HasDestination, Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(startingMp - 40));
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.02));
+                Assert.That(scout.Navigation.GeneralJumpReady(Time.timeAsDouble), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Selected").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SelectionFloor", 1, 2, 2)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                scout = command.SquadMembers[0];
+                actor = scout.GetComponent<Combatant>();
+                Assert.That(scout.UnitId, Is.EqualTo(scoutId));
+                Assert.That(Vector3.Distance(scout.transform.position, landing), Is.LessThan(.1f));
+                Assert.That(scout.SightFloor, Is.EqualTo(2));
+                Assert.That(actor.Energy, Is.EqualTo(startingMp - 40).Within(.5));
+                double now = Time.timeAsDouble;
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, now).Seconds, Is.InRange(44.0, 45.0));
+                scout.SkillOrders.AdvanceCooldowns(now + 45.1);
+                command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+                input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(start)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(scout.SightFloor, Is.EqualTo(1));
+                Assert.That(scout.Navigation.GeneralJumpReady(Time.timeAsDouble), Is.True);
+            }
+            finally
+            {
+                if (deckNavigation.valid) deckNavigation.Remove();
+                if (deckMesh != null) UnityEngine.Object.Destroy(deckMesh);
+                if (deck != null) UnityEngine.Object.Destroy(deck);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01EngineerDefenseIncludesNeutralSupportAndPreservesStrongerProtection()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01EngineerDefense-" + Guid.NewGuid().ToString("N"));
