@@ -317,7 +317,7 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             var bounds = command.MinimapLayout.Bounds;
             var normalized = MapCoordinates(bounds, point);
-            encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble);
+            encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble, displayedSurfaceOnly: true);
             float distance = 7 * 7;
             selectedStaticSupport = null;
             foreach (var entry in mapStaticSupportEntries)
@@ -335,7 +335,7 @@ namespace TaskForce.Rts
         {
             if (command.Display.Shows(HudDisplay.MapFacilities) && selectedStaticSupport is System.Guid id)
             {
-                encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble);
+                encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble, displayedSurfaceOnly: true);
                 foreach (var entry in mapStaticSupportEntries)
                 {
                     if (entry.Id != id) continue;

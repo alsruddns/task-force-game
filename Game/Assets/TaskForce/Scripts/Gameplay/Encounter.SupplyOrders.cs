@@ -267,12 +267,13 @@ namespace TaskForce.Rts
         }
 
         internal void ReadStaticSupportDetails(List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> results,
-            double now)
+            double now, bool displayedSurfaceOnly = false)
         {
             results.Clear();
             if (MatchEnded) return;
             foreach (var marker in staticSupport)
-                if (marker.ExpiresAt > now && marker.Site.Owner != null)
+                if (marker.ExpiresAt > now && marker.Site.Owner != null &&
+                    (!displayedSurfaceOnly || MapSurfaceDisplayed(marker.Sight.Origin)))
                     results.Add((marker.Site.EntityId, marker.Site.Owner, marker.Sight.Origin, marker.Sight.Radius, marker.ExpiresAt - now));
         }
 
@@ -280,7 +281,7 @@ namespace TaskForce.Rts
         {
             points.Clear();
             foreach (var marker in staticSupport)
-                if (marker.ExpiresAt > now) points.Add(marker.Sight.Origin);
+                if (marker.ExpiresAt > now && MapSurfaceDisplayed(marker.Sight.Origin)) points.Add(marker.Sight.Origin);
         }
 
         private StaticSupportCheckpoint[] CaptureStaticSupport(double now)
@@ -324,7 +325,7 @@ namespace TaskForce.Rts
             if (supplyScans.Areas.Count == 0) return;
             foreach (var crate in supplyCrates)
                 if (!crate.IsEmpty && supplyScans.Covers(crate.Position, now) &&
-                    SupplySurfaceDisplayed(crate.Position))
+                    MapSurfaceDisplayed(crate.Position))
                     markers.Add(crate.Position);
         }
 
@@ -437,11 +438,11 @@ namespace TaskForce.Rts
                 new DamageResult(true, false, resolvedDamageAt(crate.Position), 0, 0));
         }
 
-        private bool SupplySurfaceDisplayed(Vector3 point) => supportFloors?.IsExplorationFloorDisplayed(point) ?? true;
+        private bool MapSurfaceDisplayed(Vector3 point) => supportFloors?.IsExplorationFloorDisplayed(point) ?? true;
 
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
-            if (crate.IsEmpty || !SupplySurfaceDisplayed(crate.Position)) return SupplyMarkerVisibility.Hidden;
+            if (crate.IsEmpty || !MapSurfaceDisplayed(crate.Position)) return SupplyMarkerVisibility.Hidden;
             if (!CoreMatch || VisibleSupply(crate)) return SupplyMarkerVisibility.Normal;
             bool surveyed = crate.MatchesAutomaticPickup(AutomaticPickupOptions.ValidMask) &&
                 radioSurveys.Covers(crate.Position, Time.timeAsDouble);

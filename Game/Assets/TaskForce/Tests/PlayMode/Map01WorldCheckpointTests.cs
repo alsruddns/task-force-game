@@ -5213,6 +5213,94 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MinimapSupportSelectionFollowsTheDisplayedSurface()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportMapFloor-" + Guid.NewGuid().ToString("N"));
+            GameObject upper = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support map floor";
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[0];
+                var floors = encounter.PlacementFloors;
+                Assert.That(owner.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
+                var entries = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                encounter.ReadStaticSupportDetails(entries, Time.timeAsDouble);
+                var marker = entries.Single();
+
+                // Main Map01 uses massing here. This isolated collider supplies an overlaid walkable-surface tag.
+                upper = new GameObject("Support minimap upper surface") { layer = LayerMask.NameToLayer("Ground") };
+                upper.transform.position = marker.Position + Vector3.up * 4.75f;
+                upper.AddComponent<BoxCollider>().size = new Vector3(4, .5f, 4);
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", upper.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                yield return null;
+
+                var graphic = UnityEngine.Object.FindFirstObjectByType<StaticSupportMapGraphic>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var minimap = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(marker.Position));
+                var screen = RectTransformUtility.WorldToScreenPoint(null,
+                    minimap.TransformPoint(minimap.rect.min + Vector2.Scale(minimap.rect.size, uv)));
+                Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+                Assert.That(ClickMap(), Is.True);
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Not.Null);
+
+                floors.CycleFloor(); // Manual 1F.
+                floors.CycleFloor(); // The test overlay now covers the station's lower surface.
+                yield return null;
+                Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+                Assert.That(floors.IsExplorationFloorDisplayed(marker.Position), Is.False);
+                Assert.That(graphic.MarkerCount, Is.Zero);
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Null);
+                Assert.That(ClickMap(), Is.True, "The minimap still pans without selecting the covered marker.");
+                Assert.That(GameObject.Find("Minimap support information"), Is.Null);
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(owner));
+
+                UnityEngine.Object.DestroyImmediate(upper);
+                Physics.SyncTransforms();
+                yield return null;
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Null);
+                Assert.That(ClickMap(), Is.True);
+                Assert.That(GameObject.Find("Minimap selected support marker"), Is.Not.Null);
+                encounter.ReadStaticSupportDetails(entries, Time.timeAsDouble);
+                Assert.That(entries.Single().Id, Is.EqualTo(marker.Id));
+
+                bool ClickMap() => hud.HandleMinimapClick(screen, null,
+                    UnityEngine.EventSystems.PointerEventData.InputButton.Left, focused: true);
+            }
+            finally
+            {
+                if (upper != null) UnityEngine.Object.DestroyImmediate(upper);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticExplorationMarkerReceivesContactRepairAndRestoresHealthAndOwner()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportHealth-" + Guid.NewGuid().ToString("N"));
