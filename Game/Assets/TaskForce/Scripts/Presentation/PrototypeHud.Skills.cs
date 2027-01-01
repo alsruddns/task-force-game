@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus, combatStats, marksmanStats, trainingTooltip, silenceAuraBadge;
+        private Text traitStatus, combatStats, supportStatStatus, trainingTooltip, silenceAuraBadge;
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
@@ -71,9 +71,9 @@ namespace TaskForce.Rts
             magazineStatus.fontSize = 12;
             combatStats = CreateLabel("Combat Stats", skillPanel, 12, 115, 420);
             combatStats.fontSize = 12;
-            marksmanStats = CreateLabel("Marksman support stats", skillPanel, 12, 133, 420);
-            marksmanStats.fontSize = 12;
-            marksmanStats.gameObject.SetActive(false);
+            supportStatStatus = CreateLabel("Support stat status", skillPanel, 12, 133, 420);
+            supportStatStatus.fontSize = 12;
+            supportStatStatus.gameObject.SetActive(false);
             traitStatus = CreateLabel("Trait Status", skillPanel, 12, 139, 422);
             traitStatus.fontSize = 12;
             traitStatus.gameObject.SetActive(false);
@@ -156,15 +156,21 @@ namespace TaskForce.Rts
             var focus = actor.MarksmanFocusAt(now);
             var mastery = actor.MarksmanMastery;
             var receivedCritical = actor.ReceivedMarksmanAuraAt(now);
-            bool showMarksmanStats = focus.Present || mastery.Range > 0 || mastery.Critical > 0 || receivedCritical > 0;
-            if (marksmanStats.gameObject.activeSelf != showMarksmanStats)
+            string marksman = focus.Present || mastery.Range > 0 || mastery.Critical > 0 || receivedCritical > 0
+                ? UiText.Get("MarksmanStatusStats", focus.range + mastery.Range,
+                    focus.fraction * 100, mastery.Critical * 100, receivedCritical * 100) : null;
+            var acceleration = actor.GrenadierAccelerationAt(now);
+            string accelerationStatus = acceleration.Present
+                ? UiText.Get("GrenadierAccelerationStatus", acceleration.fraction * 100, Math.Ceiling(acceleration.remaining)) : null;
+            string supportStats = marksman == null ? accelerationStatus :
+                accelerationStatus == null ? marksman : marksman + " | " + accelerationStatus;
+            bool showSupportStats = supportStats != null;
+            if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {
-                marksmanStats.gameObject.SetActive(showMarksmanStats);
+                supportStatStatus.gameObject.SetActive(showSupportStats);
                 if (detailsOpen) RefreshDetails();
             }
-            if (showMarksmanStats)
-                marksmanStats.text = UiText.Get("MarksmanStatusStats", focus.range + mastery.Range,
-                    focus.fraction * 100, mastery.Critical * 100, receivedCritical * 100);
+            if (showSupportStats) supportStatStatus.text = supportStats;
             bool showSilence = SilenceAuraHovered();
             var slot = showSilence ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
@@ -221,6 +227,12 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.OverchargeId)
                     details = UiText.Get("SkillOverchargeTooltip", rank.Range, rank.AreaWidth, rank.AreaHealthLoss,
                         SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.GrenadierSlowAreaId)
+                    details = UiText.Get("SkillGrenadierSlowAreaTooltip", rank.Range, rank.AreaRadius,
+                        rank.SlowFraction * 100, rank.Duration, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.GrenadierAccelerationId)
+                    details = UiText.Get("SkillGrenadierAccelerationTooltip", rank.ActionSpeedBonus * 100,
+                        rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.PlasmaStormId)
                     details = UiText.Get("SkillPlasmaStormTooltip", rank.Range, rank.AreaRadius,
                         rank.AreaHealthLoss, rank.Tick, rank.Duration, SupportEnergy(), cooldown);

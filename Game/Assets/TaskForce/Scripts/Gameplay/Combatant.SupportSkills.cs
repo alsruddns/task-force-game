@@ -134,6 +134,8 @@ namespace TaskForce.Rts
             }
         }
 
+        private float movementAreaSlow;
+
         internal void AdvanceEnemyMovementStatuses(double now)
         {
             bool slowExpired = suppression > 0 && now >= suppressionUntil;
@@ -150,7 +152,11 @@ namespace TaskForce.Rts
             bool auraChanged = auraSpeed != nearbyMonsterMoveSpeedBonus;
             nearbyMonsterMoveSpeedBonus = auraSpeed;
             bool frenzyExpired = alphaFrenzy.Advance(now);
-            if (slowExpired || boostExpired || hunterMobilityExpired || frenzyExpired || auraChanged) RefreshEnemyMovementSpeed(now);
+            float areaSlow = encounter.CreatureAreaSlowAt(transform.position, now);
+            bool areaChanged = areaSlow != movementAreaSlow;
+            movementAreaSlow = areaSlow;
+            if (slowExpired || boostExpired || hunterMobilityExpired || frenzyExpired || auraChanged || areaChanged)
+                RefreshEnemyMovementSpeed(now);
         }
 
         private void RefreshEnemyMovementSpeed(double now)
@@ -160,7 +166,7 @@ namespace TaskForce.Rts
             if (now < hunterMobilityUntil)
                 bonus += Map01MonsterDesignCatalog.HunterMobilityBonus * Map01Layout.MetersPerSecondPerStat;
             bonus += alphaFrenzy.MovementAt(now) * Map01Layout.MetersPerSecondPerStat;
-            float slow = now < suppressionUntil ? suppression : 0;
+            float slow = Mathf.Max(now < suppressionUntil ? suppression : 0, movementAreaSlow);
             agent.speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
         }
 
@@ -173,7 +179,7 @@ namespace TaskForce.Rts
             hunterMobilityUntil = hunterMobilityReadyAt = 0;
             titanSlowUntil = titanSlowReadyAt = 0;
             alphaFrenzy = default;
-            nearbyMonsterMoveSpeedBonus = 0;
+            nearbyMonsterMoveSpeedBonus = movementAreaSlow = 0;
             RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }
 

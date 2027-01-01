@@ -670,16 +670,16 @@ namespace TaskForce.Rts
             int enhancementHeight = itemEnhancementRows * 22;
             if (enhancementHeight > 0)
                 PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight, 480, enhancementHeight);
-            int marksmanHeight = marksmanStats != null && marksmanStats.gameObject.activeSelf ? 18 : 0;
+            int supportStatHeight = supportStatStatus != null && supportStatStatus.gameObject.activeSelf ? 18 : 0;
             if (growthPanel != null)
                 growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement
-                    ? 312 + controlsOffset + enhancementHeight + marksmanHeight : 196);
+                    ? 312 + controlsOffset + enhancementHeight + supportStatHeight : 196);
             if (command.HasMapSettlement)
             {
                 quickActions.gameObject.SetActive(hasMember && detailsOpen);
                 cameraTools.gameObject.SetActive(detailsOpen);
 
-                int statusHeight = 38 + marksmanHeight;
+                int statusHeight = 38 + supportStatHeight;
                 detailsPanel.anchorMin = detailsPanel.anchorMax = Vector2.up;
                 detailsPanel.anchoredPosition = new Vector2(0, 126 + detailsHeight + enhancementHeight + statusHeight);
                 detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight + statusHeight);
@@ -691,8 +691,8 @@ namespace TaskForce.Rts
                     PositionTop(combatStats.rectTransform, 8, detailsHeight, 480, 18);
                 if (traitStatus != null)
                     PositionTop(traitStatus.rectTransform, 8, detailsHeight + 18, 480, 18);
-                if (marksmanStats != null && marksmanStats.gameObject.activeSelf)
-                    PositionTop(marksmanStats.rectTransform, 8, detailsHeight + 36, 480, 18);
+                if (supportStatHeight > 0)
+                    PositionTop(supportStatStatus.rectTransform, 8, detailsHeight + 36, 480, 18);
             }
             else
             {

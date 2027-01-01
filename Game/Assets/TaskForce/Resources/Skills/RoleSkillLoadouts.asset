@@ -50,6 +50,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 788971f3d6ac4c2f8fd014ddb6fd75b1, type: 2}
   - {fileID: 11400000, guid: 7fb85844bafb4790884e184fc2210b10, type: 2}
   - {fileID: 11400000, guid: d0986693b6724ed0beab7c23a52b0f16, type: 2}
+  - {fileID: 11400000, guid: 9629852d31aa48b2b24395367cdfe291, type: 2}
   aliases:
   - legacyId: scout-marksmanship
     definitionId: rifle-marksmanship

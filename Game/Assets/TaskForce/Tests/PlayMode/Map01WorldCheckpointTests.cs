@@ -327,6 +327,146 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GrenadierSlowAreaAndAccelerationResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Grenadier-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Grenadier support";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add grenadier");
+                ClickRosterTestButton("Map01 Test Add grenadier");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[1];
+                var second = command.SquadMembers[2];
+                var actor = owner.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(second, false);
+                second.Progression.AwardExperience(100000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(second, GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 2; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+                var slow = command.ActiveDefinition(GrowthSkill.W);
+                var acceleration = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(slow.Id, Is.EqualTo(ClassSkills.GrenadierSlowAreaId));
+                Assert.That(acceleration.Id, Is.EqualTo(ClassSkills.GrenadierAccelerationId));
+
+                Vector3 origin = owner.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 130), out var center), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(center + Vector3.right * 25), out var secondCenter), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(center + Vector3.left * 12), out var weakOnly), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(center + Vector3.left * 36), out var outside), Is.True);
+                var creature = encounter.SpawnMonster(center, "infected-armored");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                var agent = creature.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                Guid creatureId = creature.WorldEntityId;
+                float speed = agent.speed;
+                double hp = creature.CurrentHealth, mp = actor.Energy;
+
+                input.PressSkill(GrowthSkill.W, false);
+                var preview = input.ReadRangePreview();
+                Assert.That(preview.HasValue, Is.True);
+                Assert.That((preview.Value.Distance, preview.Value.Radius), Is.EqualTo((350f, 30f)));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(Cast(owner, center), Is.EqualTo(SkillResult.Applied));
+                Assert.That(Cast(second, secondCenter), Is.EqualTo(SkillResult.Applied));
+                selection.SelectSingle(owner, false);
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 80));
+
+                double now = Time.timeAsDouble;
+                creature.AdvanceEnemyMovementStatuses(now);
+                Assert.That(agent.speed, Is.EqualTo(speed * .50f).Within(.01f));
+                Assert.That(agent.Warp(weakOnly), Is.True);
+                creature.AdvanceEnemyMovementStatuses(now);
+                Assert.That(agent.speed, Is.EqualTo(speed * .65f).Within(.01f));
+                Assert.That(agent.Warp(outside), Is.True);
+                creature.AdvanceEnemyMovementStatuses(now);
+                Assert.That(agent.speed, Is.EqualTo(speed).Within(.01f));
+                Assert.That(agent.Warp(center), Is.True);
+                Assert.That(creature.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(actor.GrenadierAccelerationAt(now).fraction, Is.EqualTo(.30));
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("GrenadierAccelerationStatus", 30, 15)));
+
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var fields = before.entities.infiltrationFields;
+                Assert.That(fields, Has.Length.EqualTo(2));
+                Assert.That(fields.Select(field => field.tuning.slowFraction), Is.EqualTo(new[] { .35f, .50f }));
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[1];
+                actor = owner.GetComponent<Combatant>();
+                creature = encounter.Actors.Single(value => value.WorldEntityId == creatureId);
+                agent = creature.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                now = Time.timeAsDouble;
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(resumed.entities.infiltrationFields.Select(field => field.id), Is.EqualTo(fields.Select(field => field.id)));
+                Assert.That(agent.speed, Is.EqualTo(speed * .50f).Within(.01f));
+                Assert.That(actor.GrenadierAccelerationAt(now).remaining, Is.InRange(13.0, 15.0));
+                Assert.That(actor.GrenadierAccelerationAt(now).fraction, Is.EqualTo(.30));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 80).Within(1));
+                Assert.That(owner.SkillOrders.Read(slow, now).Seconds, Is.EqualTo(60).Within(2));
+                Assert.That(owner.SkillOrders.Read(acceleration, now).Seconds, Is.EqualTo(60).Within(2));
+                Assert.That(actor.GrenadierAccelerationAt(now + 15).Present, Is.False);
+                encounter.AdvanceTimedCreatureAreas(now + 30);
+                creature.AdvanceEnemyMovementStatuses(now + 30);
+                Assert.That(agent.speed, Is.EqualTo(speed).Within(.01f));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(hp));
+
+                SkillResult Cast(SquadUnit unit, Vector3 point)
+                {
+                    selection.SelectSingle(unit, false);
+                    input.PressSkill(GrowthSkill.W, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MarksmanSupportStatsAndAuraResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Marksman-" + Guid.NewGuid().ToString("N"));
@@ -403,7 +543,7 @@ namespace TaskForce.Rts.Tests
                 yield return new WaitForSecondsRealtime(.15f);
                 Assert.That(ReceivedAuraIcons.ReadMatch(ally, receiver.Navigation, encounter, Time.timeAsDouble)
                     .HasFlag(ReceivedAura.MarksmanCritical), Is.True);
-                Assert.That(GameObject.Find("Marksman support stats").GetComponent<Text>().text,
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
                     Is.EqualTo(UiText.Get("MarksmanStatusStats", 0, 0, 0, 15)));
 
                 ClickRosterTestButton("Pause Match");

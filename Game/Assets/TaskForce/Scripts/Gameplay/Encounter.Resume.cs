@@ -187,7 +187,8 @@ namespace TaskForce.Rts
                     if (!RestoreInstallationOrder(row, allies[row.unit], structures, now))
                         command.ReportSkippedCheckpointOrder(row.unit, row.repair ? "installation repair" : row.recover ? "installation recovery" : "installation placement");
 
-            if (monsterAuraSources.Count > 0)
+            RestoreTimedCreatureAreas(saved.entities.infiltrationFields, allies, now);
+            if (monsterAuraSources.Count > 0 || timedCreatureAreas.Any(field => field.IsMovementArea))
                 foreach (var monster in monsters.Values) monster.AdvanceEnemyMovementStatuses(now);
 
             RefreshIsolatedLeaderMovement();
@@ -205,7 +206,6 @@ namespace TaskForce.Rts
             }
             RestoreSilenceEvent(saved.silenceEvent);
             RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
-            RestoreTimedCreatureAreas(saved.entities.infiltrationFields, allies, now);
             RegionalWeatherVisible = true;
             SyncRegionalWeather();
             return CheckpointStatus.Ok;

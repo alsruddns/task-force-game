@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             public int revivalPercent, healthRecovery;
             public int healing, shieldCapacity, areaHealthLoss, directHealthLoss, areaEventCount;
             public float tick;
-            public float range, areaRadius, areaWidth, areaAngle, movementBonus;
+            public float range, areaRadius, areaWidth, areaAngle, movementBonus, slowFraction;
             public double protectionReduction, protectionUpkeep;
             public float protectionMoveMultiplier;
 
@@ -32,7 +32,7 @@ namespace TaskForce.Rts
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
                     directHealthLoss: directHealthLoss, areaEventCount: areaEventCount, areaWidth: areaWidth, areaAngle: areaAngle,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
-                    criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection, actionSpeedBonus: actionSpeedPoints / 100d);
+                    criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection, slowFraction: slowFraction, actionSpeedBonus: actionSpeedPoints / 100d);
         }
 
         [SerializeField] private string id;
@@ -73,7 +73,7 @@ namespace TaskForce.Rts
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid phase status ranks.");
 
             var data = Array.ConvertAll(ranks, rank => rank.ToRuntime());
-            if (effect == Effect.TimedCreatureArea && (investment != GrowthSkill.R || requiredRank != 1 ||
+            if (effect == Effect.TimedCreatureArea && (investment != ClassSkills.TimedCreatureAreaSlot(id) || requiredRank != 1 ||
                 ClassSkills.TimedCreatureAreaRole(id) == null || data.Length != GrowthInvestment.Limit ||
                 Array.Exists(data, rank => rank.Range <= 0 || rank.Charges != 1 || rank.Preparation != 0 ||
                     !new TimedCreatureAreaTuning(rank).ValidFor(id))))

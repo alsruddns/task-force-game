@@ -8,13 +8,14 @@ namespace TaskForce.Rts
     [Serializable]
     internal struct TimedCreatureAreaTuning
     {
-        public float radius;
+        public float radius, slowFraction;
         public int initialLoss, tickLoss;
         public double duration, interval;
 
         internal TimedCreatureAreaTuning(SkillRankData rank)
         {
             radius = rank.AreaRadius;
+            slowFraction = rank.SlowFraction;
             initialLoss = rank.DirectHealthLoss;
             tickLoss = rank.AreaHealthLoss;
             duration = rank.Duration;
@@ -34,9 +35,17 @@ namespace TaskForce.Rts
             }
         }
 
-        internal bool ValidFor(string skillId) => float.IsFinite(radius) && radius > 0 &&
-            (skillId == ClassSkills.InfiltrationFieldId ? initialLoss > 0 : initialLoss == 0) &&
-            tickLoss > 0 && TickCount > 0;
+        internal bool IsMovementArea => slowFraction > 0;
+
+        internal bool ValidFor(string skillId)
+        {
+            if (!float.IsFinite(radius) || radius <= 0) return false;
+            if (skillId == ClassSkills.GrenadierSlowAreaId)
+                return slowFraction is > 0 and <= 1 && double.IsFinite(duration) && duration > 0 &&
+                    interval == 0 && initialLoss == 0 && tickLoss == 0;
+            return slowFraction == 0 && (skillId == ClassSkills.InfiltrationFieldId ? initialLoss > 0 : initialLoss == 0) &&
+                tickLoss > 0 && TickCount > 0;
+        }
     }
 
     [Serializable]
@@ -52,8 +61,9 @@ namespace TaskForce.Rts
         internal double Remaining => nextTick + (ticksLeft - 1) * tuning.interval;
         internal bool Valid => !string.IsNullOrEmpty(owner) && floor > 0 && CheckpointNumber.Vector(position) &&
             ClassSkills.TimedCreatureAreaRole(SkillId) != null && tuning.ValidFor(SkillId) &&
-            ticksLeft >= 1 && ticksLeft <= tuning.TickCount &&
-            CheckpointNumber.Time(nextTick) && nextTick <= tuning.interval + .000001;
+            CheckpointNumber.Time(nextTick) && (tuning.IsMovementArea
+                ? ticksLeft == 1 && nextTick > 0 && nextTick <= tuning.duration + .000001
+                : ticksLeft >= 1 && ticksLeft <= tuning.TickCount && nextTick <= tuning.interval + .000001);
     }
 
     internal sealed class TimedCreatureArea
@@ -66,6 +76,8 @@ namespace TaskForce.Rts
         internal int Floor { get; }
         internal double EndsAt { get; }
         internal bool Complete => ticksLeft == 0;
+        internal bool IsMovementArea => tuning.IsMovementArea;
+        internal float SlowFraction => tuning.slowFraction;
 
         private readonly string id, skillId;
         private readonly TimedCreatureAreaTuning tuning;
@@ -96,6 +108,11 @@ namespace TaskForce.Rts
 
         internal void Advance(double now, Func<Vector3, double, bool> blocked)
         {
+            if (IsMovementArea)
+            {
+                if (now >= EndsAt) ticksLeft = 0;
+                return;
+            }
             while (ticksLeft > 0 && nextTick <= now)
             {
                 double tickAt = nextTick;
@@ -121,7 +138,7 @@ namespace TaskForce.Rts
         {
             foreach (var field in timedCreatureAreas)
             {
-                if (field.Floor != floor || field.EndsAt <= now) continue;
+                if (field.IsMovementArea || field.Floor != floor || field.EndsAt <= now) continue;
                 foreach (var creature in Actors)
                 {
                     if (!owner.IsValidMonsterStatusTarget(creature)) continue;
@@ -135,12 +152,14 @@ namespace TaskForce.Rts
 
         internal bool PlaceTimedCreatureArea(string skillId, Combatant owner, Vector3 point, int floor, SkillRankData rank, double now)
         {
-            if (!CanPlaceTimedCreatureArea(owner, point, floor, rank.AreaRadius, now)) return false;
             var tuning = new TimedCreatureAreaTuning(rank);
+            if (!tuning.ValidFor(skillId) ||
+                (!tuning.IsMovementArea && !CanPlaceTimedCreatureArea(owner, point, floor, rank.AreaRadius, now))) return false;
             var field = new TimedCreatureArea(new TimedCreatureAreaCheckpoint
             {
                 id = Guid.NewGuid().ToString("N"), owner = owner.InstallationOwner.UnitId, skill = skillId, position = point, floor = floor,
-                tuning = tuning, ticksLeft = tuning.TickCount, nextTick = tuning.interval
+                tuning = tuning, ticksLeft = tuning.IsMovementArea ? 1 : tuning.TickCount,
+                nextTick = tuning.IsMovementArea ? tuning.duration : tuning.interval
             }, owner, now);
             timedCreatureAreas.Add(field);
             field.ApplyInitial();
@@ -158,12 +177,26 @@ namespace TaskForce.Rts
                     for (int earlier = 0; earlier < i; earlier++)
                     {
                         var active = timedCreatureAreas[earlier];
-                        if (active.Floor == field.Floor && active.EndsAt >= tickAt && active.Covers(point)) return true;
+                        if (!active.IsMovementArea && active.Floor == field.Floor && active.EndsAt >= tickAt && active.Covers(point))
+                            return true;
                     }
                     return false;
                 });
             }
             timedCreatureAreas.RemoveAll(field => field.Complete);
+        }
+
+        internal float CreatureAreaSlowAt(Vector3 point, double now)
+        {
+            float strongest = 0;
+            int? floor = null;
+            foreach (var field in timedCreatureAreas)
+            {
+                if (field.SlowFraction <= strongest || now >= field.EndsAt || !field.Covers(point)) continue;
+                floor ??= supportFloors.FloorAt(point);
+                if (field.Floor == floor) strongest = field.SlowFraction;
+            }
+            return strongest;
         }
 
         private TimedCreatureAreaCheckpoint[] CaptureTimedCreatureAreas(double now) => timedCreatureAreas.Count == 0

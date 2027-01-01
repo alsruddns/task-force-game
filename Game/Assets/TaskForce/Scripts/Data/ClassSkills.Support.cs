@@ -53,8 +53,27 @@ namespace TaskForce.Rts
         internal const string PlasmaStormId = "plasma-storm";
         internal static SkillDefinition PlasmaStorm => SkillCatalog.Find(PlasmaStormId);
 
+        internal const string GrenadierRole = "grenadier";
+        internal const string GrenadierSlowAreaId = "grenadier-slow-area", GrenadierAccelerationId = "grenadier-tactical-acceleration";
+
+        private static SkillDefinition CreateGrenadierAcceleration()
+        {
+            var rules = DevelopmentRoleCatalog.Find(GrenadierRole).SourceBuff;
+            var ranks = System.Array.ConvertAll(rules.values, points => new SkillRankData(rules.cost, rules.cooldown,
+                duration: rules.duration, actionSpeedBonus: points / 100d));
+            return new SkillDefinition(GrenadierAccelerationId, GrowthSkill.E, 1, SkillDelivery.Instant,
+                SkillTargetKind.Self, ranks, null, (actor, _, _) => actor.CanUseIsolatedVitalSkill(GrenadierRole),
+                labelKey: "SkillGrenadierAcceleration", tryCommit: (actor, _, rank) => actor.TryApplyGrenadierAcceleration(rank));
+        }
+
+        private static readonly System.Lazy<SkillDefinition> GrenadierAcceleration = new(CreateGrenadierAcceleration);
+
+        internal static GrowthSkill TimedCreatureAreaSlot(string skillId) =>
+            skillId == GrenadierSlowAreaId ? GrowthSkill.W : GrowthSkill.R;
+
         internal static string TimedCreatureAreaRole(string skillId) => skillId switch
         {
+            GrenadierSlowAreaId => GrenadierRole,
             InfiltrationFieldId => MatchCoreRules.InfiltrationSpecialistId,
             PlasmaStormId => MatchCoreRules.EnergySpecialistId,
             _ => null
@@ -90,6 +109,8 @@ namespace TaskForce.Rts
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.R) => MutationFrenzy,
+            (GrenadierRole, GrowthSkill.W) => SkillCatalog.Find(GrenadierSlowAreaId),
+            (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.R) => SkillCatalog.Find(MarksmanAuraId),
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,

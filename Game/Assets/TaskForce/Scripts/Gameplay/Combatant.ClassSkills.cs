@@ -87,9 +87,27 @@ namespace TaskForce.Rts
             saved.plasmaTuning.Present ? saved.plasmaTuning :
                 new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(rank), ClassSkills.LegacyPlasmaDuration);
 
+        private TimedStatFraction grenadierAcceleration;
+        private SupportEffectWindow grenadierAccelerationWindow;
+
+        internal TimedStatFraction GrenadierAccelerationAt(double now) =>
+            CanReceiveMatchEffects ? grenadierAcceleration.Capture(grenadierAccelerationWindow, now) : default;
+
+        internal bool TryApplyGrenadierAcceleration(SkillRankData rank)
+        {
+            if (!CanUseIsolatedVitalSkill(ClassSkills.GrenadierRole)) return false;
+            var effect = new TimedStatFraction { duration = rank.Duration, remaining = rank.Duration, fraction = rank.ActionSpeedBonus };
+            if (!effect.Valid) return false;
+            grenadierAcceleration = effect;
+            grenadierAccelerationWindow = SupportEffectWindow.Start(Time.timeAsDouble, effect.duration);
+            return true;
+        }
+
         private void ClearIsolatedVitalEffects()
         {
             ActiveBioProtection = default;
+            grenadierAcceleration = default;
+            grenadierAccelerationWindow = default;
             supplyShare = default;
             marksmanFocus = marksmanAura = default;
             marksmanFocusWindow = marksmanAuraWindow = default;
@@ -103,6 +121,9 @@ namespace TaskForce.Rts
             bool isolatedFixture)
         {
             if (!ValidMarksmanBonuses(saved, progress, isolatedFixture)) return false;
+            if (saved.grenadierAcceleration.Present && (!isolatedFixture || saved.life != SquadLife.Active ||
+                saved.role != ClassSkills.GrenadierRole || progress.SkillRank(GrowthSkill.E) < 1 ||
+                !saved.grenadierAcceleration.Valid)) return false;
             if (!CheckpointNumber.Time(saved.plasmaShield) || !CheckpointNumber.Time(saved.plasmaRemaining) ||
                 !CheckpointNumber.Time(saved.bioRecoveryRate) || !CheckpointNumber.Time(saved.bioRecoveryRemaining)) return false;
             if (!CheckpointNumber.Time(saved.gameActionLockRemaining) ||
@@ -400,7 +421,8 @@ namespace TaskForce.Rts
 
         internal bool CanStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
             TryGetTimedCreatureAreaFloor(skillId, point, rank, out int floor) &&
-            encounter.CanPlaceTimedCreatureArea(this, point, floor, rank.AreaRadius, Time.timeAsDouble);
+            (skillId == ClassSkills.GrenadierSlowAreaId ||
+                encounter.CanPlaceTimedCreatureArea(this, point, floor, rank.AreaRadius, Time.timeAsDouble));
 
         internal bool TryStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
             TryGetTimedCreatureAreaFloor(skillId, point, rank, out int floor) &&

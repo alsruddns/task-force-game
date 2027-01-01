@@ -201,6 +201,22 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(speedBonus));
     }
 
+    [Serializable]
+    internal struct TimedStatFraction
+    {
+        public double duration, remaining, fraction;
+        internal bool Present => duration != 0 || remaining != 0 || fraction != 0;
+        internal bool Valid => CheckpointNumber.Time(duration) && duration > 0 &&
+            CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001 &&
+            CheckpointNumber.Time(fraction) && fraction > 0;
+
+        internal TimedStatFraction Capture(SupportEffectWindow window, double now)
+        {
+            double left = window.Remaining(now);
+            return left > 0 ? new TimedStatFraction { duration = duration, remaining = left, fraction = fraction } : default;
+        }
+    }
+
     internal readonly struct SupportEffectWindow
     {
         internal double ExpiresAt { get; }
