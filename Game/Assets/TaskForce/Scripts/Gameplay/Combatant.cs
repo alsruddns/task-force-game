@@ -764,13 +764,27 @@ namespace TaskForce.Rts
             int visibleHealth = Health;
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
             double visibleShield = System.Math.Ceiling(Shield);
-            double bioRecoveryDelta = 0;
+            double bioRecoveryDelta = 0, medicRecoveryDelta = 0;
+            string medicSource = null;
             if (roleStats.HasValue)
             {
                 double beforeHealth = health, beforeEnergy = Energy;
                 if (!NaturalHealthRecoveryBlocked)
-                    health = System.Math.Min(Maximum, health + seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health) +
-                        MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
+                {
+                    var medic = EligibleForSupport ? MedicRecoveryEffect.StrongestEffectAt(medicRecovery, Time.timeAsDouble) : default;
+                    double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health);
+                    double kit = MedicalKitRecoveryDuring(now - seconds, now);
+                    double lastStand = traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0;
+                    health = System.Math.Min(Maximum, health + ordinary + kit + lastStand);
+                    // Attribute the available HP left after the other recovery sources.
+                    double medicAmount = seconds * (double)medic.Rate;
+                    if (medicAmount > 0)
+                    {
+                        double otherRecovery = ordinary - medicAmount + kit + lastStand;
+                        medicRecoveryDelta = System.Math.Clamp(health - beforeHealth - otherRecovery, 0, medicAmount);
+                        medicSource = medic.SourceUnitId;
+                    }
+                }
                 double beforeBioRecovery = health;
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
                     bioRecoveryDuration, bioRecoveryRate));
@@ -787,17 +801,22 @@ namespace TaskForce.Rts
                     if (!upkeep.Active) SetBioProtection(default);
                 }
                 else Energy = System.Math.Min(MaximumEnergy, Energy + seconds * energyRecovery);
-                encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth,
+                encounter.Statistics?.NaturalRecovery(squadMember,
+                    System.Math.Max(0, health - beforeHealth - medicRecoveryDelta - bioRecoveryDelta),
                     System.Math.Max(0, Energy - beforeEnergy + energySpent));
             }
             if (Shield < MaximumShield) shield.Recover(now, seconds);
             if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
                 System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
+            var recovery = new GameDamageClassification(GameDamageType.None, GameDamageSource.Skill,
+                GameDamageApplication.Sustained, GameDamageShape.Single);
+            if (medicRecoveryDelta > 0)
+                encounter.PublishHealthEffectResult(medicSource, squadMember.UnitId, ClassSkills.MedicRecoveryId,
+                    recovery, medicRecoveryDelta);
             if (bioRecoveryDelta > 0)
                 encounter.PublishHealthEffectResult(squadMember.UnitId, squadMember.UnitId, ClassSkills.BioRegenerationId,
-                    new GameDamageClassification(GameDamageType.None, GameDamageSource.Skill,
-                        GameDamageApplication.Sustained, GameDamageShape.Single), bioRecoveryDelta);
+                    recovery, bioRecoveryDelta);
         }
 
         private void Update()

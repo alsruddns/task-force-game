@@ -265,6 +265,16 @@ namespace TaskForce.Rts
             }
         }
 
+        internal void RecordHealthEffect(HealthEffectResult result)
+        {
+            if (frozen != null || result.Blocked || !double.IsFinite(result.HealthDelta) || result.HealthDelta <= 0) return;
+            var recipient = roster.Find(member => member.Unit.UnitId == result.TargetEntityId)?.Unit;
+            if (recipient == null) return;
+            var provider = string.IsNullOrEmpty(result.SourceEntityId) ? null :
+                roster.Find(member => member.Unit.UnitId == result.SourceEntityId)?.Unit;
+            Support(provider, recipient, hp: result.HealthDelta);
+        }
+
         internal void NaturalRecovery(SquadUnit owner, double hp, double mp)
         {
             if (frozen != null || (hp <= 0 && mp <= 0) || Find(owner)?.Stats is not MemberMatchStats member) return;

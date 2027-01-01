@@ -42,7 +42,9 @@ namespace TaskForce.Rts
             members.Select(member => member.memberId).Distinct().Count() == members.Length &&
             members.Count(member => member.leader) <= 1 &&
             selection.All(id => AllMembers.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
-            ValidGroups() && UniqueItems();
+            ValidGroups() && UniqueItems() &&
+            AllMembers.SelectMany(member => member.effects).All(effect => string.IsNullOrEmpty(effect.recoverySourceUnitId) ||
+                AllMembers.Any(member => member.unitId == effect.recoverySourceUnitId && member.role == ClassSkills.Medic));
 
         private bool ValidGroups() => groups == null || (groups.All(group => group != null &&
             group.slot is >= 0 and < 10 && group.members is { Length: > 0 } &&
@@ -252,6 +254,7 @@ namespace TaskForce.Rts
         public double remaining;
         public float magnitude, secondary;
         public double recoveryDuration;
+        public string recoverySourceUnitId;
         internal bool Valid => !string.IsNullOrEmpty(id) && CheckpointNumber.Time(remaining) &&
             float.IsFinite(magnitude) && float.IsFinite(secondary) &&
             RecoveryValid() &&
@@ -262,8 +265,8 @@ namespace TaskForce.Rts
         {
             int index = MedicRecoveryEffect.IndexOf(id);
             if (index < 0)
-                return recoveryDuration == 0 ||
-                    (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining));
+                return string.IsNullOrEmpty(recoverySourceUnitId) && (recoveryDuration == 0 ||
+                    (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining)));
             var tuning = MedicTuning(index);
             return secondary == 0 && tuning.rate == magnitude && MedicRecoveryEffect.Valid(tuning, remaining);
         }

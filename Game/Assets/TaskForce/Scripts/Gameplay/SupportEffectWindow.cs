@@ -154,10 +154,13 @@ namespace TaskForce.Rts
         internal readonly RecoveryTuning Tuning;
         internal int Rate => (int)Tuning.rate;
 
-        internal MedicRecoveryEffect(double expiresAt, RecoveryTuning tuning)
+        internal readonly string SourceUnitId;
+
+        internal MedicRecoveryEffect(double expiresAt, RecoveryTuning tuning, string sourceUnitId = null)
         {
             ExpiresAt = expiresAt;
             Tuning = tuning;
+            SourceUnitId = sourceUnitId;
         }
 
         internal static string IdAt(int index) => Ids[index];
@@ -170,24 +173,29 @@ namespace TaskForce.Rts
 
         internal static (int Rate, double Remaining) StrongestAt(MedicRecoveryEffect[] effects, double now)
         {
+            var strongest = StrongestEffectAt(effects, now);
+            return strongest.Rate > 0 ? (strongest.Rate, strongest.ExpiresAt - now) : default;
+        }
+
+        internal static MedicRecoveryEffect StrongestEffectAt(MedicRecoveryEffect[] effects, double now)
+        {
             if (effects == null) return default;
-            int rate = 0;
-            double expires = now;
+            MedicRecoveryEffect strongest = default;
             for (int index = effects.Length - 1; index >= 0; index--)
             {
                 var effect = effects[index];
-                if (effect.ExpiresAt <= now || effect.Rate <= rate) continue;
-                rate = effect.Rate;
-                expires = effect.ExpiresAt;
+                if (effect.ExpiresAt <= now || effect.Rate <= strongest.Rate) continue;
+                strongest = effect;
             }
-            return (rate, expires - now);
+            return strongest;
         }
 
-        internal static void Refresh(MedicRecoveryEffect[] effects, int index, SkillRankData rank, double now)
+        internal static void Refresh(MedicRecoveryEffect[] effects, int index, SkillRankData rank, double now,
+            string sourceUnitId = null)
         {
             double expires = now + rank.Duration;
             if (effects[index].ExpiresAt < expires)
-                effects[index] = new MedicRecoveryEffect(expires, new RecoveryTuning(rank.Duration, rank.HealthRecovery));
+                effects[index] = new MedicRecoveryEffect(expires, new RecoveryTuning(rank.Duration, rank.HealthRecovery), sourceUnitId);
         }
     }
 

@@ -256,7 +256,7 @@ namespace TaskForce.Rts
                 return false;
             recipient.TreatInjuries(InjuryTreatment.InfectionCure, this);
             recipient.medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
-            MedicRecoveryEffect.Refresh(recipient.medicRecovery, index, rank, now);
+            MedicRecoveryEffect.Refresh(recipient.medicRecovery, index, rank, now, squadMember?.UnitId);
             return true;
         }
 

@@ -128,7 +128,7 @@ namespace TaskForce.Rts
                 if (medicIndex >= 0)
                 {
                     medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
-                    medicRecovery[medicIndex] = new MedicRecoveryEffect(until, effect.MedicTuning(medicIndex));
+                    medicRecovery[medicIndex] = new MedicRecoveryEffect(until, effect.MedicTuning(medicIndex), effect.recoverySourceUnitId);
                     continue;
                 }
                 switch (effect.id)
@@ -191,7 +191,8 @@ namespace TaskForce.Rts
                     result.Add(new TimedSquadEffect
                     {
                         id = MedicRecoveryEffect.IdAt(index), remaining = effect.ExpiresAt - now,
-                        magnitude = effect.Rate, recoveryDuration = effect.Tuning.duration
+                        magnitude = effect.Rate, recoveryDuration = effect.Tuning.duration,
+                        recoverySourceUnitId = effect.SourceUnitId
                     });
                 }
             foreach (var entry in itemBuffs)

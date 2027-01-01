@@ -1693,6 +1693,139 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TimedSelfAndAllyRecoveryKeepsSeparateFrozenStatisticsAcrossContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RecoveryStatistics-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Recovery statistics";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add bio-enhanced-operative");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var medic = command.SquadMembers[0];
+                var bio = command.SquadMembers[1];
+                var patient = bio.GetComponent<Combatant>();
+                string medicId = medic.UnitId, bioId = bio.UnitId;
+                int medicRow = medic.DeploymentMember.Id, bioRow = bio.DeploymentMember.Id;
+                Assert.That(medic.Navigation.Agent.Warp(bio.transform.position), Is.True);
+                patient.ReceiveDirectHealthDamage(180);
+                Assert.That(patient.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(medic, false);
+                medic.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(medic, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                var support = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(support.Id, Is.EqualTo(ClassSkills.MedicRecoveryId));
+                Assert.That(command.UseSkill(medic, support, new SkillTarget(default, patient), false),
+                    Is.EqualTo(SkillResult.Applied));
+                Assert.That(patient.IsInfected, Is.False);
+
+                selection.SelectSingle(bio, false);
+                bio.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(bio, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(bio, ClassSkills.BioRegeneration, default, false), Is.EqualTo(SkillResult.Applied));
+                var initial = Snapshot();
+                Assert.That(Row(initial, medicRow).allyConditions, Is.EqualTo(1));
+                Assert.That(initial.team.receivedHp, Is.Zero);
+                var amounts = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += amounts.Add;
+                double now = Time.timeAsDouble;
+                double hp = patient.CurrentHealth;
+                patient.Recover(.5f, now + .5);
+                var beforeSave = Snapshot();
+                AssertCredit(initial, beforeSave, hp);
+
+                var field = typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic);
+                double beforeCap = patient.CurrentHealth;
+                field.SetValue(patient, (double)patient.Maximum);
+                patient.Recover(.25f, now + .75);
+                Assert.That(amounts.Count, Is.EqualTo(2));
+                Assert.That(Snapshot().team.receivedHp, Is.EqualTo(beforeSave.team.receivedHp));
+                field.SetValue(patient, beforeCap);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(new[] { medicId, bioId }));
+                patient = command.SquadMembers[1].GetComponent<Combatant>();
+                var restored = Snapshot();
+                Assert.That(restored.team.receivedHp, Is.EqualTo(beforeSave.team.receivedHp).Within(.001));
+                Assert.That(Row(restored, medicRow).allyConditions, Is.EqualTo(1));
+                amounts.Clear();
+                encounter.HealthEffectResolved += amounts.Add;
+                hp = patient.CurrentHealth;
+                now = Time.timeAsDouble;
+                patient.Recover(.25f, now + .25);
+                var afterResume = Snapshot();
+                AssertCredit(restored, afterResume, hp);
+
+                encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.MatchEnded, Is.True);
+                string frozen = encounter.CompletedSurvival.detailedStatistics;
+                encounter.PublishHealthEffectResult(medicId, bioId, ClassSkills.MedicRecoveryId,
+                    new GameDamageClassification(GameDamageType.None, GameDamageSource.Skill), 1);
+                Assert.That(encounter.Statistics.Capture(encounter.StatisticsTime), Is.EqualTo(frozen));
+                Assert.That(MatchStatistics.Read(frozen).team.receivedHp, Is.EqualTo(afterResume.team.receivedHp));
+                yield return null;
+                ClickRosterTestButton("Open Result Statistics");
+                ClickRosterTestButton("Statistics Next");
+                ClickRosterTestButton("Toggle Statistics Details");
+                var provider = Row(MatchStatistics.Read(frozen), medicRow);
+                string hpLine = UiText.Get("StatisticsHp", Format(provider.selfHp), Format(provider.allyHp), Format(provider.receivedHp));
+                Assert.That(GameObject.Find("Statistics Text").GetComponent<Text>().text, Does.Contain(hpLine));
+
+                MatchStatisticsSnapshot Snapshot() => MatchStatistics.Read(encounter.Statistics.Capture(encounter.StatisticsTime));
+                static MemberMatchStats Row(MatchStatisticsSnapshot snapshot, int id) => snapshot.members.Single(row => row.id == id);
+                static string Format(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                void AssertCredit(MatchStatisticsSnapshot before, MatchStatisticsSnapshot after, double startingHp)
+                {
+                    var ally = amounts.Single(value => value.EffectId == ClassSkills.MedicRecoveryId);
+                    var self = amounts.Single(value => value.EffectId == ClassSkills.BioRegenerationId);
+                    Assert.That((ally.SourceEntityId, ally.TargetEntityId), Is.EqualTo((medicId, bioId)));
+                    Assert.That((self.SourceEntityId, self.TargetEntityId), Is.EqualTo((bioId, bioId)));
+                    Assert.That(Row(after, medicRow).allyHp - Row(before, medicRow).allyHp, Is.EqualTo(ally.HealthDelta).Within(.001));
+                    Assert.That(Row(after, bioRow).selfHp - Row(before, bioRow).selfHp, Is.EqualTo(self.HealthDelta).Within(.001));
+                    Assert.That(after.team.receivedHp - before.team.receivedHp, Is.EqualTo(ally.HealthDelta + self.HealthDelta).Within(.001));
+                    Assert.That(after.team.naturalHp - before.team.naturalHp + ally.HealthDelta + self.HealthDelta,
+                        Is.EqualTo(patient.CurrentHealth - startingHp).Within(.001));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01HealthEffectResultsReportResolvedChangesFromTwoRpgSkills()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-HealthEffectResults-" + Guid.NewGuid().ToString("N"));

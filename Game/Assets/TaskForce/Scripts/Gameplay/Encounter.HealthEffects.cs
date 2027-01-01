@@ -37,8 +37,10 @@ namespace TaskForce.Rts
             GameDamageClassification classification, double healthDelta, bool blocked = false, Guid? primaryEventId = null)
         {
             if (healthDelta == 0 && !blocked) return;
-            HealthEffectResolved?.Invoke(new HealthEffectResult(Guid.NewGuid(), primaryEventId, sourceEntityId,
-                targetEntityId, effectId, classification, healthDelta, blocked));
+            var result = new HealthEffectResult(Guid.NewGuid(), primaryEventId, sourceEntityId,
+                targetEntityId, effectId, classification, healthDelta, blocked);
+            Statistics?.RecordHealthEffect(result);
+            HealthEffectResolved?.Invoke(result);
         }
     }
 }
