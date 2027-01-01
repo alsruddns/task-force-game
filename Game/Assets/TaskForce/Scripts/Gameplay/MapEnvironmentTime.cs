@@ -13,10 +13,12 @@ namespace TaskForce.Rts
         internal MapEnvironmentTime(int seed, WeatherSettings settings, Map01Layout.Region[] regions, double regionalWarningSeconds,
             bool permanentNight = false, WeatherDifficulty? difficulty = null,
             int windIntervalSeconds = WindCycle.IntervalSeconds, int worldDaySeconds = WorldClock.CycleSeconds,
-            WeatherState? savedWeather = null, DaylightSchedule daylightSchedule = default)
+            WeatherState? savedWeather = null, DaylightSchedule daylightSchedule = default,
+            ExplorationVisionTuning explorationVision = default)
         {
             weatherSeed = seed ^ WeatherSeedSalt;
-            World = new WorldClock(new Random(seed ^ WorldSeedSalt), permanentNight, worldDaySeconds, daylightSchedule);
+            World = new WorldClock(new Random(seed ^ WorldSeedSalt), permanentNight, worldDaySeconds,
+                daylightSchedule, explorationVision);
             Weather = new WeatherCycle(settings, weatherSeed, regions, regionalWarningSeconds, difficulty,
                 savedWeather is { plannedIntervalSeconds: >= 300 } plan ? plan.plannedIntervalSeconds : null,
                 savedWeather?.plannedWeights,

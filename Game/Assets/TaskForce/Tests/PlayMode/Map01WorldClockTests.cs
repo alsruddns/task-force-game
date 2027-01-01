@@ -10,6 +10,112 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldClockTests
     {
         [UnityTest]
+        public IEnumerator Map01ExplorationVisionUsesSavedRangesWhenLayoutChanges()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-SavedVision-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            float originalScale = Time.timeScale;
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layout = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.explorationVision = new ExplorationVisionTuning
+                {
+                    dayRange = 210, midnightRange = 145, permanentNightRange = 65, extraRangePerFloor = 45
+                };
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layout.SetValue(command, map);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Saved exploration tuning";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var clock = encounter.WorldTime;
+                SetClock(clock, 12);
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, clock), Is.EqualTo(210));
+                SetClock(clock, 3);
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(2, clock), Is.EqualTo(222.5f));
+                SetClock(clock, 12, permanentNight: true);
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, clock), Is.EqualTo(65));
+                SetClock(clock, 0);
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, clock), Is.EqualTo(145));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.explorationVision = ExplorationVisionTuning.Default;
+                layout.SetValue(command, map);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                clock = encounter.WorldTime;
+                Assert.That(clock.Snapshot.explorationVision.midnightRange, Is.EqualTo(145));
+                Assert.That(clock.IsNight, Is.True);
+                Assert.That(GameObject.Find("World Clock").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("WorldNight")));
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, clock), Is.EqualTo(145).Within(.5));
+                var members = new System.Collections.Generic.List<SquadVision.ObserverSight>();
+                var visionField = typeof(Encounter).GetField("squadVision",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var squadVision = (SquadVision)visionField.GetValue(encounter);
+                squadVision.CopyObservers(members, encounter.Weather.Sight, explorationClock: clock);
+                Assert.That(members.Count, Is.EqualTo(1));
+                var resumedActor = command.SquadMembers[0].GetComponent<Combatant>();
+                float expected = resumedActor.SightRange(145 + (members[0].Floor - 1) * 45 + encounter.Weather.Sight,
+                    nightExploration: true);
+                Assert.That(members[0].Radius, Is.EqualTo(expected).Within(.5));
+
+                var oldState = clock.Snapshot;
+                oldState.explorationVision = default;
+                Assert.That(clock.TryRestore(oldState), Is.True);
+                Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, clock), Is.EqualTo(100).Within(.5));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (map != null) Object.Destroy(map);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void SetClock(WorldClock clock, double hour, bool permanentNight = false)
+            {
+                var state = clock.Snapshot;
+                state.cycleSeconds = clock.SecondsAtHour(hour);
+                state.permanentNight = permanentNight;
+                Assert.That(clock.TryRestore(state), Is.True);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EditedDaylightHoursDriveSceneLightingAndSurviveMap01Continue()
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-Daylight-" + System.Guid.NewGuid().ToString("N"));

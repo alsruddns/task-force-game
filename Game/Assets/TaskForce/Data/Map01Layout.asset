@@ -99,6 +99,11 @@ MonoBehaviour:
     sunriseEndHour: 7
     sunsetStartHour: 17
     sunsetEndHour: 19
+  explorationVision:
+    dayRange: 200
+    midnightRange: 100
+    permanentNightRange: 100
+    extraRangePerFloor: 50
   regionalWeather:
     regionWidth: 500
     warningSeconds: 10

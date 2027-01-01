@@ -121,6 +121,8 @@ namespace TaskForce.Rts
         [Min(1)] public int windIntervalSeconds = WindCycle.IntervalSeconds;
         [Min(1)] public int worldDaySeconds = WorldClock.CycleSeconds;
         [SerializeField] internal DaylightSchedule daylightSchedule = DaylightSchedule.Default;
+        [SerializeField] internal ExplorationVisionTuning explorationVision = ExplorationVisionTuning.Default;
+        internal ExplorationVisionTuning ExplorationVision => explorationVision.WithDefault();
 
         internal int WindPeriod => windIntervalSeconds > 0 ? windIntervalSeconds : WindCycle.IntervalSeconds;
         internal int WorldDayPeriod => worldDaySeconds > 0 ? worldDaySeconds : WorldClock.CycleSeconds;

@@ -29,7 +29,7 @@ namespace TaskForce.Rts
             Map = map;
             time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight,
                 windIntervalSeconds: windIntervalSeconds ?? map.WindPeriod, worldDaySeconds: map.WorldDayPeriod,
-                daylightSchedule: map.daylightSchedule, savedWeather: savedWeather);
+                daylightSchedule: map.daylightSchedule, savedWeather: savedWeather, explorationVision: map.ExplorationVision);
         }
 
         internal double ResourceStep(double seconds)

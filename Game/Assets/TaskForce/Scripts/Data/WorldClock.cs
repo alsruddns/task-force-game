@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         public int version;
         [System.Runtime.Serialization.OptionalField] public int dayLengthSeconds;
         [System.Runtime.Serialization.OptionalField] public DaylightSchedule daylightSchedule;
+        [System.Runtime.Serialization.OptionalField] public ExplorationVisionTuning explorationVision;
         internal int DayLengthSeconds => dayLengthSeconds == 0 ? WorldClock.CycleSeconds : dayLengthSeconds;
         public double cycleSeconds;
         public bool permanentNight;
@@ -36,24 +37,27 @@ namespace TaskForce.Rts
             version = LegacyVersion;
             dayLengthSeconds = 0;
             daylightSchedule = default;
+            explorationVision = default;
             cycleSeconds = legacyCycleSeconds;
             this.permanentNight = permanentNight;
         }
 
         internal static WorldTimeState At(double cycleSeconds, bool permanentNight = false,
-            int dayLengthSeconds = WorldClock.CycleSeconds, DaylightSchedule daylightSchedule = default) =>
+            int dayLengthSeconds = WorldClock.CycleSeconds, DaylightSchedule daylightSchedule = default,
+            ExplorationVisionTuning explorationVision = default) =>
             new()
             {
                 version = CurrentVersion, cycleSeconds = cycleSeconds, permanentNight = permanentNight,
                 dayLengthSeconds = dayLengthSeconds == WorldClock.CycleSeconds ? 0 : dayLengthSeconds,
-                daylightSchedule = daylightSchedule
+                daylightSchedule = daylightSchedule, explorationVision = explorationVision
             };
 
         internal bool SupportedVersion => version is LegacyVersion or CurrentVersion;
         internal bool ValidOffset => double.IsFinite(cycleSeconds) && cycleSeconds >= 0 && dayLengthSeconds >= 0 &&
             (version == LegacyVersion
-                ? dayLengthSeconds == 0 && daylightSchedule.IsMissing && cycleSeconds < LegacyCycleSeconds
-                : (daylightSchedule.IsMissing || daylightSchedule.Valid) && cycleSeconds < DayLengthSeconds);
+                ? dayLengthSeconds == 0 && daylightSchedule.IsMissing && explorationVision.IsMissing && cycleSeconds < LegacyCycleSeconds
+                : (daylightSchedule.IsMissing || daylightSchedule.Valid) &&
+                    (explorationVision.IsMissing || explorationVision.Valid) && cycleSeconds < DayLengthSeconds);
     }
 
     internal sealed class WorldClock
@@ -63,12 +67,15 @@ namespace TaskForce.Rts
         private WorldTimeState state;
 
         internal WorldClock(Random random, bool permanentNight = false, int dayLengthSeconds = CycleSeconds,
-            DaylightSchedule daylightSchedule = default)
+            DaylightSchedule daylightSchedule = default, ExplorationVisionTuning explorationVision = default)
         {
             if (dayLengthSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(dayLengthSeconds));
             var schedule = daylightSchedule.WithDefault();
             if (!schedule.Valid) throw new ArgumentException("Invalid daylight transition hours.", nameof(daylightSchedule));
-            state = WorldTimeState.At(random.NextDouble() * dayLengthSeconds, permanentNight, dayLengthSeconds, schedule);
+            if (!explorationVision.IsMissing && !explorationVision.Valid)
+                throw new ArgumentException("Invalid terrain exploration ranges.", nameof(explorationVision));
+            state = WorldTimeState.At(random.NextDouble() * dayLengthSeconds, permanentNight, dayLengthSeconds,
+                schedule, explorationVision);
         }
 
         internal static double AtHour(double hour) => hour * (CycleSeconds / 24d);
@@ -119,6 +126,8 @@ namespace TaskForce.Rts
                 saved = WorldTimeState.At(mapped, saved.permanentNight);
             }
             saved.daylightSchedule = saved.daylightSchedule.WithDefault();
+            if (saved.explorationVision.IsMissing && !state.explorationVision.IsMissing)
+                saved.explorationVision = ExplorationVisionTuning.Default;
             state = saved;
             return true;
         }
