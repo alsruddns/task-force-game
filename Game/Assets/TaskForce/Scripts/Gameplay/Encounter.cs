@@ -471,6 +471,7 @@ namespace TaskForce.Rts
                         "InjuryTimer", UiText.Get("InjuryCritical"), System.Math.Ceiling(actor.InjuryRemaining(Injury.Critical)));
                 }
             }
+            damageReadouts.Draw(view, squad, now);
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
@@ -525,6 +526,7 @@ namespace TaskForce.Rts
                 profile is not { IsRegularProfile: false }))
                 throw new System.InvalidOperationException("An isolated roster requires a test runtime and an in-memory profile.");
             IsolatedRoleRoster = isolatedRoleRoster;
+            damageReadouts.Clear();
             checkpointSelection = selection;
             InfectionSettings = infection;
             infection.Validate();

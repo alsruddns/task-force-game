@@ -405,6 +405,7 @@ namespace TaskForce.Rts
                 .Where(creature => ids.Add(creature.WorldEntityId)).Take(rank.AreaEventCount).ToArray();
             if (recipients.Length == 0) return false;
 
+            Guid activationId = Guid.NewGuid();
             var classification = ClassSkills.MutationFrenzyStatus;
             var gradeBonus = GiantSlayerTuning();
             int remaining = rank.AreaEventCount;
@@ -415,7 +416,7 @@ namespace TaskForce.Rts
                 {
                     if (!IsValidMonsterStatusTarget(creature)) continue;
                     encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.MutationFrenzyId,
-                        classification, rank.AreaHealthLoss, 0, gradeBonus.AtGrade(creature.MonsterGrade));
+                        classification, rank.AreaHealthLoss, 0, gradeBonus.AtGrade(creature.MonsterGrade), activationId);
                     if (--remaining == 0) return true;
                 }
                 if (remaining == beforePass) break;
@@ -460,11 +461,12 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             double bonus = TypedSkillHpBonus(Encounter.PyroFireStatus);
             var grades = GiantSlayerTuning();
+            Guid activationId = Guid.NewGuid();
             foreach (var creature in recipients)
             {
                 double gradeBonus = grades.AtGrade(creature.MonsterGrade);
                 encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.PyroReleaseId,
-                    Encounter.PyroFireStatus, rank.AreaHealthLoss, bonus, gradeBonus);
+                    Encounter.PyroFireStatus, rank.AreaHealthLoss, bonus, gradeBonus, activationId);
                 if (creature.Alive)
                     encounter.ApplyPyroBurn(creature, squadMember, burnRank, bonus, now, gradeBonus);
             }
@@ -520,11 +522,12 @@ namespace TaskForce.Rts
             var classification = ClassSkills.EnergyAreaStatus;
             var grades = GiantSlayerTuning();
             encounter.ApplyFantasyGroundSupplyArea(rank.AreaHealthLoss, Includes);
+            Guid activationId = Guid.NewGuid();
             foreach (var creature in encounter.Actors.ToArray())
             {
                 if (!IsValidMonsterStatusTarget(creature) || !Includes(creature.transform.position)) continue;
                 encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.OverchargeId,
-                    classification, rank.AreaHealthLoss, 0, grades.AtGrade(creature.MonsterGrade));
+                    classification, rank.AreaHealthLoss, 0, grades.AtGrade(creature.MonsterGrade), activationId);
             }
             return true;
 
@@ -571,13 +574,14 @@ namespace TaskForce.Rts
         internal void ApplyMonsterAreaHealthStatus(Vector3 center, int floor, float radius, double amount,
             GameDamageClassification classification, MonsterHabitat? habitat = null, double actionLockSeconds = 0,
             Func<Vector3, bool> blocked = null, string resultEffectId = null,
-            CreatureGradeHpTuning gradeBonus = default, double typedBonus = 0)
+            CreatureGradeHpTuning gradeBonus = default, double typedBonus = 0, bool periodic = false)
         {
             var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
             float radiusSquared = radius * radius;
             if (resultEffectId is ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId)
                 encounter.ApplyFantasyGroundSupplyArea(point, floor, radiusSquared, amount, blocked);
+            Guid? activationId = resultEffectId != null && !periodic ? Guid.NewGuid() : null;
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
             {
@@ -591,7 +595,7 @@ namespace TaskForce.Rts
                     creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
                 else
                     encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, resultEffectId,
-                        classification, amount, typedBonus, gradeBonus.AtGrade(creature.MonsterGrade));
+                        classification, amount, typedBonus, gradeBonus.AtGrade(creature.MonsterGrade), activationId, periodic);
                 if (actionLockSeconds > 0 && creature.Alive)
                     creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }

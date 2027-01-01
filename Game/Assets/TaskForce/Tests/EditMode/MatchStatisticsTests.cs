@@ -1,3 +1,5 @@
+using System.Linq;
+using Guid = System.Guid;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -5,6 +7,44 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class MatchStatisticsTests
     {
+        [Test]
+        public void DamageReadoutsGroupActualHpLossByActingMemberAndActivation()
+        {
+            var readouts = new DamageReadouts();
+            var activation = Guid.NewGuid();
+            var skill = new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
+                GameDamageApplication.Instant, GameDamageShape.Area);
+            var first = new HealthEffectResult(Guid.NewGuid(), null, "member", "creature-a", "skill", skill,
+                -40.5, false, activation);
+            readouts.Record(first, 0);
+            readouts.Record(first, 0);
+            readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, "member", "creature-b", "skill", skill,
+                -12, false, activation), 0);
+            readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, "member", "creature-c", "skill", skill,
+                -500, false, activation, periodic: true), 0);
+            readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, "member", "creature-d", "skill", skill,
+                0, true, activation), 0);
+            readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, "other-member", "creature-b", null,
+                GameDamageClassification.BasicPhysical, -7, false), 0);
+
+            var area = readouts.Visible(0).Single();
+            Assert.That(area.Amount, Is.EqualTo(52.5));
+            Assert.That(area.Source, Is.EqualTo("member"));
+
+            var critical = new HealthEffectResult(Guid.NewGuid(), null, "other-member", "creature-b", null,
+                GameDamageClassification.BasicPhysical, -7, false, critical: true);
+            readouts.Record(critical, .5);
+            var other = readouts.Visible(.5).Single(entry => entry.Critical);
+            Assert.That(other.Amount, Is.EqualTo(7));
+            Assert.That(other.Source, Is.EqualTo("other-member"));
+            readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, "member", "creature-b", "skill", skill,
+                -3, false, Guid.NewGuid()), .5);
+            Assert.That(readouts.Visible(.5).Count, Is.EqualTo(3));
+            Assert.That(readouts.Visible(2), Is.Empty);
+            readouts.Record(first, 2);
+            Assert.That(readouts.Visible(2), Is.Empty);
+        }
+
         [Test]
         public void ClassifiedEnvironmentAndStatusHealthLossRoundTripWithoutChangingTotals()
         {

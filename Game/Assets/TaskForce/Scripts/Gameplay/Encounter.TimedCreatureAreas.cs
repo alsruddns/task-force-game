@@ -136,7 +136,7 @@ namespace TaskForce.Rts
                 Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss, classification,
                     blocked: IndependentPulse ? null : point => blocked(point, tickAt),
                     resultEffectId: ClassSkills.UsesGiantSlayer(skillId) ? skillId : null,
-                    gradeBonus: tuning.gradeBonus, typedBonus: tuning.explosiveBonus);
+                    gradeBonus: tuning.gradeBonus, typedBonus: tuning.explosiveBonus, periodic: !IndependentPulse);
             }
         }
 

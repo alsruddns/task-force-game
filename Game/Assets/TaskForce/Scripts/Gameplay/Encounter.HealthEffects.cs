@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace TaskForce.Rts
 {
@@ -14,9 +15,13 @@ namespace TaskForce.Rts
         internal GameDamageClassification Classification { get; }
         internal double HealthDelta { get; }
         internal bool Blocked { get; }
+        internal Guid? ActivationId { get; }
+        internal bool IsPeriodic { get; }
+        internal bool IsCritical { get; }
 
         internal HealthEffectResult(Guid eventId, Guid? primaryEventId, string sourceEntityId, string targetEntityId,
-            string effectId, GameDamageClassification classification, double healthDelta, bool blocked)
+            string effectId, GameDamageClassification classification, double healthDelta, bool blocked,
+            Guid? activationId = null, bool periodic = false, bool critical = false)
         {
             EventId = eventId;
             PrimaryEventId = primaryEventId;
@@ -26,6 +31,9 @@ namespace TaskForce.Rts
             Classification = classification;
             HealthDelta = healthDelta;
             Blocked = blocked;
+            ActivationId = activationId;
+            IsPeriodic = periodic;
+            IsCritical = critical;
         }
     }
 
@@ -48,24 +56,28 @@ namespace TaskForce.Rts
             amount * (1 + typedBonus + gradeBonus);
 
         internal void ApplyCreatureSkillHealthResult(Combatant creature, string sourceId, string effectId,
-            GameDamageClassification classification, double amount, double typedBonus, double gradeBonus)
+            GameDamageClassification classification, double amount, double typedBonus, double gradeBonus,
+            Guid? activationId = null, bool periodic = false)
         {
             double before = creature.CurrentHealth;
             creature.ReceiveDirectHealthDamage(SkillHealthAmount(amount, typedBonus, gradeBonus),
                 origin: MatchDamageOrigin.Status, classification: classification);
             double delta = creature.CurrentHealth - before;
             PublishHealthEffectResult(sourceId, creature.WorldEntityId.ToString("N"), effectId,
-                classification, delta, blocked: delta == 0 && amount > 0);
+                classification, delta, blocked: delta == 0 && amount > 0, activationId: activationId, periodic: periodic);
         }
         internal event Action<HealthEffectResult> HealthEffectResolved;
+        private readonly DamageReadouts damageReadouts = new();
 
         internal void PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,
-            GameDamageClassification classification, double healthDelta, bool blocked = false, Guid? primaryEventId = null)
+            GameDamageClassification classification, double healthDelta, bool blocked = false, Guid? primaryEventId = null,
+            Guid? activationId = null, bool periodic = false, bool critical = false)
         {
             if (healthDelta == 0 && !blocked) return;
             var result = new HealthEffectResult(Guid.NewGuid(), primaryEventId, sourceEntityId,
-                targetEntityId, effectId, classification, healthDelta, blocked);
+                targetEntityId, effectId, classification, healthDelta, blocked, activationId, periodic, critical);
             Statistics?.RecordHealthEffect(result);
+            if (IsProductionSurvival) damageReadouts.Record(result, Time.timeAsDouble);
             HealthEffectResolved?.Invoke(result);
         }
     }

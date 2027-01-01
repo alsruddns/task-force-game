@@ -64,7 +64,7 @@ namespace TaskForce.Rts
             {
                 nextTick++;
                 encounter.ApplyCreatureSkillHealthResult(target, owner, ClassSkills.PyroBurnTrainingId,
-                    Encounter.PyroFireStatus, BasePerSecond, typedHpBonus, gradeHpBonus);
+                    Encounter.PyroFireStatus, BasePerSecond, typedHpBonus, gradeHpBonus, periodic: true);
             }
         }
 
