@@ -166,6 +166,56 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RampInteractionUsesTheHitFloorDuringAnOutAndBackMove()
+        {
+            Assert.That(unit.Navigation.Agent.Warp(Anchor), Is.True);
+            yield return null;
+            var input = command.GetComponent<RtsInputController>();
+            var view = GameObject.Find("Floor View Button").GetComponent<Button>();
+            int mask = LayerMask.GetMask("Ground", "Obstacle");
+            var firstRamp = GameObject.Find("F1 to F2").GetComponent<Collider>();
+            var secondRamp = GameObject.Find("F2 to F3").GetComponent<Collider>();
+
+            Ray DownAt(float x, float z) => new(Anchor + new Vector3(x, 20, z), Vector3.down);
+
+            void CheckRamp(Ray ray, Collider ramp, int expectedFloor, bool visible)
+            {
+                Assert.That(ramp.Raycast(ray, out var rampHit, 30), Is.True);
+                Assert.That(floors.FloorAt(rampHit.point), Is.EqualTo(expectedFloor));
+                bool picked = floors.Pick(ray, 30, mask, out var hit);
+                Assert.That(picked && hit.collider == ramp, Is.EqualTo(visible));
+                bool hasSurface = floors.TryDisplayedTerrainSurface(MapRoute.Flat(rampHit.point), out _, out var surfaceFloor);
+                if (visible)
+                {
+                    Assert.That(hasSurface, Is.True);
+                    Assert.That(surfaceFloor, Is.EqualTo(expectedFloor));
+                }
+                else if (hasSurface)
+                    Assert.That(surfaceFloor, Is.LessThan(expectedFloor));
+            }
+
+            CheckRamp(DownAt(-6, 39), firstRamp, 1, visible: true);
+            CheckRamp(DownAt(-6, 21), firstRamp, 2, visible: false);
+
+            view.onClick.Invoke(); // Manual 1F.
+            view.onClick.Invoke(); // Manual 2F.
+            CheckRamp(DownAt(-6, 21), firstRamp, 2, visible: true);
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: false), Is.True);
+            yield return WaitForDestination(Anchor + Vector3.up * 5, 2);
+
+            CheckRamp(DownAt(0, -24), secondRamp, 3, visible: false);
+            view.onClick.Invoke(); // Manual 3F.
+            CheckRamp(DownAt(0, -24), secondRamp, 3, visible: true);
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: false), Is.True);
+            yield return WaitForDestination(Anchor + Vector3.up * 10, 3);
+
+            view.onClick.Invoke(); // Automatic, still following the member on 3F.
+            view.onClick.Invoke(); // Manual 1F.
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: false), Is.True);
+            yield return WaitForDestination(Anchor, 1);
+        }
+
+        [UnityTest]
         public IEnumerator MinimapUsesVisibleFloorAndCanAppendWithoutReplacingAcceptedMove()
         {
             var view = GameObject.Find("Floor View Button").GetComponent<Button>();

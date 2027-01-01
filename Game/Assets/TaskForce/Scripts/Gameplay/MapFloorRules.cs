@@ -364,7 +364,7 @@ namespace TaskForce.Rts
             for (int i = 0; i < count; i++)
             {
                 var hit = found[i];
-                if (hit.distance >= best || IsAboveDisplay(hit.collider)) continue;
+                if (hit.distance >= best || IsAboveDisplay(hit)) continue;
                 best = hit.distance;
                 nearest = hit;
             }
@@ -372,11 +372,12 @@ namespace TaskForce.Rts
             return best < float.PositiveInfinity;
         }
 
-        private bool IsAboveDisplay(Collider collider)
+        private bool IsAboveDisplay(RaycastHit hit)
         {
-            if (collider.TryGetComponent<MapFloorSurface>(out var piece))
-                return piece.DisplayFloor > displayedFloor;
-            var unit = collider.GetComponentInParent<SquadUnit>();
+            // A ramp is rendered as one piece, but its lower and upper halves belong to different floors.
+            if (hit.collider.TryGetComponent<MapFloorSurface>(out var piece))
+                return piece.FloorAt(hit.point, layout.floorHeight) > displayedFloor;
+            var unit = hit.collider.GetComponentInParent<SquadUnit>();
             return unit != null && FloorAt(unit.transform.position) > displayedFloor;
         }
 
