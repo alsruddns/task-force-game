@@ -114,12 +114,18 @@ namespace TaskForce.Rts
             ClassRank(GrowthSkill.Training) >= ClassSkills.AreaSupportMasteryRank && classification.Type == GameDamageType.Explosive
                 ? SkillCatalog.AreaRoleTraining.mortarExplosiveBonus : 0;
 
+        internal double TypedSkillHpBonus(GameDamageClassification classification) =>
+            Math.Max(ActiveLeaderAura.TypedHpEffectBonus(classification.Type), MortarExplosiveBonus(classification));
+
+        internal bool ReceivesLeaderTypedHpEffect(LeaderAura aura, GameDamageClassification classification) =>
+            aura.TypedHpEffectBonus(classification.Type) > MortarExplosiveBonus(classification);
+
         internal bool TryApplyMortarPulse(Vector3 point, SkillRankData rank)
         {
             if (!CanApplyMortarPulse(point, rank) || !encounter.PlacementFloors.TryResolveAreaFloor(point, out int floor))
                 return false;
             var classification = ClassSkills.MortarAreaStatus;
-            ApplyMonsterAreaHealthStatus(point, floor, rank.AreaRadius, rank.AreaHealthLoss * (1 + MortarExplosiveBonus(classification)),
+            ApplyMonsterAreaHealthStatus(point, floor, rank.AreaRadius, rank.AreaHealthLoss * (1 + TypedSkillHpBonus(classification)),
                 classification);
             return true;
         }
@@ -433,12 +439,13 @@ namespace TaskForce.Rts
             if (recipients.Length == 0) return false;
 
             double now = Time.timeAsDouble;
+            double bonus = TypedSkillHpBonus(Encounter.PyroFireStatus);
             foreach (var creature in recipients)
             {
-                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
+                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss * (1 + bonus), origin: MatchDamageOrigin.Status,
                     classification: Encounter.PyroFireStatus);
                 if (creature.Alive)
-                    encounter.ApplyPyroBurn(creature, squadMember, burnRank, now);
+                    encounter.ApplyPyroBurn(creature, squadMember, burnRank, bonus, now);
             }
             return true;
         }

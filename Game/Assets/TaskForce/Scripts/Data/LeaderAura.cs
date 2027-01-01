@@ -10,13 +10,13 @@ namespace TaskForce.Rts
         internal readonly string Role;
         internal readonly float BasicDamage, HealthRecovery, SkillDamage;
         internal readonly float EnergyRecovery, Movement;
-        internal readonly double InstallationHealth;
+        internal readonly double InstallationHealth, FireEffectBonus, ExplosiveEffectBonus;
         internal readonly float CriticalChance, CriticalDamage, Sight, CooldownReduction, ReloadReduction, Defense;
 
         private LeaderAura(string role, float basicDamage = 0, float healthRecovery = 0, float skillDamage = 0,
             double installationHealth = 0, float criticalChance = 0, float criticalDamage = 0, float sight = 0,
             float cooldownReduction = 0, float reloadReduction = 0, float defense = 0,
-            float energyRecovery = 0, float movement = 0)
+            float energyRecovery = 0, float movement = 0, double fireEffectBonus = 0, double explosiveEffectBonus = 0)
         {
             Role = role;
             BasicDamage = basicDamage;
@@ -31,6 +31,8 @@ namespace TaskForce.Rts
             Defense = defense;
             EnergyRecovery = energyRecovery;
             Movement = movement;
+            FireEffectBonus = fireEffectBonus;
+            ExplosiveEffectBonus = explosiveEffectBonus;
         }
 
         internal static LeaderAura ForRole(string role) => role switch
@@ -56,9 +58,18 @@ namespace TaskForce.Rts
                 DevelopmentLeaderEffect.HealthRecovery => new(role, healthRecovery: amount),
                 DevelopmentLeaderEffect.EnergyRecovery => new(role, energyRecovery: amount),
                 DevelopmentLeaderEffect.Movement => new(role, movement: amount),
+                DevelopmentLeaderEffect.FirePercent => new(role, fireEffectBonus: amount / 100d),
+                DevelopmentLeaderEffect.ExplosivePercent => new(role, explosiveEffectBonus: amount / 100d),
                 _ => default
             };
         }
+
+        internal double TypedHpEffectBonus(GameDamageType? type) => type switch
+        {
+            GameDamageType.Fire => FireEffectBonus,
+            GameDamageType.Explosive => ExplosiveEffectBonus,
+            _ => 0
+        };
 
         internal static bool Covers(Vector3 source, Vector3 recipient) =>
             (source - recipient).sqrMagnitude <= Radius * Radius;

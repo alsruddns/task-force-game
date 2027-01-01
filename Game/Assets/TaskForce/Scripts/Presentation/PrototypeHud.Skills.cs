@@ -233,12 +233,14 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillMutationFrenzyTooltip", rank.AreaRadius, rank.AreaEventCount,
                         rank.AreaHealthLoss, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.PyroBurnTrainingId)
-                    details = UiText.Get("SkillPyroBurnTrainingTooltip", rank.AreaHealthLoss, rank.Duration,
+                    details = UiText.Get("SkillPyroBurnTrainingTooltip",
+                        rank.AreaHealthLoss * (1 + actor.TypedSkillHpBonus(Encounter.PyroFireStatus)), rank.Duration,
                         SkillCatalog.PyroBurnMaximumStacks);
                 else if (definition.Id == ClassSkills.PyroReleaseId)
                 {
                     var state = orders.Read(definition, now);
-                    details = UiText.Get("SkillPyroReleaseTooltip", rank.Range, rank.AreaAngle, rank.AreaHealthLoss,
+                    details = UiText.Get("SkillPyroReleaseTooltip", rank.Range, rank.AreaAngle,
+                        rank.AreaHealthLoss * (1 + actor.TypedSkillHpBonus(Encounter.PyroFireStatus)),
                         rank.Energy, state.Charges, rank.Charges, cooldown);
                     if (state.Seconds > 0)
                         details += " · " + UiText.Get("SkillBarricadeNextCharge", Math.Ceiling(state.Seconds));
@@ -253,10 +255,10 @@ namespace TaskForce.Rts
                         rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.MortarPulseId)
                     details = UiText.Get("SkillMortarPulseTooltip", rank.Range, rank.AreaRadius,
-                        rank.AreaHealthLoss * (1 + actor.MortarExplosiveBonus(ClassSkills.MortarAreaStatus)), SupportEnergy(), cooldown);
+                        rank.AreaHealthLoss * (1 + actor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus)), SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.MortarFieldId)
                     details = UiText.Get("SkillMortarFieldTooltip", rank.Range, rank.AreaRadius,
-                        rank.AreaHealthLoss * (1 + actor.MortarExplosiveBonus(ClassSkills.MortarAreaStatus)),
+                        rank.AreaHealthLoss * (1 + actor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus)),
                         rank.Tick, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.GrenadierSequenceId)
                     details = UiText.Get("SkillGrenadierSequenceTooltip", rank.Range, rank.AreaEventCount, rank.AreaRadius,
@@ -669,7 +671,8 @@ namespace TaskForce.Rts
             var leaderAura = actor.ActiveLeaderAura;
             if (leaderAura.Role != null)
                 status += " · " + UiText.Get("LeaderAuraStatus", UiText.Role(leaderAura.Role, leaderAura.Role));
-            else if (unit.IsLeader && LeaderAura.ForRole(actor.ClassRole).Role != null)
+            else if (unit.IsLeader && (command.ActiveEncounter.IsolatedRoleRoster
+                ? LeaderAura.ForDevelopmentRole(actor.ClassRole) : LeaderAura.ForRole(actor.ClassRole)).Role != null)
                 status += " · " + UiText.Get("LeaderAuraProvides");
             if (actor.ReloadReduction > 0)
                 status += " · " + UiText.Get("SkillVeteran", Math.Round(actor.ReloadReduction * 100));

@@ -169,7 +169,7 @@ namespace TaskForce.Rts
             if (skillId == ClassSkills.MortarFieldId)
             {
                 tuning.explosive = true;
-                tuning.explosiveBonus = owner.MortarExplosiveBonus(ClassSkills.MortarAreaStatus);
+                tuning.explosiveBonus = owner.TypedSkillHpBonus(ClassSkills.MortarAreaStatus);
             }
             if (!tuning.ValidFor(skillId) ||
                 (!tuning.IsMovementArea && !CanPlaceTimedCreatureArea(owner, point, floor, rank.AreaRadius, now))) return false;

@@ -587,6 +587,151 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TypedLeaderAurasApplyToRpgStatusEffectsAndResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TypedLeaderAura-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Typed auras";
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add demolition-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var fireLeader = command.SquadMembers[0];
+                var pyro = command.SquadMembers[1];
+                var mortar = command.SquadMembers[2];
+                var explosiveLeader = command.SquadMembers[3];
+                var pyroActor = pyro.GetComponent<Combatant>();
+                var mortarActor = mortar.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+
+                selection.SelectSingle(pyro, false);
+                pyro.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(pyroActor.TypedSkillHpBonus(Encounter.PyroFireStatus), Is.EqualTo(.1));
+                Assert.That(fireLeader.GetComponent<Combatant>().TypedSkillHpBonus(Encounter.PyroFireStatus), Is.Zero);
+                Assert.That(mortarActor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus), Is.Zero);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraFire"), Is.Not.Null);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill R").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillPyroReleaseTooltip", 30, 60, 1100, 60, 2, 2, 60)));
+
+                var origin = pyro.transform.position;
+                var outside = Ground(fireLeader.transform.position + Vector3.right * 205);
+                Assert.That(pyro.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(pyroActor.TypedSkillHpBonus(Encounter.PyroFireStatus), Is.Zero);
+                Assert.That(ReceivedAuraIcons.ReadMatch(pyroActor, pyro.Navigation, encounter, Time.timeAsDouble)
+                    .HasFlag(ReceivedAura.FireEffect), Is.False);
+                Assert.That(pyro.Navigation.Agent.Warp(origin), Is.True);
+                pyro.transform.rotation = Quaternion.LookRotation(Vector3.right);
+                var fireTarget = Spawn(origin + Vector3.right * 18);
+                double fireHp = fireTarget.CurrentHealth;
+                var fireId = fireTarget.WorldEntityId;
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(fireTarget.CurrentHealth, Is.EqualTo(fireHp - 1100).Within(.001));
+                Assert.That(encounter.ReadPyroBurn(fireTarget, Time.timeAsDouble).PerSecond, Is.EqualTo(198).Within(.001));
+
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(explosiveLeader), Is.True);
+                Assert.That(pyroActor.TypedSkillHpBonus(Encounter.PyroFireStatus), Is.Zero);
+                Assert.That(encounter.ReadPyroBurn(fireTarget, Time.timeAsDouble).PerSecond, Is.EqualTo(198).Within(.001));
+                selection.SelectSingle(mortar, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraExplosive"), Is.Not.Null);
+                Assert.That(mortarActor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus), Is.EqualTo(.1));
+                mortar.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                var point = Ground(mortar.transform.position + Vector3.right * 140);
+                var explosiveTarget = Spawn(point);
+                double explosiveHp = explosiveTarget.CurrentHealth;
+                var explosiveId = explosiveTarget.WorldEntityId;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(explosiveTarget.CurrentHealth, Is.EqualTo(explosiveHp - 2200).Within(.001));
+
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(mortar, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(mortarActor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus), Is.EqualTo(.15));
+                Assert.That(ReceivedAuraIcons.ReadMatch(mortarActor, mortar.Navigation, encounter, Time.timeAsDouble)
+                    .HasFlag(ReceivedAura.ExplosiveEffect), Is.False);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(command.SquadMembers[3].IsLeader, Is.True);
+                pyro = command.SquadMembers[1];
+                Assert.That(pyro.GetComponent<Combatant>().ActiveLeaderAura.ExplosiveEffectBonus, Is.EqualTo(.1));
+                fireTarget = encounter.Actors.Single(target => target.WorldEntityId == fireId);
+                explosiveTarget = encounter.Actors.Single(target => target.WorldEntityId == explosiveId);
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var field = resumed.entities.infiltrationFields.Single();
+                var burn = resumed.entities.pyroBurns.Single();
+                Assert.That(field.tuning.explosiveBonus, Is.EqualTo(.15));
+                Assert.That(burn.typedHpBonus, Is.EqualTo(.1));
+                double now = Time.timeAsDouble;
+                double fireBeforeTick = fireTarget.CurrentHealth, explosiveBeforeTick = explosiveTarget.CurrentHealth;
+                encounter.AdvancePyroBurns(now + burn.nextTick + .02);
+                encounter.AdvanceTimedCreatureAreas(now + field.nextTick + .02);
+                Assert.That(fireTarget.CurrentHealth, Is.EqualTo(fireBeforeTick - 198).Within(.001));
+                Assert.That(explosiveTarget.CurrentHealth, Is.EqualTo(explosiveBeforeTick - 1150).Within(.001));
+
+                Vector3 Ground(Vector3 sample)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(sample), out var ground), Is.True);
+                    return ground;
+                }
+
+                Combatant Spawn(Vector3 sample)
+                {
+                    var creature = encounter.SpawnMonster(Ground(sample), Map01MonsterDesignCatalog.TitanId);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01AreaRoleTrainingStatsAndMasteryResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01AreaRoleTraining-" + Guid.NewGuid().ToString("N"));

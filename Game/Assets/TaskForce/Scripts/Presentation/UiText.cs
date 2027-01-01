@@ -1195,6 +1195,8 @@ namespace TaskForce.Rts
             ["SkillInfiltrationMovementBonus"] = ("Move +{0:0.##}", "이동 +{0:0.##}"),
             ["GrowthWireMastery"] = ("Wire mastery · E range +{0:0.##}m", "와이어 숙련 · E 이동 거리 +{0:0.##}m"),
             ["GrowthVerticalMobility"] = ("Vertical mobility · fall HP loss and injury chance −{0}%", "수직 기동 훈련 · 낙하 HP 손실·부상 확률 −{0}%"),
+            ["ReceivedAuraFire"] = ("Receiving Fire-type leader aura", "Fire \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),
+            ["ReceivedAuraExplosive"] = ("Receiving Explosive-type leader aura", "Explosive \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["ReceivedAuraMarksman"] = ("Receiving squad critical aura", "\ubd84\ub300 \uce58\uba85\ud0c0 \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["MarksmanStatusStats"] = ("Range +{0:0.#}m | Speed +{1:0.#}% | Crit +{2:0.#}pp | Aura +{3:0.#}pp",
                 "\uc0ac\uac70\ub9ac +{0:0.#}m | \uacf5\uc18d +{1:0.#}% | \uce58\uba85\ud0c0 +{2:0.#}%p | \uc624\ub77c +{3:0.#}%p"),
