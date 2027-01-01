@@ -34,6 +34,7 @@ namespace TaskForce.Rts
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;
         [SerializeField, Min(0)] private float overchargeTrainingCooldownReduction;
+        [SerializeField, Min(1)] private int pyroBurnMaximumStacks = 9;
 
         internal float InfiltrationWireRangeBonus => float.IsFinite(infiltrationWireRangeBonus) && infiltrationWireRangeBonus >= 0
             ? infiltrationWireRangeBonus : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid wire range bonus.");
@@ -42,6 +43,9 @@ namespace TaskForce.Rts
             float.IsFinite(overchargeTrainingCooldownReduction) && overchargeTrainingCooldownReduction >= 0
                 ? overchargeTrainingCooldownReduction
                 : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid overcharge cooldown reduction.");
+
+        internal int PyroBurnMaximumStacks => pyroBurnMaximumStacks > 0 ? pyroBurnMaximumStacks :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid burn stack limit.");
 
         internal LogisticsGearWeights LogisticsGearWeights => logisticsGearWeights.Valid ? logisticsGearWeights :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid gear request weights.");

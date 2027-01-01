@@ -21,6 +21,7 @@ namespace TaskForce.Rts
 
             double now = Time.timeAsDouble;
             AdvanceTimedCreatureAreas(now);
+            AdvancePyroBurns(now);
             AdvanceStaticSupport(now);
             int surviving = 0, extracted = 0;
             for (int index = 0; index < squad.Count; index++)

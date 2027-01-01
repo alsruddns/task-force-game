@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -275,6 +276,47 @@ namespace TaskForce.Rts
             TryApplyMonsterAreaHealthStatus(point, rank, actionLockSeconds: rank.Duration,
                 classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
                     shape: GameDamageShape.Area));
+
+        internal bool CanApplyPyroRelease(SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) &&
+            ClassSkills.PyroBurnTraining.TryRank(progression, out _) && PyroReleaseRecipients(rank).Any();
+
+        internal bool TryApplyPyroRelease(SkillRankData rank)
+        {
+            if (!CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) ||
+                !ClassSkills.PyroBurnTraining.TryRank(progression, out var burnRank)) return false;
+            var recipients = PyroReleaseRecipients(rank).ToArray();
+            if (recipients.Length == 0) return false;
+
+            double now = Time.timeAsDouble;
+            foreach (var creature in recipients)
+            {
+                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
+                    classification: Encounter.PyroFireStatus);
+                if (creature.Alive)
+                    encounter.ApplyPyroBurn(creature, squadMember, burnRank, now);
+            }
+            return true;
+        }
+
+        private System.Collections.Generic.IEnumerable<Combatant> PyroReleaseRecipients(SkillRankData rank)
+        {
+            Vector3 origin = transform.position;
+            Vector2 flatOrigin = MapRoute.Flat(origin);
+            Vector2 direction = MapRoute.Flat(transform.forward).normalized;
+            if (direction == Vector2.zero || encounter.PlacementFloors == null) yield break;
+            float minimumDot = Mathf.Cos(rank.AreaAngle * .5f * Mathf.Deg2Rad);
+            float radiusSquared = rank.Range * rank.Range;
+            foreach (var creature in encounter.Actors)
+            {
+                if (!IsValidMonsterStatusTarget(creature)) continue;
+                var offset = MapRoute.Flat(creature.transform.position) - flatOrigin;
+                if (offset.sqrMagnitude <= radiusSquared &&
+                    Vector2.Dot(direction, offset) >= minimumDot * offset.magnitude &&
+                    encounter.SameSupportFloor(origin, creature.transform.position))
+                    yield return creature;
+            }
+        }
 
         internal bool CanApplyOvercharge(Vector3 point, SkillRankData rank) =>
             TryGetOverchargeArea(point, rank, out _, out _, out _);

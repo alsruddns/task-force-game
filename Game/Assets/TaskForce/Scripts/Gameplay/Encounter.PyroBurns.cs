@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    internal sealed class PyroBurnStatusCheckpoint
+    {
+        public string target, owner;
+        public int stacks, perStack;
+        public double duration, remaining, nextTick;
+
+        internal bool Valid => Guid.TryParseExact(target, "N", out var id) && id != Guid.Empty &&
+            !string.IsNullOrEmpty(owner) && stacks > 0 && perStack > 0 &&
+            CheckpointNumber.Time(duration) && duration >= 1 &&
+            CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001 &&
+            CheckpointNumber.Time(nextTick) && nextTick <= 1.000001;
+    }
+
+    internal sealed class PyroBurnStatus
+    {
+        private readonly Combatant target;
+        private readonly Guid targetId;
+        private readonly string owner;
+        private readonly int stacks, perStack;
+        private double duration, expiresAt, nextTick;
+
+        internal PyroBurnStatus(Combatant target, PyroBurnStatusCheckpoint saved, double now)
+        {
+            this.target = target;
+            targetId = target.WorldEntityId;
+            owner = saved.owner;
+            stacks = saved.stacks;
+            perStack = saved.perStack;
+            duration = saved.duration;
+            expiresAt = now + saved.remaining;
+            nextTick = now + saved.nextTick;
+        }
+
+        private bool TargetAlive => target != null && target.Alive && target.WorldEntityId == targetId;
+        private double PerSecond => (double)stacks * perStack;
+        internal bool IsActive(double now) => TargetAlive && now < expiresAt;
+
+        // A capped reapplication refreshes the timer without replacing the original stacks or tick cadence.
+        internal void Refresh(double seconds, double now)
+        {
+            duration = seconds;
+            expiresAt = now + seconds;
+        }
+
+        internal void Advance(double now)
+        {
+            double last = Math.Min(expiresAt, now);
+            while (TargetAlive && nextTick <= last)
+            {
+                nextTick++;
+                target.ReceiveDirectHealthDamage(PerSecond, origin: MatchDamageOrigin.Status,
+                    classification: Encounter.PyroFireStatus);
+            }
+        }
+
+        internal (int Stacks, double PerSecond, double Remaining) Read(double now) =>
+            IsActive(now) ? (stacks, PerSecond, expiresAt - now) : default;
+
+        internal PyroBurnStatusCheckpoint Capture(double now) => new()
+        {
+            target = targetId.ToString("N"), owner = owner, stacks = stacks, perStack = perStack, duration = duration,
+            remaining = CheckpointNumber.Remaining(expiresAt, now), nextTick = CheckpointNumber.Remaining(nextTick, now)
+        };
+    }
+
+    public sealed partial class Encounter
+    {
+        internal static readonly GameDamageClassification PyroFireStatus =
+            new(GameDamageType.Fire, GameDamageSource.Skill, shape: GameDamageShape.Area);
+
+        private readonly Dictionary<Guid, PyroBurnStatus> pyroBurns = new();
+        private readonly List<Guid> expiredPyroBurns = new();
+
+        internal void ApplyPyroBurn(Combatant creature, SquadUnit owner, SkillRankData burn, double now)
+        {
+            Guid id = creature.WorldEntityId;
+            if (pyroBurns.TryGetValue(id, out var active))
+            {
+                active.Advance(now);
+                if (active.IsActive(now))
+                {
+                    active.Refresh(burn.Duration, now);
+                    return;
+                }
+            }
+            if (!creature.Alive) return;
+            pyroBurns[id] = new PyroBurnStatus(creature, new PyroBurnStatusCheckpoint
+            {
+                owner = owner.UnitId, stacks = SkillCatalog.PyroBurnMaximumStacks, perStack = burn.AreaHealthLoss,
+                duration = burn.Duration, remaining = burn.Duration, nextTick = 1
+            }, now);
+        }
+
+        internal void AdvancePyroBurns(double now)
+        {
+            expiredPyroBurns.Clear();
+            foreach (var pair in pyroBurns)
+            {
+                pair.Value.Advance(now);
+                if (!pair.Value.IsActive(now)) expiredPyroBurns.Add(pair.Key);
+            }
+            foreach (Guid id in expiredPyroBurns) pyroBurns.Remove(id);
+        }
+
+        internal (int Stacks, double PerSecond, double Remaining) ReadPyroBurn(Combatant creature, double now) =>
+            pyroBurns.TryGetValue(creature.WorldEntityId, out var state) ? state.Read(now) : default;
+
+        internal string PresentedPyroBurn(Combatant creature, double now)
+        {
+            if (creature == null || !creature.Enemy || creature.CreatureConcealed || !spottedEnemies.Contains(creature))
+                return null;
+            var burn = ReadPyroBurn(creature, now);
+            return burn.Stacks > 0 ? UiText.Get("DisplayPyroBurn", burn.Stacks, burn.PerSecond, burn.Remaining) : null;
+        }
+
+        private PyroBurnStatusCheckpoint[] CapturePyroBurns(double now) => pyroBurns.Count == 0 ? null :
+            pyroBurns.Values.Where(status => status.IsActive(now)).Select(status => status.Capture(now)).ToArray();
+
+        private void RestorePyroBurns(PyroBurnStatusCheckpoint[] saved, IReadOnlyDictionary<string, Combatant> monsters,
+            double now)
+        {
+            pyroBurns.Clear();
+            if (saved == null) return;
+            foreach (var row in saved)
+            {
+                Guid id = Guid.ParseExact(row.target, "N");
+                var target = monsters.TryGetValue(row.target, out var monster) ? monster : fixedTreeActors[id];
+                pyroBurns.Add(id, new PyroBurnStatus(target, row, now));
+            }
+        }
+    }
+}

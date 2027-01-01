@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
+        public PyroBurnStatusCheckpoint[] pyroBurns;
         // Keep the original serialized key for saves made before fields were shared.
         public TimedCreatureAreaCheckpoint[] infiltrationFields;
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
@@ -93,6 +94,14 @@ namespace TaskForce.Rts
             if (monsterDefeatFields != null)
                 foreach (var field in monsterDefeatFields)
                     if (field?.Valid != true || !WorldIdentity.Add(field.sourceId, ids)) return false;
+
+            if (pyroBurns != null)
+            {
+                var targets = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var burn in pyroBurns)
+                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || burn?.Valid != true ||
+                        !units.Contains(burn.owner) || !targets.Add(burn.target)) return false;
+            }
 
             if (infiltrationFields != null)
                 foreach (var field in infiltrationFields)

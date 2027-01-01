@@ -49,6 +49,7 @@ namespace TaskForce.Rts
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
+                pyroBurns = CapturePyroBurns(now),
                 infiltrationFields = CaptureTimedCreatureAreas(now),
                 silenceAura = silenceAura,
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
@@ -236,6 +237,15 @@ namespace TaskForce.Rts
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         !ValidSupplyScan(area, owner.Progress)) return false;
+
+            if (saved.pyroBurns != null)
+                foreach (var burn in saved.pyroBurns)
+                    if (!IsolatedRoleRoster || !owners.TryGetValue(burn.owner, out var owner) ||
+                        owner.State.role != MatchCoreRules.PyroSpecialistId || owner.Progress.SkillRank(GrowthSkill.Q) == 0 ||
+                        (!(result.Monsters.TryGetValue(burn.target, out var target) &&
+                            target.State.source != MonsterSpawnSource.IndependentDirect) && saved.treeVariants?.Any(tree =>
+                            tree.id == burn.target && tree.variant == TreeVariant.Infected && !tree.removed) != true))
+                        return false;
 
             if (saved.infiltrationFields != null)
                 foreach (var field in saved.infiltrationFields)

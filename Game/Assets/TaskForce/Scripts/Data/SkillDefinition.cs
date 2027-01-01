@@ -32,7 +32,7 @@ namespace TaskForce.Rts
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
         internal readonly double CreatureActionSpeedBonus;
-        internal readonly float AreaWidth;
+        internal readonly float AreaWidth, AreaAngle;
         internal float Range { get; private set; }
         internal readonly float VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
 
@@ -50,7 +50,7 @@ namespace TaskForce.Rts
             double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
             int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null,
             int shieldCapacity = 0, BioProtectionTuning bioProtection = default, int manaReduction = 0,
-            double creatureActionSpeedBonus = 0, float areaWidth = 0)
+            double creatureActionSpeedBonus = 0, float areaWidth = 0, float areaAngle = 0)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
@@ -60,6 +60,7 @@ namespace TaskForce.Rts
             ManaReduction = manaReduction;
             CreatureActionSpeedBonus = creatureActionSpeedBonus;
             AreaWidth = areaWidth;
+            AreaAngle = areaAngle;
             InstallationPreview = installationPreview;
             Cooldown = cooldown;
             Charges = charges;
@@ -198,7 +199,8 @@ namespace TaskForce.Rts
                     !Valid(rank.CreatureActionSpeedBonus) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
-                    !Valid(rank.AreaRadius) || !Valid(rank.AreaWidth) || !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
+                    !Valid(rank.AreaRadius) || !Valid(rank.AreaWidth) || !Valid(rank.AreaAngle) || rank.AreaAngle > 360 ||
+                    !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
                     !Valid(rank.SecondaryHealthFraction) || rank.SecondaryHealthFraction > 1 ||
                     !Valid(rank.SlowFraction) || rank.SlowFraction > 1 ||
                     !Valid(rank.PassiveEffectBonus) ||
@@ -314,6 +316,7 @@ namespace TaskForce.Rts
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static float OverchargeTrainingCooldownReduction => Loadouts.Value.OverchargeTrainingCooldownReduction;
+        internal static int PyroBurnMaximumStacks => Loadouts.Value.PyroBurnMaximumStacks;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);

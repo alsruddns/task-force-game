@@ -178,7 +178,9 @@ namespace TaskForce.Rts
         internal (SkillResult Status, int Energy, int Charges, int Maximum, double Seconds) Read(SkillDefinition skill, double now)
         {
             if (skill?.Implemented != true) return (SkillResult.Unsupported, 0, 0, 0, 0);
-            if (!skill.TryRank(unit.Progression, out var data)) return (SkillResult.Locked, 0, 0, 0, 0);
+            if (!skill.TryRank(unit.Progression, out var data) ||
+                (skill.Id == ClassSkills.PyroReleaseId && unit.Progression.SkillRank(GrowthSkill.Q) == 0))
+                return (SkillResult.Locked, 0, 0, 0, 0);
             if (skill.Id == ClassSkills.StaticSupportId) actor.AdvanceStaticSupport(now);
             if (skill.Id == ClassSkills.TankSupportSummonId && actor.HasTankSupport ||
                 skill.Id == ClassSkills.StaticSupportId && actor.HasStaticSupport(now))
@@ -279,7 +281,7 @@ namespace TaskForce.Rts
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
-                skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId ||
+                skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)

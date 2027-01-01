@@ -76,6 +76,7 @@ namespace TaskForce.Rts
                     AdvanceCorpseCooldowns(now);
                     AdvanceStaticSupport(now);
                     AdvanceTimedCreatureAreas(now);
+                    AdvancePyroBurns(now);
                     AdvanceSupplySharing(now);
                     AdvanceManaPractice(step);
                     AdvanceInstallations(now, (float)step);
@@ -423,6 +424,11 @@ namespace TaskForce.Rts
                 {
                     GUI.color = new Color(.84f, .72f, 1f);
                     UiText.DrawMarker(new Rect(p.x - 54, Screen.height - p.y + 22, 170, 22), "DisplayWorldCaption", disruption);
+                }
+                if (PresentedPyroBurn(actor, now) is string burn)
+                {
+                    GUI.color = new Color(1f, .81f, .62f);
+                    UiText.DrawMarker(new Rect(p.x - 54, Screen.height - p.y + 40, 185, 22), "DisplayWorldCaption", burn);
                 }
                 if (actor.InstallationOwner is { IsSelected: true } selected &&
                     wyvernExposureStates.TryGetValue(selected, out var exposure) &&

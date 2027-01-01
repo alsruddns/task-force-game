@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease }
 
         [Serializable]
         internal struct Rank
@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             public int revivalPercent, healthRecovery;
             public int healing, shieldCapacity, areaHealthLoss, directHealthLoss;
             public float tick;
-            public float range, areaRadius, areaWidth, movementBonus;
+            public float range, areaRadius, areaWidth, areaAngle, movementBonus;
             public double protectionReduction, protectionUpkeep;
             public float protectionMoveMultiplier;
 
@@ -30,7 +30,7 @@ namespace TaskForce.Rts
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration, tick: tick,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
-                    directHealthLoss: directHealthLoss, areaWidth: areaWidth,
+                    directHealthLoss: directHealthLoss, areaWidth: areaWidth, areaAngle: areaAngle,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection);
         }
@@ -84,6 +84,15 @@ namespace TaskForce.Rts
                     rank.Charges != 1 || rank.Preparation != 0)))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid rectangular area ranks.");
 
+            if (effect == Effect.PyroBurnTraining && (investment != GrowthSkill.Q || requiredRank != 1 ||
+                data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>
+                    rank.Duration < 1 || rank.AreaHealthLoss <= 0 || rank.Energy != 0 || rank.Cooldown != 0)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four passive burn ranks.");
+            if (effect == Effect.PyroRelease && (investment != GrowthSkill.R || requiredRank != 1 ||
+                data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>
+                    rank.Range <= 0 || rank.AreaAngle <= 0 || rank.AreaHealthLoss <= 0 || rank.Preparation != 0)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four valid fan area ranks.");
+
             return effect switch
             {
                 Effect.SelfAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
@@ -134,6 +143,12 @@ namespace TaskForce.Rts
                     SkillTargetKind.MapPoint, data, null,
                     (actor, target, rank) => actor.CanApplyOvercharge(target.Point, rank), labelKey: labelKey, icon: icon,
                     tryCommit: (actor, target, rank) => actor.TryApplyOvercharge(target.Point, rank)),
+                Effect.PyroBurnTraining => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data, null, passive: true, labelKey: labelKey, icon: icon),
+                Effect.PyroRelease => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data, null,
+                    (actor, _, rank) => actor.CanApplyPyroRelease(rank), labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, _, rank) => actor.TryApplyPyroRelease(rank)),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

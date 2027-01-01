@@ -37,6 +37,11 @@ namespace TaskForce.Rts
         internal static SkillDefinition InfiltrationPhase => SkillCatalog.Find(InfiltrationPhaseId);
         internal const string InfiltrationFieldId = "infiltration-energy-field";
         internal static SkillDefinition InfiltrationField => SkillCatalog.Find(InfiltrationFieldId);
+        internal const string PyroBurnTrainingId = "pyro-burn-training";
+        internal const string PyroReleaseId = "pyro-release";
+        internal static SkillDefinition PyroBurnTraining => SkillCatalog.Find(PyroBurnTrainingId);
+        internal static SkillDefinition PyroRelease => SkillCatalog.Find(PyroReleaseId);
+
         internal const string OverchargeId = "energy-overcharge";
         internal const int OverchargeTrainingRank = 3;
         internal static SkillDefinition Overcharge => SkillCatalog.Find(OverchargeId);
@@ -73,8 +78,10 @@ namespace TaskForce.Rts
         internal static SkillDefinition IsolatedSupportSkill(string role, GrowthSkill slot) => (role, slot) switch
         {
             (SurvivalObjectiveRules.RescueRoleId, GrowthSkill.Q) => RescueAid,
+            (MatchCoreRules.PyroSpecialistId, GrowthSkill.Q) => PyroBurnTraining,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
+            (MatchCoreRules.PyroSpecialistId, GrowthSkill.R) => PyroRelease,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.Q) => BioAdaptation,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,

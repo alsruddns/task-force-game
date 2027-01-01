@@ -183,6 +183,17 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationMovement)
                     details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
+                else if (definition.Id == ClassSkills.PyroBurnTrainingId)
+                    details = UiText.Get("SkillPyroBurnTrainingTooltip", rank.AreaHealthLoss, rank.Duration,
+                        SkillCatalog.PyroBurnMaximumStacks);
+                else if (definition.Id == ClassSkills.PyroReleaseId)
+                {
+                    var state = orders.Read(definition, now);
+                    details = UiText.Get("SkillPyroReleaseTooltip", rank.Range, rank.AreaAngle, rank.AreaHealthLoss,
+                        rank.Energy, state.Charges, rank.Charges, cooldown);
+                    if (state.Seconds > 0)
+                        details += " · " + UiText.Get("SkillBarricadeNextCharge", Math.Ceiling(state.Seconds));
+                }
                 else if (definition.Id == ClassSkills.OverchargeId)
                     details = UiText.Get("SkillOverchargeTooltip", rank.Range, rank.AreaWidth, rank.AreaHealthLoss,
                         SupportEnergy(), cooldown);
