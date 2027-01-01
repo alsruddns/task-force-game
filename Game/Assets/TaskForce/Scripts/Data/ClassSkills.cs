@@ -3,8 +3,6 @@ namespace TaskForce.Rts
     internal static partial class ClassSkills
     {
         internal const string Rifleman = "rifleman", Medic = "medic", Scout = "scout", Radio = "radio-operator";
-        private static readonly float[] RadarRadii = { 0, 250, 300, 350, 400 };
-
         internal const double RadarEnergyPerSecond = 1;
         internal const double MedicRecovery = .5;
         internal const int MedicalKnowledgeEnergy = 100, EnergyTrainingRank = 3;
@@ -20,7 +18,7 @@ namespace TaskForce.Rts
                 ? (data.AccuracyBonus, data.CriticalChanceBonus, data.CriticalDamageBonus) : default;
         }
 
-        internal static float RadarRadius(int rank) => RadarRadii[rank];
+        internal static float RadarRadius(int rank) => ItemRadar.TryGetRank(rank, out var data) ? data.AreaRadius : 0;
 
         internal static double HealingMultiplier(string role, int trainingRank) =>
             role == Medic && trainingRank >= 2 ? 1.2 : 1;
@@ -86,7 +84,11 @@ namespace TaskForce.Rts
         internal static SkillDefinition InfectionTreatment => SkillCatalog.Find(InfectionTreatmentId);
 
         internal static readonly SkillDefinition ItemRadar = new("scout-item-radar", GrowthSkill.E, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
+            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            {
+                new(0, 0, areaRadius: 250), new(0, 0, areaRadius: 300),
+                new(0, 0, areaRadius: 350), new(0, 0, areaRadius: 400)
+            },
             (actor, _, _) => actor.ToggleItemRadar(), (actor, _, _) => actor.ItemRadarActive || actor.Energy > 0,
             labelKey: "SkillItemRadar");
 

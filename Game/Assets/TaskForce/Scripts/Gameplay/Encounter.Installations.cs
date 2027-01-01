@@ -146,7 +146,6 @@ namespace TaskForce.Rts
         private sealed class RadioNetworkMarker
         {
             internal RadioNetworkCheckpoint State;
-            internal SkillRankData Rank;
             internal double EndsAt;
             internal GameObject Marker;
             internal MapFloorRules.Footprint Footprint;
@@ -172,20 +171,21 @@ namespace TaskForce.Rts
             {
                 id = Guid.NewGuid().ToString("N"), owner = actor.InstallationOwner.UnitId,
                 floor = supportFloors.FloorAt(point), rank = rank, position = point, remaining = data.Duration,
-                health = data.InstallationHealth, maximumHealth = data.InstallationHealth
+                health = data.InstallationHealth, maximumHealth = data.InstallationHealth,
+                tuning = new RadioNetworkTuning { radius = data.AreaRadius, reduction = data.CooldownReduction, duration = data.Duration }
             }, now);
         }
 
         private bool CreateRadioNetwork(RadioNetworkCheckpoint state, double now)
         {
             double endsAt = now + state.remaining;
-            if (!ClassSkills.RadioNetwork.TryGetRank(state.rank, out var rank) ||
-                supportFloors == null || supportFloors.ReservePlacement(state.position, now, endsAt,
+            if (!state.Valid || supportFloors == null || supportFloors.ReservePlacement(state.position, now, endsAt,
                     out var footprint) != MapPlacementResult.Placed) return false;
 
             // Legacy saves recorded the footprint and remaining time before tower HP existed.
             if (state.maximumHealth == 0)
-                state.health = state.maximumHealth = rank.InstallationHealth;
+                state.health = state.maximumHealth = ClassSkills.RadioNetworkHealth;
+            state.tuning = state.EffectiveTuning;
 
             // Keep the existing support marker until its aura expires.
             var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -198,7 +198,7 @@ namespace TaskForce.Rts
             marker.GetComponent<Renderer>().sharedMaterial = installationMaterial;
             radioNetworks.Add(new RadioNetworkMarker
             {
-                State = state, Rank = rank, EndsAt = endsAt, Footprint = footprint, Marker = marker
+                State = state, EndsAt = endsAt, Footprint = footprint, Marker = marker
             });
             return true;
         }
@@ -212,10 +212,10 @@ namespace TaskForce.Rts
             foreach (var network in radioNetworks)
             {
                 if (now >= network.EndsAt || network.State.health <= 0 || network.State.floor != floor ||
-                    (network.State.position - point).sqrMagnitude > network.Rank.AreaRadius * network.Rank.AreaRadius)
+                    (network.State.position - point).sqrMagnitude > network.State.tuning.radius * network.State.tuning.radius)
                     continue;
 
-                float candidate = network.Rank.CooldownReduction;
+                float candidate = network.State.tuning.reduction;
                 if (candidate < reduction) continue;
                 remaining = candidate == reduction ? Math.Max(remaining, network.EndsAt - now) : network.EndsAt - now;
                 reduction = candidate;
@@ -234,7 +234,7 @@ namespace TaskForce.Rts
                 {
                     id = state.id, owner = state.owner, floor = state.floor, rank = state.rank,
                     position = state.position, remaining = Math.Min(state.remaining, network.EndsAt - now),
-                    health = state.health, maximumHealth = state.maximumHealth
+                    health = state.health, maximumHealth = state.maximumHealth, tuning = state.tuning
                 });
             }
             return result.ToArray();

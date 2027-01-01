@@ -1530,6 +1530,8 @@ namespace TaskForce.Rts
             ["SkillTooltipBioTraining"] = ("Neural stabilization: practice-only action lock reduction", "신경 안정화: 연습 전용 행동 제한 단축"),
             ["SkillTooltipMp"] = ("MP {0:0.##}", "MP {0:0.##}"),
             ["SkillTooltipCd"] = ("Cooldown {0:0.##} s", "재사용 {0:0.##}초"),
+            ["SkillTooltipFacilityLimit"] = ("Up to {0} installations", "최대 설치 {0}개"),
+            ["SkillTooltipCooldownReduction"] = ("Cooldown reduction {0:0.##}%", "쿨타임 감소 {0:0.##}%"),
             ["SkillTooltipCharges"] = ("Charges {0:0}", "충전 {0:0}회"),
             ["SkillTooltipDuration"] = ("Duration {0:0.##} s", "지속 {0:0.##}초"),
             ["SkillTooltipPreparation"] = ("Preparation {0:0.##} s", "준비 {0:0.##}초"),

@@ -368,6 +368,7 @@ namespace TaskForce.Rts
                     var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, actor.FacilityWorkReach,
                         rank.AreaRadius, rank.Duration, SupportEnergy(), cooldown) + "\n" +
+                        UiText.Get("SkillTooltipPreparation", rank.Preparation) + " · " +
                         UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
                     if (active > 0)
                         details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
@@ -439,7 +440,9 @@ namespace TaskForce.Rts
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q), 0).EnergyRecovery);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, actor.FacilityWorkReach, rank.AreaRadius,
-                        rank.Duration, rank.CooldownReduction * 100, SupportEnergy(), cooldown);
+                        rank.Duration, rank.CooldownReduction * 100, SupportEnergy(), cooldown) + "\n" +
+                        UiText.Get("SkillTooltipFacility", rank.InstallationHealth) + " · " +
+                        UiText.Get("SkillTooltipPreparation", rank.Preparation);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.SniperModeSelector)
@@ -582,6 +585,9 @@ namespace TaskForce.Rts
         private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, int level, double now)
         {
             if (definition == ClassSkills.LogisticsLoadTraining) return FormatLogisticsExpertise(level);
+            if (definition == ClassSkills.ItemRadar)
+                return UiText.Get("SkillTooltipRadius", rank.AreaRadius) + " · " +
+                    UiText.Get("SkillRadarRate", actor.ItemRadarEnergyRate);
             var details = new System.Collections.Generic.List<string>();
             if (!definition.Passive)
             {
@@ -598,6 +604,8 @@ namespace TaskForce.Rts
             if (UnitCommand.IsFacilityApproach(definition)) Add("SkillTooltipWorkReach", actor.FacilityWorkReach);
             else Add("SkillTooltipRange", rank.Range);
             Add("SkillTooltipRadius", rank.AreaRadius);
+            if (definition == ClassSkills.ReconRadar) Add("SkillTooltipFacilityLimit", Encounter.ReconRadarLimit);
+            if (definition.Id == ClassSkills.RadioNetworkId) Add("SkillTooltipCooldownReduction", rank.CooldownReduction * 100);
             Add("SkillTooltipHeal", definition == SkillCatalog.SelfAid
                 ? actor.SelfAidHealing(rank.Healing)
                 : actor.SkillTreatmentHealing(rank.Healing));

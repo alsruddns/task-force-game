@@ -201,11 +201,27 @@ namespace TaskForce.Rts
         public Vector3 position;
         public double remaining, health;
         public int maximumHealth;
+        [System.Runtime.Serialization.OptionalField] public RadioNetworkTuning tuning;
+
+        // Saves written before the tuning snapshot used these approved rank values.
+        private bool HasTuning => !tuning.Equals(default(RadioNetworkTuning));
+        internal RadioNetworkTuning EffectiveTuning => HasTuning ? tuning
+            : new RadioNetworkTuning { radius = 30 + 30 * rank, duration = 20 + 10 * rank, reduction = .1f };
 
         internal bool Valid => rank is >= 1 and <= 4 && floor > 0 && CheckpointNumber.Vector(position) &&
-            remaining > 0 && ClassSkills.RadioNetwork.TryGetRank(rank, out var data) && remaining <= data.Duration &&
-            (maximumHealth == 0 ? health == 0 :
-                maximumHealth == data.InstallationHealth && health > 0 && health <= maximumHealth);
+            EffectiveTuning.Valid && CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= EffectiveTuning.duration &&
+            (maximumHealth == 0 ? health == 0 : maximumHealth > 0 && health > 0 && health <= maximumHealth &&
+                (HasTuning || maximumHealth == ClassSkills.RadioNetworkHealth));
+    }
+
+    [Serializable]
+    internal struct RadioNetworkTuning
+    {
+        public float radius, reduction;
+        public double duration;
+
+        internal bool Valid => float.IsFinite(radius) && radius > 0 && float.IsFinite(reduction) &&
+            reduction is > 0 and <= 1 && CheckpointNumber.Time(duration) && duration > 0;
     }
 
     internal static class WorldIdentity

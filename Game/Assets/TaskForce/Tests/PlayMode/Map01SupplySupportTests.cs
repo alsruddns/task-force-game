@@ -13,6 +13,138 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator Map01ScoutAndRadioShowRankDataAndRestoreThePlacedNetworkValues()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportRankData-" + Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support rank data";
+                Click("Map01 Test Add scout");
+                Click("Map01 Test Add " + ClassSkills.Radio);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var scout = command.SquadMembers[0];
+                var radio = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var input = command.GetComponent<RtsInputController>();
+                selection.SelectSingle(scout, false);
+                yield return null;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth E");
+                yield return null;
+                string comparison = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                foreach (int radius in new[] { 250, 300, 350, 400 })
+                    Assert.That(comparison, Does.Contain(UiText.Get("SkillTooltipRadius", radius)));
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillRadarRate", 1)));
+                Hover("Growth W");
+                yield return null;
+                comparison = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillTooltipFacilityLimit", 2)));
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillTooltipRadius", 600)));
+                Click("Invest E");
+                yield return null;
+                Click("Skill E");
+                Assert.That(scout.GetComponent<Combatant>().ItemRadarActive, Is.True);
+                Assert.That(scout.GetComponent<Combatant>().ItemRadarRadius, Is.EqualTo(250));
+
+                selection.SelectSingle(radio, false);
+                yield return null;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth W");
+                yield return null;
+                comparison = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillTooltipCooldownReduction", 10)));
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillTooltipRadius", 150)));
+                Click("Invest W");
+                yield return null;
+
+                Vector3 point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(radio, point, Vector3.back), Is.True);
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+                radio.SkillOrders.Advance(Time.timeAsDouble + 1.51);
+                Assert.That(radio.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"), isolatedRoster: true,
+                    playerSlotType: MatchSaveType.Manual);
+                Assert.That(store.List(out var saves), Is.EqualTo(CheckpointStatus.Ok));
+                var slot = saves.Single();
+                Assert.That(store.Read(slot.Id, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                var savedNetwork = saved.entities.radioNetworks.Single();
+                Assert.That(savedNetwork.tuning.radius, Is.EqualTo(60));
+                Assert.That(savedNetwork.tuning.reduction, Is.EqualTo(.1f));
+                Assert.That(savedNetwork.tuning.duration, Is.EqualTo(30));
+                string networkId = savedNetwork.id, ownerId = savedNetwork.owner;
+
+                savedNetwork.tuning = default;
+                Assert.That(savedNetwork.Valid, Is.True);
+                Assert.That(savedNetwork.EffectiveTuning.radius, Is.EqualTo(60));
+
+                // Exercise a saved facility whose applied tuning differs from the current rank definition.
+                savedNetwork.tuning = new RadioNetworkTuning { radius = 80, reduction = .125f, duration = 45 };
+                savedNetwork.remaining = 35;
+                savedNetwork.health = 215;
+                savedNetwork.maximumHealth = 275;
+                Assert.That(store.Write(slot.Id, saved), Is.EqualTo(CheckpointStatus.Ok));
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                var effect = encounter.RadioNetworkAt(point, Time.timeAsDouble);
+                Assert.That(effect.Reduction, Is.EqualTo(.125f));
+                Assert.That(effect.Remaining, Is.EqualTo(35).Within(.2));
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.left * 65, out var between), Is.True);
+                Assert.That(encounter.RadioNetworkAt(between, Time.timeAsDouble).Reduction, Is.EqualTo(.125f));
+                Assert.That(encounter.CaptureCheckpoint(out var continued, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var restored = continued.entities.radioNetworks.Single();
+                Assert.That((restored.id, restored.owner), Is.EqualTo((networkId, ownerId)));
+                Assert.That((restored.health, restored.maximumHealth), Is.EqualTo((215d, 275)));
+                Assert.That(restored.tuning.duration, Is.EqualTo(45));
+                Assert.That(command.SquadMembers[0].GetComponent<Combatant>().ItemRadarActive, Is.True);
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+
+            static void Hover(string name)
+            {
+                var trigger = GameObject.Find(name).GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                trigger.triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                    .callback.Invoke(null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MedicSelfAidShowsTheAppliedHealingInGrowthAndCommandHud()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MedicSelfAid-" + Guid.NewGuid().ToString("N"));
