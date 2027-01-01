@@ -313,6 +313,7 @@ namespace TaskForce.Rts
         internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
         private static readonly Lazy<RoleSkillLoadoutsAsset> Loadouts = new(Load);
         private static readonly Lazy<SkillRegistry> Catalog = new(() => Loadouts.Value.Build());
+        internal static RoleSkillLoadoutsAsset.ResonanceRules Resonance => Loadouts.Value.Resonance;
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;

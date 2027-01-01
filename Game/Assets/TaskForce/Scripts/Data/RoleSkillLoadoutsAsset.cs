@@ -30,6 +30,25 @@ namespace TaskForce.Rts
             public string definitionId;
         }
 
+        [Serializable]
+        internal sealed class ResonanceRules
+        {
+            public int[] jumps;
+            public double upkeep, baseFraction, trainedFraction;
+            public float radius;
+
+            internal bool Valid => jumps?.Length == GrowthInvestment.Limit &&
+                Array.TrueForAll(jumps, count => count > 0) &&
+                double.IsFinite(upkeep) && upkeep > 0 && float.IsFinite(radius) && radius > 0 &&
+                baseFraction is > 0 and <= 1 && trainedFraction >= baseFraction && trainedFraction <= 1;
+
+            internal double FractionAt(int training) => training >= ClassSkills.ResonanceMasteryRank ? trainedFraction : baseFraction;
+        }
+
+        [SerializeField] private ResonanceRules resonance;
+        internal ResonanceRules Resonance => resonance?.Valid == true ? resonance :
+            throw new InvalidOperationException($"Skill loadouts '{name}' have invalid resonance rules.");
+
         [SerializeField] private SupplyShareRules supplySharing;
         [SerializeField] private LogisticsGearWeights logisticsGearWeights;
         [SerializeField, Min(0)] private float infiltrationWireRangeBonus;

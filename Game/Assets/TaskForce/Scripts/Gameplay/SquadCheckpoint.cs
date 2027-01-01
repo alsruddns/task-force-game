@@ -108,6 +108,7 @@ namespace TaskForce.Rts
         public BioProtectionTuning bioProtectionTuning;
         public MarksmanTimedBonus marksmanFocus, marksmanAura;
         public TimedStatFraction grenadierAcceleration;
+        public bool resonance;
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public ShieldSupportTuning plasmaTuning;
         public bool bioProtection;

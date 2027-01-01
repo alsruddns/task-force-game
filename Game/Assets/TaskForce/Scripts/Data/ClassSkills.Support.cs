@@ -48,6 +48,13 @@ namespace TaskForce.Rts
 
         internal const string OverchargeId = "energy-overcharge";
         internal const int OverchargeTrainingRank = 3;
+        internal const string ResonanceId = "energy-resonance";
+        internal const int ResonanceMasteryRank = 4;
+        private static readonly System.Lazy<SkillDefinition> ResonanceDefinition = new(() =>
+            new SkillDefinition(ResonanceId, GrowthSkill.W, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                System.Array.ConvertAll(SkillCatalog.Resonance.jumps, count => new SkillRankData(0, 0, areaEventCount: count)),
+                null, (actor, _, _) => actor.CanToggleResonance, labelKey: "SkillResonance",
+                tryCommit: (actor, _, _) => actor.TryToggleResonance()));
         internal static SkillDefinition Overcharge => SkillCatalog.Find(OverchargeId);
 
         internal const string PlasmaStormId = "plasma-storm";
@@ -132,6 +139,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
+            (MatchCoreRules.EnergySpecialistId, GrowthSkill.W) => ResonanceDefinition.Value,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.E) => Overcharge,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.R) => PlasmaStorm,
             _ => null

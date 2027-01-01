@@ -18,6 +18,16 @@ MonoBehaviour:
   mutationFrenzyTrainingCooldownReduction: 15
   marksmanTrainingRangeBonus: 50
   marksmanTrainingCriticalPoints: 5
+  resonance:
+    jumps:
+    - 1
+    - 2
+    - 3
+    - 4
+    upkeep: 1
+    baseFraction: 0.7
+    trainedFraction: 0.8
+    radius: 5
   logisticsGearWeights:
     catalog: 1
     armor: 1

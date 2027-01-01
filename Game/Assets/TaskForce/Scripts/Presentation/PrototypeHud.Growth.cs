@@ -317,6 +317,10 @@ namespace TaskForce.Rts
                     bonus += " · " + UiText.Get(rank >= ClassSkills.OverchargeTrainingRank
                         ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
                         UiText.Get("GrowthTrainingOvercharge", SkillCatalog.OverchargeTrainingCooldownReduction));
+                if (role == MatchCoreRules.EnergySpecialistId && rank >= ClassSkills.OverchargeTrainingRank)
+                    bonus += " \u00b7 " + UiText.Get(rank >= ClassSkills.ResonanceMasteryRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthResonanceMastery", SkillCatalog.Resonance.trainedFraction * 100));
                 if (bonus != null)
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }

@@ -587,6 +587,135 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ResonanceUsesExplicitStatusResultsAndNeverRevisitsAnId()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Resonance-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Resonance";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add advanced-weapons-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var skill = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(skill.Id, Is.EqualTo(ClassSkills.ResonanceId));
+                var origin = member.transform.position;
+                var creatures = new[] { Spawn(100), Spawn(104), Spawn(108), Spawn(112), Spawn(118) };
+                var ids = creatures.Select(creature => creature.WorldEntityId).ToArray();
+                var health = creatures.Select(creature => creature.CurrentHealth).ToArray();
+
+                creatures[0].ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status, statusSource: actor);
+                AssertHealth(100, 0, 0, 0, 0);
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.ResonanceEnabled, Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                creatures[0].ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status);
+                AssertHealth(200, 0, 0, 0, 0);
+                creatures[0].ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status, statusSource: actor);
+                AssertHealth(300, 70, 0, 0, 0);
+
+                actor.AdvanceClassSkills(Time.timeAsDouble, 2);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 2));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 1; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+                creatures[0].ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status, statusSource: actor);
+                AssertHealth(400, 150, 80, 80, 0);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 2));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillResonanceTooltip", "ON", 4, 5, 80, 1)));
+                double savedMp = actor.Energy;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                creatures = ids.Select(id => encounter.Actors.Single(creature => creature.WorldEntityId == id)).ToArray();
+                AssertHealth(400, 150, 80, 80, 0);
+                Assert.That(actor.ResonanceEnabled, Is.True);
+                Assert.That(actor.ResonanceFraction, Is.EqualTo(.8));
+                Assert.That(actor.Energy, Is.EqualTo(savedMp).Within(.5));
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.ResonanceEnabled, Is.False);
+                creatures[0].ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status, statusSource: actor);
+                AssertHealth(500, 150, 80, 80, 0);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.TrySpendEnergy(actor.Energy - .5), Is.True);
+                actor.AdvanceClassSkills(Time.timeAsDouble, 1);
+                Assert.That(actor.Energy, Is.Zero);
+                Assert.That(actor.ResonanceEnabled, Is.False);
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Energy));
+
+                Combatant Spawn(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * offset), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, "experiment-giant");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    Assert.That(encounter.SameSupportFloor(origin, creature.transform.position), Is.True);
+                    return creature;
+                }
+
+                void AssertHealth(params double[] losses)
+                {
+                    for (int i = 0; i < creatures.Length; i++)
+                        Assert.That(creatures[i].CurrentHealth, Is.EqualTo(health[i] - losses[i]).Within(.001), $"Creature {i}");
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MutationFrenzyRepeatsOnlyLivingRecipients()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MutationFrenzy-" + Guid.NewGuid().ToString("N"));

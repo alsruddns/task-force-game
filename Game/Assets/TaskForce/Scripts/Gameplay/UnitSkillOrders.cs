@@ -190,7 +190,8 @@ namespace TaskForce.Rts
             int energy = EnergyCost(skill, data, now);
             return (!CanAct ? SkillResult.Blocked : actor.ActiveSkillSuppressed ? SkillResult.Silenced :
                 !state.CanSpend(now) ? SkillResult.Cooldown :
-                actor.Energy < energy || (skill == ClassSkills.BioProtection && !actor.BioProtectionActive && actor.Energy <= 0)
+                actor.Energy < energy || (skill == ClassSkills.BioProtection && !actor.BioProtectionActive && actor.Energy <= 0) ||
+                (skill.Id == ClassSkills.ResonanceId && !actor.ResonanceEnabled && actor.Energy <= 0)
                     ? SkillResult.Energy : SkillResult.None, energy,
                 state.Count, state.Maximum, Math.Max(0, state.ReadyAt - now));
         }
@@ -282,7 +283,7 @@ namespace TaskForce.Rts
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
-                    ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId ||
+                    ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)

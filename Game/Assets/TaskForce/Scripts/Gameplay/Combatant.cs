@@ -606,12 +606,20 @@ namespace TaskForce.Rts
         public void Damage(int amount) => ReceiveDirectHealthDamage(amount);
 
         internal void ReceiveDirectHealthDamage(double amount, bool allowLastStand = true,
-            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default)
+            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default,
+            Combatant statusSource = null)
         {
             if (!CanReceiveMatchEffects) return;
+            bool publishResonance = origin == MatchDamageOrigin.Status && statusSource != null &&
+                statusSource.IsValidMonsterStatusTarget(this);
+            var primaryId = WorldEntityId;
+            var primaryPoint = transform.position;
+            double beforeHealth = health;
             ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand,
                 origin: origin, classification: classification, bypassBioProtection: true);
             ObserveTraitHealth(Time.timeAsDouble);
+            if (publishResonance)
+                statusSource.ApplyResonanceHealthResult(primaryId, primaryPoint, beforeHealth - Health);
         }
 
         private DamageResult ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,

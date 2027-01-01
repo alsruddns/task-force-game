@@ -250,6 +250,9 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillLogisticsShareDetails", label, actor.SupplyShareEnabled ? "ON" : "OFF",
                         rules.interval, rules.radius, rules.donorMinimum, rules.recipientMaximum);
                 }
+                else if (definition.Id == ClassSkills.ResonanceId)
+                    details = UiText.Get("SkillResonanceTooltip", actor.ResonanceEnabled ? "ON" : "OFF", rank.AreaEventCount,
+                        SkillCatalog.Resonance.radius, actor.ResonanceFraction * 100, SkillCatalog.Resonance.upkeep);
                 else if (definition == ClassSkills.BioProtection)
                 {
                     var protection = actor.BioProtectionActive ? actor.ActiveBioProtection : rank.BioProtection;
@@ -708,6 +711,11 @@ namespace TaskForce.Rts
                 {
                     string state = UiText.Get(actor.MachineSecondaryHealthActive ? "SkillRadarOn" : "SkillRadarOff");
                     skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", ClassSkills.MachineSecondaryHealthEnergyPerSecond)}";
+                }
+                else if (definition.Id == ClassSkills.ResonanceId)
+                {
+                    string state = UiText.Get(actor.ResonanceEnabled ? "SkillRadarOn" : "SkillRadarOff");
+                    skillSlots[i].text = $"{key} {label}\n{state} \u00b7 {UiText.Get("SkillRadarRate", SkillCatalog.Resonance.upkeep)}";
                 }
                 else if (definition == ClassSkills.BioProtection)
                 {
