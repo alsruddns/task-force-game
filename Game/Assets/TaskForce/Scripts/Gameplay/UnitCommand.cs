@@ -79,6 +79,7 @@ namespace TaskForce.Rts
         internal PlayerMatchSaves PlayerSaves { get; private set; }
         private static bool openMap01RosterTest;
         internal static string Map01RosterTestDirectoryOverride { get; set; }
+        internal static string Map01RosterTestShortcutPreferenceOverride { get; set; }
         internal bool Map01RosterTestAvailable => Application.isEditor && HasMapSettlement && !QaRolePreview &&
             !DevelopmentQaRequested;
         internal bool Map01RosterTest { get; private set; }
@@ -108,6 +109,9 @@ namespace TaskForce.Rts
                     string directory = Map01RosterTestDirectoryOverride ?? System.IO.Path.Combine(
                         Application.persistentDataPath, "MatchSlots", "Map01RosterTest");
                     PlayerSaves = new PlayerMatchSaves(directory, isolatedRoster: true);
+                    string shortcutKey = Map01RosterTestShortcutPreferenceOverride ??
+                        (!Application.isBatchMode ? GameDisplayOptions.IsolatedShortcutsKey : null);
+                    if (shortcutKey != null) Display.UseShortcutPreferences(shortcutKey);
                 }
                 else if (regular) PlayerSaves = PlayerMatchSaves.ForPlayer();
             }

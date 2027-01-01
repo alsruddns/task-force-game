@@ -124,7 +124,7 @@ namespace TaskForce.Rts
                 Label(saveCard, shortcutMessage ?? UiText.Get("ShortcutPrompt", ShortcutBindings.ActionLabel(capturingAction)),
                     24, 364, 386, 42, 14).name = "Shortcut Feedback";
                 SaveButton(saveCard, "Cancel Shortcut Capture", "InventoryCancel", 523, 370, 125, CancelShortcutCapture);
-                if (capturingAction is ShortcutAction.Inventory or ShortcutAction.Pickup or ShortcutAction.WorldCommand)
+                if (ShortcutBindings.CanClear(capturingAction))
                     SaveButton(saveCard, "Clear Shortcut", "ShortcutClear", 416, 370, 101, () => ApplyCapturedKey(Key.None));
             }
             else

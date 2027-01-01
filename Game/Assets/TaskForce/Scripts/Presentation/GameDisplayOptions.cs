@@ -61,6 +61,7 @@ namespace TaskForce.Rts
     internal sealed class GameDisplayOptions
     {
         internal const string PreferenceKey = "taskforce.display-options";
+        internal const string IsolatedShortcutsKey = "taskforce.map01-roster-test.shortcuts";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
         private const int Version = 10;
         private const HudDisplay All = (HudDisplay)((1 << 20) - 1);
@@ -114,6 +115,21 @@ namespace TaskForce.Rts
             if (PlayerPrefs.HasKey(key) && !display.TryRead(PlayerPrefs.GetString(key))) return display;
             display.preference = key;
             return display;
+        }
+
+        internal void UseShortcutPreferences(string key)
+        {
+            ShortcutSaveData saved = null;
+            if (PlayerPrefs.HasKey(key))
+            {
+                try { saved = JsonUtility.FromJson<ShortcutSaveData>(PlayerPrefs.GetString(key)); }
+                catch (ArgumentException) { }
+            }
+            Shortcuts = new ShortcutBindings(saved, () =>
+            {
+                PlayerPrefs.SetString(key, JsonUtility.ToJson(Shortcuts.Capture()));
+                PlayerPrefs.Save();
+            });
         }
 
         private bool TryRead(string json)

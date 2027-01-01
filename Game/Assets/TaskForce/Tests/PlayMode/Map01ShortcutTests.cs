@@ -150,6 +150,132 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CameraShortcutsRebindAndPersistInAnIsolatedRoster()
+        {
+            string key = "taskforce.camera-shortcuts-test." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            float scale = Time.timeScale;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestShortcutPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                var older = new ShortcutBindings().Capture();
+                System.Array.Resize(ref older.active, (int)ShortcutAction.CameraFollow);
+                older.active[(int)ShortcutAction.Inventory] = Key.PageUp;
+                PlayerPrefs.SetString(key, JsonUtility.ToJson(older));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var bindings = command.Display.Shortcuts;
+                var menu = command.GetComponent<FormationPanel>();
+                var input = command.GetComponent<RtsInputController>();
+                input.enabled = false;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                Assert.That(bindings[ShortcutAction.Inventory], Is.EqualTo(Key.PageUp));
+                Assert.That(bindings[ShortcutAction.CameraReset], Is.EqualTo(Key.None));
+                Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Space));
+
+                Click("Formation Display Options");
+                Click("Open Keyboard Shortcuts");
+                for (int page = 0; page < (int)ShortcutAction.CameraFollow / 8; page++) Click("Shortcut Next");
+                Click("Bind CameraFollow");
+                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.Space);
+                Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutConflict",
+                    ShortcutBindings.ActionLabel(ShortcutAction.CycleAndFocus))));
+                Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
+                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.I);
+                Click("Bind CameraReset");
+                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.J);
+                Click("Bind CycleAndFocus");
+                yield return Tap(keyboard, () => menu.ReadShortcutCapture(keyboard), Key.K);
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.K));
+                Click("Back from Shortcuts");
+                Click("Back from Display Options");
+
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Camera keys";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                input.enabled = false;
+                var selection = command.GetComponent<UnitSelection>();
+                var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                selection.SelectSingle(first, false);
+                yield return Tap(keyboard, () => Assert.That(input.ReadCameraSelectionKeys(keyboard, true, true), Is.False), Key.Insert);
+                yield return Tap(keyboard, () =>
+                {
+                    Assert.That(input.ReadCameraSelectionKeys(keyboard, false, true), Is.False);
+                    Assert.That(input.ReadCameraSelectionKeys(keyboard, true, true), Is.True);
+                }, Key.I);
+                Assert.That(camera.FollowedUnit, Is.SameAs(first));
+                yield return Tap(keyboard, () => Assert.That(input.ReadCameraSelectionKeys(keyboard, true, true), Is.True), Key.K);
+                Assert.That(selection.Selected.Single(), Is.SameAs(second));
+                Assert.That(camera.FollowedUnit, Is.SameAs(second));
+                float defaultYaw = camera.Yaw;
+                camera.RotateWithKeys(0, 1, .15f);
+                Assert.That(camera.Yaw, Is.Not.EqualTo(defaultYaw));
+                yield return Tap(keyboard, () => Assert.That(input.ReadCameraSelectionKeys(keyboard, true, true), Is.True), Key.J);
+                Assert.That(camera.Yaw, Is.EqualTo(defaultYaw));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                bindings = command.Display.Shortcuts;
+                Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.I));
+                Assert.That(bindings[ShortcutAction.CameraReset], Is.EqualTo(Key.J));
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.K));
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Open Keyboard Shortcuts");
+                Click("Restore Default Shortcuts");
+                Assert.That(bindings[ShortcutAction.CameraFollow], Is.EqualTo(Key.Insert));
+                Assert.That(bindings[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
+                Assert.That(bindings[ShortcutAction.CycleAndFocus], Is.EqualTo(Key.Space));
+                var reloaded = new ShortcutBindings(JsonUtility.FromJson<ShortcutSaveData>(PlayerPrefs.GetString(key)));
+                Assert.That(reloaded[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = scale;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestShortcutPreferenceOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EscapeCancelsSupportAndF10TogglesPauseWithoutInterruptingIt()
         {
             float scale = Time.timeScale;

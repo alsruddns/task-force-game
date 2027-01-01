@@ -16,8 +16,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(bindings[ShortcutAction.QueueModifier], Is.EqualTo(Key.LeftShift));
             Assert.That(bindings[ShortcutBindings.Group(9)], Is.EqualTo(Key.Digit0));
             foreach (var key in new[] { Key.Q, Key.W, Key.E, Key.R, Key.B, Key.A, Key.S, Key.H, Key.C, Key.T, Key.X,
-                Key.LeftCtrl, Key.F, Key.F1, Key.F8, Key.Escape, Key.RightShift, Key.Enter, Key.Space })
+                Key.LeftCtrl, Key.F, Key.F1, Key.F8, Key.Escape, Key.RightShift, Key.Enter })
                 Assert.That(bindings.Bind(ShortcutAction.Pickup, key, out _), Is.EqualTo(ShortcutBindResult.Reserved), key.ToString());
+            Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.Space, out var spaceOwner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(spaceOwner, Is.EqualTo(ShortcutAction.CycleAndFocus));
             Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.None, out _), Is.EqualTo(ShortcutBindResult.Applied));
             Assert.That(bindings.Bind(ShortcutAction.PanLeft, Key.None, out _), Is.EqualTo(ShortcutBindResult.Unsupported));
             Assert.That(bindings.Bind(ShortcutAction.PanUp, Key.NumpadPlus, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
@@ -45,8 +47,8 @@ namespace TaskForce.Rts.Tests
             upgraded.LoadPreset();
             Assert.That(upgraded[ShortcutAction.Pickup], Is.EqualTo(Key.PageDown));
             Assert.That(upgraded[ShortcutAction.YawRight], Is.EqualTo(Key.None));
-            Assert.That(upgraded.Bind(ShortcutAction.YawRight, Key.PageUp, out _), Is.EqualTo(ShortcutBindResult.Applied));
-            Assert.That(new ShortcutBindings(upgraded.Capture())[ShortcutAction.YawRight], Is.EqualTo(Key.PageUp));
+            Assert.That(upgraded.Bind(ShortcutAction.YawRight, Key.I, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(new ShortcutBindings(upgraded.Capture())[ShortcutAction.YawRight], Is.EqualTo(Key.I));
         }
 
         [Test]

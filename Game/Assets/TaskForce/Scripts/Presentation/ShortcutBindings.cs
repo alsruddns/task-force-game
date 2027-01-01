@@ -6,7 +6,8 @@ namespace TaskForce.Rts
     internal enum ShortcutAction
     {
         PanUp, PanDown, PanLeft, PanRight, ZoomIn, ZoomOut, CycleUnit, WorldCommand, QueueModifier,
-        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight, SkillInvestment
+        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight, SkillInvestment,
+        CameraFollow, CameraReset, CycleAndFocus
     }
 
     internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
@@ -24,7 +25,8 @@ namespace TaskForce.Rts
         {
             Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Equals, Key.Minus, Key.Tab, Key.None,
             Key.LeftShift, Key.F10, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
-            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown, Key.O
+            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown, Key.O,
+            Key.Insert, Key.PageUp, Key.Space
         };
         internal const int GroupCount = 10;
         private const int LegacyCount = (int)ShortcutAction.TiltUp;
@@ -87,7 +89,7 @@ namespace TaskForce.Rts
         private static Key[] Read(Key[] saved)
         {
             if (saved == null || (saved.Length != LegacyCount && saved.Length != (int)ShortcutAction.SkillInvestment &&
-                saved.Length != Defaults.Length)) return null;
+                saved.Length != (int)ShortcutAction.CameraFollow && saved.Length != Defaults.Length)) return null;
             var migrated = (Key[])saved.Clone();
             int pause = (int)ShortcutAction.Pause;
             for (int i = 0; i < migrated.Length; i++)
@@ -120,8 +122,7 @@ namespace TaskForce.Rts
             conflict = default;
             if (key == Key.None)
                 return (allowMigratedUnbound && action is not (ShortcutAction.Pause or ShortcutAction.QueueModifier)) ||
-                    action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or >= ShortcutAction.TiltUp
-                    ? ShortcutBindResult.Applied : ShortcutBindResult.Unsupported;
+                    CanClear(action) ? ShortcutBindResult.Applied : ShortcutBindResult.Unsupported;
             if (key is Key.LeftShift or Key.RightShift)
                 return action == ShortcutAction.QueueModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
             if (key == Key.Escape) return ShortcutBindResult.Reserved;
@@ -132,12 +133,13 @@ namespace TaskForce.Rts
             }
             if (key == Key.F && !allowLegacyJumpBinding) return ShortcutBindResult.Reserved;
             if (key is Key.A or Key.S or Key.H or Key.C or Key.T or Key.Q or Key.W or Key.E or Key.R or Key.B or Key.X or
-                Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter or Key.Space or
+                Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter or
                 >= Key.F1 and <= Key.F8) return ShortcutBindResult.Reserved;
             if (key is not (>= Key.A and <= Key.Z or >= Key.Digit1 and <= Key.Digit0 or
                 >= Key.Numpad0 and <= Key.Numpad9 or Key.NumpadPlus or Key.NumpadMinus or
                 Key.UpArrow or Key.DownArrow or Key.LeftArrow or Key.RightArrow or Key.Equals or Key.Minus or
-                Key.Tab or Key.Backquote or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Delete or >= Key.F9 and <= Key.F12))
+                Key.Tab or Key.Backquote or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Delete or
+                Key.Insert or Key.Space or >= Key.F9 and <= Key.F12))
                 return ShortcutBindResult.Unsupported;
 
             if (key == Key.NumpadPlus && current[(int)ShortcutAction.ZoomIn] == Key.Equals)
@@ -169,6 +171,9 @@ namespace TaskForce.Rts
             }
             return ShortcutBindResult.Applied;
         }
+
+        internal static bool CanClear(ShortcutAction action) =>
+            action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or >= ShortcutAction.TiltUp;
 
         internal static string ActionLabel(ShortcutAction action) => action is >= ShortcutAction.Group1 and <= ShortcutAction.Group0
             ? UiText.Get("ShortcutGroup", action == ShortcutAction.Group0 ? 0 : (int)action - (int)ShortcutAction.Group1 + 1)

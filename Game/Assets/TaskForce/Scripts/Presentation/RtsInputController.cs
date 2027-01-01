@@ -269,7 +269,7 @@ namespace TaskForce.Rts
             }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overUi = command.DevelopmentPointerOverPanel(position);
-            if (ReadCameraSelectionKeys(keys, !overUi && command.DevelopmentMapOrdersAvailable)) return;
+            if (ReadCameraSelectionKeys(keys, !overUi && command.DevelopmentMapOrdersAvailable, Application.isFocused)) return;
             if (ReadGroupShortcuts(keys, Application.isFocused, overUi, null, Time.unscaledTimeAsDouble)) return;
             if (!overUi && command.DevelopmentMapOrdersAvailable && Pressed(keys, ShortcutAction.CycleUnit))
             {
@@ -442,7 +442,7 @@ namespace TaskForce.Rts
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
             bool overUi = IsOverUi(position);
             if (ReadCameraSelectionKeys(keys, command.HasMapSettlement && !overUi && focus == null &&
-                cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true)) return;
+                cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true, Application.isFocused)) return;
             if (!overUi && focus == null)
             {
                 cameraController.Tilt(tilt.ReadValue<float>());
@@ -861,14 +861,14 @@ namespace TaskForce.Rts
             return keyboard != null && key != Key.None && keyboard[key].isPressed;
         }
 
-        private bool ReadCameraSelectionKeys(Keyboard keyboard, bool available)
+        internal bool ReadCameraSelectionKeys(Keyboard keyboard, bool available, bool focused)
         {
-            if (keyboard == null || !available || !Application.isFocused) return false;
-            if (keyboard.insertKey.wasPressedThisFrame)
+            if (!available || !focused) return false;
+            if (Pressed(keyboard, ShortcutAction.CameraFollow))
                 cameraController.ToggleFollow(selection.Selected.Count > 0 ? selection.Selected[0] : null);
-            else if (keyboard.pageUpKey.wasPressedThisFrame)
+            else if (Pressed(keyboard, ShortcutAction.CameraReset))
                 cameraController.ResetViewAngleAndZoom();
-            else if (keyboard.spaceKey.wasPressedThisFrame)
+            else if (Pressed(keyboard, ShortcutAction.CycleAndFocus))
             {
                 CancelGesture();
                 CycleAndFocusSquadMember();
