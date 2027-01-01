@@ -248,7 +248,7 @@ namespace TaskForce.Rts
                         name = GrowthSkillSlotLabel(name, definition);
                 }
 
-                var availability = progress.CheckSkill(skill, rank);
+                var availability = command.CheckSkillInvestment(inspectedUnit, skill, rank);
                 SetRow(skillRows[i], growthSkills, rank, name, values, availability,
                     SkillInvestmentAction(availability, progress.RequiredLevel(skill, rank)));
             }
@@ -264,6 +264,7 @@ namespace TaskForce.Rts
                 InvestmentResult.MaximumRank => UiText.Get("GrowthMax"),
                 InvestmentResult.LevelLocked => UiText.Get("GrowthSkillLevelGate", requiredLevel),
                 InvestmentResult.PrerequisiteUnavailable => UiText.Get("PlanPrerequisiteUnavailable"),
+                InvestmentResult.InvalidTarget => UiText.Get("SkillUnsupported"),
                 InvestmentResult.InsufficientPoints => UiText.Get("GrowthNoSkillPoints"),
                 _ => UiText.Get("GrowthInvest")
             };

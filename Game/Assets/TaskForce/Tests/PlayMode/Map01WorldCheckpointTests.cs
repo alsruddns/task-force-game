@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -13,6 +15,93 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01WorldCheckpointTests
     {
+        [UnityTest]
+        public IEnumerator Map01ManualSkillInvestmentRejectsUnavailableSlotsAndSpendsOnlySelectedMemberPoints()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SkillInvestment-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            var inputSettings = InputSystem.settings;
+            var background = inputSettings.backgroundBehavior;
+            var editor = inputSettings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                inputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                inputSettings.editorInputBehaviorInPlayMode =
+                    InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Skill investment";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                var demolition = command.SquadMembers[0];
+                var logistics = command.SquadMembers[1];
+                Assert.That(demolition.Progression.SkillPoints, Is.EqualTo(1));
+                Assert.That(logistics.Progression.SkillPoints, Is.EqualTo(1));
+                var menu = command.GetComponent<FormationPanel>();
+                var input = command.GetComponent<RtsInputController>();
+                input.enabled = false;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(demolition, false);
+                yield return null;
+
+                Press(Key.O);
+                var preview = GameObject.Find("Invest Q").GetComponent<Button>();
+                Assert.That(preview.interactable, Is.False);
+                Assert.That(GameObject.Find("Invest W").GetComponent<Button>().interactable, Is.False);
+                preview.onClick.Invoke();
+                Press(Key.Q);
+                Press(Key.W);
+                Assert.That(demolition.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+                Assert.That(demolition.Progression.SkillRank(GrowthSkill.W), Is.Zero);
+                Assert.That(demolition.Progression.SkillPoints, Is.EqualTo(1));
+
+                selection.SelectSingle(logistics, false);
+                yield return null;
+                Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
+                Press(Key.R);
+                Assert.That(logistics.Progression.SkillRank(GrowthSkill.R), Is.Zero);
+                Assert.That(logistics.Progression.SkillPoints, Is.EqualTo(1));
+                Press(Key.W);
+                Assert.That(logistics.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
+                Assert.That(logistics.Progression.SkillPoints, Is.Zero);
+                Assert.That(demolition.Progression.SkillPoints, Is.EqualTo(1));
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+
+                void Press(Key key)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    InputSystem.Update();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                    InputSystem.Update();
+                    Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True, key.ToString());
+                }
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                inputSettings.backgroundBehavior = background;
+                inputSettings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
         [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
