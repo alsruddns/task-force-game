@@ -32,6 +32,21 @@ namespace TaskForce.Rts
         internal static Entry Find(CommonTrait trait) => Catalog.Value.TryGetValue(trait, out var entry) ? entry : null;
         internal static float Value(CommonTrait trait, int index) => Catalog.Value[trait].Value(index);
 
+        internal static int CartridgeCapacityStat(EquipmentCatalogCategory category)
+        {
+            int index = category switch
+            {
+                EquipmentCatalogCategory.Automatic => 0,
+                EquipmentCatalogCategory.SemiAuto => 1,
+                EquipmentCatalogCategory.Machine => 2,
+                EquipmentCatalogCategory.Sniper => 3,
+                EquipmentCatalogCategory.GrenadeLauncher => 4,
+                EquipmentCatalogCategory.Mortar => 5,
+                _ => -1
+            };
+            return index < 0 ? 0 : (int)Value(CommonTrait.CartridgeCapacity, index);
+        }
+
         internal static (InjuryTreatment Treatment, int? Healing) SelfAid(bool fieldMedic) => fieldMedic
             ? (InjuryTreatment.FieldMedicSelfAid, (int)Value(CommonTrait.FieldMedic, 1))
             : (InjuryTreatment.SelfAid, null);
@@ -55,6 +70,9 @@ namespace TaskForce.Rts
                 if (trait == CommonTrait.LuckyDraw && (entry.values.Length != 2 ||
                     entry.values.Any(value => value != (int)value) || entry.values.Sum() != 100))
                     throw new InvalidOperationException("Lucky draw odds must be two whole percentages totaling 100.");
+                if (trait == CommonTrait.CartridgeCapacity && (entry.values.Length != 6 ||
+                    entry.values.Any(value => (double)value > int.MaxValue || value != MathF.Truncate(value))))
+                    throw new InvalidOperationException("Cartridge capacity requires six whole-number category bonuses.");
                 entry.Trait = trait;
                 _ = entry.Details(true);
                 _ = entry.Details(false);

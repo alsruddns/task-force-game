@@ -41,6 +41,22 @@ namespace TaskForce.Rts
         internal double SkillCooldownFactorAt(double now) =>
             GrowthInvestment.SkillCooldownFactor(AttributeRank(GrowthAttribute.Mastery), Passive(ItemEffect.Communications),
                 RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction);
+        // This subtotal belongs to the character sheet. The leader aura has its own display.
+        internal (long Capacity, int Bonus) CartridgeCapacityStat
+        {
+            get
+            {
+                var equipped = squadMember?.Inventory?.ItemForInventoryUi(UnitInventory.PrimarySlot);
+                if (encounter?.IsolatedRoleRoster != true || traits?.Equipped(CommonTrait.CartridgeCapacity) != true ||
+                    equipped == null || !ApprovedEquipmentCatalog.TryGet(equipped.Definition.Id, out var entry))
+                    return default;
+                int bonus = ApprovedCommonTraits.CartridgeCapacityStat(entry.Category);
+                int capacity = equipped.Definition.IsDisplayEquipment
+                    ? equipped.Definition.CatalogStats?.Quantity ?? 0 : GameMagazineCapacity;
+                return (capacity + (long)bonus, bonus);
+            }
+        }
+
         internal int GameMagazineCapacity => PrimaryItem?.MagazineCapacity ?? 0;
         internal double ArmorTemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
         internal double TemporaryShield => ArmorTemporaryShield + PlasmaShieldAt(Time.timeAsDouble);

@@ -1246,6 +1246,7 @@ namespace TaskForce.Rts
             ["ReceivedAuraLeaderCriticalStat"] = ("Receiving leader critical stat aura", "\ub300\uc7a5 \uce58\uba85\ud0c0\uc728 \uc2a4\ud0ef \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["ReceivedAuraLeaderMagazineStat"] = ("Receiving leader magazine capacity stat aura", "\ub300\uc7a5 \ud0c4\ucc3d \uc6a9\ub7c9 \uc2a4\ud0ef \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["LeaderCriticalStatStatus"] = ("Leader critical stat +{0:0.#}pp", "\ub300\uc7a5 \uce58\uba85\ud0c0\uc728 \uc2a4\ud0ef +{0:0.#}%p"),
+            ["CartridgeCapacityStatStatus"] = ("Cartridge capacity stat {0} (+{1})", "탄피왕 용량 스탯 {0} (+{1})"),
             ["LeaderMagazineStatStatus"] = ("Leader magazine capacity stat {0} (+{1})", "\ub300\uc7a5 \ud0c4\ucc3d \uc6a9\ub7c9 \uc2a4\ud0ef {0} (+{1})"),
             ["ReceivedAuraFire"] = ("Receiving Fire-type leader aura", "Fire \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["ReceivedAuraExplosive"] = ("Receiving Explosive-type leader aura", "Explosive \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),

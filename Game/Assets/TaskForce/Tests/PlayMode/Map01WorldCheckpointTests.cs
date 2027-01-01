@@ -6719,6 +6719,105 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CartridgeCapacityTraitReadsEquippedCatalogWithoutChangingInventory()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CartridgeStat-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Capacity stats";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 1");
+                while (GameObject.Find("Test trait cartridge-capacity") == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait cartridge-capacity");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers[0];
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(member, false);
+                var actor = member.GetComponent<Combatant>();
+                var inventory = member.Inventory;
+                int reserve = inventory.ReserveCount;
+                int reserveLimit = inventory.ReserveLimit;
+                int overload = inventory.Overload;
+                int baseline = actor.GameMagazineCapacity;
+                Assert.That(actor.CartridgeCapacityStat, Is.EqualTo((baseline + 20L, 20)));
+                Assert.That(command.SquadMembers[1].GetComponent<Combatant>().CartridgeCapacityStat, Is.EqualTo((0L, 0)));
+                var categories = new[] { EquipmentCatalogCategory.Automatic, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogCategory.Machine,
+                    EquipmentCatalogCategory.Sniper, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogCategory.Mortar, EquipmentCatalogCategory.Shotgun };
+                Assert.That(categories.Select(ApprovedCommonTraits.CartridgeCapacityStat), Is.EqualTo(new[] { 20, 10, 50, 10, 5, 5, 0 }));
+
+                var display = new ItemInstance(InventoryCatalog.FindPickup("primary.vesper"));
+                Assert.That(inventory.TryStore(display), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => inventory.At(index) == display);
+                Assert.That(command.MoveInventory(member, slot, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                long displayed = display.Definition.CatalogStats.Value.Quantity + 20L;
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("CartridgeCapacityStatStatus", displayed, 20)));
+                Assert.That(actor.CartridgeCapacityStat, Is.EqualTo((displayed, 20)));
+                Assert.That(actor.GameMagazineCapacity, Is.EqualTo(baseline));
+                Assert.That((inventory.ReserveCount, inventory.ReserveLimit, inventory.Overload), Is.EqualTo((reserve, reserveLimit, overload)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                actor = member.GetComponent<Combatant>();
+                inventory = member.Inventory;
+                Assert.That(member.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.CartridgeCapacity));
+                Assert.That(inventory.DisplayEquipment.InstanceId, Is.EqualTo(display.InstanceId));
+                Assert.That(actor.CartridgeCapacityStat, Is.EqualTo((displayed, 20)));
+                yield return new WaitForSecondsRealtime(.15f);
+                if (GameObject.Find("Support stat status") == null)
+                    ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("CartridgeCapacityStatStatus", displayed, 20)));
+                Assert.That(command.MoveInventory(member, UnitInventory.PrimarySlot, slot, 1), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                Assert.That(actor.CartridgeCapacityStat, Is.EqualTo((baseline + 20L, 20)));
+                Assert.That((inventory.ReserveCount, inventory.ReserveLimit, inventory.Overload), Is.EqualTo((reserve, reserveLimit, overload)));
+                Assert.That(command.DropEquipment(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                Assert.That(actor.CartridgeCapacityStat, Is.EqualTo((0L, 0)));
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Support stat status"), Is.Null);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LuckyDrawDropsOneCompatibleRecordAndDoesNotReissue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LuckyDraw-" + Guid.NewGuid().ToString("N"));
@@ -6871,7 +6970,7 @@ namespace TaskForce.Rts.Tests
                     if (!GameObject.Find("Next test traits").GetComponent<Button>().interactable) break;
                     ClickRosterTestButton("Next test traits");
                 }
-                Assert.That((visible.Count, available), Is.EqualTo((23, 16)));
+                Assert.That((visible.Count, available), Is.EqualTo((23, 18)));
                 var lucky = FindTrait("lucky-draw");
                 Assert.That(lucky.interactable, Is.False);
                 Assert.That(lucky.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("TraitTestPending")));

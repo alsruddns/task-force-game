@@ -195,6 +195,12 @@ namespace TaskForce.Rts
                     actor.LeaderMagazineCapacityStatBonus);
                 supportStats = supportStats == null ? status : supportStats + " | " + status;
             }
+            var cartridgeCapacity = actor.CartridgeCapacityStat;
+            if (cartridgeCapacity.Bonus > 0)
+            {
+                string status = UiText.Get("CartridgeCapacityStatStatus", cartridgeCapacity.Capacity, cartridgeCapacity.Bonus);
+                supportStats = supportStats == null ? status : supportStats + " | " + status;
+            }
             bool showSupportStats = supportStats != null;
             if (supportStatStatus.gameObject.activeSelf != showSupportStats)
             {
