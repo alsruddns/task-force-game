@@ -557,6 +557,10 @@ namespace TaskForce.Rts
             ["ShortcutStop"] = ("Stop", "정지"),
             ["ShortcutHold"] = ("Hold position", "위치 고수"),
             ["ShortcutInventorySlot"] = ("Inventory slot {0}", "인벤토리 슬롯 {0}"),
+            ["ShortcutTargetCommand"] = ("Target command", "대상 명령"),
+            ["ShortcutAuxiliaryRepair"] = ("Auxiliary repair command", "보조 수리 명령"),
+            ["ShortcutGroupAssignModifier"] = ("Assign control group modifier", "부대 지정 보조키"),
+            ["MatchSpeed"] = ("Game speed", "게임 배속"),
             ["QuickDisplay"] = ("Display", "표시 설정"),
             ["DisplayMinimapFilters"] = ("Minimap Filters", "미니맵 표시 필터"),
             ["DisplayMapSupplies"] = ("Detected Supplies", "탐사로 발견한 물자"),
@@ -618,7 +622,7 @@ namespace TaskForce.Rts
             ["Enlisted"] = ("Enlisted", "병사"),
             ["Unspecified"] = ("Unspecified", "미지정"),
             ["Survival"] = ("Survival", "생존"),
-            ["Controls"] = ("{0}{1}{2}{3}{12} Pan · {4}/{5} Zoom\n{13}/{14} or {8}/{9} Tilt · {10}/{11} Rotate\nClick/drag select · {6} Add/Queue\n{7} Move · A Attack · {15} Stop · {16} Hold", "{0}{1}{2}{3}{12} 이동 · {4}/{5} 확대/축소\n{13}/{14} 또는 {8}/{9} 상하 각도 · {10}/{11} 좌우 회전\n클릭/드래그 선택 · {6} 추가/예약\n{7} 이동 · A 공격 · {15} 정지 · {16} 위치 고수"),
+            ["Controls"] = ("{0}{1}{2}{3}{12} Pan · {4}/{5} Zoom\n{13}/{14} or {8}/{9} Tilt · {10}/{11} Rotate\nClick/drag select · {6} Add/Queue\n{7} Move · {17} Attack · {15} Stop · {16} Hold", "{0}{1}{2}{3}{12} 이동 · {4}/{5} 확대/축소\n{13}/{14} 또는 {8}/{9} 상하 각도 · {10}/{11} 좌우 회전\n클릭/드래그 선택 · {6} 추가/예약\n{7} 이동 · {17} 공격 · {15} 정지 · {16} 위치 고수"),
             ["ShortcutsTitle"] = ("Keyboard Shortcuts", "단축키 설정"),
             ["ShortcutPanUp"] = ("Pan up", "카메라 위"),
             ["ShortcutPanDown"] = ("Pan down", "카메라 아래"),
@@ -2104,9 +2108,19 @@ namespace TaskForce.Rts
             return unit.name;
         }
 
-        internal static string ItemName(ItemDefinition item) =>
-            item.Kind == ItemKind.InventoryOnly && ApprovedEquipmentCatalog.TryGet(item.Id, out var entry)
-                ? IsKorean ? entry.Korean : entry.English : Get(item.LabelKey);
+        internal static string ItemName(ItemDefinition item) => ItemName(item, IsKorean);
+
+        internal static string ItemName(ItemDefinition item, bool korean)
+        {
+            if (ApprovedEquipmentCatalog.TryGet(item.Id, out var approved))
+                return korean ? approved.Korean : approved.English;
+            if (Catalog.TryGetValue(item.LabelKey, out var label))
+            {
+                string name = korean ? label.Korean : label.English;
+                if (!string.IsNullOrWhiteSpace(name)) return name;
+            }
+            return Format("InventoryOther", korean);
+        }
 
         internal static string SkillToggleState(bool active) => Get(active ? "SkillRadarOn" : "SkillRadarOff");
 

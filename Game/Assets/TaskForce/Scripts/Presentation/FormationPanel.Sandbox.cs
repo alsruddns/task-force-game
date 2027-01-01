@@ -222,7 +222,7 @@ namespace TaskForce.Rts
                 if (slot > 0) slots.Append(" · ");
                 var item = inventory.At(slot);
                 slots.Append(item == null ? UiText.Get("InventoryEmpty") :
-                    UiText.Get("SandboxSupplyStack", UiText.Get(item.Definition.LabelKey), inventory.Quantity(slot)));
+                    UiText.Get("SandboxSupplyStack", UiText.ItemName(item.Definition), inventory.Quantity(slot)));
             }
             sandboxPackLabel.text = UiText.Get("SandboxSupplyPack", slots);
             RefreshSandboxRecovery();
@@ -233,7 +233,7 @@ namespace TaskForce.Rts
                 button.interactable = available && UnitInventory.IsSandboxRecovery(item?.Definition);
                 button.GetComponentInChildren<Text>().text = UiText.Get("SandboxRecoverySlot", slot + 1,
                     slot == inventory.PendingUseSlot ? UiText.Get("SandboxRecoveryUsing") :
-                    item == null ? UiText.Get("InventoryEmpty") : UiText.Get(item.Definition.LabelKey));
+                    item == null ? UiText.Get("InventoryEmpty") : UiText.ItemName(item.Definition));
             }
         }
 

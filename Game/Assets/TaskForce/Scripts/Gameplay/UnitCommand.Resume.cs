@@ -99,8 +99,23 @@ namespace TaskForce.Rts
                     if (previousParts != null) staged.ApplyEnvironmentParts(previousParts);
                     staged.DisableFailedResume();
                 }
-                Time.timeScale = previousScale;
+                if (encounterStarted && Display.MatchSpeed != 1f) ApplyMatchSpeed(previousScale);
+                else Time.timeScale = previousScale;
             }
+        }
+
+        private float appliedMatchSpeed;
+
+        internal void ApplyMatchSpeed(float fallback)
+        {
+            appliedMatchSpeed = Display.MatchSpeed;
+            Time.timeScale = appliedMatchSpeed == 1f ? fallback : appliedMatchSpeed;
+        }
+
+        private void OnDestroy()
+        {
+            if (appliedMatchSpeed > 1f && Time.timeScale == appliedMatchSpeed)
+                Time.timeScale = 1f;
         }
 
         private static bool CanResumeAllyApproach(Encounter encounter, SquadUnit unit, SkillDefinition skill,

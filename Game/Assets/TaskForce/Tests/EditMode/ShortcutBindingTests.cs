@@ -15,10 +15,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.F10));
             Assert.That(bindings[ShortcutAction.QueueModifier], Is.EqualTo(Key.LeftShift));
             Assert.That(bindings[ShortcutBindings.Group(9)], Is.EqualTo(Key.Digit0));
-            foreach (var key in new[] { Key.A, Key.X, Key.LeftCtrl, Key.Escape, Key.RightShift, Key.Enter })
+            foreach (var key in new[] { Key.LeftCtrl, Key.Escape, Key.RightShift, Key.Enter })
                 Assert.That(bindings.Bind(ShortcutAction.Pickup, key, out _), Is.EqualTo(ShortcutBindResult.Reserved), key.ToString());
             Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.Space, out var spaceOwner), Is.EqualTo(ShortcutBindResult.Conflict));
             Assert.That(spaceOwner, Is.EqualTo(ShortcutAction.CycleUnit));
+            Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.A, out var targetOwner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(targetOwner, Is.EqualTo(ShortcutAction.TargetCommand));
+            Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.X, out var repairOwner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(repairOwner, Is.EqualTo(ShortcutAction.AuxiliaryRepair));
             Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.Tab, out var tabOwner), Is.EqualTo(ShortcutBindResult.Conflict));
             Assert.That(tabOwner, Is.EqualTo(ShortcutAction.CycleAndFocus));
             Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.None, out _), Is.EqualTo(ShortcutBindResult.Applied));

@@ -64,8 +64,7 @@ namespace TaskForce.Rts
                 button.onClick.AddListener(() =>
                 {
                     if (SkillInvestmentOpen) { InvestFromSkillPanel(slot); return; }
-                    var keys = Keyboard.current;
-                    input.PressSkill(slot, keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed));
+                    input.PressSkill(slot, input.QueueModifierHeld);
                 });
             }
             magazineStatus = CreateLabel("Magazine Status", skillPanel, 12, 88, 295);

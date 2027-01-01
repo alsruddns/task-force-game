@@ -191,7 +191,7 @@ namespace TaskForce.Rts
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             recoveryPresetMember = null;
-            if (paused) Time.timeScale = previousScale;
+            if (paused) command.ApplyMatchSpeed(previousScale);
             paused = choosingSaves = optionsOpen = encyclopediaOpen = sandboxOpen = false;
             sandboxPresetsOpen = sandboxPresetConfirmDelete = sandboxMonsterMenuOpen = qaSkillsOpen = false;
             accountPage = AccountPage.Closed;
@@ -370,6 +370,20 @@ namespace TaskForce.Rts
             if (BookmarkCamera != null)
                 SaveButton(saveCard, "Open Camera Bookmarks", "CameraBookmarks", 348, 263, 270, OpenCameraBookmarks);
             SaveButton(saveCard, "Pause Camera Speed", "CameraSceneTitle", 348, 300, 270, () => OpenCameraOptions(true));
+            Label(saveCard, UiText.Get("MatchSpeed"), 24, 390, 124, 28, 16);
+            int x = 148;
+            foreach (int speed in GameDisplayOptions.MatchSpeeds)
+            {
+                var button = SaveButton(saveCard, "Match Speed " + speed, "MatchSpeed", x, 384, 76, () =>
+                {
+                    command.Display.SetMatchSpeed(speed);
+                    previousScale = command.Display.MatchSpeed;
+                    DrawPause();
+                });
+                button.GetComponentInChildren<Text>().text = (speed / 10f).ToString("0.#", CultureInfo.InvariantCulture) + "×";
+                button.interactable = command.Display.MatchSpeedTenths != speed;
+                x += 82;
+            }
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

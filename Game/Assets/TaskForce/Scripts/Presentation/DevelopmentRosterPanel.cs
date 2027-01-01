@@ -407,7 +407,7 @@ namespace TaskForce.Rts
             bool eligible, InstalledStructure fieldStorage)
         {
             bool active = member.MovementPracticeFrame == item;
-            string name = UiText.Format(item.Definition.LabelKey, korean);
+            string name = UiText.ItemName(item.Definition, korean);
             GUILayout.Label($"{slot + 1}. {name} · LV{item.Definition.Level} · {Local("이동 연습", "Movement practice")} " +
                 $"+{item.Definition.Part.Value.Move:0.##} · {Local("현재 이동", "Current move")} {member.Move:0.##}");
             GUI.enabled = eligible;
@@ -563,7 +563,7 @@ namespace TaskForce.Rts
                 GUILayout.Label(Local("설치 보관함 물품", "Field locker contents"));
                 for (int slot = 0; slot < fieldStorage.Storage.Capacity; slot++)
                     if (fieldStorage.Storage.At(slot) is ItemInstance item &&
-                        GUILayout.Button($"{Local("꺼내기", "Take")} · {UiText.Get(item.Definition.LabelKey)} ×{fieldStorage.Storage.Quantity(slot)}"))
+                        GUILayout.Button($"{Local("꺼내기", "Take")} · {UiText.ItemName(item.Definition)} ×{fieldStorage.Storage.Quantity(slot)}"))
                         command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: false);
             }
             if (command.DevelopmentLockerAvailable)

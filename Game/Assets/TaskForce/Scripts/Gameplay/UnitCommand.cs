@@ -290,6 +290,8 @@ namespace TaskForce.Rts
             if (HasMapSettlement || FloorRules != null)
                 ActiveEncounter.BindExplorationCamera(GetComponent<RtsInputController>()?.CameraController?.ViewCamera);
             if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
+            if (ActiveEncounter.IsProductionSurvival && Display.MatchSpeed != 1f)
+                ApplyMatchSpeed(Time.timeScale);
             return true;
         }
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -65,14 +67,15 @@ namespace TaskForce.Rts
         internal const string IsolatedShortcutsKey = "taskforce.map01-roster-test.shortcuts";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
         internal const string IsolatedHudKey = "taskforce.map01-roster-test.hud";
-        private const int Version = 11;
+        private const int Version = 12;
+        internal static IReadOnlyList<int> MatchSpeeds { get; } = Array.AsReadOnly(new[] { 10, 13, 15, 17, 20, 30 });
         private const HudDisplay All = (HudDisplay)((1 << 23) - 1);
         private const HudDisplay NewMinimapLayers = HudDisplay.MapSupplies | HudDisplay.MapFacilities | HudDisplay.MapSurveyAreas;
 
         [Serializable]
         private sealed class HudPreferences
         {
-            public int scale;
+            public int scale, matchSpeedTenths;
             public HudDisplay visible;
             public CameraSceneOptions cameraScene;
         }
@@ -80,7 +83,7 @@ namespace TaskForce.Rts
         [Serializable]
         private sealed class Settings
         {
-            public int version, scale;
+            public int version, scale, matchSpeedTenths;
             public HudDisplay visible;
             public GameResolution resolution;
             public GameWindow window;
@@ -105,6 +108,15 @@ namespace TaskForce.Rts
         internal bool AutomaticPickupEnabled => settings.automaticPickupEnabled;
         internal uint AutomaticPickupItems => settings.automaticPickupItems;
         internal int Scale => settings.scale;
+        internal int MatchSpeedTenths => MatchSpeeds.Contains(settings.matchSpeedTenths) ? settings.matchSpeedTenths : 10;
+        internal float MatchSpeed => MatchSpeedTenths / 10f;
+
+        internal void SetMatchSpeed(int tenths)
+        {
+            if (!MatchSpeeds.Contains(tenths) || MatchSpeedTenths == tenths) return;
+            settings.matchSpeedTenths = tenths;
+            SaveHud();
+        }
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
         internal bool Shows(HudDisplay layer) => (settings.visible & layer) != 0;
@@ -154,6 +166,7 @@ namespace TaskForce.Rts
                 settings.scale = saved.scale;
                 settings.visible = saved.visible;
                 settings.cameraScene = saved.cameraScene.Normalized();
+                settings.matchSpeedTenths = saved.matchSpeedTenths;
             }
             catch (ArgumentException) { }
         }
@@ -263,7 +276,8 @@ namespace TaskForce.Rts
             }
             var saved = new HudPreferences
             {
-                scale = settings.scale, visible = settings.visible, cameraScene = settings.cameraScene
+                scale = settings.scale, visible = settings.visible, cameraScene = settings.cameraScene,
+                matchSpeedTenths = MatchSpeedTenths
             };
             PlayerPrefs.SetString(isolatedHudPreference, JsonUtility.ToJson(saved));
             PlayerPrefs.Save();

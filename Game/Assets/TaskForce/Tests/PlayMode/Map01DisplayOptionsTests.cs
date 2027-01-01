@@ -277,6 +277,11 @@ namespace TaskForce.Rts.Tests
                 Assert.That(supplies.Contains(bundle), Is.False);
                 Assert.That(bundle.ItemCount, Is.Zero);
                 Assert.That(unaffected.ItemCount, Is.EqualTo(2));
+                var affectedIds = new System.Collections.Generic.HashSet<System.Guid> { unaffected.EntityId };
+                Assert.That(encounter.DeliverGroundSupplyArea(affectedIds, new DamageResult(true, false, 0, 0, 0)), Is.Zero);
+                Assert.That(encounter.DeliverGroundSupplyArea(affectedIds, new DamageResult(true, false, 1, 0, 0)), Is.EqualTo(1));
+                Assert.That(encounter.DeliverGroundSupplyArea(affectedIds, new DamageResult(true, false, 1, 0, 0)), Is.Zero);
+                Assert.That(supplies.Contains(unaffected), Is.False);
 
                 Vector3 hiddenPoint = default;
                 bool groundFound = false;
@@ -301,6 +306,21 @@ namespace TaskForce.Rts.Tests
                 Assert.That(model.forceRenderingOff, Is.False);
 
                 Click("Pause Match");
+                double pausedElapsed = encounter.StatisticsTime;
+                Click("Match Speed 17");
+                yield return new WaitForSecondsRealtime(.08f);
+                Assert.That(Time.timeScale, Is.Zero);
+                Assert.That(encounter.StatisticsTime, Is.EqualTo(pausedElapsed));
+                Click("Resume Match");
+                Assert.That(Time.timeScale, Is.EqualTo(1.7f).Within(.001f));
+                yield return new WaitForSecondsRealtime(.08f);
+                Assert.That(encounter.StatisticsTime, Is.GreaterThan(pausedElapsed));
+
+                Click("Pause Match");
+                var speedReload = new GameDisplayOptions();
+                speedReload.UseIsolatedHudPreferences(key);
+                Assert.That(speedReload.MatchSpeed, Is.EqualTo(1.7f).Within(.001f));
+                Click("Match Speed 10");
                 Click("Pause Camera Speed");
                 Click("Camera Pan Plus");
                 Assert.That(command.Display.CameraScene.panPercent, Is.EqualTo(110));
@@ -311,6 +331,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(command.Display.CameraScene.panPercent, Is.EqualTo(100));
                 reopened.UseIsolatedHudPreferences(key);
                 Assert.That(reopened.CameraScene.panPercent, Is.EqualTo(100));
+                Assert.That(reopened.MatchSpeed, Is.EqualTo(1f));
             }
             finally
             {

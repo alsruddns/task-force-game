@@ -185,7 +185,7 @@ namespace TaskForce.Rts
             else if (Pressed(keys, ShortcutAction.SkillW)) PressSkill(GrowthSkill.W, QueueModifierHeld);
             else if (Pressed(keys, ShortcutAction.SkillE)) PressSkill(GrowthSkill.E, QueueModifierHeld);
             else if (Pressed(keys, ShortcutAction.SkillR)) PressSkill(GrowthSkill.R, QueueModifierHeld);
-            else if (command.AuxiliarySkills && keys.xKey.wasPressedThisFrame) RequestMagazineAction(MagazineAction.Repair);
+            else if (command.AuxiliarySkills && Pressed(keys, ShortcutAction.AuxiliaryRepair)) RequestMagazineAction(MagazineAction.Repair);
         }
 
         internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)

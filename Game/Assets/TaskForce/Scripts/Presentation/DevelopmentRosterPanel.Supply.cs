@@ -5,6 +5,10 @@ namespace TaskForce.Rts
 {
     internal sealed partial class DevelopmentRosterPanel
     {
+        private static string InstallationName(InstalledStructure site) =>
+            site.Item?.Definition is { } item ? UiText.ItemName(item) :
+                UiText.Get(site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey);
+
         private void DrawTrainingSupply(DevelopmentRosterMember member)
         {
             var schedule = roster.SupplySchedule;
@@ -95,8 +99,8 @@ namespace TaskForce.Rts
                 return;
             }
             foreach (var crate in command.DevelopmentRemovableGroundSupplies())
-                if (GUILayout.Button(Local($"제거 선택 · {UiText.Get(crate.MarkerItem.Definition.LabelKey)} ×{crate.ItemCount}",
-                    $"Select removal · {UiText.Get(crate.MarkerItem.Definition.LabelKey)} ×{crate.ItemCount}")))
+                if (GUILayout.Button(Local($"제거 선택 · {UiText.ItemName(crate.MarkerItem.Definition)} ×{crate.ItemCount}",
+                    $"Select removal · {UiText.ItemName(crate.MarkerItem.Definition)} ×{crate.ItemCount}")))
                     command.ChooseDevelopmentGroundRemoval(crate.EntityId);
             foreach (var locker in command.DevelopmentRemovableLockers())
                 if (GUILayout.Button(Local($"보관함 제거 선택 · {locker.Health:0} HP", $"Select locker removal · {locker.Health:0} HP")))
@@ -133,7 +137,7 @@ namespace TaskForce.Rts
             {
                 if (!eligible || site.Kind == InstallationKind.TrainingTankSupport || !command.CanInteractDevelopmentInstallation(site)) continue;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{UiText.Get(site.Item?.Definition.LabelKey ?? (site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey))} · HP {site.Health:0}/{site.MaximumHealth:0}");
+                GUILayout.Label($"{InstallationName(site)} · HP {site.Health:0}/{site.MaximumHealth:0}");
                 if (command.DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer)
                 {
                     if (command.CanBeginDevelopmentRepair(site) &&
@@ -180,7 +184,7 @@ namespace TaskForce.Rts
         }
 
         private static string GearRequestName(string id) =>
-            InventoryCatalog.FindPickup(id) is ItemDefinition item ? UiText.Get(item.LabelKey) : id;
+            InventoryCatalog.FindPickup(id) is ItemDefinition item ? UiText.ItemName(item) : UiText.Get("InventoryOther");
 
         private readonly SupplyMarkerCounts supplyMarkerCounts = new();
 
@@ -247,7 +251,7 @@ namespace TaskForce.Rts
                 var screen = camera.WorldToScreenPoint(site.transform.position + Vector3.up);
                 if (screen.z >= camera.nearClipPlane && !ContainsPointer(screen))
                     GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
-                        UiText.Get(site.Item?.Definition.LabelKey ?? (site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey)));
+                        InstallationName(site));
             }
             supplyMarkerCounts.RefreshVisible(command);
             var rows = supplyMarkerCounts.Rows;

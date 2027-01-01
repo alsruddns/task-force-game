@@ -504,7 +504,7 @@ namespace TaskForce.Rts
                     CancelGesture();
                     command.Issue(Pressed(keys, ShortcutAction.Stop) ? Order.Stop : Order.Hold);
                 }
-                else if (keys.aKey.wasPressedThisFrame && selection.Selected.Count > 0)
+                else if (Pressed(keys, ShortcutAction.TargetCommand) && selection.Selected.Count > 0)
                     BeginSelectionMode();
             }
             if (AimingCompanionWork)
@@ -694,7 +694,8 @@ namespace TaskForce.Rts
                 return false;
             }
 
-            bool assigning = keys.ctrlKey.isPressed;
+            bool assigning = command.Display.Shortcuts.IsDefault(ShortcutAction.GroupAssignModifier)
+                ? keys.ctrlKey.isPressed : Held(keys, ShortcutAction.GroupAssignModifier);
             if (assigning) ClearGroupTap();
             for (int slot = 0; slot < ShortcutBindings.GroupCount; slot++)
             {

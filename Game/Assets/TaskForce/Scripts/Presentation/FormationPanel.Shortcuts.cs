@@ -49,7 +49,9 @@ namespace TaskForce.Rts
             foreach (var key in keyboard.allKeys)
             {
                 if (!key.wasPressedThisFrame) continue;
-                if (keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed ||
+                bool assigningCtrl = capturing == ShortcutAction.GroupAssignModifier &&
+                    key.keyCode is Key.LeftCtrl or Key.RightCtrl;
+                if ((keyboard.ctrlKey.isPressed && !assigningCtrl) || keyboard.altKey.isPressed ||
                     (keyboard.shiftKey.isPressed && key.keyCode is not (Key.LeftShift or Key.RightShift)))
                 {
                     shortcutMessage = UiText.Get("ShortcutUnsupported");

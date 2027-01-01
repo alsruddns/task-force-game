@@ -1102,7 +1102,8 @@ namespace TaskForce.Rts
                 shortcuts.KeyLabel(ShortcutAction.YawLeft), shortcuts.KeyLabel(ShortcutAction.YawRight),
                 command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty,
                 shortcuts.KeyLabel(ShortcutAction.PitchIncrease), shortcuts.KeyLabel(ShortcutAction.PitchDecrease),
-                shortcuts.KeyLabel(ShortcutAction.Stop), shortcuts.KeyLabel(ShortcutAction.Hold));
+                shortcuts.KeyLabel(ShortcutAction.Stop), shortcuts.KeyLabel(ShortcutAction.Hold),
+                shortcuts.KeyLabel(ShortcutAction.TargetCommand));
         }
 
         private static readonly ProfilerMarker RefreshMarker = new("TaskForce.QA.HudRefresh");

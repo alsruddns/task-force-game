@@ -9,7 +9,8 @@ namespace TaskForce.Rts
         Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight, SkillInvestment,
         CameraFollow, CameraReset, CycleAndFocus, PitchIncrease, PitchDecrease, Cancel, Jump,
         SkillQ, SkillW, SkillE, SkillR, SkillTraining, Prone, Sprint, Stop, Hold,
-        Inventory1, Inventory2, Inventory3, Inventory4, Inventory5, Inventory6, Inventory7, Inventory8
+        Inventory1, Inventory2, Inventory3, Inventory4, Inventory5, Inventory6, Inventory7, Inventory8,
+        TargetCommand, AuxiliaryRepair, GroupAssignModifier
     }
 
     internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
@@ -30,7 +31,8 @@ namespace TaskForce.Rts
             Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown, Key.O,
             Key.Insert, Key.PageUp, Key.Tab, Key.Equals, Key.Minus, Key.Escape, Key.F,
             Key.Q, Key.W, Key.E, Key.R, Key.B, Key.C, Key.T, Key.S, Key.H,
-            Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8
+            Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8,
+            Key.A, Key.X, Key.LeftCtrl
         };
         internal const int GroupCount = 10;
         private const int LegacyCount = (int)ShortcutAction.TiltUp;
@@ -95,7 +97,7 @@ namespace TaskForce.Rts
         {
             if (saved == null || (saved.Length != LegacyCount && saved.Length != (int)ShortcutAction.SkillInvestment &&
                 saved.Length != (int)ShortcutAction.CameraFollow && saved.Length != (int)ShortcutAction.PitchIncrease &&
-                saved.Length != Defaults.Length)) return null;
+                saved.Length != (int)ShortcutAction.TargetCommand && saved.Length != Defaults.Length)) return null;
             var migrated = (Key[])saved.Clone();
             int pause = (int)ShortcutAction.Pause;
             for (int i = 0; i < migrated.Length; i++)
@@ -106,7 +108,7 @@ namespace TaskForce.Rts
                 if (Check(migrated, (ShortcutAction)i, fallback, out _) == ShortcutBindResult.Applied)
                     migrated[i] = fallback;
             }
-            if (migrated.Length < Defaults.Length)
+            if (migrated.Length <= (int)ShortcutAction.PitchIncrease)
             {
                 if (migrated[pause] == Key.Escape) migrated[pause] = Key.F10;
                 int cycle = (int)ShortcutAction.CycleUnit;
@@ -156,7 +158,9 @@ namespace TaskForce.Rts
                 conflict = ShortcutAction.Pause;
                 return ShortcutBindResult.Conflict;
             }
-            if (key is Key.A or Key.X or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter)
+            if (key is Key.LeftCtrl or Key.RightCtrl)
+                return action == ShortcutAction.GroupAssignModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
+            if (key is Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter)
                 return ShortcutBindResult.Reserved;
             if (key is not (>= Key.A and <= Key.Z or >= Key.Digit1 and <= Key.Digit0 or
                 >= Key.Numpad0 and <= Key.Numpad9 or Key.NumpadPlus or Key.NumpadMinus or
@@ -200,7 +204,7 @@ namespace TaskForce.Rts
         internal static bool CanClear(ShortcutAction action) =>
             action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or
                 ShortcutAction.ZoomIn or ShortcutAction.ZoomOut || action >= ShortcutAction.TiltUp &&
-                action != ShortcutAction.Cancel;
+                action is not (ShortcutAction.Cancel or ShortcutAction.GroupAssignModifier);
 
         internal static string ActionLabel(ShortcutAction action)
         {

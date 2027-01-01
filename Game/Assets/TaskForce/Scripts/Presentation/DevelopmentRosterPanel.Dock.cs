@@ -98,7 +98,7 @@ namespace TaskForce.Rts
             for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
             {
                 var item = member?.Inventory.ItemForInventoryUi(slot);
-                string name = item == null ? "–" : UiText.Get(item.Definition.LabelKey);
+                string name = item == null ? "–" : UiText.ItemName(item.Definition);
                 string label = item == null ? name : $"{name} ×{member.Inventory.Quantity(slot)}";
                 if (GUI.Button(new Rect(614 + slot % 2 * 150, 576 + slot / 2 * 30, 147, 26),
                     new GUIContent($"F{slot + 1} {label}", label)) && slot < UnitInventory.GeneralSlots && item != null)
