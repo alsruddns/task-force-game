@@ -114,11 +114,13 @@ namespace TaskForce.Rts
             ClassRank(GrowthSkill.Training) >= ClassSkills.AreaSupportMasteryRank && classification.Type == GameDamageType.Explosive
                 ? SkillCatalog.AreaRoleTraining.mortarExplosiveBonus : 0;
 
-        internal double TypedSkillHpBonus(GameDamageClassification classification) =>
-            Math.Max(ActiveLeaderAura.TypedHpEffectBonus(classification.Type), MortarExplosiveBonus(classification));
+        private double ExplosiveAffinityBonus(GameDamageClassification classification) =>
+            encounter?.IsolatedRoleRoster == true && classification.Type == GameDamageType.Explosive
+                ? (traits?.EquippedBalanceValue(CommonTrait.ExplosiveAffinity, 0) ?? 0) / 100d : 0;
 
-        internal bool ReceivesLeaderTypedHpEffect(LeaderAura aura, GameDamageClassification classification) =>
-            aura.TypedHpEffectBonus(classification.Type) > MortarExplosiveBonus(classification);
+        internal double TypedSkillHpBonus(GameDamageClassification classification) =>
+            ActiveLeaderAura.TypedHpEffectBonus(classification.Type) + MortarExplosiveBonus(classification) +
+            ExplosiveAffinityBonus(classification);
 
         internal bool TryApplyMortarPulse(Vector3 point, SkillRankData rank)
         {

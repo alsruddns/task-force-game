@@ -43,8 +43,8 @@ namespace TaskForce.Rts
                 navigation != null && !navigation.IsSprinting && actor.RestSiteRecovery > 0,
                 actor.ReceivesLeaderDefense(leader), silenced: actor.ActiveSkillSuppressed,
                 receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
-            if (actor.ReceivesLeaderTypedHpEffect(leader, Encounter.PyroFireStatus)) state |= ReceivedAura.FireEffect;
-            if (actor.ReceivesLeaderTypedHpEffect(leader, ClassSkills.MortarAreaStatus)) state |= ReceivedAura.ExplosiveEffect;
+            if (leader.FireEffectBonus > 0) state |= ReceivedAura.FireEffect;
+            if (leader.ExplosiveEffectBonus > 0) state |= ReceivedAura.ExplosiveEffect;
             if (leader.CriticalChanceStatBonus > 0) state |= ReceivedAura.LeaderCriticalStat;
             if (leader.MagazineCapacityStatBonus > 0) state |= ReceivedAura.LeaderMagazineStat;
             return actor.ReceivedMarksmanAuraAt(now) > 0 ? state | ReceivedAura.MarksmanCritical : state;

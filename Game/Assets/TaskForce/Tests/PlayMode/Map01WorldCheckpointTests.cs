@@ -715,6 +715,140 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TypedHpBonusesAddAcrossSourcesAndPreserveCastSnapshots()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TypedHpBonuses-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Typed HP bonuses";
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Map01 Test Add demolition-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Formation Traits 1");
+                while (GameObject.Find("Test trait explosive-affinity") == null)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait explosive-affinity");
+                ClickRosterTestButton("Test trait slot 2");
+                Assert.That(GameObject.Find("Test trait explosive-affinity").GetComponent<Button>().interactable, Is.False);
+                ClickRosterTestButton("Close Traits");
+                Assert.That(CommonTraits.Find(CommonTrait.ExplosiveAffinity).RuntimeAvailable, Is.False);
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var mortar = command.SquadMembers[0];
+                var otherMortar = command.SquadMembers[1];
+                var auraLeader = command.SquadMembers[2];
+                var actor = mortar.GetComponent<Combatant>();
+                var otherActor = otherMortar.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var classification = ClassSkills.MortarAreaStatus;
+
+                Assert.That(actor.TypedSkillHpBonus(classification), Is.EqualTo(.20).Within(.00001));
+                Assert.That(otherActor.TypedSkillHpBonus(classification), Is.Zero);
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(auraLeader), Is.True);
+                Assert.That(otherActor.TypedSkillHpBonus(classification), Is.EqualTo(.10).Within(.00001));
+                Assert.That(actor.TypedSkillHpBonus(Encounter.PyroFireStatus), Is.Zero);
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(mortar), Is.True);
+
+                selection.SelectSingle(otherMortar, false);
+                otherMortar.Progression.AwardExperience(100000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(otherMortar, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(otherActor.TypedSkillHpBonus(classification), Is.EqualTo(.15).Within(.00001));
+
+                selection.SelectSingle(mortar, false);
+                mortar.Progression.AwardExperience(100000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(mortar, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(auraLeader), Is.True);
+                Assert.That(actor.TypedSkillHpBonus(classification), Is.EqualTo(.45).Within(.00001));
+                Assert.That(ReceivedAuraIcons.ReadMatch(actor, mortar.Navigation, encounter, Time.timeAsDouble)
+                    .HasFlag(ReceivedAura.ExplosiveEffect), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(
+                    new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponentInChildren<Text>().text, Does.Contain("2900"));
+
+                Vector3 start = mortar.transform.position;
+                var point = Ground(start + Vector3.right * 140);
+                var target = encounter.SpawnMonster(point, Map01MonsterDesignCatalog.TitanId);
+                Assert.That(target, Is.Not.Null);
+                target.SetOrder(Order.Stop);
+                var targetId = target.WorldEntityId;
+                double initialHp = target.CurrentHealth;
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(mortar.Navigation.Agent.Warp(Ground(auraLeader.transform.position + Vector3.right * 205)), Is.True);
+                Assert.That(actor.TypedSkillHpBonus(classification), Is.EqualTo(.35).Within(.00001));
+                Assert.That(ReceivedAuraIcons.ReadMatch(actor, mortar.Navigation, encounter, Time.timeAsDouble)
+                    .HasFlag(ReceivedAura.ExplosiveEffect), Is.False);
+                Assert.That(mortar.Navigation.Agent.Warp(start), Is.True);
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(mortar), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                mortar = command.SquadMembers[0];
+                actor = mortar.GetComponent<Combatant>();
+                Assert.That(mortar.IsLeader, Is.True);
+                Assert.That(actor.TypedSkillHpBonus(classification), Is.EqualTo(.35).Within(.00001));
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var field = resumed.entities.infiltrationFields.Single();
+                Assert.That(field.tuning.explosiveBonus, Is.EqualTo(.45).Within(.00001));
+                target = encounter.Actors.Single(creature => creature.WorldEntityId == targetId);
+                Assert.That(target.CurrentHealth, Is.EqualTo(initialHp).Within(.001));
+                encounter.AdvanceTimedCreatureAreas(Time.timeAsDouble + field.nextTick + .02);
+                Assert.That(target.CurrentHealth, Is.EqualTo(initialHp - 1450).Within(.001));
+
+                command.GetComponent<UnitSelection>().SelectSingle(mortar, false);
+                input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(target.CurrentHealth, Is.EqualTo(initialHp - 1450 - 2700).Within(.001));
+
+                Vector3 Ground(Vector3 sample)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(sample), out var ground), Is.True);
+                    return ground;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TypedLeaderAurasApplyToRpgStatusEffectsAndResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01TypedLeaderAura-" + Guid.NewGuid().ToString("N"));
@@ -800,9 +934,9 @@ namespace TaskForce.Rts.Tests
 
                 for (int rank = 0; rank < 4; rank++)
                     Assert.That(command.InvestSkill(mortar, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
-                Assert.That(mortarActor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus), Is.EqualTo(.15));
+                Assert.That(mortarActor.TypedSkillHpBonus(ClassSkills.MortarAreaStatus), Is.EqualTo(.25));
                 Assert.That(ReceivedAuraIcons.ReadMatch(mortarActor, mortar.Navigation, encounter, Time.timeAsDouble)
-                    .HasFlag(ReceivedAura.ExplosiveEffect), Is.False);
+                    .HasFlag(ReceivedAura.ExplosiveEffect), Is.True);
                 input.PressSkill(GrowthSkill.R, false);
                 Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
 
@@ -828,14 +962,14 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
                 var field = resumed.entities.infiltrationFields.Single();
                 var burn = resumed.entities.pyroBurns.Single();
-                Assert.That(field.tuning.explosiveBonus, Is.EqualTo(.15));
+                Assert.That(field.tuning.explosiveBonus, Is.EqualTo(.25));
                 Assert.That(burn.typedHpBonus, Is.EqualTo(.1));
                 double now = Time.timeAsDouble;
                 double fireBeforeTick = fireTarget.CurrentHealth, explosiveBeforeTick = explosiveTarget.CurrentHealth;
                 encounter.AdvancePyroBurns(now + burn.nextTick + .02);
                 encounter.AdvanceTimedCreatureAreas(now + field.nextTick + .02);
                 Assert.That(fireTarget.CurrentHealth, Is.EqualTo(fireBeforeTick - 198).Within(.001));
-                Assert.That(explosiveTarget.CurrentHealth, Is.EqualTo(explosiveBeforeTick - 1150).Within(.001));
+                Assert.That(explosiveTarget.CurrentHealth, Is.EqualTo(explosiveBeforeTick - 1250).Within(.001));
 
                 Vector3 Ground(Vector3 sample)
                 {
@@ -4270,7 +4404,7 @@ namespace TaskForce.Rts.Tests
                     if (!GameObject.Find("Next test traits").GetComponent<Button>().interactable) break;
                     ClickRosterTestButton("Next test traits");
                 }
-                Assert.That((visible.Count, available), Is.EqualTo((23, 15)));
+                Assert.That((visible.Count, available), Is.EqualTo((23, 16)));
                 var lucky = FindTrait("lucky-draw");
                 Assert.That(lucky.interactable, Is.False);
                 Assert.That(lucky.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("TraitTestPending")));
