@@ -205,7 +205,7 @@ namespace TaskForce.Rts
                     UiText.Get("HelpUnspent", keys.KeyLabel(ShortcutAction.SkillInvestment)), GrowthGuide);
             yield return new EncyclopediaEntry(UiText.Get("ShortcutsTitle"),
                 UiText.Get("HelpSelection", keys.KeyLabel(ShortcutAction.WorldCommand), keys.KeyLabel(ShortcutAction.QueueModifier)) +
-                "\n\n" + UiText.Get("EncyclopediaControlGuide", Key.Escape, keys.KeyLabel(ShortcutAction.Pause)) +
+                "\n\n" + UiText.Get("EncyclopediaControlGuide", keys.KeyLabel(ShortcutAction.Cancel), keys.KeyLabel(ShortcutAction.Pause)) +
                 "\n\n" + UiText.Get("EncyclopediaCameraShortcutGuide", keys.KeyLabel(ShortcutAction.CycleAndFocus),
                     keys.KeyLabel(ShortcutAction.CameraFollow), keys.KeyLabel(ShortcutAction.CameraReset)), ControlsGuide);
             var distribution = command.ActiveEncounter?.MatchInjuryDistribution ?? InjuryDistribution.Read(command.MinimapLayout);

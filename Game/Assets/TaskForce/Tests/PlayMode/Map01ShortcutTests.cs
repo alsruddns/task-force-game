@@ -22,6 +22,87 @@ namespace TaskForce.Rts.Tests
                 label.text.Contains("조정간", System.StringComparison.Ordinal)), Is.False);
         }
         [UnityTest]
+        public IEnumerator Map01ControlGuideUsesTheSavedCancelKey()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-CancelGuide-" + System.Guid.NewGuid().ToString("N"));
+            string preference = "taskforce.cancel-guide." + System.Guid.NewGuid().ToString("N");
+            float scale = Time.timeScale;
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Cancel shortcut guide";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.Display = GameDisplayOptions.Open(preference, persist: true, migrateRoster: false);
+                var menu = command.GetComponent<FormationPanel>();
+                var router = command.GetComponent<RtsInputController>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return null;
+                yield return Tap(keyboard, RouteWhenHidden, Key.F10);
+                Assert.That(Time.timeScale, Is.Zero);
+                Click("Open Display Options");
+                Click("Open Keyboard Shortcuts");
+                for (int page = 0; page < 6 && GameObject.Find("Bind Cancel") == null; page++)
+                {
+                    Click("Shortcut Next");
+                    yield return null;
+                }
+                Click("Bind Cancel");
+                yield return Tap(keyboard, RouteWhenHidden, Key.F9);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                Click("Back from Shortcuts");
+                Click("Back from Display Options");
+
+                command.Display = GameDisplayOptions.Open(preference, persist: true, migrateRoster: false);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                Click("Open Encyclopedia");
+                Click("Encyclopedia Tab 5");
+                Click("Encyclopedia Entry 2");
+                string details = GameObject.Find("Encyclopedia Details").GetComponent<Text>().text;
+                Assert.That(details, Does.Contain(UiText.Get("EncyclopediaControlGuide", "F9", "F10")));
+                Assert.That(details, Does.Not.Contain(UiText.Get("EncyclopediaControlGuide", "Escape", "F10")));
+                yield return Tap(keyboard, RouteWhenHidden, Key.F9);
+                Assert.That(GameObject.Find("Resume Match"), Is.Not.Null);
+                Assert.That(Time.timeScale, Is.Zero);
+
+                void RouteWhenHidden()
+                {
+                    if (!Application.isFocused) router.ReadControlShortcuts(menu, keyboard, focused: true);
+                }
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = scale;
+                PlayerPrefs.DeleteKey(preference);
+                PlayerPrefs.Save();
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CaptureProtectsTheWorldAndRemappedKeysReachTheirExistingCommands()
         {
             var background = InputSystem.settings.backgroundBehavior;
