@@ -323,6 +323,8 @@ namespace TaskForce.Rts
                     title = EquipmentCatalogTitle(approved);
                     if (approved.DesignValues is EquipmentDesignValues values)
                         detail += "\n\n" + EquipmentDesignDetail(values);
+                    else if (approved.ReviewValues is EquipmentReviewValues review)
+                        detail += "\n\n" + EquipmentReviewDetail(review);
                 }
                 yield return new EncyclopediaEntry(title, detail, item.Id);
             }
@@ -341,6 +343,9 @@ namespace TaskForce.Rts
                         .Where(role => entry.RoleIds.Contains(role.id)).Select(role => UiText.Role(role.id, role.label))));
                     yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
                 }
+                else if (entry.ReviewValues is EquipmentReviewValues review)
+                    yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail + "\n\n" +
+                        EquipmentReviewDetail(review), entry.Id);
                 else yield return new EncyclopediaEntry(future ? EquipmentCatalogTitle(entry) : "?", detail);
             }
         }
@@ -357,6 +362,24 @@ namespace TaskForce.Rts
                     values.CriticalPoints);
             if (values.Move != 0) detail += "\n" + UiText.Get("EncyclopediaDesignMovement", values.Move);
             return detail;
+        }
+
+        private static string EquipmentReviewDetail(EquipmentReviewValues values)
+        {
+            string detail = UiText.Get("EncyclopediaReviewOnly") + "\n" + UiText.DamageTooltip(values.Type) + "\n" +
+                UiText.Get("EncyclopediaReviewHp", values.MinimumHp, values.MaximumHp, values.Interval);
+            detail += "\n" + UiText.Get("EncyclopediaReviewDistances", Display(values.Range, "EncyclopediaReviewMeters"),
+                Display(values.Radius, "EncyclopediaReviewMeters"));
+            detail += "\n" + UiText.Get("EncyclopediaReviewCapacity", Display(values.Capacity),
+                Display(values.RecoveryDelay, "EncyclopediaReviewSeconds"));
+            if (values.Move is float move) detail += "\n" + UiText.Get("EncyclopediaReviewMove", move);
+            if (values.MaximumMpBonus is int mp)
+                detail += "\n" + UiText.Get(mp == 0 ? "EncyclopediaReviewNoExtra" : "EncyclopediaReviewMp", mp);
+            return detail;
+
+            static string Display(float? value, string unit = null) => value.HasValue
+                ? unit == null ? value.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : UiText.Get(unit, value.Value)
+                : UiText.Get("EncyclopediaReviewUnconfirmed");
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaMonsters()

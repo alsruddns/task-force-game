@@ -15,6 +15,68 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EncyclopediaTests
     {
         [UnityTest]
+        public IEnumerator ApprovedFutureEquipmentReviewValuesAppearWithoutEnablingDrops()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var panel = command.GetComponent<FormationPanel>();
+                Click("Formation Encyclopedia");
+                AssertEntry("primary.mortar-basic", 1, 300, 350, 2f);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewDistances",
+                    UiText.Get("EncyclopediaReviewMeters", 700), UiText.Get("EncyclopediaReviewMeters", 10))), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewCapacity",
+                    "15", UiText.Get("EncyclopediaReviewSeconds", 3))), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMove", -.05)), Is.True);
+
+                var starter = UnitInventory.StartingItemRecordDefinition(DevelopmentRoleCatalog.Find("mortar-specialist"),
+                    "primary.mortar-basic");
+                Assert.That(starter.Kind, Is.EqualTo(ItemKind.InventoryOnly));
+                Assert.That(starter.Weapon, Is.Null);
+                Assert.That(starter.CatalogReview?.Range, Is.EqualTo(700));
+                Assert.That(starter.CatalogReview?.Move, Is.EqualTo(-.05f));
+
+                AssertEntry("primary.grenade-launcher-basic", 1, 120, 130, .7f);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewNoExtra")), Is.True);
+                AssertEntry("primary.havoc", 2, 170, 190, .7f);
+                string unknown = UiText.Get("EncyclopediaReviewUnconfirmed");
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewDistances", unknown, unknown)), Is.True);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewCapacity", unknown, unknown)), Is.True);
+                AssertEntry("primary.ruin", 3, 230, 260, .65f);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewMp", 50)), Is.True);
+                Assert.That(LuckyDrawReward.UnavailableReason("bio-enhanced-operative"), Is.EqualTo("LuckyDrawMissingTierTwo"));
+                Assert.That(LuckyDrawReward.UnavailableReason("grenadier"), Is.EqualTo("LuckyDrawMissingTierTwo"));
+                Click("Encyclopedia Back");
+
+                void AssertEntry(string id, int level, int min, int max, float interval)
+                {
+                    Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
+                    Assert.That(entry.Status, Is.EqualTo(EquipmentCatalogStatus.Future));
+                    Assert.That(panel.TryFollowEncyclopediaEntry(0, id), Is.True, id);
+                    Assert.That(Map01Probe.DetailContains(UiText.IsKorean ? entry.Korean : entry.English), Is.True);
+                    Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaCatalogFuture", level,
+                        UiText.Get("EncyclopediaItemGear"))), Is.True);
+                    Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaReviewHp", min, max, interval)), Is.True);
+                    Assert.That(Map01Probe.DetailContains(UiText.DamageTooltip(GameDamageType.Explosive)), Is.True);
+                    Assert.That(DevelopmentSupplySchedule.RequestTier(id), Is.Zero);
+                    Assert.That(DevelopmentSupplySchedule.CatalogSupplyRecord(id), Is.Null);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiscoveredFixedAndEventCreaturesUseTheirSavedWorldDefinitionsInTheGuide()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

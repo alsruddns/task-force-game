@@ -36,6 +36,32 @@ namespace TaskForce.Rts
         }
     }
 
+    // Approved review values may be incomplete and never supply gameplay stats.
+    internal readonly struct EquipmentReviewValues
+    {
+        internal readonly GameDamageType Type;
+        internal readonly int MinimumHp, MaximumHp;
+        internal readonly float Interval;
+        internal readonly int? Range, Radius, Capacity, MaximumMpBonus;
+        internal readonly float? RecoveryDelay, Move;
+
+        internal EquipmentReviewValues(GameDamageType type, int minimumHp, int maximumHp, float interval,
+            int? range = null, int? radius = null, int? capacity = null, float? recoveryDelay = null,
+            float? move = null, int? maximumMpBonus = null)
+        {
+            Type = type;
+            MinimumHp = minimumHp;
+            MaximumHp = maximumHp;
+            Interval = interval;
+            Range = range;
+            Radius = radius;
+            Capacity = capacity;
+            RecoveryDelay = recoveryDelay;
+            Move = move;
+            MaximumMpBonus = maximumMpBonus;
+        }
+    }
+
     internal readonly struct EquipmentCatalogEntry
     {
         internal readonly string Id, English, Korean;
@@ -43,13 +69,15 @@ namespace TaskForce.Rts
         internal readonly EquipmentCatalogCategory Category;
         internal readonly EquipmentCatalogStatus Status;
         internal readonly EquipmentDesignValues? DesignValues;
+        internal readonly EquipmentReviewValues? ReviewValues;
         // Design targets for pending parts, independent of legacy item effects.
         internal readonly (int Range, int CriticalPoints, int FrequencyPercent, double ReloadSeconds, int AttackPercent)? PartDesign;
 
         internal EquipmentCatalogEntry(string id, string english, string korean, int tier,
             EquipmentCatalogCategory category, EquipmentCatalogStatus status = EquipmentCatalogStatus.Pending,
             EquipmentDesignValues? designValues = null,
-            (int Range, int CriticalPoints, int FrequencyPercent, double ReloadSeconds, int AttackPercent)? partDesign = null)
+            (int Range, int CriticalPoints, int FrequencyPercent, double ReloadSeconds, int AttackPercent)? partDesign = null,
+            EquipmentReviewValues? reviewValues = null)
         {
             Id = id;
             English = english;
@@ -59,6 +87,7 @@ namespace TaskForce.Rts
             Status = status;
             DesignValues = designValues;
             PartDesign = partDesign;
+            ReviewValues = reviewValues;
         }
 
         internal bool IsPart => Category >= EquipmentCatalogCategory.Optic && Category <= EquipmentCatalogCategory.AmmoFlame;
@@ -119,14 +148,21 @@ namespace TaskForce.Rts
             new("primary.solstice", "Solstice", "Solstice", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             // GDD v333 names the starter; ITEM_DESIGN v16 §3 identifies its LV1 basic form.
             new("primary.grenade-launcher-basic", "Basic grenade launcher", "기본 유탄발사기", 1,
-                EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future),
+                EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Explosive, 120, 130, .7f, maximumMpBonus: 0)),
+            new("primary.havoc", "Havoc", "Havoc", 2, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Explosive, 170, 190, .7f, maximumMpBonus: 0)),
+            new("primary.ruin", "Ruin", "Ruin", 3, EquipmentCatalogCategory.GrenadeLauncher, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Explosive, 230, 260, .65f, maximumMpBonus: 50)),
             // GDD v336 and ITEM_DESIGN v17 approve these LV1 starters as disabled catalog entries.
             new("primary.flamethrower-basic", "Basic flamethrower", "기본 화염방사기", 1,
                 EquipmentCatalogCategory.Flamethrower, EquipmentCatalogStatus.Future),
             new("primary.energy-weapon-basic", "Basic energy weapon", "기본 에너지무기", 1,
                 EquipmentCatalogCategory.EnergyWeapon, EquipmentCatalogStatus.Future),
             new("primary.mortar-basic", "Basic mortar", "기본 박격포", 1,
-                EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.Future),
+                EquipmentCatalogCategory.Mortar, EquipmentCatalogStatus.Future,
+                reviewValues: new(GameDamageType.Explosive, 300, 350, 2f, range: 700, radius: 10,
+                    capacity: 15, recoveryDelay: 3f, move: -.05f)),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),

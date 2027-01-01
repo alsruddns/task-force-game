@@ -15,6 +15,8 @@ namespace TaskForce.Rts
         internal GameDamageClassification DamageClassification { get; }
         internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category != PrimaryClass.None;
         internal EquipmentDesignValues? CatalogStats { get; }
+        internal EquipmentReviewValues? CatalogReview => Kind == ItemKind.InventoryOnly &&
+            ApprovedEquipmentCatalog.TryGet(Id, out var entry) ? entry.ReviewValues : null;
         internal int Level { get; }
         internal int StackLimit { get; }
         internal int CheckpointStackLimit { get; }
