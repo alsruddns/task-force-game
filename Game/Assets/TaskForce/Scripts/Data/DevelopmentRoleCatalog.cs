@@ -219,11 +219,18 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class DevelopmentDisruptionPreview
     {
-        public int radius, energy, cooldown;
-        public int[] duration, speedPercent;
-        internal bool Valid => radius > 0 && energy >= 0 && cooldown > 0 &&
+        public int radius, energy, cooldown, b4RadiusBonus;
+        public int[] duration, speedPercent, gradeDurationPercent;
+
+        internal float RadiusAt(float baseRadius, int trainingRank) => baseRadius + (trainingRank >= 4 ? b4RadiusBonus : 0);
+
+        internal double DurationAtGrade(double baseDuration, int grade) => grade is >= 1 and <= GrowthInvestment.Limit
+            ? baseDuration * gradeDurationPercent[grade - 1] / 100d : 0;
+
+        internal bool Valid => radius > 0 && energy >= 0 && cooldown > 0 && b4RadiusBonus >= 0 &&
             duration?.Length == GrowthInvestment.Limit && duration.All(value => value > 0) &&
-            speedPercent?.Length == GrowthInvestment.Limit && speedPercent.All(value => value >= 0);
+            speedPercent?.Length == GrowthInvestment.Limit && speedPercent.All(value => value >= 0) &&
+            gradeDurationPercent?.Length == GrowthInvestment.Limit && gradeDurationPercent.All(value => value > 0);
     }
 
     [Serializable]

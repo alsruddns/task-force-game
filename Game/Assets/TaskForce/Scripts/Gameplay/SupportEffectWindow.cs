@@ -191,6 +191,16 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
+    internal struct CreatureDisruptionCheckpoint
+    {
+        public double remaining, duration, speedBonus;
+        internal bool Present => remaining != 0 || duration != 0 || speedBonus != 0;
+        internal bool Valid => !Present || (CheckpointNumber.Time(remaining) && remaining > 0 &&
+            CheckpointNumber.Time(duration) && remaining <= duration + .000001 &&
+            CheckpointNumber.Time(speedBonus));
+    }
+
     internal readonly struct SupportEffectWindow
     {
         internal double ExpiresAt { get; }

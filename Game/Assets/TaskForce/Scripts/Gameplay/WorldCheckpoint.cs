@@ -52,7 +52,8 @@ namespace TaskForce.Rts
 
             if (treeVariants != null)
                 foreach (var tree in treeVariants)
-                    if (tree?.Valid != true || !WorldIdentity.Add(tree.id, ids)) return false;
+                    if (tree?.Valid != true || !WorldIdentity.Add(tree.id, ids) ||
+                        (tree.disruption.Present && match.kind != MapMatchCheckpoint.IsolatedRosterKind)) return false;
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;
@@ -60,6 +61,7 @@ namespace TaskForce.Rts
             foreach (var row in monsters)
             {
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) ||
+                    (row.disruption.Present && match.kind != MapMatchCheckpoint.IsolatedRosterKind) ||
                     (!string.IsNullOrEmpty(row.targetUnit) && !units.Contains(row.targetUnit))) return false;
                 if (row.source == MonsterSpawnSource.SilenceEvent)
                 {
@@ -236,6 +238,7 @@ namespace TaskForce.Rts
         public double creatureLeapRemaining, reaperLeapRemaining;
         public double hunterMobilityRemaining, hunterMobilityCooldown, titanSlowCooldown;
         public double alphaFrenzyRemaining, alphaFrenzyCooldown;
+        public CreatureDisruptionCheckpoint disruption;
         public bool abyssWormSurfaced;
         public double abyssWormEmergenceRemaining;
         internal bool ValidAbyssWormState => (!abyssWormSurfaced && abyssWormEmergenceRemaining == 0) ||
@@ -268,7 +271,9 @@ namespace TaskForce.Rts
             habitat is MonsterHabitat.Air or MonsterHabitat.Underground;
         internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect || UsesDirectWaveMovement;
 
-        internal bool Valid => ValidAbyssWormState && (UsesDirectWaveMovement ? ValidDirectWave :
+        internal bool Valid => ValidAbyssWormState &&
+            (!disruption.Present || (usesCatalog && source != MonsterSpawnSource.IndependentDirect && disruption.Valid)) &&
+            (UsesDirectWaveMovement ? ValidDirectWave :
             UsesDirectMovement ? ValidDirect : habitat == MonsterHabitat.Ground && heightOffset == 0 && ValidMatchCreature);
 
         private bool ValidDirectWave => usesCatalog && (order is Order.Stop or Order.Hunt) && !stopped && miniBossHealth == 0 &&

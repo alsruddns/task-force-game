@@ -72,6 +72,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.W) => SurveyFacility,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
+            (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.R) => CreatureDisruption,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
@@ -446,6 +447,28 @@ namespace TaskForce.Rts
                     areaRadius: Rules.radius, manaReduction: amount)), null,
                 (actor, _, data) => actor.CanUseManaReduction(data.AreaRadius), labelKey: "SkillManaPractice",
                 tryCommit: (actor, _, data) => actor.UseManaReduction(data));
+        }
+
+        internal const string CreatureDisruptionId = "creature-disruption";
+        internal static DevelopmentDisruptionPreview CreatureDisruptionRules => SurveyFacilityRules.disruptionPreview;
+        internal static SkillDefinition CreatureDisruption => CreatureDisruptionDefinition.Value;
+
+        private static class CreatureDisruptionDefinition
+        {
+            internal static readonly SkillDefinition Value = Create();
+
+            private static SkillDefinition Create()
+            {
+                var rules = CreatureDisruptionRules;
+                var ranks = new SkillRankData[GrowthInvestment.Limit];
+                for (int i = 0; i < ranks.Length; i++)
+                    ranks[i] = new SkillRankData(rules.energy, rules.cooldown, areaRadius: rules.radius,
+                        duration: rules.duration[i], creatureActionSpeedBonus: rules.speedPercent[i] / 100d);
+                return new SkillDefinition(CreatureDisruptionId, GrowthSkill.R, 1,
+                    SkillDelivery.Instant, SkillTargetKind.Self, ranks, null,
+                    (actor, _, rank) => actor.CanDisruptCreatures(rank), labelKey: "SkillCreatureDisruption",
+                    tryCommit: (actor, _, rank) => actor.DisruptCreatures(rank));
+            }
         }
 
         internal const string SurveyFacilityId = "field-survey-facility";

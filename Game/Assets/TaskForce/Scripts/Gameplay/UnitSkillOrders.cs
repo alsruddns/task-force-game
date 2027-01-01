@@ -280,7 +280,7 @@ namespace TaskForce.Rts
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
-                    ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId)
+                    ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
@@ -734,7 +734,7 @@ namespace TaskForce.Rts
         }
 
         private int BaseEnergyCost(SkillDefinition skill, SkillRankData rank) =>
-            (skill.Id is ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId) &&
+            (skill.Id is ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId) &&
                 actor.ClassRole == DevelopmentRoleCatalog.ElectronicWarfareRoleId
                 ? ClassSkills.SurveyFacilityRules.DiscountedEnergy(rank.Energy, unit.Progression.SkillRank(GrowthSkill.Q))
                 : rank.Energy;
@@ -768,7 +768,7 @@ namespace TaskForce.Rts
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
-            "training-flare" or "training-binoculars";
+            ClassSkills.CreatureDisruptionId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

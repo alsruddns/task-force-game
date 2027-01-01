@@ -260,6 +260,10 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.ManaPracticeId)
                     details = UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                else if (definition.Id == ClassSkills.CreatureDisruptionId)
+                    details = UiText.Get("SkillCreatureDisruptionTooltip", actor.CreatureDisruptionRadius(rank),
+                        rank.Duration, rank.CreatureActionSpeedBonus * 100,
+                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.SurveyFacilityId)
                     details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, rank.Range, rank.Preparation,
                         rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown) +

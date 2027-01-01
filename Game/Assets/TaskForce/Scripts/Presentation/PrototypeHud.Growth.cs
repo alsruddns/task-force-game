@@ -310,6 +310,9 @@ namespace TaskForce.Rts
                 if (role == DevelopmentRoleCatalog.ElectronicWarfareRoleId && rank >= 2)
                     bonus += " · " + UiText.Get("GrowthSurveyFacilityB3", ClassSkills.SurveyFacilityRules.b3CooldownReduction,
                         UiText.Get(rank >= 3 ? "GrowthSurveyFacilityActive" : "GrowthSurveyFacilityNext"));
+                if (role == DevelopmentRoleCatalog.ElectronicWarfareRoleId && rank >= 3)
+                    bonus += " · " + UiText.Get(rank >= 4 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                        UiText.Get("GrowthCreatureDisruptionB4", ClassSkills.CreatureDisruptionRules.b4RadiusBonus));
                 if (bonus != null)
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
             }

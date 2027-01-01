@@ -346,6 +346,15 @@ namespace TaskForce.Rts
             return mana.Maximum > 0 ? UiText.Get("DisplayCreatureMana", mana.Current, mana.Maximum) : null;
         }
 
+        internal string PresentedCreatureDisruption(Combatant actor, double now)
+        {
+            if (actor == null || !actor.Enemy || actor.CreatureConcealed || !spottedEnemies.Contains(actor)) return null;
+            var status = actor.CreatureDisruptionAt(now);
+            return status.Remaining > 0
+                ? UiText.Get("DisplayCreatureDisruption", status.Remaining, status.SpeedBonus * 100)
+                : null;
+        }
+
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -409,6 +418,11 @@ namespace TaskForce.Rts
                 GUI.color = marker;
                 if (!string.IsNullOrEmpty(caption))
                     UiText.DrawMarker(new Rect(p.x - 66, Screen.height - p.y - 24, 170, 22), "DisplayWorldCaption", caption);
+                if (PresentedCreatureDisruption(actor, now) is string disruption)
+                {
+                    GUI.color = new Color(.84f, .72f, 1f);
+                    UiText.DrawMarker(new Rect(p.x - 54, Screen.height - p.y + 22, 170, 22), "DisplayWorldCaption", disruption);
+                }
                 if (actor.InstallationOwner is { IsSelected: true } selected &&
                     wyvernExposureStates.TryGetValue(selected, out var exposure) &&
                     exposure is WyvernExposureState.OverlapPending or WyvernExposureState.IndoorStatePending)

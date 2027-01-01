@@ -14,9 +14,11 @@ namespace TaskForce.Rts
         public bool hasCreatureState, removed;
         public double health;
         public CreatureResourceCheckpoint resources;
+        public CreatureDisruptionCheckpoint disruption;
 
         internal const float InfectedReactionRadius = 3f;
         internal bool Valid => CheckpointNumber.Vector(position) && (variant is TreeVariant.Normal or TreeVariant.Infected) &&
+            (!disruption.Present || (hasCreatureState && !removed && disruption.Valid)) &&
             (hasCreatureState ? variant == TreeVariant.Infected &&
                 (!resources.Present || (resources.Valid && resources.maximumMana == 0)) &&
                 (removed ? health == 0 : double.IsFinite(health) && health > 0 &&

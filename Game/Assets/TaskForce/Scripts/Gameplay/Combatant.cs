@@ -534,6 +534,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             ResetCreatureVisibility();
+            RestoreCreatureDisruption(default, 0);
             stunnedUntil = 0;
             healthVulnerability = healthVulnerabilityUntil = 0;
             traits?.ClearCombatInstinct();

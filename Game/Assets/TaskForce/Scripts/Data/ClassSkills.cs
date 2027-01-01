@@ -107,7 +107,7 @@ namespace TaskForce.Rts
             new[]
             {
                 RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant, PyroMovement, RescueAid, BioAdaptation, InfiltrationFloorMove, LogisticsBasicSupply, LogisticsSpecialSupply, LogisticsGearSupply, LogisticsLoadTraining, LogisticsSupplyShare,
-                ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey, RadioAreaSequencePreview, SupplyScan, EnergyRecoveryTraining, SurveyFacility, SurveyEnergyTraining, ManaPractice, TankSupportProtection, TankSupportSummon, TankSupportRepair, StaticSupport, StaticSupportDurationTraining,
+                ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey, RadioAreaSequencePreview, SupplyScan, EnergyRecoveryTraining, SurveyFacility, SurveyEnergyTraining, ManaPractice, CreatureDisruption, TankSupportProtection, TankSupportSummon, TankSupportRepair, StaticSupport, StaticSupportDurationTraining,
                 MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerAirInstallation, EngineerGroundInstallation, EngineerCompanion, JavelinExplosiveTraining, JavelinAirAreaStatus, JavelinAreaRocket, JavelinHeavyAreaStatus,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply
             };

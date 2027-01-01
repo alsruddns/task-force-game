@@ -254,6 +254,48 @@ namespace TaskForce.Rts
         internal bool RepairTankSupport() => CanRepairTankSupport() &&
             encounter.TankSupportFor(squadMember).BeginTrainingTankRepair(Time.timeAsDouble, ClassRank(GrowthSkill.E));
 
+        private SupportEffectWindow disruptionWindow;
+        private double disruptionDuration, disruptionSpeedBonus;
+
+        internal (double Remaining, double SpeedBonus) CreatureDisruptionAt(double now) =>
+            Alive && disruptionWindow.IsActive(now) ? (disruptionWindow.Remaining(now), disruptionSpeedBonus) : default;
+
+        internal bool CanReceiveCreatureDisruption(double speedBonus, double now) =>
+            CanReceiveMatchEffects && Enemy && Monster != null && MonsterGrade is >= 1 and <= GrowthInvestment.Limit &&
+            (!disruptionWindow.IsActive(now) || speedBonus >= disruptionSpeedBonus);
+
+        internal void ApplyCreatureDisruption(double duration, double speedBonus, double now)
+        {
+            disruptionDuration = duration;
+            disruptionSpeedBonus = speedBonus;
+            disruptionWindow = SupportEffectWindow.Start(now, duration);
+        }
+
+        internal CreatureDisruptionCheckpoint CaptureCreatureDisruption(double now) => disruptionWindow.IsActive(now)
+            ? new CreatureDisruptionCheckpoint
+            {
+                remaining = disruptionWindow.Remaining(now), duration = disruptionDuration, speedBonus = disruptionSpeedBonus
+            }
+            : default;
+
+        internal void RestoreCreatureDisruption(CreatureDisruptionCheckpoint saved, double now)
+        {
+            disruptionWindow = SupportEffectWindow.Restore(now, saved.remaining);
+            disruptionDuration = saved.duration;
+            disruptionSpeedBonus = saved.speedBonus;
+        }
+
+        internal float CreatureDisruptionRadius(SkillRankData rank) =>
+            ClassSkills.CreatureDisruptionRules.RadiusAt(rank.AreaRadius, ClassRank(GrowthSkill.Training));
+
+        internal bool CanDisruptCreatures(SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
+            encounter.ChangeCreatureDisruption(transform.position, CreatureDisruptionRadius(rank), rank, apply: false);
+
+        internal bool DisruptCreatures(SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
+            encounter.ChangeCreatureDisruption(transform.position, CreatureDisruptionRadius(rank), rank, apply: true);
+
         internal bool CanUseManaReduction(float radius) =>
             CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.ElectronicWarfareRoleId) &&
             encounter.HasManaInReductionArea(transform.position, radius);

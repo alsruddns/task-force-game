@@ -48,7 +48,7 @@
         "radius": [100, 150, 200, 250], "discountPercent": [5, 10, 15, 20], "health": 200,
         "preparation": 2, "reach": 3, "duration": 180, "energy": 30, "cooldown": 220, "b3CooldownReduction": 40,
         "manaExercise": { "radius": 100, "energy": 60, "cooldown": 120, "drain": [100, 150, 200, 250] },
-        "disruptionPreview": { "radius": 75, "energy": 100, "cooldown": 180, "duration": [3, 4, 5, 6], "speedPercent": [20, 25, 30, 35] }
+        "disruptionPreview": { "radius": 75, "energy": 100, "cooldown": 180, "duration": [3, 4, 5, 6], "speedPercent": [20, 25, 30, 35], "gradeDurationPercent": [100, 100, 100, 100], "b4RadiusBonus": 25 }
       },
       "trainingBonus": { "rank": 2, "energyRecovery": 0.5 },
       "skills": ["전자전 전문훈련","신호 탐지","EMP","인지 교란"],

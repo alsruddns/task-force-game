@@ -9,6 +9,25 @@ namespace TaskForce.Rts
         private readonly FlareVision reconRadar = new();
         private readonly List<Combatant> illuminationSuppressors = new();
 
+        internal bool ChangeCreatureDisruption(Vector3 origin, float radius, SkillRankData rank, bool apply)
+        {
+            double now = Time.timeAsDouble;
+            var center = MapRoute.Flat(origin);
+            bool changed = false;
+            foreach (var creature in Actors)
+            {
+                if (creature == null || !creature.CanReceiveCreatureDisruption(rank.CreatureActionSpeedBonus, now) ||
+                    (MapRoute.Flat(creature.transform.position) - center).sqrMagnitude > radius * radius ||
+                    !SameSupportFloor(origin, creature.transform.position)) continue;
+
+                if (!apply) return true;
+                double duration = ClassSkills.CreatureDisruptionRules.DurationAtGrade(rank.Duration, creature.MonsterGrade);
+                creature.ApplyCreatureDisruption(duration, rank.CreatureActionSpeedBonus, now);
+                changed = true;
+            }
+            return changed;
+        }
+
         private bool SuppressesInventoryIlluminationAt(Vector3 center)
         {
             var point = MapRoute.Flat(center);

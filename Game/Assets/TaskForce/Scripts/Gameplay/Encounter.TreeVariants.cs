@@ -42,6 +42,7 @@ namespace TaskForce.Rts
                 saved.removed = !actor.Alive;
                 saved.health = saved.removed ? 0 : actor.CurrentHealth;
                 saved.resources = new CreatureResourceCheckpoint(actor.Maximum, default);
+                saved.disruption = saved.removed ? default : actor.CaptureCreatureDisruption(Time.timeAsDouble);
             }
             return saved;
         }
@@ -49,7 +50,8 @@ namespace TaskForce.Rts
         private static TreeVariantCheckpoint CopyTreeVariant(TreeVariantCheckpoint row) => new()
         {
             id = row.id, position = row.position, variant = row.variant,
-            hasCreatureState = row.hasCreatureState, removed = row.removed, health = row.health, resources = row.resources
+            hasCreatureState = row.hasCreatureState, removed = row.removed, health = row.health, resources = row.resources,
+            disruption = row.disruption
         };
 
         private bool MatchesTreeVariants(TreeVariantCheckpoint[] saved) => saved == null || saved.Length == 0 ||
@@ -85,11 +87,13 @@ namespace TaskForce.Rts
                 var site = treeSites[id.ToString("N")];
                 site.Show(row.variant, row.removed);
                 if (row.variant == TreeVariant.Infected && !row.removed && !fixedTreeActors.ContainsKey(id))
-                    SpawnFixedTree(site, id, row.hasCreatureState ? row.health : MonsterDefinition.FixedTreeCreature.Health, row.resources);
+                    SpawnFixedTree(site, id, row.hasCreatureState ? row.health : MonsterDefinition.FixedTreeCreature.Health,
+                        row.resources, row.disruption);
             }
         }
 
-        private void SpawnFixedTree(TreeVariantSite site, Guid id, double health, CreatureResourceCheckpoint resources)
+        private void SpawnFixedTree(TreeVariantSite site, Guid id, double health, CreatureResourceCheckpoint resources,
+            CreatureDisruptionCheckpoint disruption)
         {
             var definition = MonsterDefinition.FixedTreeCreature;
             if (!CreatureLives.TryRegister(id, definition.Grade, health, MonsterSpawnSource.FixedTree)) return;
@@ -102,6 +106,7 @@ namespace TaskForce.Rts
             actor.gameObject.SetActive(true);
             actor.Initialize(this, null, monster: definition);
             actor.RestoreFixedTreeIdentity(id, health, resources);
+            actor.RestoreCreatureDisruption(disruption, Time.timeAsDouble);
             Actors.Add(actor);
             fixedTreeActors.Add(id, actor);
         }
