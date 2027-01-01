@@ -70,6 +70,55 @@ namespace TaskForce.Rts.Tests
         private static string HudStatus() => GameObject.Find("Status").GetComponent<Text>().text;
 
         [UnityTest]
+        public IEnumerator RecoveryBrowserRejectsAFileAndBackupBelongingToAnotherRun()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            Click("Use default squad");
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            string run = encounter.RunId;
+            string unitId = command.SquadMembers[0].UnitId;
+            var saves = command.PlayerSaves;
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            string other = Guid.NewGuid().ToString("N");
+            string recoveryFolder = Path.Combine(folder, "Recovery");
+            string primary = Path.Combine(recoveryFolder, run + ".checkpoint");
+            string wrongSlot = Path.Combine(recoveryFolder, other + ".checkpoint");
+            File.Move(primary, wrongSlot);
+            File.Copy(wrongSlot, wrongSlot + ".bak");
+            Assert.That(saves.List(MatchSaveType.Recovery, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(slots.Single().Status, Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(saves.Read(MatchSaveType.Recovery, other, true, profile, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            var resume = GameObject.Find("Continue Slot 0").GetComponent<Button>();
+            Assert.That(resume.interactable, Is.False);
+            Assert.That(command.ActiveEncounter, Is.Null);
+
+            File.Move(wrongSlot, primary);
+            File.Delete(wrongSlot + ".bak");
+            Click("Close Save Browser");
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            Assert.That(command.ActiveEncounter?.RunId, Is.EqualTo(run));
+            Assert.That(command.SquadMembers[0].UnitId, Is.EqualTo(unitId));
+        }
+
+        [UnityTest]
         public IEnumerator ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

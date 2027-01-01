@@ -27,9 +27,9 @@ namespace TaskForce.Rts
             abandoned = Path.Combine(root, "Abandoned");
             stores = new[]
             {
-                new MatchCheckpointStore(Path.Combine(root, "Manual"), isolatedRoster),
-                new MatchCheckpointStore(Path.Combine(root, "Wave"), isolatedRoster),
-                new MatchCheckpointStore(Path.Combine(root, "Recovery"), isolatedRoster)
+                new MatchCheckpointStore(Path.Combine(root, "Manual"), isolatedRoster, MatchSaveType.Manual),
+                new MatchCheckpointStore(Path.Combine(root, "Wave"), isolatedRoster, MatchSaveType.Wave),
+                new MatchCheckpointStore(Path.Combine(root, "Recovery"), isolatedRoster, MatchSaveType.Recovery)
             };
             minutes = regular ? PlayerPrefs.GetInt(IntervalKey, 3) : 3;
             if (minutes is not (1 or 3 or 5)) minutes = 3;
@@ -93,7 +93,6 @@ namespace TaskForce.Rts
             if (isolatedRoster && profile is not { IsRegularProfile: false }) return CheckpointStatus.Unavailable;
             var status = Store(type).Read(id, out match, previous: backup);
             if (status != CheckpointStatus.Ok) return status;
-            if (!match.CanResumeAs(isolatedRoster)) return CheckpointStatus.Incompatible;
             return IsClosed(match.runId, profile) ? CheckpointStatus.Ended : CheckpointStatus.Ok;
         }
 

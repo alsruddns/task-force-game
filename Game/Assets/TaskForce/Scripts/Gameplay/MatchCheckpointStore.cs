@@ -42,6 +42,7 @@ namespace TaskForce.Rts
         private static readonly UTF8Encoding EncodingUtf8 = new(false, true);
         private readonly string directory;
         private readonly bool isolatedRoster;
+        private readonly MatchSaveType? playerSlotType;
 
         [Serializable]
         private sealed class Envelope
@@ -50,10 +51,11 @@ namespace TaskForce.Rts
             public string payload, digest;
         }
 
-        internal MatchCheckpointStore(string directory, bool isolatedRoster = false)
+        internal MatchCheckpointStore(string directory, bool isolatedRoster = false, MatchSaveType? playerSlotType = null)
         {
             this.directory = Path.GetFullPath(directory);
             this.isolatedRoster = isolatedRoster;
+            this.playerSlotType = playerSlotType;
         }
         internal static MatchCheckpointStore DevelopmentSlots() =>
             new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Development"));
@@ -61,7 +63,7 @@ namespace TaskForce.Rts
         internal CheckpointStatus Write(string id, MapMatchCheckpoint checkpoint, long? resumedBackupTicks = null)
         {
             if (!TryPath(id, out string target)) return CheckpointStatus.InvalidSlot;
-            CheckpointStatus state = checkpoint?.Validate(isolatedRoster) ?? CheckpointStatus.Unavailable;
+            CheckpointStatus state = ValidateSlot(id, checkpoint, CheckpointStatus.Unavailable);
             if (state != CheckpointStatus.Ok) return state;
 
             string payload = JsonUtility.ToJson(checkpoint);
@@ -75,9 +77,9 @@ namespace TaskForce.Rts
             {
                 Directory.CreateDirectory(directory);
                 using var slotLock = new FileStream(target + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
-                var previous = ReadFile(target, out _);
+                var previous = ReadFile(id, target, out _);
                 bool repair = previous == CheckpointStatus.Corrupt && resumedBackupTicks.HasValue &&
-                    ReadFile(target + ".bak", out var backup) == CheckpointStatus.Ok &&
+                    ReadFile(id, target + ".bak", out var backup) == CheckpointStatus.Ok &&
                     backup.runId == checkpoint.runId && backup.kind == checkpoint.kind && backup.savedUtcTicks == resumedBackupTicks;
                 if (!repair && previous is not (CheckpointStatus.Ok or CheckpointStatus.Missing)) return previous;
                 using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -106,7 +108,7 @@ namespace TaskForce.Rts
         {
             checkpoint = null;
             if (!TryPath(id, out string path)) return CheckpointStatus.InvalidSlot;
-            return ReadFile(previous ? path + ".bak" : path, out checkpoint);
+            return ReadFile(id, previous ? path + ".bak" : path, out checkpoint);
         }
 
         internal CheckpointStatus Delete(string id)
@@ -139,7 +141,7 @@ namespace TaskForce.Rts
                 foreach (string id in ids)
                 {
                     if (!TryPath(id, out var path)) continue;
-                    var status = ReadFile(path, out var checkpoint);
+                    var status = ReadFile(id, path, out var checkpoint);
                     found.Add(new CheckpointSlot(id, status, checkpoint, isolatedRoster));
                 }
                 slots = found.OrderByDescending(slot => slot.SavedUtcTicks)
@@ -158,7 +160,18 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private CheckpointStatus ReadFile(string path, out MapMatchCheckpoint checkpoint)
+        private CheckpointStatus ValidateSlot(string id, MapMatchCheckpoint checkpoint, CheckpointStatus missingPayload)
+        {
+            if (checkpoint == null) return missingPayload;
+            var status = checkpoint.Validate(isolatedRoster);
+            if (status != CheckpointStatus.Ok || !playerSlotType.HasValue) return status;
+            if (!checkpoint.CanResumeAs(isolatedRoster)) return CheckpointStatus.Incompatible;
+            // Manual saves have their own IDs; automatic slots use the owning run's ID.
+            return playerSlotType == MatchSaveType.Manual || id == checkpoint.runId
+                ? CheckpointStatus.Ok : CheckpointStatus.Corrupt;
+        }
+
+        private CheckpointStatus ReadFile(string id, string path, out MapMatchCheckpoint checkpoint)
         {
             checkpoint = null;
             try
@@ -172,7 +185,7 @@ namespace TaskForce.Rts
                 if (string.IsNullOrEmpty(wrapper.payload) || wrapper.digest != Digest(wrapper.payload)) return CheckpointStatus.Corrupt;
 
                 var decoded = MapMatchCheckpoint.DecodePayload(wrapper.payload);
-                var status = decoded?.Validate(isolatedRoster) ?? CheckpointStatus.Corrupt;
+                var status = ValidateSlot(id, decoded, CheckpointStatus.Corrupt);
                 if (status == CheckpointStatus.Ok) checkpoint = decoded;
                 return status;
             }
