@@ -2167,34 +2167,42 @@ namespace TaskForce.Rts
         internal static string MinutesSeconds(int seconds) =>
             string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", seconds / 60, seconds % 60);
 
+        private static string OriginalRoleLabelKey(string id) => id switch
+        {
+            "rifleman" => "Rifleman",
+            "medic" => "Medic",
+            "scout" => "Scout",
+            "radio-operator" => "RadioOperator",
+            ClassSkills.MachineGunner => "MachineGunner",
+            ClassSkills.Sniper => "Sniper",
+            ClassSkills.Riot => "RiotControl",
+            ClassSkills.Engineer => "Engineer",
+            "javelin" => "Javelin",
+            _ => null
+        };
+
         internal static string Role(string id, string defaultLabel)
         {
             if (DevelopmentRoleCatalog.Find(id) is { } developmentRole)
                 return IsKorean ? developmentRole.Korean : developmentRole.English;
-            if (!IsKorean) return defaultLabel;
-            return id switch
-            {
-                "rifleman" => Get("Rifleman"),
-                "medic" => Get("Medic"),
-                "scout" => Get("Scout"),
-                "radio-operator" => Get("RadioOperator"),
-                ClassSkills.MachineGunner => Get("MachineGunner"),
-                ClassSkills.Sniper => Get("Sniper"),
-                ClassSkills.Riot => Get("RiotControl"),
-                ClassSkills.Engineer => Get("Engineer"),
-                "javelin" => Get("Javelin"),
-                _ => defaultLabel
-            };
+            return IsKorean && OriginalRoleLabelKey(id) is { } key ? Get(key) : defaultLabel;
         }
 
         internal static string MemberDisplayName(SquadUnit unit)
         {
-            if (unit.DeploymentMember is not { } member || DevelopmentRoleCatalog.Find(member.RoleId) is not { } role)
-                return unit.name;
+            string name = unit.name;
+            if (unit.DeploymentMember is not { } member) return name;
+            string english, korean;
+            if (DevelopmentRoleCatalog.Find(member.RoleId) is { } role)
+                (english, korean) = (role.English, role.Korean);
+            else if (OriginalRoleLabelKey(member.RoleId) is { } key)
+                (english, korean) = (Format(key, false), Format(key, true));
+            else return name;
+
+            string localized = IsKorean ? korean : english;
+            if (name == korean || name == english) return localized;
             string suffix = " " + member.Id.ToString(CultureInfo.InvariantCulture);
-            if (unit.name == role.Korean || unit.name == role.English) return Role(role.Id, unit.name);
-            if (unit.name == role.Korean + suffix || unit.name == role.English + suffix) return Role(role.Id, unit.name) + suffix;
-            return unit.name;
+            return name == korean + suffix || name == english + suffix ? localized + suffix : name;
         }
 
         internal static string ItemName(ItemDefinition item) => ItemName(item, IsKorean);

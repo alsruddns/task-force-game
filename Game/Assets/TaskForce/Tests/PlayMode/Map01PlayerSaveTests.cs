@@ -16113,6 +16113,82 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SupportFacilityAndStorageRelocalizeInTheLiveHud()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportLanguage-" + Guid.NewGuid().ToString("N"));
+            string language = UiText.PreferredLanguage;
+            string savedLanguage = UiText.ReadLanguage();
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                Assert.That(UiText.KoreanAvailable, Is.True, "The KO/EN regression requires an installed Korean font.");
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support localization";
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                // Older rosters use role-based names instead of current generated personal names.
+                unit.name = "Engineer " + unit.DeploymentMember.Id;
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"));
+                Assert.That(unit.Inventory.TryStore(lockerItem), Is.True);
+                Assert.That(command.PlaceInventoryFlare(unit, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+                Assert.That(unit.Inventory.TryStore(kit), Is.True);
+                var locker = encounter.Installations.Single();
+                yield return null;
+
+                Click("Combat Inventory Details");
+                yield return null;
+                Click("Open allied supplies");
+                Assert.That(AlliedRow(), Does.Contain("Supply locker").And.Contain("Engineer"));
+                Click("HUD Language Button");
+                Assert.That(UiText.IsKorean, Is.True);
+                Assert.That(AlliedRow(), Does.Contain("물자 보관함").And.Contain("공병").And.Not.Contain("Engineer"));
+                Assert.That(GameObject.Find("Weather Status").GetComponent<Text>().text,
+                    Is.EqualTo(PrototypeHud.CompactWeatherName(encounter.Weather.Active, korean: true)));
+
+                Click("Allied supply 1");
+                Click("Operate installation");
+                Click("Supply storage deposit 0");
+                Assert.That(StoredRow(), Does.Contain("응급 의료 키트"));
+                Click("HUD Language Button");
+                Assert.That(UiText.IsKorean, Is.False);
+                Assert.That(StoredRow(), Does.Contain("Medical kit").And.Not.Contain("응급 의료 키트"));
+                Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text, Does.Contain("Supply locker"));
+                Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(kit.InstanceId));
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(savedLanguage));
+                Assert.That(command.ActiveEncounter, Is.SameAs(encounter));
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static string AlliedRow() => GameObject.Find("Allied supply 1").GetComponentInChildren<Text>().text;
+            static string StoredRow() => GameObject.Find("Supply storage withdraw 0").GetComponentInChildren<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator Map01LightRecoveryRequiresInventorySpaceAndReturnsTheSameItemAfterContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LightRecovery-" + Guid.NewGuid().ToString("N"));

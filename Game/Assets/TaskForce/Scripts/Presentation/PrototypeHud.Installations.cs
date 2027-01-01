@@ -297,8 +297,8 @@ namespace TaskForce.Rts
         private int alliedSuppliesPage;
         private readonly Button[] alliedSupplyRows = new Button[SupplyRowsPerPage];
         private readonly Text[] alliedSupplyLabels = new Text[SupplyRowsPerPage];
-        private readonly (InstalledStructure Value, bool Planned, bool Korean)[] alliedSupplyEntries =
-            new (InstalledStructure, bool, bool)[SupplyRowsPerPage];
+        private readonly (InstalledStructure Value, bool Planned, bool Korean, string OwnerName)[] alliedSupplyEntries =
+            new (InstalledStructure, bool, bool, string)[SupplyRowsPerPage];
 
         private void CreateAlliedSuppliesPanel(Transform canvas)
         {
@@ -390,14 +390,14 @@ namespace TaskForce.Rts
             {
                 if (!encounter.CanPlanRecovery(value) || (plannedSuppliesOnly && !value.RecoveryPlanned)) continue;
                 if (skip-- > 0) continue;
-                var entry = (value, value.RecoveryPlanned, UiText.IsKorean);
+                var entry = (value, value.RecoveryPlanned, UiText.IsKorean, value.Owner.name);
                 alliedSupplyRows[visible].gameObject.SetActive(true);
                 if (alliedSupplyEntries[visible] != entry)
                 {
                     alliedSupplyEntries[visible] = entry;
                     var point = value.transform.position;
                     alliedSupplyLabels[visible].text = UiText.Get("AlliedSupplyRow", value.RecoveryPlanned ? "✓ " : "",
-                        UiText.Get("Installation" + value.Kind), value.Owner.name, point.x, point.z);
+                        UiText.Get("Installation" + value.Kind), UiText.MemberDisplayName(value.Owner), point.x, point.z);
                 }
                 if (++visible == SupplyRowsPerPage) break;
             }
@@ -479,7 +479,7 @@ namespace TaskForce.Rts
                 blockedTransfer |= definition != null && !bag.IsUsing && !canMove;
                 if (storageRows[index] == row && storageLabels[index].text.Length > 0) continue;
                 storageRows[index] = row;
-                string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.Get(definition.LabelKey);
+                string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.ItemName(definition);
                 if (cooldown > 0) text = UiText.Get("InventorySupportCooldown", text, cooldown);
                 if (definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
                     definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility))
