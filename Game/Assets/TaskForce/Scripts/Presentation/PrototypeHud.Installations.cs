@@ -223,7 +223,8 @@ namespace TaskForce.Rts
                 var occupant = value.Occupant?.InstallationOwner?.DeploymentMember;
                 installationStatus.text = TankSupportStatus(value, Time.timeAsDouble) + "\n" +
                     (occupant == null ? UiText.Get("StationVacant") : UiText.Get("TankSeatOccupant",
-                        SurvivalSettlementText.MemberName(occupant.RoleId, occupant.RoleLabel, occupant.Name)));
+                        SurvivalSettlementText.MemberName(occupant.RoleId, occupant.RoleLabel, occupant.Name)) +
+                        " | " + UiText.Get("TankSeatWalkSpeed", value.TankWalkingSpeed));
             }
             if (value.Kind == InstallationKind.SurveyFacility)
                 installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),

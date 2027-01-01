@@ -35,7 +35,11 @@ namespace TaskForce.Rts
                     .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
                 installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed &&
                         (!value.Timed || value.ExpiresAt > now))
-                    .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
+                    .Select(value =>
+                    {
+                        value.SyncTankSeatPosition();
+                        return value.CaptureInstallation(now, CheckpointFloor(value.transform.position));
+                    }).ToArray(),
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 repairCompanions = repairCompanions.Count == 0 ? null :
                     repairCompanions.Values.Select(companion => companion.Capture()).ToArray(),
@@ -176,7 +180,8 @@ namespace TaskForce.Rts
             var facilityCounts = new Dictionary<(string Owner, InstallationKind Kind), int>();
             foreach (var placed in saved.installations)
             {
-                if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied, placed.kind == InstallationKind.Barricade) ||
+                if (!CheckpointPoint(placed.position, placed.floor) ||
+                    (!placed.tankWalkingPosition && !ReservePreview(placed.position, placed.floor, occupied, placed.kind == InstallationKind.Barricade)) ||
                     placed.charging.Any(unit => !owners.ContainsKey(unit)) ||
                     (placed.kind == InstallationKind.OccupiedStation &&
                         (!SupportsOccupiedStation || (placed.stationRunning && !StationResourceQaEnabled)))) return false;
@@ -184,10 +189,17 @@ namespace TaskForce.Rts
                 {
                     if (!seated.Add(placed.occupant) || !owners.TryGetValue(placed.occupant, out var seatedMember)) return false;
                     var row = seatedMember.State;
-                    if (row.life != SquadLife.Active || row.floor != placed.floor || row.hasDestination ||
-                        row.DeferredOrders.Length != 0 || (row.position - placed.position).sqrMagnitude > PlacementReach * PlacementReach ||
-                        (placed.kind == InstallationKind.TrainingTankSupport && row.role != DevelopmentRoleCatalog.TankSupportRoleId))
-                        return false;
+                    if (row.life != SquadLife.Active || row.floor != placed.floor) return false;
+                    if (placed.kind == InstallationKind.TrainingTankSupport &&
+                        row.role != DevelopmentRoleCatalog.TankSupportRoleId) return false;
+                    if (placed.tankWalkingPosition)
+                    {
+                        if ((row.position - placed.position).sqrMagnitude > .0001f || row.sprint || row.automaticPickupTravel ||
+                            (row.hasDestination && row.order != Order.Move) || row.DeferredOrders.Any(order => order.kind != "move"))
+                            return false;
+                    }
+                    else if (row.hasDestination || row.DeferredOrders.Length != 0 ||
+                        (row.position - placed.position).sqrMagnitude > PlacementReach * PlacementReach) return false;
                 }
                 var owner = owners[placed.owner];
                 if (placed.kind == InstallationKind.TrainingTankSupport &&
@@ -215,7 +227,7 @@ namespace TaskForce.Rts
                 var storage = placed.kind == InstallationKind.SupplyStorage
                     ? UnitInventory.RestoreStorage(placed.storage, resolve, itemIds, now) : null;
                 if (placed.kind == InstallationKind.SupplyStorage && storage == null) return false;
-                result.Installations.Add(placed.id, new RestoredInstallation(placed, owner, item, occupied[^1].Footprint, storage));
+                result.Installations.Add(placed.id, new RestoredInstallation(placed, owner, item, storage));
             }
             foreach (var area in saved.radar)
                 if (!area.planar || !ReservePreview(area.point, CheckpointFloor(area.point), occupied)) return false;

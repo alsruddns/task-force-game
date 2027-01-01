@@ -231,7 +231,7 @@ namespace TaskForce.Rts
             var path = new UnityEngine.AI.NavMeshPath();
             if (!navigation.TryPlan(destination, path) ||
                 !navigation.TryApply(destination, path, fromQueue: true, closeContact: closeContact,
-                    restoring: true, ordinaryTravel: ordinaryTravel)) return CheckpointMoveIssue.NoRoute;
+                    restoring: true, ordinaryTravel: ordinaryTravel || navigation.TankSeat != null)) return CheckpointMoveIssue.NoRoute;
             return CheckpointMoveIssue.None;
         }
 

@@ -364,10 +364,19 @@ namespace TaskForce.Rts
             double expiresAt = radar || campfire || surveyFacility
                 ? now + (restored?.remaining ?? (campfire ? EquipmentContent.CampfireLifetime : remaining))
                 : double.PositiveInfinity;
-            if ((kind == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
-                !float.IsFinite(yaw) || supportFloors.ReservePlacement(point, now, expiresAt,
-                    out var footprint, barricade: kind == InstallationKind.Barricade, yaw: yaw, restoring: restored != null)
-                    != MapPlacementResult.Placed) return false;
+            if ((kind == InstallationKind.OccupiedStation && !SupportsOccupiedStation) || !float.IsFinite(yaw))
+                return false;
+            bool tankWalkingPosition = tankSupport && restored?.tankWalkingPosition == true;
+            MapFloorRules.Footprint footprint = null;
+            if (tankWalkingPosition)
+            {
+                var navigation = actor.InstallationOwner.Navigation;
+                if (!navigation.TrySpawnPosition(point, .3f, out var sampled) ||
+                    !supportFloors.AllowsMoveSnap(point, sampled)) return false;
+            }
+            else if (supportFloors.ReservePlacement(point, now, expiresAt, out footprint,
+                barricade: kind == InstallationKind.Barricade, yaw: yaw, restoring: restored != null) != MapPlacementResult.Placed)
+                return false;
             var root = new GameObject(kind.ToString());
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
@@ -405,7 +414,7 @@ namespace TaskForce.Rts
                     if (tankSupport && !MatchEnded && actor != null)
                         actor.InstallationOwner.SkillOrders.BeginSupportCooldown(ClassSkills.TankSupportSummon, Time.timeAsDouble);
                     if (radar) reconRadar.Remove(value.EntityId);
-                    supportFloors.ReleasePlacement(footprint);
+                    if (!value.TankUsesWalkingPosition) supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;
                 }, storage, recoveryMap: supportMap);
             installations.Add(built);
@@ -416,7 +425,12 @@ namespace TaskForce.Rts
                     restored == null ? remaining : ClassSkills.SurveyFacilityRules.duration;
                 built.SetExpiry(expiresAt, lifetime);
             }
-            if (tankSupport) built.InitializeTrainingTankSupport(ClassSkills.TankSupportRules, now, restored);
+            if (tankSupport)
+            {
+                built.InitializeTrainingTankSupport(ClassSkills.TankSupportRules, now, restored);
+                built.TankPlacement = footprint;
+                built.TankUsesWalkingPosition = tankWalkingPosition;
+            }
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
             if (surveyFacility)

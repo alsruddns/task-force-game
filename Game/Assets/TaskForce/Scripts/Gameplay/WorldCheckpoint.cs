@@ -488,6 +488,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] public double tankRepairRemaining;
         [System.Runtime.Serialization.OptionalField] public RecoveryTuning tankRecovery;
         public bool lightOn, usesItem, stationRunning, recoveryPlanned;
+        [System.Runtime.Serialization.OptionalField] public bool tankWalkingPosition;
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
@@ -511,7 +512,7 @@ namespace TaskForce.Rts
         private bool ValidInstallation(bool timerValid, int? tankMana = null) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
             (!resources.Present || resources.Valid(kind, baseMaximum)) &&
-            (!tankRecovery.Present || kind == InstallationKind.TrainingTankSupport) && HealthStateValid &&
+            ((!tankRecovery.Present && !tankWalkingPosition) || kind == InstallationKind.TrainingTankSupport) && HealthStateValid &&
             CheckpointNumber.Time(energy) &&
             energy <= (resources.Present ? resources.energyCapacity : tankMana ?? InstalledStructure.EnergyCapacity(kind)) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
@@ -663,15 +664,13 @@ namespace TaskForce.Rts
         internal readonly InstallationCheckpoint State;
         internal readonly RestoredSquadMember Owner;
         internal readonly ItemInstance Item;
-        internal readonly Rect Footprint;
         internal readonly UnitInventory Storage;
-        internal RestoredInstallation(InstallationCheckpoint state, RestoredSquadMember owner, ItemInstance item, Rect footprint,
+        internal RestoredInstallation(InstallationCheckpoint state, RestoredSquadMember owner, ItemInstance item,
             UnitInventory storage)
         {
             State = state;
             Owner = owner;
             Item = item;
-            Footprint = footprint;
             Storage = storage;
         }
 

@@ -477,7 +477,8 @@ namespace TaskForce.Rts
         {
             if (DevelopmentMode || ActiveEncounter?.MatchEnded == true) return;
             foreach (var unit in selection.Selected)
-                unit.GetComponent<Combatant>().SetOrder(order, target);
+                if (unit.Navigation.TankSeat == null || order == Order.Stop)
+                    unit.GetComponent<Combatant>().SetOrder(order, target);
         }
 
         public MoveCommandResult RejectInvalidDestination()
@@ -603,6 +604,7 @@ namespace TaskForce.Rts
             foreach (Vector3 candidate in candidates)
             {
                 if (!navigation.TrySpawnPosition(candidate, config.sampleRadius, out var slot) ||
+                    (navigation.TankSeat != null && !navigation.TankSeat.AllowsTankWalkPoint(slot)) ||
                     (FloorRules != null && !FloorRules.AllowsMoveSnap(candidate, slot)) ||
                     !FormationLayout.IsSeparated(slot, assigned, config.minimumSeparation) ||
                     (!queued && !navigation.TryPlan(slot, path)))

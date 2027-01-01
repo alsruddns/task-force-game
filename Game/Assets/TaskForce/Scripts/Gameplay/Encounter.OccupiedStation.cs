@@ -6,17 +6,45 @@ namespace TaskForce.Rts
     {
         internal Combatant Occupant { get; private set; }
         internal bool StationRunning { get; private set; }
+        internal bool TankUsesWalkingPosition { get; set; }
+        internal MapFloorRules.Footprint TankPlacement { get; set; }
+        internal float TankWalkingSpeed => tankSupport.walkSpeed;
+
+        internal bool AllowsTankWalkPoint(Vector3 point) => encounter.ContainsTankWalkPoint(point);
+
+        internal void SyncTankSeatPosition()
+        {
+            if (Kind == InstallationKind.TrainingTankSupport && Occupant != null)
+                transform.position = Occupant.transform.position;
+        }
 
         internal void AssignSeat(Combatant actor)
         {
             Occupant = actor;
             actor.InstallationOwner.Navigation.OccupiedStation = this;
+            if (Kind != InstallationKind.TrainingTankSupport) return;
+            if (TankPlacement != null)
+            {
+                encounter.PlacementFloors.ReleasePlacement(TankPlacement);
+                TankPlacement = null;
+            }
+            TankUsesWalkingPosition = true;
+            SyncTankSeatPosition();
         }
 
         private void ReleaseSeat()
         {
             if (Occupant != null && Occupant.InstallationOwner.Navigation.OccupiedStation == this)
-                Occupant.InstallationOwner.Navigation.OccupiedStation = null;
+            {
+                var navigation = Occupant.InstallationOwner.Navigation;
+                if (Kind == InstallationKind.TrainingTankSupport)
+                {
+                    SyncTankSeatPosition();
+                    Occupant.SetOrder(Order.Stop);
+                    navigation.Stop();
+                }
+                navigation.OccupiedStation = null;
+            }
             Occupant = null;
             StationRunning = false;
         }
@@ -51,6 +79,7 @@ namespace TaskForce.Rts
     {
         private bool SupportsOccupiedStation => scheduledSeatQa || (IsProductionSurvival && ScheduledLoot == null);
         internal bool StationResourceQaEnabled => scheduledSeatQa;
+        internal bool ContainsTankWalkPoint(Vector3 point) => supportMap.Bounds.Contains(MapRoute.Flat(point));
 
         internal bool CanBoardStation(Combatant actor, InstalledStructure value)
         {
@@ -72,8 +101,11 @@ namespace TaskForce.Rts
         {
             if (actor == null || value == null || MatchEnded || !value.Active) return false;
             if (value.Occupant == actor)
+            {
+                value.SyncTankSeatPosition();
                 return actor.CanReceiveMatchEffects && TryStationLanding(actor, value, out var landing) &&
                     value.TryLeaveSeat(actor, landing);
+            }
             if (!CanBoardStation(actor, value)) return false;
             actor.SetOrder(Order.Stop);
             actor.InstallationOwner.Navigation.CancelSprint();

@@ -46,7 +46,9 @@ namespace TaskForce.Rts
         }
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal InstalledStructure OccupiedStation { get; set; }
-        internal bool ActionBlocked => developmentActionLocked || OccupiedStation != null ||
+        internal InstalledStructure TankSeat => OccupiedStation?.Kind == InstallationKind.TrainingTankSupport
+            ? OccupiedStation : null;
+        internal bool ActionBlocked => developmentActionLocked || (OccupiedStation != null && TankSeat == null) ||
             (combatant != null && combatant.ActionBlocked);
 
         internal float WalkSpeed => walkSpeed;
@@ -89,7 +91,7 @@ namespace TaskForce.Rts
                 speed = trainingEnvironment.WalkSpeed(speed, heading, DevelopmentWeatherResistance);
             else if (onPath && HasDestination && combatant != null)
                 speed = combatant.WalkSpeedIntoWind(speed, heading);
-            agent.speed = SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed;
+            agent.speed = TankSeat?.TankWalkingSpeed ?? (SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed);
         }
 
         internal bool SprintRequested { get; private set; }
@@ -222,8 +224,9 @@ namespace TaskForce.Rts
         internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false, bool restoring = false,
             bool ordinaryTravel = false)
         {
-            if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
-                return false;
+            if (ActionBlocked || !IsReady ||
+                (TankSeat != null && (!ordinaryTravel || !TankSeat.AllowsTankWalkPoint(target))) ||
+                path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path)) return false;
 
             agent.isStopped = false;
             preciseApproach = closeContact;
@@ -231,7 +234,7 @@ namespace TaskForce.Rts
             if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
-            AutomaticPickupTravel = ordinaryTravel;
+            AutomaticPickupTravel = ordinaryTravel && TankSeat == null;
             int corners = path.GetCornersNonAlloc(firstSegment);
             var heading = (corners >= 2 ? firstSegment[1] : target) - transform.position;
             RefreshAgentSpeed(starting: true, plannedHeading: heading);
@@ -263,6 +266,7 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (!IsReady) return;
+            TankSeat?.SyncTankSeatPosition();
             RefreshAgentSpeed();
             if (IsSprinting)
             {

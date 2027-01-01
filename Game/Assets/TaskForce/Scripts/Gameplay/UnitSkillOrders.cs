@@ -208,7 +208,7 @@ namespace TaskForce.Rts
             Func<Vector3, float, bool> move, Func<Combatant, bool> recover)
         {
             MarkManualOrder();
-            if (!CanAct) return Fail(SkillResult.Blocked);
+            if (!CanAct || unit.Navigation.TankSeat != null) return Fail(SkillResult.Blocked);
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
             pending.Enqueue(new Request { Target = target, Move = move, Recover = recover });
@@ -222,7 +222,7 @@ namespace TaskForce.Rts
             string objectiveId = null, Action<SkillResult> report = null)
         {
             MarkManualOrder();
-            if (!CanAct)
+            if (!CanAct || unit.Navigation.TankSeat != null)
             {
                 report?.Invoke(SkillResult.Blocked);
                 return Fail(SkillResult.Blocked);
@@ -244,7 +244,7 @@ namespace TaskForce.Rts
             Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool clearGroundSupply = false)
         {
             MarkManualOrder();
-            if (!CanAct)
+            if (!CanAct || unit.Navigation.TankSeat != null)
             {
                 report(SupplyActionResult.ActionBlocked);
                 return;
@@ -266,6 +266,7 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
+            if (unit.Navigation.TankSeat != null) return Fail(SkillResult.Blocked);
             if (skill == ClassSkills.SniperModeSelector)
             {
                 var readiness = Read(skill, now).Status;

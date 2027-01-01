@@ -208,6 +208,7 @@ namespace TaskForce.Rts
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,
             occupant = Occupant?.CanReceiveMatchEffects == true ? Occupant.InstallationOwner.UnitId : null,
             stationRunning = StationRunning && Occupant?.CanReceiveMatchEffects == true,
+            tankWalkingPosition = TankUsesWalkingPosition,
             charging = Charging.Where(actor => actor != null).Select(actor => actor.InstallationOwner.UnitId).ToArray()
         };
     }
