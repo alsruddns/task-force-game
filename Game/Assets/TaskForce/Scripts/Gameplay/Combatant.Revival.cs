@@ -8,7 +8,7 @@ namespace TaskForce.Rts
         internal bool IsSquadCorpse => !Enemy && roleStats.HasValue && squadMember != null &&
             !squadMember.HasExtracted && health <= 0 && !gameObject.activeSelf;
 
-        internal bool CanRevive => IsSquadCorpse && !encounter.MatchEnded &&
+        internal bool CanRevive => IsSquadCorpse && !squadMember.IsTemporaryRescueMember && !encounter.MatchEnded &&
             navigation.TrySpawnPosition(transform.position, .2f, out var point) &&
             encounter.SameSupportFloor(transform.position, point);
 
@@ -57,6 +57,15 @@ namespace TaskForce.Rts
             RefreshInventoryWalkSpeed();
             encounter.Statistics?.Revive(source?.squadMember, squadMember, encounter.StatisticsTime);
             return true;
+        }
+
+        internal bool HasRevivalReservation(SkillDefinition skill, Combatant corpse, bool includeOwnOrders)
+        {
+            foreach (var member in encounter.SquadCombatants)
+                if (member.Alive && (member != this || includeOwnOrders) &&
+                    member.squadMember?.SkillOrders?.HasReservedTreatment(skill, corpse) == true)
+                    return true;
+            return false;
         }
 
         internal bool CanReachUnitSupport(Vector3 point) => encounter.CanReachSupport(navigation, point);

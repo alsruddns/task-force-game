@@ -327,6 +327,142 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RevivalReservationSurvivesContinueAndReleasesOnCancel()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RevivalReservation-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Revival reservation";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add mortar-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                var fallen = command.SquadMembers[2];
+                var corpse = fallen.GetComponent<Combatant>();
+                var skill = ClassSkills.Resurrection;
+                var origin = new Vector3(-1050, 0, -1200);
+                Assert.That(fallen.Navigation.TrySpawnPosition(origin, 3, out var corpsePoint), Is.True);
+                Assert.That(first.Navigation.TrySpawnPosition(corpsePoint + Vector3.back * .6f, 1, out var firstPoint), Is.True);
+                Assert.That(second.Navigation.TrySpawnPosition(corpsePoint + Vector3.right * .6f, 1, out var secondPoint), Is.True);
+                Assert.That(first.Navigation.Agent.Warp(firstPoint), Is.True);
+                Assert.That(second.Navigation.Agent.Warp(secondPoint), Is.True);
+                Assert.That(fallen.Navigation.Agent.Warp(corpsePoint), Is.True);
+                foreach (var unit in new[] { first, second })
+                {
+                    Select(unit);
+                    unit.Progression.AwardExperience(3000);
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+                Select(fallen);
+                fallen.Progression.AwardExperience(900);
+                Assert.That(command.InvestSkill(fallen, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                var box = new ItemInstance(ItemDefinition.MagazineBox);
+                Assert.That(fallen.Inventory.TryStore(box), Is.True);
+                var boxId = box.InstanceId;
+                var armorId = fallen.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
+                string fallenId = fallen.UnitId;
+                var level = fallen.Progression.Level;
+                var sp = fallen.Progression.SkillPoints;
+                corpse.ReceiveDirectHealthDamage(corpse.CurrentHealth + 1, allowLastStand: false);
+                Assert.That(corpse.IsSquadCorpse, Is.True, $"Health={corpse.CurrentHealth}, role={corpse.ClassRole}");
+                Assert.That(corpse.CanRevive, Is.True, corpse.transform.position.ToString("F4"));
+
+                Select(first);
+                Assert.That(command.RecoverCorpse(corpse, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(first.Inventory.At(0).InstanceId, Is.EqualTo(boxId));
+                Assert.That(Cast(first), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(Cast(second), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(second.SkillOrders.Pending, Is.Zero);
+                Select(first);
+                yield return new WaitForSecondsRealtime(.25f);
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var cast = before.squad.members[0].DeferredOrders.Single();
+                Assert.That(cast.targetUnit, Is.EqualTo(fallenId));
+                Assert.That(cast.remaining, Is.InRange(0.1, 3.95));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                first = command.SquadMembers[0];
+                second = command.SquadMembers[1];
+                fallen = command.SquadMembers[2];
+                corpse = fallen.GetComponent<Combatant>();
+                var healer = second.GetComponent<Combatant>();
+                var otherHealer = first.GetComponent<Combatant>();
+                Assert.That(encounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var resumed = restored.squad.members[0].DeferredOrders.Single();
+                Assert.That(resumed.remaining, Is.EqualTo(cast.remaining).Within(.5));
+                Assert.That(resumed.targetUnit, Is.EqualTo(fallenId));
+                double beforeCancel = otherHealer.Energy;
+                double beforeSecond = healer.Energy;
+                Assert.That(Cast(second), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(healer.Energy, Is.EqualTo(beforeSecond));
+                Assert.That(second.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                Select(first);
+                Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+                Assert.That(first.SkillOrders.Pending, Is.Zero);
+                Assert.That(otherHealer.Energy, Is.EqualTo(beforeCancel));
+                Assert.That(first.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(Cast(second), Is.EqualTo(SkillResult.Preparing));
+                double now = Time.timeAsDouble;
+                second.SkillOrders.Advance(now + 4.01);
+                Assert.That(corpse.CurrentHealth, Is.EqualTo(corpse.Maximum * .25));
+                Assert.That((corpse.Energy, corpse.Shield, fallen.Navigation.SprintPercent), Is.EqualTo((0d, 0d, 100)));
+                Assert.That((fallen.UnitId, fallen.Progression.Level, fallen.Progression.SkillPoints),
+                    Is.EqualTo((fallenId, level, sp)));
+                Assert.That(fallen.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+                Assert.That(fallen.Inventory.At(0), Is.Null);
+                Assert.That(first.Inventory.At(0).InstanceId, Is.EqualTo(boxId));
+                Assert.That(healer.Energy, Is.EqualTo(beforeSecond - 80));
+                Assert.That(second.SkillOrders.Read(skill, now + 4.01).Seconds, Is.EqualTo(180).Within(.05));
+                Assert.That(Cast(first), Is.EqualTo(SkillResult.InvalidTarget));
+
+                void Select(SquadUnit unit) => command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                SkillResult Cast(SquadUnit caster)
+                {
+                    Select(caster);
+                    var input = command.GetComponent<RtsInputController>();
+                    input.PressSkill(GrowthSkill.R, false);
+                    return input.SubmitAimedSkill(new SkillTarget(default, corpse));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StaticSupportSharesExplorationShadeAndSupplyVisibilityAcrossContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01StaticExploration-" + Guid.NewGuid().ToString("N"));

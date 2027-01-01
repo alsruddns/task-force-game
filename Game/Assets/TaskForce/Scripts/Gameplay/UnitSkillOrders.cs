@@ -292,6 +292,11 @@ namespace TaskForce.Rts
                 }
             }
 
+            if (skill?.Id == ClassSkills.ResurrectionId && skill.TryRank(unit.Progression, out _) &&
+                target.Resolve(SkillTargetKind.Corpse, actor, out _) &&
+                actor.HasRevivalReservation(skill, target.Ally, includeOwnOrders: append))
+                return Fail(SkillResult.InvalidTarget);
+
             // Targeted actions must be learned before accepting a command.
             if (skill?.Target is SkillTargetKind.MapPoint or SkillTargetKind.Monster &&
                 !skill.TryRank(unit.Progression, out _))
