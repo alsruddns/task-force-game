@@ -79,6 +79,8 @@ namespace TaskForce.Rts
             var injuries = InjuryState.FromCheckpoint(row.injuries, now);
             if (progress == null || traitRun == null || injuries == null ||
                 !Combatant.ValidIsolatedVitalEffects(row, progress, isolatedFixture) || !row.supplyShare.Valid ||
+                (row.stealth && (!ClassSkills.SupportsReconStealth(row.role, isolatedFixture) ||
+                    progress.SkillRank(GrowthSkill.Training) < ClassSkills.ReconStealthTrainingRank)) ||
                 (row.supplyShare.enabled && (!isolatedFixture || row.role != DevelopmentRoleCatalog.LogisticsRoleId ||
                     row.life != SquadLife.Active || progress.SkillRank(GrowthSkill.Training) < SupplyShareRules.RequiredRank)) ||
                 !AllowedIsolatedTrait(traitRun.At(0)) || !AllowedIsolatedTrait(traitRun.At(1)) ||

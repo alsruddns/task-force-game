@@ -208,6 +208,15 @@ namespace TaskForce.Rts
                             UiText.Get("GrowthEnergyRecoveryBonus",
                                 MatchCoreRules.RolePassiveStats(subject.ClassRole, rank + 1, 0).EnergyRecovery));
                     }
+                    else if (definition == ClassSkills.InfiltrationMovement)
+                    {
+                        name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                        string current = UiText.Get("SkillInfiltrationMovementBonus",
+                            MatchCoreRules.RolePassiveStats(subject.ClassRole, rank, 0).Move);
+                        values = rank == GrowthInvestment.Limit ? current : UiText.Get("GrowthChange", current,
+                            UiText.Get("SkillInfiltrationMovementBonus",
+                                MatchCoreRules.RolePassiveStats(subject.ClassRole, rank + 1, 0).Move));
+                    }
                     else if (definition == ClassSkills.StaticSupportDurationTraining)
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";
@@ -303,6 +312,15 @@ namespace TaskForce.Rts
                         UiText.Get(rank >= 3 ? "GrowthSurveyFacilityActive" : "GrowthSurveyFacilityNext"));
                 if (bonus != null)
                     return UiText.Get(rank >= 2 ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", bonus);
+            }
+
+            if (role == MatchCoreRules.InfiltrationSpecialistId && rank >= 1)
+            {
+                if (rank < ClassSkills.ReconStealthTrainingRank)
+                    return UiText.Get("GrowthTrainingPassiveNext", UiText.Get("SkillReconStealth"));
+                var fallProtection = UiText.Get("GrowthVerticalMobility", GeneralJumpFallRules.InfiltrationReductionPercent);
+                return UiText.Get(rank >= GeneralJumpFallRules.InfiltrationTrainingRank
+                    ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", fallProtection);
             }
 
             if (role == DevelopmentRoleCatalog.LogisticsRoleId && rank >= 1)

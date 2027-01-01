@@ -44,6 +44,8 @@ namespace TaskForce.Rts
             _ => 0
         };
 
+        internal static SkillDefinition InfiltrationMovement => SkillCatalog.Find("infiltration-movement-training");
+
         internal static readonly SkillDefinition InfiltrationFloorMove = new("infiltration-floor-move", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new[]
             {
@@ -69,6 +71,7 @@ namespace TaskForce.Rts
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.Q) => BioAdaptation,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
+            (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.Q) => LogisticsLoadTraining,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
@@ -277,10 +280,15 @@ namespace TaskForce.Rts
                 null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingBinoculars",
                 tryCommit: (actor, target, rank) => actor.PlaceTrainingFlare(target.Point, rank));
 
+        internal const int ReconStealthTrainingRank = 2;
+
+        internal static bool SupportsReconStealth(string role, bool isolatedRoster) =>
+            role == Scout || (isolatedRoster && role == MatchCoreRules.InfiltrationSpecialistId);
+
         internal const double ReconStealthEnergyPerSecond = 1;
         internal const double ReconStealthRecoverySeconds = 1;
 
-        internal static readonly SkillDefinition ReconStealth = new("recon-stealth", GrowthSkill.Training, 2,
+        internal static readonly SkillDefinition ReconStealth = new("recon-stealth", GrowthSkill.Training, ReconStealthTrainingRank,
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
             (actor, _, _) => actor.ToggleReconStealth(), (actor, _, _) => actor.StealthEnabled || actor.Energy > 0,
             labelKey: "SkillReconStealth");

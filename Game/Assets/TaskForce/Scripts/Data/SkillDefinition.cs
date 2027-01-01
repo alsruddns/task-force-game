@@ -321,6 +321,7 @@ namespace TaskForce.Rts
         {
             if (!auxiliary) return ClassSkills.IsolatedSupportSkill(role, slot) ?? Catalog.Value.Resolve(role, slot, false);
             if (role == DevelopmentRoleCatalog.LogisticsRoleId && slot == GrowthSkill.W) return ClassSkills.LogisticsSupplyShare;
+            if (role == MatchCoreRules.InfiltrationSpecialistId && slot == GrowthSkill.W) return ClassSkills.ReconStealth;
             if (role == DevelopmentRoleCatalog.MarksmanRoleId && slot == GrowthSkill.E) return ClassSkills.TrainingBinoculars;
             if (slot == GrowthSkill.Q && DevelopmentRoleCatalog.Find(role)?.CommonSelfAid == true) return SelfAid;
             return Catalog.Value.Resolve(role, slot, true);

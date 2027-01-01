@@ -181,6 +181,8 @@ namespace TaskForce.Rts
                 }
                 else if (definition == ClassSkills.PlasmaProtection)
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
+                else if (definition == ClassSkills.InfiltrationMovement)
+                    details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
                 else if (definition == ClassSkills.InfiltrationFloorMove)
                     details = UiText.Get("SkillFloorMoveTooltip", label, rank.Range, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.LogisticsSupplyShare)
@@ -633,7 +635,7 @@ namespace TaskForce.Rts
                 {
                     string state = !actor.StealthEnabled ? "SkillReconStealthOff" :
                         !actor.IsConcealed(now) ? "SkillReconStealthRecovering" :
-                        actor.IsStealthDetected(now) ? "SkillReconStealthDetected" : "SkillReconStealthOn";
+                        actor.ClassRole == ClassSkills.Scout && actor.IsStealthDetected(now) ? "SkillReconStealthDetected" : "SkillReconStealthOn";
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get(state)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
                 }
                 else if (definition == ClassSkills.MachineIncendiary)

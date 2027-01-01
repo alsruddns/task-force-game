@@ -189,6 +189,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InfiltrationTrainingUsesSharedStealthAndRestoresMovementAndFallState()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Infiltration-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Infiltration training";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var infiltrator = command.SquadMembers[1];
+                var actor = infiltrator.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(infiltrator, false);
+                var movement = command.ActiveDefinition(GrowthSkill.Q);
+                Assert.That(movement, Is.SameAs(ClassSkills.InfiltrationMovement));
+                Assert.That(movement.Passive, Is.True);
+                float baseline = actor.WalkSpeed;
+                infiltrator.Progression.AwardExperience(10000);
+                for (int rank = 0; rank < GrowthInvestment.Limit; rank++)
+                {
+                    Assert.That(actor.InvestSkill(GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(movement.TryGetRank(rank + 1, out var definition), Is.True);
+                    float bonus = .05f * (rank + 1);
+                    Assert.That(definition.MovementBonus, Is.EqualTo(bonus).Within(.001f));
+                    Assert.That(infiltrator.Navigation.WalkSpeed,
+                        Is.EqualTo(baseline + bonus * Map01Layout.MetersPerSecondPerStat).Within(.003f));
+                }
+
+                yield return new WaitForSecondsRealtime(.15f);
+                ClickRosterTestButton("Toggle Skills");
+                var stealth = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(stealth, Is.SameAs(ClassSkills.ReconStealth));
+                Assert.That(infiltrator.SkillOrders.Read(stealth, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Locked));
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 1), Is.Not.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(infiltrator.SkillOrders.Read(stealth, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Locked));
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var floors = new GeneralJumpFallRules.FloorConnection(3, 1);
+                Assert.That(GeneralJumpLanding.TryPrepare(actor, floors, out var beforeTraining), Is.True);
+                double fullHealth = actor.CurrentHealth;
+                Assert.That(beforeTraining.TryComplete(() => 99), Is.True);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(fullHealth - 100));
+
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 2), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.PrerequisiteUnavailable));
+                double energy = actor.Energy;
+                ClickRosterTestButton("Skill W");
+                Assert.That(actor.StealthEnabled && actor.Energy == energy, Is.True);
+                yield return new WaitForSeconds(.5f);
+                Assert.That(actor.Energy, Is.LessThan(energy));
+                double speed = actor.WalkSpeed;
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(before.squad.members[1].stealth, Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                infiltrator = command.SquadMembers[1];
+                actor = infiltrator.GetComponent<Combatant>();
+                Assert.That(encounter.RunId, Is.EqualTo(before.runId));
+                Assert.That(infiltrator.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(4));
+                Assert.That(infiltrator.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.003f));
+                Assert.That(actor.Energy, Is.EqualTo(before.squad.members[1].energy).Within(.2));
+                Assert.That(actor.StealthEnabled, Is.True);
+
+                command.GetComponent<UnitSelection>().SelectSingle(infiltrator, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                if (!command.AuxiliarySkills) ClickRosterTestButton("Toggle Skills");
+                yield return new WaitForSecondsRealtime(.15f);
+                var w = GameObject.Find("Skill W").GetComponentInChildren<Text>();
+                Assert.That(w.text, Does.Contain(UiText.Get("SkillReconStealthOn")));
+                ClickRosterTestButton("Skill W");
+                Assert.That(actor.StealthEnabled, Is.False);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(w.text, Does.Contain(UiText.Get("SkillReconStealthOff")));
+
+                Assert.That(GeneralJumpLanding.TryPrepare(actor, floors, out var trainedLanding), Is.True);
+                double health = actor.CurrentHealth;
+                Assert.That(trainedLanding.TryComplete(() => 20), Is.True);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health - 50));
+                Assert.That(actor.HasInjury(Injury.LegFracture), Is.False);
+                Assert.That(GeneralJumpLanding.TryPrepare(actor, floors, out var fractureLanding), Is.True);
+                Assert.That(fractureLanding.TryComplete(() => 19), Is.True);
+                Assert.That(actor.HasInjury(Injury.LegFracture), Is.True);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GearSupplyResumesOnceAndKeepsCatalogOwnership()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GearSupply-" + Guid.NewGuid().ToString("N"));

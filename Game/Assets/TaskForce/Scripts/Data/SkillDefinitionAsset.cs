@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement }
 
         [Serializable]
         internal struct Rank
@@ -18,13 +18,13 @@ namespace TaskForce.Rts
             public float preparation, duration;
             public int revivalPercent, healthRecovery;
             public int healing, shieldCapacity;
-            public float range, areaRadius;
+            public float range, areaRadius, movementBonus;
             public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
 
             internal SkillRankData ToRuntime() =>
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
-                    shieldCapacity: shieldCapacity,
+                    shieldCapacity: shieldCapacity, movementBonus: movementBonus,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d);
         }
@@ -50,6 +50,11 @@ namespace TaskForce.Rts
                         (plasma ? rank.shieldCapacity <= 0 : rank.healing <= 0)))
                     throw new InvalidOperationException($"Skill asset '{name}' requires four valid support ranks.");
             }
+            if (effect == Effect.InfiltrationMovement && (investment != GrowthSkill.Q || requiredRank != 1 ||
+                ranks.Length != GrowthInvestment.Limit ||
+                Array.Exists(ranks, rank => rank.energy != 0 || rank.cooldown != 0 || rank.charges != 1)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four passive movement ranks.");
+
             var data = Array.ConvertAll(ranks, rank => rank.ToRuntime());
             return effect switch
             {
@@ -84,6 +89,8 @@ namespace TaskForce.Rts
                     SkillTargetKind.Self, data,
                     (actor, _, rank) => actor.ApplyBioRegeneration(rank, Time.timeAsDouble),
                     (actor, _, _) => actor.CanStartBioRegeneration, labelKey: labelKey, icon: icon),
+                Effect.InfiltrationMovement => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data, null, passive: true, labelKey: labelKey, icon: icon),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

@@ -4,14 +4,17 @@ namespace TaskForce.Rts
 {
     internal static class GeneralJumpFallRules
     {
-        internal const string InfiltrationRole = "infiltration-specialist";
+        internal const string InfiltrationRole = MatchCoreRules.InfiltrationSpecialistId;
+        internal const int InfiltrationTrainingRank = 3;
+        private const int InfiltrationPenaltyDivisor = 2;
+        internal const int InfiltrationReductionPercent = 100 - 100 / InfiltrationPenaltyDivisor;
 
         internal static bool TryEvaluateForMember(FloorConnection? connection, string role, int trainingRank,
             out (long BaseHpPenalty, int LegFracturePercent) result)
         {
             if (!TryEvaluate(connection, out result)) return false;
-            if (role == InfiltrationRole && trainingRank >= 3)
-                result = (result.BaseHpPenalty / 2, result.LegFracturePercent / 2);
+            if (role == InfiltrationRole && trainingRank >= InfiltrationTrainingRank)
+                result = (result.BaseHpPenalty / InfiltrationPenaltyDivisor, result.LegFracturePercent / InfiltrationPenaltyDivisor);
             return true;
         }
 

@@ -44,8 +44,7 @@ namespace TaskForce.Rts
                 case EnergySpecialistId:
                     return (0, .5 * rank, 0, 0);
                 case InfiltrationSpecialistId:
-                    float movement = rank switch { 1 => .05f, 2 => .10f, 3 => .15f, 4 => .20f, _ => 0 };
-                    return (0, 0, movement, 0);
+                    return (0, 0, ClassSkills.InfiltrationMovement.TryGetRank(rank, out var move) ? move.MovementBonus : 0, 0);
                 case BioEnhancedOperativeId:
                     double recovery = rank switch { 1 => .5, 2 => .75, 3 => 1, 4 => 1.5, _ => 0 };
                     return trainingRank >= 2 ? (recovery, .5, 0, 50) : (recovery, 0, 0, 0);

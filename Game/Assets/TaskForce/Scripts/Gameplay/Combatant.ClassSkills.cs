@@ -167,8 +167,9 @@ namespace TaskForce.Rts
         internal void ToggleReconStealth()
         {
             if (stealthRequested) stealthRequested = false;
-            else if (EligibleForSupport && CanUseSkill && Energy > 0 && ClassRole == ClassSkills.Scout &&
-                ClassRank(GrowthSkill.Training) >= 2)
+            else if (EligibleForSupport && CanUseSkill && Energy > 0 &&
+                ClassSkills.SupportsReconStealth(ClassRole, encounter?.IsolatedRoleRoster == true) &&
+                ClassRank(GrowthSkill.Training) >= ClassSkills.ReconStealthTrainingRank)
                 stealthRequested = true;
         }
 
