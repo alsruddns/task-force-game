@@ -395,7 +395,8 @@ namespace TaskForce.Rts
             (actor, _, _) => actor.ToggleReconStealth(), (actor, _, _) => actor.StealthEnabled || actor.Energy > 0,
             labelKey: "SkillReconStealth");
 
-        internal static readonly SkillDefinition ReconRadar = new("recon-radar", GrowthSkill.W, 1,
+        internal const string ReconRadarId = "recon-radar";
+        internal static readonly SkillDefinition ReconRadar = new(ReconRadarId, GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Placement, new[]
             {
                 new SkillRankData(30, 60, range: 1, duration: 120, areaRadius: 300, installationHealth: 150),
@@ -494,7 +495,8 @@ namespace TaskForce.Rts
             tryCommit: (actor, target, rank) => actor.TryRiotBreakthrough(target.Point, rank),
             damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill));
 
-        internal static readonly SkillDefinition ReconLeap = new("recon-leap", GrowthSkill.R, 1,
+        internal const string ReconLeapId = "recon-leap";
+        internal static readonly SkillDefinition ReconLeap = new(ReconLeapId, GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Point, new[]
             {
                 new SkillRankData(40, 45, range: 50),

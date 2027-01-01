@@ -7663,6 +7663,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CoolJudgmentShortensMedicAndScoutSupportAndKeepsSavedTimers()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SupportCooldown-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support cooldown";
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Leader 1");
+                for (int i = 1; i <= 2; i++)
+                {
+                    ClickRosterTestButton("Formation Traits " + i);
+                    while (GameObject.Find("Test trait cool-judgment") == null &&
+                        GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                        ClickRosterTestButton("Next test traits");
+                    ClickRosterTestButton("Test trait cool-judgment");
+                    ClickRosterTestButton("Close Traits");
+                }
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var medic = command.SquadMembers[0];
+                var scout = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(medic.GetComponent<Combatant>().RunTraits.Equipped(CommonTrait.CoolJudgment), Is.True);
+                Assert.That(scout.GetComponent<Combatant>().RunTraits.Equipped(CommonTrait.CoolJudgment), Is.True);
+                medic.Progression.AwardExperience(3000);
+                scout.Progression.AwardExperience(3000);
+                Assert.That(medic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(scout.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(scout.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                var stimulant = ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E);
+                selection.SelectSingle(medic, false);
+                double medicEnergy = medic.GetComponent<Combatant>().Energy;
+                input.PressSkill(GrowthSkill.E, append: false);
+                input.PressSkill(GrowthSkill.E, append: false);
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(medic.GetComponent<Combatant>().Energy, Is.EqualTo(medicEnergy - 30));
+                Assert.That(medic.SkillOrders.Read(stimulant, Time.timeAsDouble).Seconds, Is.EqualTo(40.5).Within(.001));
+
+                Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var start), Is.True);
+                Assert.That(MapRoute.TryGround(new Vector2(-1050, -1180), out var landing), Is.True);
+                Assert.That(scout.Navigation.Agent.Warp(start), Is.True);
+                selection.SelectSingle(scout, false);
+                var radar = ClassSkills.ReconRadar;
+                Assert.That(radar.TryRank(scout.Progression, out var rank), Is.True);
+                Assert.That(scout.SkillOrders.CooldownFor(radar, rank, Time.timeAsDouble), Is.EqualTo(54).Within(.001));
+                double scoutEnergy = scout.GetComponent<Combatant>().Energy;
+                input.PressSkill(GrowthSkill.R, append: false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(landing)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(Vector3.Distance(scout.transform.position, landing), Is.LessThan(.4));
+                Assert.That(scout.GetComponent<Combatant>().Energy, Is.EqualTo(scoutEnergy - 40));
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds, Is.EqualTo(40.5).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                medic = command.SquadMembers[0];
+                scout = command.SquadMembers[1];
+                Assert.That(medic.SkillOrders.Read(stimulant, Time.timeAsDouble).Seconds, Is.EqualTo(40.5).Within(.5));
+                Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds, Is.EqualTo(40.5).Within(.5));
+                Assert.That(scout.SkillOrders.CooldownFor(radar, rank, Time.timeAsDouble), Is.EqualTo(54).Within(.001));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TerrainContaminationUsesClaimedDefeatsAndContinuesTheDecayPhase()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TerrainContamination-" + Guid.NewGuid().ToString("N"));

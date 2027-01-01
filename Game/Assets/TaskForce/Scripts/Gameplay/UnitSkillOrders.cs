@@ -827,7 +827,8 @@ namespace TaskForce.Rts
 
         private static bool UsesOrdinarySupportCooldown(string id) => id is
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
-            ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
+            ClassSkills.MedicStimulantId or ClassSkills.ResurrectionId or ClassSkills.ReconRadarId or ClassSkills.ReconLeapId or
+            "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
             ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierSlowAreaId or ClassSkills.GrenadierAccelerationId or ClassSkills.GrenadierSequenceId or ClassSkills.MortarPulseId or ClassSkills.MortarFieldId or ClassSkills.MortarRecoveryId or "training-flare" or "training-binoculars";
