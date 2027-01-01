@@ -14,6 +14,116 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldCheckpointTests
     {
         [UnityTest]
+        public IEnumerator Map01RosterTestMenuDeploysAndResumesMixedRoles()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RosterTest-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.False);
+                Assert.That(GameObject.Find("Map01 Test Add mortar-specialist"), Is.Null);
+
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(command.QaRolePreview, Is.False);
+                Assert.That(GameObject.Find("Formation Account Profile"), Is.Null);
+                var formation = GameObject.Find("Squad Formation");
+                Assert.That(formation.GetComponentsInChildren<Button>()
+                    .Count(button => button.name.StartsWith("Map01 Test Add ", StringComparison.Ordinal) && button.interactable),
+                    Is.EqualTo(21));
+
+                var roles = new[] { "rifleman", MatchCoreRules.BioEnhancedOperativeId, "mortar-specialist" };
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Map01 roster test";
+                foreach (string role in roles) ClickRosterTestButton("Map01 Test Add " + role);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                Assert.That(GameObject.Find("Squad Roster HUD"), Is.Not.Null);
+                var memberIds = command.SquadMembers.Select(member => member.UnitId).ToArray();
+                Assert.That(memberIds.Distinct().Count(), Is.EqualTo(3));
+                var bio = command.SquadMembers[1];
+                var mortar = command.SquadMembers[2];
+                Assert.That(bio.GetComponent<Combatant>().Maximum, Is.EqualTo(400));
+                var starter = mortar.Inventory.DevelopmentStartingItem;
+                Assert.That(starter, Is.Not.Null);
+                var starterId = starter.InstanceId;
+                var armorId = mortar.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
+
+                command.GetComponent<UnitSelection>().SelectSingle(mortar, false);
+                var actor = mortar.GetComponent<Combatant>();
+                mortar.Progression.AwardExperience(450);
+                command.ToggleAuxiliarySkills();
+                Assert.That(command.InvestSkill(mortar, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
+                typeof(Combatant).GetField("health", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(actor, 100d);
+                double beforeEnergy = actor.Energy;
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.Q, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(125));
+                Assert.That(actor.Energy, Is.EqualTo(beforeEnergy - 20));
+                Assert.That(command.MoveSelected(mortar.transform.position + Vector3.right * 8).MovedCount, Is.EqualTo(1));
+                string runId = encounter.RunId;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                var slot = slots.Single();
+                Assert.That(slot.CanResume, Is.True);
+                Assert.That(new MatchCheckpointStore(Path.Combine(folder, "Manual")).Read(slot.Id, out _),
+                    Is.EqualTo(CheckpointStatus.Incompatible));
+                ClickRosterTestButton("Match Save Browser");
+                var manual = GameObject.Find("Open Manual Saves").GetComponent<Button>();
+                if (manual.interactable) manual.onClick.Invoke();
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(runId));
+                Assert.That(command.ActiveEncounter.IsolatedRoleRoster, Is.True);
+                Assert.That(command.SquadMembers.Select(member => member.UnitId), Is.EqualTo(memberIds));
+                mortar = command.SquadMembers[2];
+                Assert.That(mortar.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                Assert.That(mortar.Inventory.DevelopmentStartingItem.InstanceId, Is.EqualTo(starterId));
+                Assert.That(mortar.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+                Assert.That(mortar.GetComponent<Combatant>().CurrentHealth, Is.InRange(125d, 126d));
+                Assert.That(mortar.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds, Is.GreaterThan(29));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        private static void ClickRosterTestButton(string name)
+        {
+            var button = GameObject.Find(name)?.GetComponent<Button>();
+            Assert.That(button, Is.Not.Null, name);
+            Assert.That(button.interactable, Is.True, name);
+            button.onClick.Invoke();
+        }
+
+        [UnityTest]
         public IEnumerator RescuedMemberJoinsEightUsesAidAndStaysWithThatRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueRoster-" + Guid.NewGuid().ToString("N"));

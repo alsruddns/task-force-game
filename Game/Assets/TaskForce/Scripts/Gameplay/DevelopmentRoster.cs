@@ -42,18 +42,28 @@ namespace TaskForce.Rts
             this.baseStamina = Stamina.capacity;
             ExpandedRoster = expandedRoster;
             matchGrowth = growth?.Copy() ?? MatchGrowthPolicy.Default;
+            var catalog = FormationCatalog(normal, expandedRoster);
+            Formation = new SquadFormation(catalog, developmentTraits: true) { TeamName = expandedRoster ? "QA21 Source" : "QA16" };
+            Roles = Array.AsReadOnly(catalog.roles);
+        }
+
+        internal static FormationSettings FormationCatalog(FormationSettings normal, bool expandedRoster, bool testSelection = false)
+        {
             var developmentRoles = expandedRoster ? DevelopmentRoleCatalog.Roles : MatchCoreRules.PreReleaseRoles;
-            var catalog = new FormationSettings
+            var existing = testSelection ? normal.roles.Select(role => new FormationSettings.Role
+            {
+                id = role.id, label = role.label, defaultName = role.defaultName, baseRank = role.baseRank,
+                limit = role.limit, buttonName = role.buttonName
+            }) : normal.roles;
+            return new FormationSettings
             {
                 maxSquadSize = normal.maxSquadSize,
                 maxNameLength = normal.maxNameLength,
-                roles = normal.roles.Concat(developmentRoles.Select(role => new FormationSettings.Role
+                roles = existing.Concat(developmentRoles.Select(role => new FormationSettings.Role
                 {
                     id = role.Id, label = role.Korean, defaultName = role.Korean, limit = normal.maxSquadSize
                 })).ToArray()
             };
-            Formation = new SquadFormation(catalog, developmentTraits: true) { TeamName = expandedRoster ? "QA21 Source" : "QA16" };
-            Roles = Array.AsReadOnly(catalog.roles);
         }
 
         internal DevelopmentRole Design(string id)

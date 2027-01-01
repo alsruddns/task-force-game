@@ -46,6 +46,8 @@ namespace TaskForce.Rts
         public MatchMapNote[] mapNotes;
         public ManualAidCheckpoint manualAid;
         internal bool CanResume => kind == PlayerKind && HasResumeState;
+        internal bool CanResumeAs(bool isolatedRoster) => isolatedRoster
+            ? kind == IsolatedRosterKind && HasResumeState && PlayerMatchSaves.ValidName(slotName) : CanResume;
         internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
 

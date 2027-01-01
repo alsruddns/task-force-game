@@ -18,7 +18,7 @@ namespace TaskForce.Rts
         private Text title;
         private Text capacity;
         private Text defaultSquad;
-        private Button language;
+        private Button language, rosterTestToggle;
         private Text[] labels;
         private FormationIssue lastFeedback;
         private Text status;
@@ -41,7 +41,7 @@ namespace TaskForce.Rts
             command = owner;
             if (settings.maxSquadSize > availableSlots)
                 throw new ArgumentException("The map has fewer deployment slots than its formation capacity.");
-            formation = new SquadFormation(settings);
+            formation = new SquadFormation(settings, developmentTraits: command.Map01RosterTest);
             this.settings = settings;
 
             overlay = new GameObject("Squad Formation", typeof(RectTransform), typeof(Canvas),
@@ -66,10 +66,11 @@ namespace TaskForce.Rts
             int additionalRoleHeight = (Mathf.CeilToInt((float)settings.roles.Length / roleColumns) - 1) * roleRowHeight;
             int memberRow = command.HasMapSettlement ? 32 : 38;
             float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * memberRow + additionalRoleHeight;
-            float sandboxRow = command.HasMapSettlement && command.SandboxTimeline?.Valid == true ? 34 : 0;
+            float sandboxRow = !command.Map01RosterTest && command.HasMapSettlement && command.SandboxTimeline?.Valid == true ? 34 : 0;
+            float menuHeight = height + sandboxRow + (command.Map01RosterTestAvailable ? 34 : 0);
             if (command.HasMapSettlement)
-                formationScaling = new DisplayCanvasScale(scaler, new Vector2(604, height + sandboxRow + 16));
-            var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height + sandboxRow), Vector2.zero);
+                formationScaling = new DisplayCanvasScale(scaler, new Vector2(604, menuHeight + 16));
+            var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, menuHeight), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
@@ -80,7 +81,7 @@ namespace TaskForce.Rts
             language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
             {
                 EventSystem.current?.SetSelectedGameObject(null);
-                UiText.ToggleLanguage(persist: !command.QaRolePreview);
+                UiText.ToggleLanguage(persist: !command.QaRolePreview && !command.Map01RosterTest);
             });
             bool chooseDifficulty = command.HasMapSettlement;
             var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 34), new Vector2(24, chooseDifficulty ? -84 : -100));
@@ -104,7 +105,8 @@ namespace TaskForce.Rts
                 var role = settings.roles[index];
                 float left = 24 + index % roleColumns * roleWidth;
                 int top = 150 + index / roleColumns * roleRowHeight;
-                string buttonName = string.IsNullOrEmpty(role.buttonName) ? UiText.English("AddRole", role.label, role.limit) : role.buttonName;
+                string buttonName = command.Map01RosterTest ? "Map01 Test Add " + role.id
+                    : string.IsNullOrEmpty(role.buttonName) ? UiText.English("AddRole", role.label, role.limit) : role.buttonName;
                 var button = ActionButton(body, buttonName, left, top, roleWidth - 8, () => AddMember(role));
                 addRoleButtons[index] = button;
                 var caption = roleButtons[index] = button.GetComponentInChildren<Text>();
@@ -188,18 +190,25 @@ namespace TaskForce.Rts
                 CreateTraitPanel();
                 if (command.QaRolePreview)
                     SaveButton(body, "Open QA Skills", "QaSkillsTitle", 24, height - 107, 247, OpenQaSkills);
-                if (command.HasMapSettlement) CreateMatchHistory(body, height);
+                if (command.HasMapSettlement && !command.Map01RosterTest) CreateMatchHistory(body, height);
             }
             status = Label(body, "", 24, height - 69, command.HasMapSettlement ? 358 : 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
-            defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, chooseDifficulty ? 128 : 190, () => Deploy(null))
-                .GetComponentInChildren<Text>();
+            var defaultButton = ActionButton(body, "Use default squad", 24, height - 38, chooseDifficulty ? 128 : 190, () => Deploy(null));
+            defaultButton.gameObject.SetActive(!command.Map01RosterTest);
+            defaultSquad = defaultButton.GetComponentInChildren<Text>();
             start = ActionButton(body, "Start combat", chooseDifficulty ? 428 : 374, height - 38, chooseDifficulty ? 128 : 182, () =>
             {
                 if (formation.ValidateRoster() == FormationIssue.None && formation.RolesAvailable(traitProfile, settings, command.QaRolePreview)) Deploy(formation);
                 else Refresh();
             });
             CreateSaveMenus(body, height);
+            if (command.Map01RosterTestAvailable)
+                rosterTestToggle = ActionButton(body, "Toggle Map01 roster test", 24, height - 5 + sandboxRow, 532, () =>
+                {
+                    UnitCommand.SelectMap01RosterTest(!command.Map01RosterTest);
+                    ReturnToFormation();
+                });
             labels = overlay.GetComponentsInChildren<Text>(true);
             UiText.Changed += RefreshLanguage;
             RefreshLanguage();
@@ -219,9 +228,10 @@ namespace TaskForce.Rts
             if (memberNames != null)
                 foreach (var name in memberNames) name.textComponent.font = UiText.UserInputFont;
             ((Text)teamName.placeholder).text = UiText.Get("TeamName");
-            title.text = command.QaRolePreview
-                ? UiText.Get("FormationQaAllRoles", settings.roles.Length)
-                : UiText.Get("FormationTitle");
+            title.text = command.Map01RosterTest ? UiText.Get("Map01RosterTestTitle", settings.roles.Length)
+                : command.QaRolePreview ? UiText.Get("FormationQaAllRoles", settings.roles.Length) : UiText.Get("FormationTitle");
+            if (rosterTestToggle != null)
+                SetCaption(rosterTestToggle, command.Map01RosterTest ? "Map01StandardFormation" : "Map01OpenRosterTest");
             RefreshMatchHistory();
             capacity.text = UiText.Get("TrainingMap", settings.maxSquadSize);
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
@@ -247,7 +257,7 @@ namespace TaskForce.Rts
         {
             if (!command.QaRolePreview && role.unlockExperience > 0 && traitProfile?.HasRole(role) != true) return;
             var result = formation.TryAdd(role.id);
-            if (result == FormationIssue.None && planPanel != null)
+            if (result == FormationIssue.None && planPanel != null && !command.Map01RosterTest)
                 formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role.id) ?? new GrowthPlan();
             Refresh(result);
         }
@@ -256,7 +266,7 @@ namespace TaskForce.Rts
         {
             if ((uint)slot >= formation.Members.Count) return;
             planMember = formation.Members[slot];
-            planPanel.Open(planMember.Growth, PlanMemberName(), planMember.RoleId);
+            planPanel.Open(planMember.Growth, PlanMemberName(), command.Map01RosterTest ? null : planMember.RoleId);
         }
 
         private string PlanMemberName() => SurvivalSettlementText.MemberName(planMember.RoleId, planMember.RoleLabel, planMember.Name);
@@ -328,8 +338,8 @@ namespace TaskForce.Rts
             RefreshRoleAvailability();
             if (savePreset != null)
             {
-                savePreset.gameObject.SetActive(!command.QaRolePreview);
-                loadPreset.gameObject.SetActive(!command.QaRolePreview);
+                savePreset.gameObject.SetActive(!command.QaRolePreview && !command.Map01RosterTest);
+                loadPreset.gameObject.SetActive(!command.QaRolePreview && !command.Map01RosterTest);
                 savePreset.interactable = start.interactable;
             }
             for (int index = 0; index < names.Length; index++)
@@ -347,7 +357,7 @@ namespace TaskForce.Rts
                 remove[index].gameObject.SetActive(occupied);
                 if (plans != null)
                 {
-                    traitButtons[index].gameObject.SetActive(occupied);
+                    traitButtons[index].gameObject.SetActive(occupied && !command.Map01RosterTest);
                     traitButtons[index].GetComponentInChildren<Text>().text = UiText.Get("TraitsShort");
                     plans[index].gameObject.SetActive(occupied);
                     plans[index].GetComponentInChildren<Text>().text = UiText.Get("PlanShort");

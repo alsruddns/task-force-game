@@ -77,6 +77,13 @@ namespace TaskForce.Rts
         internal MapFloorRules FloorRules { get; private set; }
 
         internal PlayerMatchSaves PlayerSaves { get; private set; }
+        private static bool openMap01RosterTest;
+        internal static string Map01RosterTestDirectoryOverride { get; set; }
+        internal bool Map01RosterTestAvailable => Application.isEditor && HasMapSettlement && !QaRolePreview &&
+            !DevelopmentQaRequested;
+        internal bool Map01RosterTest { get; private set; }
+
+        internal static void SelectMap01RosterTest(bool test) => openMap01RosterTest = Application.isEditor && test;
         private bool scheduledLootQa, scheduledGearQa, scheduledSeatQa;
         internal void UseIsolatedSaves(string directory, bool scheduledLootQa = false, bool scheduledGearQa = false,
             bool scheduledSeatQa = false)
@@ -91,11 +98,18 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
+            Map01RosterTest = Map01RosterTestAvailable && openMap01RosterTest;
             if (HasMapSettlement && !DevelopmentQaRequested)
             {
                 bool regular = TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
                 Display = GameDisplayOptions.Open(GameDisplayOptions.PreferenceKey, regular, migrateRoster: regular);
-                if (regular) PlayerSaves = PlayerMatchSaves.ForPlayer();
+                if (Map01RosterTest)
+                {
+                    string directory = Map01RosterTestDirectoryOverride ?? System.IO.Path.Combine(
+                        Application.persistentDataPath, "MatchSlots", "Map01RosterTest");
+                    PlayerSaves = new PlayerMatchSaves(directory, isolatedRoster: true);
+                }
+                else if (regular) PlayerSaves = PlayerMatchSaves.ForPlayer();
             }
             settings.MovementSettings.Validate();
             FloorRules = GetComponent<MapFloorRules>();
@@ -123,8 +137,10 @@ namespace TaskForce.Rts
                 Deploy(null);
                 return;
             }
-            gameObject.AddComponent<FormationPanel>().Open(this, settings.formation,
-                HasMapSettlement ? settings.formation.maxSquadSize : selection.Units.Count);
+            var catalog = Map01RosterTest ? DevelopmentRoster.FormationCatalog(settings.formation,
+                expandedRoster: true, testSelection: true) : settings.formation;
+            gameObject.AddComponent<FormationPanel>().Open(this, catalog,
+                HasMapSettlement ? catalog.maxSquadSize : selection.Units.Count);
         }
 
         internal TraitProfile ProbeProfile { get; set; }
@@ -152,6 +168,16 @@ namespace TaskForce.Rts
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
             if (DevelopmentMode || encounterStarted || restoreAttempted || SandboxMember != null) return false;
+            if (Map01RosterTest)
+            {
+                if (!CanUseIsolatedRoleRoster(profile) || difficulty != WeatherDifficulty.Normal ||
+                    formation == null || formation.ValidateRoster() != FormationIssue.None ||
+                    formation.Members.Any(member => settings.formation.FindRole(member.RoleId) == null &&
+                        MatchCoreRules.FindPreReleaseRole(member.RoleId)?.ApprovedBaseStats.HasValue != true) ||
+                    !EnsureDeploymentSlots(formation.Members.Count)) return false;
+                AssignDeployment(formation.Members, formation.Leader, formation.TeamName.Trim());
+                return BeginDeployment(profile, isolated: true, difficulty: difficulty, isolatedRoster: true);
+            }
             bool isolated = !QaRolePreview && !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||

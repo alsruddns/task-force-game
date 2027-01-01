@@ -14,19 +14,22 @@ namespace TaskForce.Rts
         private readonly string abandoned;
         private readonly MatchCheckpointStore[] stores;
         private readonly bool regular;
+        private readonly bool isolatedRoster;
         private int minutes;
         private (MatchSaveType Type, string Run, long SavedUtcTicks)? resumedBackup;
         private const string IntervalKey = "taskforce.survival.recovery-minutes";
 
-        internal PlayerMatchSaves(string root, bool regular = false)
+        internal PlayerMatchSaves(string root, bool regular = false, bool isolatedRoster = false)
         {
+            if (isolatedRoster && regular) throw new ArgumentException("Roster test saves require an isolated store.");
             this.regular = regular;
+            this.isolatedRoster = isolatedRoster;
             abandoned = Path.Combine(root, "Abandoned");
             stores = new[]
             {
-                new MatchCheckpointStore(Path.Combine(root, "Manual")),
-                new MatchCheckpointStore(Path.Combine(root, "Wave")),
-                new MatchCheckpointStore(Path.Combine(root, "Recovery"))
+                new MatchCheckpointStore(Path.Combine(root, "Manual"), isolatedRoster),
+                new MatchCheckpointStore(Path.Combine(root, "Wave"), isolatedRoster),
+                new MatchCheckpointStore(Path.Combine(root, "Recovery"), isolatedRoster)
             };
             minutes = regular ? PlayerPrefs.GetInt(IntervalKey, 3) : 3;
             if (minutes is not (1 or 3 or 5)) minutes = 3;
@@ -55,14 +58,15 @@ namespace TaskForce.Rts
         internal CheckpointStatus Save(Encounter encounter, MatchSaveType type, string name)
         {
             using var measurement = Map01PerformanceMonitor.ProfilingCaptureActive ? SaveMarker.Auto() : default;
-            if (encounter?.IsProductionSurvival != true || !ValidName(name)) return CheckpointStatus.Unavailable;
+            if (encounter?.IsProductionSurvival != true || encounter.IsolatedRoleRoster != isolatedRoster ||
+                !ValidName(name)) return CheckpointStatus.Unavailable;
             if (encounter.MatchEnded) return CheckpointStatus.Ended;
             if (encounter.HasUnrestorableInstallationOrder) return CheckpointStatus.Unsafe;
-            var status = encounter.CaptureCheckpoint(out var saved);
+            var status = encounter.CaptureCheckpoint(out var saved, isolatedRoster);
             if (status != CheckpointStatus.Ok) return status;
             if (!saved.HasResumeState) return CheckpointStatus.Unsafe;
             if (IsAbandoned(saved.runId)) return CheckpointStatus.Ended;
-            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.kind = isolatedRoster ? MapMatchCheckpoint.IsolatedRosterKind : MapMatchCheckpoint.PlayerKind;
             saved.slotName = name;
             string slot = type == MatchSaveType.Manual ? Guid.NewGuid().ToString("N") : saved.runId;
             long? backupTicks = resumedBackup is { } backup && backup.Type == type && backup.Run == slot
@@ -78,16 +82,18 @@ namespace TaskForce.Rts
 
         internal void MarkBackupResumed(MatchSaveType type, string slot, MapMatchCheckpoint saved)
         {
-            if (type != MatchSaveType.Manual && saved.CanResume && slot == saved.runId)
+            if (type != MatchSaveType.Manual && saved.CanResumeAs(isolatedRoster) && slot == saved.runId)
                 resumedBackup = (type, slot, saved.savedUtcTicks);
         }
 
         internal CheckpointStatus Read(MatchSaveType type, string id, bool backup, TraitProfile profile,
             out MapMatchCheckpoint match)
         {
+            match = null;
+            if (isolatedRoster && profile is not { IsRegularProfile: false }) return CheckpointStatus.Unavailable;
             var status = Store(type).Read(id, out match, previous: backup);
             if (status != CheckpointStatus.Ok) return status;
-            if (!match.CanResume) return CheckpointStatus.Incompatible;
+            if (!match.CanResumeAs(isolatedRoster)) return CheckpointStatus.Incompatible;
             return IsClosed(match.runId, profile) ? CheckpointStatus.Ended : CheckpointStatus.Ok;
         }
 

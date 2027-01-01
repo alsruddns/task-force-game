@@ -20,7 +20,7 @@ namespace TaskForce.Rts
         internal readonly bool CanResume;
         internal readonly string RunId, Name;
 
-        internal CheckpointSlot(string id, CheckpointStatus status, MapMatchCheckpoint checkpoint)
+        internal CheckpointSlot(string id, CheckpointStatus status, MapMatchCheckpoint checkpoint, bool isolatedRoster = false)
         {
             Id = id;
             Status = status;
@@ -29,7 +29,7 @@ namespace TaskForce.Rts
             Elapsed = checkpoint?.elapsed ?? 0;
             Surviving = checkpoint?.surviving ?? 0;
             SavedUtcTicks = checkpoint?.savedUtcTicks ?? 0;
-            CanResume = status == CheckpointStatus.Ok && checkpoint?.CanResume == true;
+            CanResume = status == CheckpointStatus.Ok && checkpoint?.CanResumeAs(isolatedRoster) == true;
             RunId = checkpoint?.runId;
             Name = checkpoint?.slotName;
         }
@@ -41,6 +41,7 @@ namespace TaskForce.Rts
         private const string Extension = ".checkpoint";
         private static readonly UTF8Encoding EncodingUtf8 = new(false, true);
         private readonly string directory;
+        private readonly bool isolatedRoster;
 
         [Serializable]
         private sealed class Envelope
@@ -49,14 +50,18 @@ namespace TaskForce.Rts
             public string payload, digest;
         }
 
-        internal MatchCheckpointStore(string directory) => this.directory = Path.GetFullPath(directory);
+        internal MatchCheckpointStore(string directory, bool isolatedRoster = false)
+        {
+            this.directory = Path.GetFullPath(directory);
+            this.isolatedRoster = isolatedRoster;
+        }
         internal static MatchCheckpointStore DevelopmentSlots() =>
             new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Development"));
 
         internal CheckpointStatus Write(string id, MapMatchCheckpoint checkpoint, long? resumedBackupTicks = null)
         {
             if (!TryPath(id, out string target)) return CheckpointStatus.InvalidSlot;
-            CheckpointStatus state = checkpoint?.Validate() ?? CheckpointStatus.Unavailable;
+            CheckpointStatus state = checkpoint?.Validate(isolatedRoster) ?? CheckpointStatus.Unavailable;
             if (state != CheckpointStatus.Ok) return state;
 
             string payload = JsonUtility.ToJson(checkpoint);
@@ -135,7 +140,7 @@ namespace TaskForce.Rts
                 {
                     if (!TryPath(id, out var path)) continue;
                     var status = ReadFile(path, out var checkpoint);
-                    found.Add(new CheckpointSlot(id, status, checkpoint));
+                    found.Add(new CheckpointSlot(id, status, checkpoint, isolatedRoster));
                 }
                 slots = found.OrderByDescending(slot => slot.SavedUtcTicks)
                     .ThenBy(slot => slot.Id, StringComparer.Ordinal).ToArray();
@@ -153,7 +158,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private static CheckpointStatus ReadFile(string path, out MapMatchCheckpoint checkpoint)
+        private CheckpointStatus ReadFile(string path, out MapMatchCheckpoint checkpoint)
         {
             checkpoint = null;
             try
@@ -167,7 +172,7 @@ namespace TaskForce.Rts
                 if (string.IsNullOrEmpty(wrapper.payload) || wrapper.digest != Digest(wrapper.payload)) return CheckpointStatus.Corrupt;
 
                 var decoded = MapMatchCheckpoint.DecodePayload(wrapper.payload);
-                var status = decoded?.Validate() ?? CheckpointStatus.Corrupt;
+                var status = decoded?.Validate(isolatedRoster) ?? CheckpointStatus.Corrupt;
                 if (status == CheckpointStatus.Ok) checkpoint = decoded;
                 return status;
             }

@@ -26,8 +26,10 @@ namespace TaskForce.Rts
                 ? ResumeCheckpoint(saved, profile, isolated: true) : CheckpointStatus.Unavailable;
 
         internal CheckpointStatus ResumePlayerCheckpoint(MapMatchCheckpoint saved, TraitProfile profile) =>
-            PlayerSaves != null && profile != null && saved?.CanResume == true
-                ? ResumeCheckpoint(saved, profile, isolated: !profile.IsRegularProfile) : CheckpointStatus.Unavailable;
+            PlayerSaves != null && profile != null && saved?.CanResumeAs(Map01RosterTest) == true &&
+                (!Map01RosterTest || CanUseIsolatedRoleRoster(profile))
+                ? ResumeCheckpoint(saved, profile, isolated: !profile.IsRegularProfile, isolatedRoster: Map01RosterTest)
+                : CheckpointStatus.Unavailable;
 
         internal CheckpointStatus ResumeIsolatedRoleRoster(MapMatchCheckpoint saved, TraitProfile profile) =>
             CanUseIsolatedRoleRoster(profile) && saved?.kind == MapMatchCheckpoint.IsolatedRosterKind
@@ -40,7 +42,7 @@ namespace TaskForce.Rts
             var status = saved?.Validate(isolatedRoster) ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
             // Every resume entry point must respect the profile's finalized run, including isolated checkpoints.
-            bool runClosed = saved.kind == MapMatchCheckpoint.PlayerKind && PlayerSaves != null
+            bool runClosed = saved.CanResumeAs(Map01RosterTest) && PlayerSaves != null
                 ? PlayerSaves.IsClosed(saved.runId, profile)
                 : profile.HasSettledRun(saved.runId);
             if (runClosed) return CheckpointStatus.Ended;

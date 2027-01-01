@@ -39,11 +39,12 @@ namespace TaskForce.Rts
             formationOptions = SaveButton(formationCard, "Formation Display Options", "DisplayMenuIcon", 374, 26, 45, OpenDisplayOptions);
             continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationHeight - 38, 128, OpenSaveBrowser);
             continueButton.gameObject.SetActive(Saves != null);
-            if (command.SandboxTimeline?.Valid == true)
+            if (!command.Map01RosterTest && command.SandboxTimeline?.Valid == true)
                 formationSandbox = SaveButton(formationCard, "Open Sandbox Mode", "SandboxMode", 24, formationHeight - 5, 532, OpenSandbox);
 
-            formationProfile = SaveButton(formationCard, "Formation Account Profile", "AccountProfile",
-                394, formationHeight - 70, 162, OpenAccountProfile);
+            if (!command.Map01RosterTest)
+                formationProfile = SaveButton(formationCard, "Formation Account Profile", "AccountProfile",
+                    394, formationHeight - 70, 162, OpenAccountProfile);
 
             var root = new GameObject("Map01 Save UI", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -212,7 +213,7 @@ namespace TaskForce.Rts
             SetCaption(formationOptions, "DisplayMenuIcon");
             SetCaption(continueButton, "SaveContinue");
             SetCaption(formationEncyclopedia, "EncyclopediaTitle");
-            SetCaption(formationProfile, "AccountProfile");
+            if (formationProfile != null) SetCaption(formationProfile, "AccountProfile");
             if (formationSandbox != null) SetCaption(formationSandbox, "SandboxMode");
             RefreshSandboxMonsterControls();
             if (recoveryPresetMember != null) DrawFormationRecovery();
