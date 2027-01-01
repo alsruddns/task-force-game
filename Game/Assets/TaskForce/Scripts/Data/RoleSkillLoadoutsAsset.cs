@@ -37,6 +37,15 @@ namespace TaskForce.Rts
         [SerializeField, Min(1)] private int pyroBurnMaximumStacks = 9;
         [SerializeField, Min(0)] private float mutationFrenzyTrainingCooldownReduction;
 
+        [SerializeField, Min(0)] private float marksmanTrainingRangeBonus;
+        [SerializeField, Range(0, 100)] private int marksmanTrainingCriticalPoints;
+
+        internal (float Range, double Critical) MarksmanTraining =>
+            float.IsFinite(marksmanTrainingRangeBonus) && marksmanTrainingRangeBonus >= 0 &&
+            marksmanTrainingCriticalPoints is >= 0 and <= 100
+                ? (marksmanTrainingRangeBonus, marksmanTrainingCriticalPoints / 100d)
+                : throw new InvalidOperationException($"Skill loadouts '{name}' have invalid marksman training bonuses.");
+
         internal float InfiltrationWireRangeBonus => float.IsFinite(infiltrationWireRangeBonus) && infiltrationWireRangeBonus >= 0
             ? infiltrationWireRangeBonus : throw new InvalidOperationException($"Skill loadouts '{name}' have an invalid wire range bonus.");
 

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 416f23124e7349a9a31634aaffd62681, type: 3}
+  m_Name: MarksmanAura
+  m_EditorClassIdentifier:
+  id: marksman-squad-aura
+  labelKey: SkillMarksmanAura
+  icon: {fileID: 0}
+  effect: 18
+  investment: 3
+  requiredRank: 1
+  ranks:
+  - charges: 1
+    energy: 80
+    cooldown: 120
+    duration: 15
+    areaRadius: 60
+    criticalChancePoints: 10
+  - charges: 1
+    energy: 80
+    cooldown: 120
+    duration: 15
+    areaRadius: 60
+    criticalChancePoints: 15
+  - charges: 1
+    energy: 80
+    cooldown: 120
+    duration: 15
+    areaRadius: 60
+    criticalChancePoints: 20
+  - charges: 1
+    energy: 80
+    cooldown: 120
+    duration: 15
+    areaRadius: 60
+    criticalChancePoints: 25

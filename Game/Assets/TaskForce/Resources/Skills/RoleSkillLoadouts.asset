@@ -16,6 +16,8 @@ MonoBehaviour:
   overchargeTrainingCooldownReduction: 10
   pyroBurnMaximumStacks: 9
   mutationFrenzyTrainingCooldownReduction: 15
+  marksmanTrainingRangeBonus: 50
+  marksmanTrainingCriticalPoints: 5
   logisticsGearWeights:
     catalog: 1
     armor: 1
@@ -46,6 +48,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e8d97528d5174988b77a151245d09a01, type: 2}
   - {fileID: 11400000, guid: e8d97528d5174988b77a151245d09a02, type: 2}
   - {fileID: 11400000, guid: 788971f3d6ac4c2f8fd014ddb6fd75b1, type: 2}
+  - {fileID: 11400000, guid: 7fb85844bafb4790884e184fc2210b10, type: 2}
+  - {fileID: 11400000, guid: d0986693b6724ed0beab7c23a52b0f16, type: 2}
   aliases:
   - legacyId: scout-marksmanship
     definitionId: rifle-marksmanship

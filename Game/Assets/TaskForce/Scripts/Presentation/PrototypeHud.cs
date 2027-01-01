@@ -670,24 +670,29 @@ namespace TaskForce.Rts
             int enhancementHeight = itemEnhancementRows * 22;
             if (enhancementHeight > 0)
                 PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight, 480, enhancementHeight);
+            int marksmanHeight = marksmanStats != null && marksmanStats.gameObject.activeSelf ? 18 : 0;
             if (growthPanel != null)
-                growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement ? 312 + controlsOffset + enhancementHeight : 196);
+                growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement
+                    ? 312 + controlsOffset + enhancementHeight + marksmanHeight : 196);
             if (command.HasMapSettlement)
             {
                 quickActions.gameObject.SetActive(hasMember && detailsOpen);
                 cameraTools.gameObject.SetActive(detailsOpen);
 
+                int statusHeight = 38 + marksmanHeight;
                 detailsPanel.anchorMin = detailsPanel.anchorMax = Vector2.up;
-                detailsPanel.anchoredPosition = new Vector2(0, 126 + detailsHeight + enhancementHeight + 38);
-                detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight + 38);
+                detailsPanel.anchoredPosition = new Vector2(0, 126 + detailsHeight + enhancementHeight + statusHeight);
+                detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight + statusHeight);
                 squadPanel.sizeDelta = new Vector2(360, 166);
                 if (rosterPanel != null) rosterPanel.anchoredPosition = new Vector2(80, 4);
                 if (itemEnhancementText != null && enhancementHeight > 0)
-                    PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight + 38, 480, enhancementHeight);
+                    PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight + statusHeight, 480, enhancementHeight);
                 if (combatStats != null)
                     PositionTop(combatStats.rectTransform, 8, detailsHeight, 480, 18);
                 if (traitStatus != null)
                     PositionTop(traitStatus.rectTransform, 8, detailsHeight + 18, 480, 18);
+                if (marksmanStats != null && marksmanStats.gameObject.activeSelf)
+                    PositionTop(marksmanStats.rectTransform, 8, detailsHeight + 36, 480, 18);
             }
             else
             {

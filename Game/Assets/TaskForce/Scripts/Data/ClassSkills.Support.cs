@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         internal static double LegacyBioRecoveryRate(int rank, bool trained) =>
             (100 + rank * 100) * (trained ? 120 : 100) / 100 / LegacyBioRecoveryDuration;
         internal const int BioStabilizationTrainingRank = 2, BioRecoveryTrainingRank = 3, MutationMasteryRank = 4;
+        internal const string MarksmanFocusId = "marksman-focus-stance", MarksmanAuraId = "marksman-squad-aura";
+        internal const int MarksmanMasteryRank = 4;
         internal const string MutationFrenzyId = "bio-mutation-frenzy";
         internal static SkillDefinition MutationFrenzy => SkillCatalog.Find(MutationFrenzyId);
         internal const int BioRecoveryTrainingBonusPercent = 20;
@@ -88,6 +90,8 @@ namespace TaskForce.Rts
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.R) => MutationFrenzy,
+            (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),
+            (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.R) => SkillCatalog.Find(MarksmanAuraId),
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.W) => InfiltrationPhase,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,

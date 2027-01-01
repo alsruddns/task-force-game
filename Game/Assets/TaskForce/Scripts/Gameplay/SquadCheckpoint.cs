@@ -106,6 +106,7 @@ namespace TaskForce.Rts
         public float stamina, staminaCapacity;
         public SupplyShareCheckpoint supplyShare;
         public BioProtectionTuning bioProtectionTuning;
+        public MarksmanTimedBonus marksmanFocus, marksmanAura;
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public ShieldSupportTuning plasmaTuning;
         public bool bioProtection;

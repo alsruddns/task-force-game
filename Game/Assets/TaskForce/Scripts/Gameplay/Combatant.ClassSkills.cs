@@ -91,6 +91,8 @@ namespace TaskForce.Rts
         {
             ActiveBioProtection = default;
             supplyShare = default;
+            marksmanFocus = marksmanAura = default;
+            marksmanFocusWindow = marksmanAuraWindow = default;
             gameActionLockUntil = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
             plasmaTuning = default;
@@ -100,6 +102,7 @@ namespace TaskForce.Rts
         internal static bool ValidIsolatedVitalEffects(SquadMemberCheckpoint saved, UnitProgression progress,
             bool isolatedFixture)
         {
+            if (!ValidMarksmanBonuses(saved, progress, isolatedFixture)) return false;
             if (!CheckpointNumber.Time(saved.plasmaShield) || !CheckpointNumber.Time(saved.plasmaRemaining) ||
                 !CheckpointNumber.Time(saved.bioRecoveryRate) || !CheckpointNumber.Time(saved.bioRecoveryRemaining)) return false;
             if (!CheckpointNumber.Time(saved.gameActionLockRemaining) ||

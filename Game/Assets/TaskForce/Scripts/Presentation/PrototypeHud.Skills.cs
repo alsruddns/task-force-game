@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus, combatStats, trainingTooltip, silenceAuraBadge;
+        private Text traitStatus, combatStats, marksmanStats, trainingTooltip, silenceAuraBadge;
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
@@ -71,6 +71,9 @@ namespace TaskForce.Rts
             magazineStatus.fontSize = 12;
             combatStats = CreateLabel("Combat Stats", skillPanel, 12, 115, 420);
             combatStats.fontSize = 12;
+            marksmanStats = CreateLabel("Marksman support stats", skillPanel, 12, 133, 420);
+            marksmanStats.fontSize = 12;
+            marksmanStats.gameObject.SetActive(false);
             traitStatus = CreateLabel("Trait Status", skillPanel, 12, 139, 422);
             traitStatus.fontSize = 12;
             traitStatus.gameObject.SetActive(false);
@@ -150,6 +153,18 @@ namespace TaskForce.Rts
             var profile = actor.AttackProfile;
             combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
                 Math.Clamp(profile.Accuracy, 0, 1), Math.Clamp(profile.CriticalChance, 0, 1), profile.CriticalMultiplier);
+            var focus = actor.MarksmanFocusAt(now);
+            var mastery = actor.MarksmanMastery;
+            var receivedCritical = actor.ReceivedMarksmanAuraAt(now);
+            bool showMarksmanStats = focus.Present || mastery.Range > 0 || mastery.Critical > 0 || receivedCritical > 0;
+            if (marksmanStats.gameObject.activeSelf != showMarksmanStats)
+            {
+                marksmanStats.gameObject.SetActive(showMarksmanStats);
+                if (detailsOpen) RefreshDetails();
+            }
+            if (showMarksmanStats)
+                marksmanStats.text = UiText.Get("MarksmanStatusStats", focus.range + mastery.Range,
+                    focus.fraction * 100, mastery.Critical * 100, receivedCritical * 100);
             bool showSilence = SilenceAuraHovered();
             var slot = showSilence ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
@@ -183,6 +198,12 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationMovement)
                     details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
+                else if (definition.Id == ClassSkills.MarksmanFocusId)
+                    details = UiText.Get("SkillMarksmanFocusTooltip", rank.Range, rank.ActionSpeedBonus * 100,
+                        rank.Duration, SupportEnergy(), cooldown);
+                else if (definition.Id == ClassSkills.MarksmanAuraId)
+                    details = UiText.Get("SkillMarksmanAuraTooltip", rank.AreaRadius, rank.CriticalChanceBonus * 100,
+                        rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.MutationFrenzyId)
                     details = UiText.Get("SkillMutationFrenzyTooltip", rank.AreaRadius, rank.AreaEventCount,
                         rank.AreaHealthLoss, SupportEnergy(), cooldown);

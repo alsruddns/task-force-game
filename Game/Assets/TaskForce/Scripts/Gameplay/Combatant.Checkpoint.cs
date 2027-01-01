@@ -30,6 +30,8 @@ namespace TaskForce.Rts
                 health = Math.Clamp(health, 0, savedMaximumHealth), energy = Energy, shield = Shield, maximumHealth = savedMaximumHealth,
                 maximumEnergy = MaximumEnergy, maximumShield = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
+                marksmanFocus = MarksmanFocusAt(now),
+                marksmanAura = CanReceiveMatchEffects ? marksmanAura.Capture(marksmanAuraWindow, now) : default,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
                 plasmaTuning = plasmaWindow.IsActive(now) ? plasmaTuning : default,
                 supplyShare = SupplyShareEnabled ? supplyShare.Capture(now) : default,
@@ -81,6 +83,7 @@ namespace TaskForce.Rts
             health = saved.health;
             Energy = saved.energy;
             plasmaShield = saved.plasmaShield;
+            RestoreMarksmanBonuses(saved, now);
             plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);
             plasmaTuning = saved.plasmaRemaining > 0 ? SavedPlasmaTuning(saved, ClassRank(GrowthSkill.W)) : default;
             bioRecoveryRate = saved.bioRecoveryRate;

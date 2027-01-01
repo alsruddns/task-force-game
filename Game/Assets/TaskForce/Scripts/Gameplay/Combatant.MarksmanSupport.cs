@@ -1,0 +1,96 @@
+using System;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    internal struct MarksmanTimedBonus
+    {
+        public double duration, remaining, fraction;
+        public float range;
+
+        internal bool Present => duration != 0 || remaining != 0 || fraction != 0 || range != 0;
+        internal bool Valid => CheckpointNumber.Time(duration) && duration > 0 &&
+            CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001 &&
+            float.IsFinite(range) && range > 0 && double.IsFinite(fraction) && fraction is > 0 and <= 1;
+
+        internal static MarksmanTimedBonus FromRank(SkillRankData rank, bool focus) => new()
+        {
+            duration = rank.Duration,
+            remaining = rank.Duration,
+            range = focus ? rank.Range : rank.AreaRadius,
+            fraction = focus ? rank.ActionSpeedBonus : rank.CriticalChanceBonus
+        };
+
+        internal MarksmanTimedBonus Capture(SupportEffectWindow window, double now)
+        {
+            double left = window.Remaining(now);
+            return left > 0 ? new MarksmanTimedBonus
+                { duration = duration, remaining = left, range = range, fraction = fraction } : default;
+        }
+    }
+
+    public sealed partial class Combatant
+    {
+        private MarksmanTimedBonus marksmanFocus, marksmanAura;
+        private SupportEffectWindow marksmanFocusWindow, marksmanAuraWindow;
+
+        internal MarksmanTimedBonus MarksmanFocusAt(double now) =>
+            CanReceiveMatchEffects ? marksmanFocus.Capture(marksmanFocusWindow, now) : default;
+
+        internal (float Range, double Critical) MarksmanMastery =>
+            encounter?.IsolatedRoleRoster == true && ClassRole == DevelopmentRoleCatalog.MarksmanRoleId &&
+            ClassRank(GrowthSkill.Training) >= ClassSkills.MarksmanMasteryRank ? SkillCatalog.MarksmanTraining : default;
+
+        internal bool TryApplyMarksmanBonus(SkillRankData rank, bool focus)
+        {
+            if (!CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.MarksmanRoleId)) return false;
+            var bonus = MarksmanTimedBonus.FromRank(rank, focus);
+            if (!bonus.Valid) return false;
+            var window = SupportEffectWindow.Start(UnityEngine.Time.timeAsDouble, bonus.duration);
+            if (focus)
+            {
+                marksmanFocus = bonus;
+                marksmanFocusWindow = window;
+            }
+            else
+            {
+                marksmanAura = bonus;
+                marksmanAuraWindow = window;
+            }
+            return true;
+        }
+
+        internal double ReceivedMarksmanAuraAt(double now)
+        {
+            if (encounter?.IsolatedRoleRoster != true || !CanReceiveMatchEffects) return 0;
+            var point = MapRoute.Flat(transform.position);
+            double strongest = 0;
+            foreach (var source in encounter.SquadCombatants)
+            {
+                if (source == null || !source.isActiveAndEnabled || !source.CanReceiveMatchEffects ||
+                    !source.marksmanAuraWindow.IsActive(now)) continue;
+                var aura = source.marksmanAura;
+                if (aura.fraction > strongest &&
+                    (MapRoute.Flat(source.transform.position) - point).sqrMagnitude <= aura.range * aura.range)
+                    strongest = aura.fraction;
+            }
+            return strongest;
+        }
+
+        private void RestoreMarksmanBonuses(SquadMemberCheckpoint saved, double now)
+        {
+            marksmanFocus = saved.marksmanFocus;
+            marksmanAura = saved.marksmanAura;
+            marksmanFocusWindow = SupportEffectWindow.Restore(now, marksmanFocus.remaining);
+            marksmanAuraWindow = SupportEffectWindow.Restore(now, marksmanAura.remaining);
+        }
+
+        private static bool ValidMarksmanBonuses(SquadMemberCheckpoint saved, UnitProgression progress, bool isolatedFixture)
+        {
+            if (!saved.marksmanFocus.Present && !saved.marksmanAura.Present) return true;
+            return isolatedFixture && saved.life == SquadLife.Active && saved.role == DevelopmentRoleCatalog.MarksmanRoleId &&
+                (!saved.marksmanFocus.Present || (saved.marksmanFocus.Valid && progress.SkillRank(GrowthSkill.E) > 0)) &&
+                (!saved.marksmanAura.Present || (saved.marksmanAura.Valid && progress.SkillRank(GrowthSkill.R) > 0));
+        }
+    }
+}

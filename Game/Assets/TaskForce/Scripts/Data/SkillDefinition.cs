@@ -31,7 +31,7 @@ namespace TaskForce.Rts
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
-        internal readonly double CreatureActionSpeedBonus;
+        internal readonly double CreatureActionSpeedBonus, ActionSpeedBonus;
         internal readonly float AreaWidth, AreaAngle;
         internal float Range { get; private set; }
         internal readonly float VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
@@ -50,7 +50,7 @@ namespace TaskForce.Rts
             double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
             int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null,
             int shieldCapacity = 0, BioProtectionTuning bioProtection = default, int manaReduction = 0,
-            double creatureActionSpeedBonus = 0, float areaWidth = 0, float areaAngle = 0)
+            double creatureActionSpeedBonus = 0, float areaWidth = 0, float areaAngle = 0, double actionSpeedBonus = 0)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
@@ -59,6 +59,7 @@ namespace TaskForce.Rts
             BioProtection = bioProtection;
             ManaReduction = manaReduction;
             CreatureActionSpeedBonus = creatureActionSpeedBonus;
+            ActionSpeedBonus = actionSpeedBonus;
             AreaWidth = areaWidth;
             AreaAngle = areaAngle;
             InstallationPreview = installationPreview;
@@ -196,7 +197,7 @@ namespace TaskForce.Rts
                     throw new ArgumentException("Invalid installation preview metadata.");
                 if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.AreaEventCount < 0 || rank.ShieldCapacity < 0 || rank.ManaReduction < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
-                    !Valid(rank.CreatureActionSpeedBonus) ||
+                    !Valid(rank.CreatureActionSpeedBonus) || !Valid(rank.ActionSpeedBonus) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.AreaWidth) || !Valid(rank.AreaAngle) || rank.AreaAngle > 360 ||
@@ -317,6 +318,7 @@ namespace TaskForce.Rts
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static float OverchargeTrainingCooldownReduction => Loadouts.Value.OverchargeTrainingCooldownReduction;
         internal static int PyroBurnMaximumStacks => Loadouts.Value.PyroBurnMaximumStacks;
+        internal static (float Range, double Critical) MarksmanTraining => Loadouts.Value.MarksmanTraining;
         internal static float MutationFrenzyTrainingCooldownReduction => Loadouts.Value.MutationFrenzyTrainingCooldownReduction;
         internal static SkillDefinition SelfAid => Find("self-aid");
         internal const string GroupFirstAidId = "group-first-aid";

@@ -80,6 +80,7 @@ namespace TaskForce.Rts
             CreateDockCommandTabs();
             ReparentTop(combatStats, detailsPanel, 8, 49, 480, 18);
             ReparentTop(traitStatus, detailsPanel, 8, 67, 480, 18);
+            ReparentTop(marksmanStats, detailsPanel, 8, 85, 480, 18);
             PositionTop((RectTransform)clearMalfunction.transform, 184, 134, 141, 26);
             foreach (var badge in receivedAuraBadges) badge.transform.SetParent(squadPanel, false);
             PlaceAboveSkillRow(trainingTooltipPanel);

@@ -282,7 +282,7 @@ namespace TaskForce.Rts
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
-                    ClassSkills.MutationFrenzyId ||
+                    ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)
@@ -780,7 +780,7 @@ namespace TaskForce.Rts
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
-            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or "training-flare" or "training-binoculars";
+            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or ClassSkills.InfiltrationFieldId or ClassSkills.PlasmaStormId or ClassSkills.OverchargeId or ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

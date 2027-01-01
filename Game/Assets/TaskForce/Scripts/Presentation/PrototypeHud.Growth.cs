@@ -367,8 +367,15 @@ namespace TaskForce.Rts
 
             int eliteRank = ClassSkills.EliteTrainingRank(role);
             if (eliteRank > 0 && rank >= eliteRank - 1)
-                return UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",
+            {
+                string elite = UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",
                     ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+                if (role != DevelopmentRoleCatalog.MarksmanRoleId || rank < eliteRank) return elite;
+                var mastery = SkillCatalog.MarksmanTraining;
+                return elite + " \u00b7 " + UiText.Get(rank >= ClassSkills.MarksmanMasteryRank
+                    ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                    UiText.Get("GrowthMarksmanMastery", mastery.Range, mastery.Critical * 100));
+            }
 
             string label = role switch
             {

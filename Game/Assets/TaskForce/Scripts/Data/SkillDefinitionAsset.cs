@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease, MutationFrenzy }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea, Overcharge, PyroBurnTraining, PyroRelease, MutationFrenzy, MarksmanFocus, MarksmanAura }
 
         [Serializable]
         internal struct Rank
@@ -24,7 +24,7 @@ namespace TaskForce.Rts
             public float protectionMoveMultiplier;
 
             internal BioProtectionTuning Protection => new(protectionReduction, protectionUpkeep, protectionMoveMultiplier);
-            public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
+            public int accuracyPoints, criticalChancePoints, criticalDamagePoints, actionSpeedPoints;
 
             internal SkillRankData ToRuntime() =>
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration, tick: tick,
@@ -32,7 +32,7 @@ namespace TaskForce.Rts
                     shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
                     directHealthLoss: directHealthLoss, areaEventCount: areaEventCount, areaWidth: areaWidth, areaAngle: areaAngle,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
-                    criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection);
+                    criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection, actionSpeedBonus: actionSpeedPoints / 100d);
         }
 
         [SerializeField] private string id;
@@ -98,6 +98,18 @@ namespace TaskForce.Rts
                     rank.AreaRadius <= 0 || rank.AreaHealthLoss <= 0 || rank.AreaEventCount <= 0 ||
                     rank.Charges != 1 || rank.Preparation != 0)))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid mutation frenzy ranks.");
+
+            if (effect is Effect.MarksmanFocus or Effect.MarksmanAura)
+            {
+                bool focus = effect == Effect.MarksmanFocus;
+                if (investment != (focus ? GrowthSkill.E : GrowthSkill.R) || requiredRank != 1 ||
+                    data.Length != GrowthInvestment.Limit || Array.Exists(data, rank => rank.Charges != 1 ||
+                        rank.Preparation != 0 || !MarksmanTimedBonus.FromRank(rank, focus).Valid))
+                    throw new InvalidOperationException($"Skill asset '{name}' requires four valid marksman support ranks.");
+                return new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant, SkillTargetKind.Self, data,
+                    null, (actor, _, _) => actor.CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.MarksmanRoleId),
+                    labelKey: labelKey, icon: icon, tryCommit: (actor, _, rank) => actor.TryApplyMarksmanBonus(rank, focus));
+            }
 
             return effect switch
             {

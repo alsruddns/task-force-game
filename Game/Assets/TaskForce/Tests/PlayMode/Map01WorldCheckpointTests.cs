@@ -327,6 +327,126 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MarksmanSupportStatsAndAuraResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Marksman-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Marksman support";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add designated-marksman");
+                ClickRosterTestButton("Map01 Test Add designated-marksman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var receiver = command.SquadMembers[0];
+                var member = command.SquadMembers[1];
+                var second = command.SquadMembers[2];
+                var actor = member.GetComponent<Combatant>();
+                var ally = receiver.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                second.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 1), Is.EqualTo(InvestmentResult.Applied));
+                selection.SelectSingle(second, false);
+                Assert.That(command.InvestSkill(second, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                selection.SelectSingle(member, false);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.MarksmanMastery, Is.EqualTo((0f, 0d)));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actor.MarksmanMastery, Is.EqualTo((50f, .05)));
+
+                var focusSkill = command.ActiveDefinition(GrowthSkill.E);
+                var auraSkill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(focusSkill.Id, Is.EqualTo(ClassSkills.MarksmanFocusId));
+                Assert.That(auraSkill.Id, Is.EqualTo(ClassSkills.MarksmanAuraId));
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 120));
+                selection.SelectSingle(second, false);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                double now = Time.timeAsDouble;
+                Assert.That(actor.MarksmanFocusAt(now).range, Is.EqualTo(50f));
+                Assert.That(actor.MarksmanFocusAt(now).fraction, Is.EqualTo(.10));
+                Assert.That(actor.ReceivedMarksmanAuraAt(now), Is.EqualTo(.15));
+                Assert.That(ally.ReceivedMarksmanAuraAt(now), Is.EqualTo(.15));
+
+                var origin = receiver.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * 85), out var outside), Is.True);
+                Assert.That(receiver.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(ally.ReceivedMarksmanAuraAt(now), Is.Zero);
+                Assert.That(receiver.Navigation.Agent.Warp(origin), Is.True);
+                selection.SelectSingle(receiver, false);
+                yield return null;
+                ClickRosterTestButton("Unit Details Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(ReceivedAuraIcons.ReadMatch(ally, receiver.Navigation, encounter, Time.timeAsDouble)
+                    .HasFlag(ReceivedAura.MarksmanCritical), Is.True);
+                Assert.That(GameObject.Find("Marksman support stats").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("MarksmanStatusStats", 0, 0, 0, 15)));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                ally = command.SquadMembers[0].GetComponent<Combatant>();
+                now = Time.timeAsDouble;
+                Assert.That(actor.MarksmanMastery, Is.EqualTo((50f, .05)));
+                Assert.That(actor.MarksmanFocusAt(now).remaining, Is.InRange(13.0, 15.0));
+                Assert.That(actor.MarksmanFocusAt(now).range, Is.EqualTo(50f));
+                Assert.That(ally.ReceivedMarksmanAuraAt(now), Is.EqualTo(.15));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 120).Within(.5));
+                Assert.That(member.SkillOrders.Read(focusSkill, now).Seconds, Is.EqualTo(60).Within(2));
+                Assert.That(member.SkillOrders.Read(auraSkill, now).Seconds, Is.EqualTo(120).Within(2));
+                Assert.That(actor.MarksmanFocusAt(now + 15).Present, Is.False);
+                Assert.That(ally.ReceivedMarksmanAuraAt(now + 15), Is.Zero);
+                member.HasExtracted = true;
+                var extracted = actor.CaptureSquadMember(1, 0, now);
+                Assert.That(extracted.marksmanFocus.Present || extracted.marksmanAura.Present, Is.False);
+                Assert.That(ally.ReceivedMarksmanAuraAt(now), Is.EqualTo(.10));
+                member.HasExtracted = false;
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MutationFrenzyFillsRemainingSlotsWithGradeOne()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MutationFrenzy-" + Guid.NewGuid().ToString("N"));
