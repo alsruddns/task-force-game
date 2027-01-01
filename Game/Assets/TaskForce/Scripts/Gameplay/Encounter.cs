@@ -90,29 +90,30 @@ namespace TaskForce.Rts
         private void AdvanceEnvironment(double delta)
         {
             if (WorldTime == null) return;
-            foreach (var unit in squad)
+            if (!squad.Exists(IsActiveOriginalMember) && !WaitingForTemporaryRescue)
             {
-                if (unit == null || !unit.isActiveAndEnabled || unit.HasExtracted ||
-                    !unit.TryGetComponent<Combatant>(out var actor) ||
-                    !actor.Alive) continue;
-                bool wasNight = WorldTime.IsNight;
-                WorldTime.Advance(delta);
-                if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
-                RegionalWeatherVisible = true;
-                RearmSilenceBeforePopulationGrowth();
-                AdvanceSurvivalWaves(delta);
-                AdvanceRoaming(delta);
-                ObserveSilenceEvent();
-                wyvernWeatherContacts.Clear();
-                AdvanceWeather(delta);
-                AdvanceWyvernEnvironment(delta);
+                HideRegionalWeather();
+                wyvernExposureStates.Clear();
+                SurvivalWaves?.Stop();
+                Roaming?.Stop();
+                Weather?.EndMatch();
                 return;
             }
-            HideRegionalWeather();
-            wyvernExposureStates.Clear();
-            SurvivalWaves?.Stop();
-            Roaming?.Stop();
-            Weather?.EndMatch();
+
+            bool wasNight = WorldTime.IsNight;
+            WorldTime.Advance(delta);
+            if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
+            RegionalWeatherVisible = true;
+            RearmSilenceBeforePopulationGrowth();
+            AdvanceSurvivalWaves(delta);
+            AdvanceRoaming(delta);
+            ObserveSilenceEvent();
+            wyvernWeatherContacts.Clear();
+            AdvanceWeather(delta);
+            AdvanceWyvernEnvironment(delta);
+
+            static bool IsActiveOriginalMember(SquadUnit unit) => unit != null && unit.isActiveAndEnabled &&
+                !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
         }
 
         private void HideRegionalWeather()

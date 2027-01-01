@@ -1236,6 +1236,107 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01ContinuesWhileOnlyTheTemporaryRescueMemberWaitsAndSettlesOnce()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueOnly-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Temporary rescue evacuation";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Rescue);
+                encounter.Evacuation.Advance(site.AvailableAt - encounter.StatisticsTime);
+                Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+                yield return null;
+                Click("Side objective 1");
+                var rescue = encounter.TemporaryRescueMember;
+                var recruitId = rescue.UnitId;
+                var original = command.SquadMembers[0];
+                var originalId = original.UnitId;
+                var runId = encounter.RunId;
+                var boat = encounter.Evacuation;
+                double latestBoarding = boat.CloseSeconds - 5;
+                boat.Advance(latestBoarding - boat.Elapsed);
+                Assert.That(original.Navigation.Agent.Warp(boat.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(original, false);
+                Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(original.HasExtracted, Is.True);
+                Assert.That(rescue.HasExtracted, Is.False);
+                Assert.That(encounter.Settlement, Is.Null);
+
+                // A live frame without any original member in the world must not end its clocks.
+                yield return null;
+                yield return null;
+                Assert.That(encounter.Weather.Snapshot.ended, Is.False);
+                Assert.That(encounter.SurvivalWaves.Snapshot.stopped, Is.False);
+                Assert.That(encounter.Roaming.Snapshot.stopped, Is.False);
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.surviving, Is.Zero);
+                Assert.That(saved.squad.TemporaryMember.unitId, Is.EqualTo(recruitId));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                encounter = command.ActiveEncounter;
+                boat = encounter.Evacuation;
+                rescue = encounter.TemporaryRescueMember;
+                Assert.That(encounter.RunId, Is.EqualTo(runId));
+                Assert.That(rescue.UnitId, Is.EqualTo(recruitId));
+                Assert.That(boat.TimeUntilClose, Is.GreaterThan(0).And.LessThanOrEqualTo(5));
+                Assert.That(encounter.Settlement, Is.Null);
+                Assert.That(rescue.Navigation.Agent.Warp(boat.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(rescue, false);
+                Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Applied));
+
+                var result = encounter.CompletedSurvival;
+                var settlement = encounter.Settlement;
+                Assert.That(result.outcome, Is.EqualTo(EvacuationOutcome.All));
+                Assert.That(result.members.Single().unitId, Is.EqualTo(originalId));
+                Assert.That(result.RescueMember?.unitId, Is.EqualTo(recruitId));
+                Assert.That(result.RescueExtracted, Is.True);
+                Assert.That(SurvivalRewards.Experience(settlement.rescueBoarding), Is.EqualTo(10));
+                Assert.That(SurvivalRewards.Experience(settlement.mission), Is.EqualTo(30));
+                Assert.That(command.PlayerSaves.IsClosed(runId, null), Is.True);
+                Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Blocked));
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.Settlement, Is.SameAs(settlement));
+                yield return null;
+                Assert.That(GameObject.Find("Evacuation Result Roster").GetComponent<Text>().text,
+                    Does.Contain(SurvivalSettlementText.TemporaryRescue(EvacuationMemberState.Extracted)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
         private static void AssertRescueRoster(int boarded, int waiting, int approaching, string boardedIds = null)
         {
             var encounter = Object.FindFirstObjectByType<UnitCommand>().ActiveEncounter;
