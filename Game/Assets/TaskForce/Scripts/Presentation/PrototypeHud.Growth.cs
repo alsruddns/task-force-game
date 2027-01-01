@@ -475,9 +475,11 @@ namespace TaskForce.Rts
                 case GrowthAttribute.Health:
                 case GrowthAttribute.Energy:
                     int maximum = attribute == GrowthAttribute.Health ? actor.Maximum : actor.MaximumEnergy;
+                    double recoveryIncrease = attribute == GrowthAttribute.Health && actor.NaturalHealthRecoveryBlocked
+                        ? 0 : increase * growth.RecoveryPerRank(attribute);
                     return UiText.Get("GrowthVital",
                         System.Math.Min(int.MaxValue, (long)maximum + increase * growth.CapacityPerRank(attribute)),
-                        actor.RecoveryRate(attribute) + increase * growth.RecoveryPerRank(attribute));
+                        actor.RecoveryRate(attribute) + recoveryIncrease);
                 case GrowthAttribute.Mobility:
                     return UiText.Get("GrowthMobilityValue",
                         actor.WalkSpeedAfterMobilityInvestment(increase * growth.movementStatPerRank));

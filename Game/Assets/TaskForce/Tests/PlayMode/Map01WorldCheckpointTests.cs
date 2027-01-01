@@ -3190,6 +3190,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NaturalRecoverySharesTuningAndResumesPausedHealth()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-NaturalRecovery-" + Guid.NewGuid().ToString("N"));
+            Map01Layout tuning = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var baseline = NaturalRecoveryPolicy.Read(command.MinimapLayout);
+                Assert.That((baseline.healthPerSecond, baseline.energyPerSecond), Is.EqualTo((.5f, .5f)));
+                tuning = UnityEngine.Object.Instantiate(command.MinimapLayout);
+                var policy = baseline;
+                policy.healthPerSecond = 1.25f;
+                policy.energyPerSecond = .75f;
+                tuning.naturalRecovery = policy;
+                typeof(UnitCommand).GetField("mapPreview", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(command, tuning);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Natural recovery";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add logistics-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                foreach (var member in command.SquadMembers)
+                {
+                    var actor = member.GetComponent<Combatant>();
+                    Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(1.25));
+                    Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(.75));
+                    actor.ReceiveDirectHealthDamage(15);
+                    Assert.That(actor.TrySpendEnergy(15), Is.True);
+                    double hp = actor.CurrentHealth, mp = actor.Energy;
+                    actor.Recover(2);
+                    Assert.That(actor.CurrentHealth - hp, Is.EqualTo(2.5).Within(.001));
+                    Assert.That(actor.Energy - mp, Is.EqualTo(1.5).Within(.001));
+                }
+
+                var rifle = command.SquadMembers[0];
+                var rifleActor = rifle.GetComponent<Combatant>();
+                Assert.That(rifleActor.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
+                Assert.That(rifleActor.NaturalHealthRecoveryBlocked, Is.True);
+                double pausedHealth = rifleActor.CurrentHealth;
+                rifleActor.Recover(2);
+                Assert.That(rifleActor.CurrentHealth, Is.EqualTo(pausedHealth));
+                command.GetComponent<UnitSelection>().SelectSingle(rifle, false);
+                Assert.That(UnityEngine.Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                ClickRosterTestButton("Growth AP Tab");
+                Assert.That(GameObject.Find("Growth Health").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("GrowthVital", rifleActor.Maximum, 0)));
+
+                tuning.naturalRecovery = baseline;
+                Assert.That(encounter.MatchNaturalRecovery.energyPerSecond, Is.EqualTo(.75f));
+                Assert.That(encounter.CaptureCheckpoint(out var snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                float savedHealthRate = snapshot.naturalRecovery.healthPerSecond;
+                snapshot.naturalRecovery = default;
+                Assert.That(snapshot.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(snapshot.naturalRecovery.TryRestore(out var legacy), Is.True);
+                Assert.That((legacy.healthPerSecond, legacy.energyPerSecond), Is.EqualTo((.5f, .5f)));
+                snapshot.naturalRecovery = policy;
+                snapshot.naturalRecovery.healthPerSecond = 0;
+                Assert.That(snapshot.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                snapshot.naturalRecovery.healthPerSecond = float.NaN;
+                Assert.That(snapshot.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+                Assert.That(savedHealthRate, Is.EqualTo(1.25f));
+
+                double statusRemaining = rifleActor.InjuryRemaining(Injury.AdvancedInfection);
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                rifleActor = command.SquadMembers[0].GetComponent<Combatant>();
+                var logisticActor = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(rifleActor.NaturalHealthRecoveryBlocked, Is.True);
+                Assert.That(rifleActor.RecoveryRate(GrowthAttribute.Health), Is.Zero);
+                Assert.That(rifleActor.InjuryRemaining(Injury.AdvancedInfection), Is.EqualTo(statusRemaining).Within(.5));
+                Assert.That(logisticActor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(1.25));
+                Assert.That(logisticActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(.75));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (tuning != null) UnityEngine.Object.Destroy(tuning);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01WalkingConversionUsesMatchSnapshotForSquadAndGroundCreature()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-WalkingConversion-" + Guid.NewGuid().ToString("N"));

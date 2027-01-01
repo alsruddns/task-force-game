@@ -509,6 +509,7 @@ namespace TaskForce.Rts
         internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;
         internal bool IsolatedRoleRoster { get; private set; }
         internal float WalkingMetersPerSecondPerStat { get; private set; } = Map01Layout.MetersPerSecondPerStat;
+        internal NaturalRecoveryPolicy MatchNaturalRecovery { get; private set; } = NaturalRecoveryPolicy.Default;
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, StaminaPolicy stamina, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
@@ -527,6 +528,10 @@ namespace TaskForce.Rts
                 ? restoring.WalkingMetersPerSecondPerStat
                 : map?.WalkingMetersPerSecondPerStat ?? Map01Layout.MetersPerSecondPerStat;
             MatchStamina = restoring?.staminaPolicy.WithFallback(stamina) ?? stamina;
+            if (restoring == null)
+                MatchNaturalRecovery = NaturalRecoveryPolicy.Read(map);
+            else if (restoring.naturalRecovery.TryRestore(out var naturalRecovery))
+                MatchNaturalRecovery = naturalRecovery;
             Difficulty = restoring?.difficulty ?? difficulty;
             if (coreMatch)
             {

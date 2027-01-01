@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         public MatchExperienceSharingPolicy experienceSharing;
         public MatchGrowthPolicy growth;
         public StaminaPolicy staminaPolicy;
+        public NaturalRecoveryPolicy naturalRecovery;
         public float walkingMetersPerSecondPerStat;
         internal float WalkingMetersPerSecondPerStat => walkingMetersPerSecondPerStat == 0
             ? Map01Layout.MetersPerSecondPerStat : walkingMetersPerSecondPerStat;
@@ -93,7 +94,7 @@ namespace TaskForce.Rts
                 (squad?.TemporaryMember is { } temporary && (!includesSquad ||
                     temporary.unitId != SurvivalObjectiveRules.RescueMemberId(runId) ||
                     completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) != true)) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
-                !Map01Layout.ValidWalkingConversion(WalkingMetersPerSecondPerStat) || !world.ValidOffset || !silenceEvent.Valid ||
+                !naturalRecovery.TryRestore(out _) || !Map01Layout.ValidWalkingConversion(WalkingMetersPerSecondPerStat) || !world.ValidOffset || !silenceEvent.Valid ||
                 evacuation.settings?.Valid != true ||
                 ((extracted > 0 || squad?.TemporaryMember?.life == SquadLife.Extracted) &&
                     (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||

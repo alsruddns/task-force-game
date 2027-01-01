@@ -150,6 +150,10 @@ MonoBehaviour:
   - satchel
   movementStat: 3
   walkingMetersPerSecondPerStat: 10
+  naturalRecovery:
+    version: 1
+    healthPerSecond: 0.5
+    energyPerSecond: 0.5
   playableBounds:
     serializedVersion: 2
     x: -1300

@@ -43,7 +43,7 @@ namespace TaskForce.Rts
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 wind = Wind.GetValueOrDefault(),
                 experienceSharing = experienceSharing.Capture(), growth = matchGrowth.Copy(), staminaPolicy = MatchStamina,
-                walkingMetersPerSecondPerStat = WalkingMetersPerSecondPerStat,
+                walkingMetersPerSecondPerStat = WalkingMetersPerSecondPerStat, naturalRecovery = MatchNaturalRecovery,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, silenceEvent = silenceEvent,
                 evacuation = Evacuation.Snapshot,
                 statistics = Statistics.Capture(Evacuation.Elapsed), completedObjectives = SideObjectives?.Capture(), includesSquad = true, squad = CaptureSquad(),

@@ -41,15 +41,19 @@ namespace TaskForce.Rts
         internal double ReceivedEnergyAuraAt(double now) => EligibleForSupport && isActiveAndEnabled
             ? System.Math.Max(ActiveLeaderAura.EnergyRecovery, encounter.StaticSupportEnergyRecoveryAt(squadMember, now)) : 0;
 
-        internal double RecoveryRate(GrowthAttribute attribute, double? through = null) =>
-            RecoveryRateWithoutMedicalKit(attribute, through) +
-                (attribute == GrowthAttribute.Health
-                    ? MedicalKitRecoveryAt(Time.timeAsDouble) + (bioRecoveryWindow.IsActive(Time.timeAsDouble) ? bioRecoveryRate : 0) +
-                        (traits?.LastStandRecoveryRate(Time.timeAsDouble) ?? 0)
-                    : 0);
+        internal double RecoveryRate(GrowthAttribute attribute, double? through = null)
+        {
+            if (attribute != GrowthAttribute.Health) return RecoveryRateWithoutMedicalKit(attribute, through);
+            double now = Time.timeAsDouble;
+            double bio = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0;
+            return NaturalHealthRecoveryBlocked ? bio :
+                bio + RecoveryRateWithoutMedicalKit(attribute, through) + MedicalKitRecoveryAt(now) +
+                (traits?.LastStandRecoveryRate(now) ?? 0);
+        }
 
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute, double? through = null) =>
-            MatchCoreRules.RecoveryPerSecond + (progression?.RecoveryBonus(attribute) ?? 0) +
+            (encounter?.MatchNaturalRecovery.PerSecond(attribute) ?? MatchCoreRules.RecoveryPerSecond) +
+            (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
                     RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble) +

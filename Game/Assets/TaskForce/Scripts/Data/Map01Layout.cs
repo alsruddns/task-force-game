@@ -84,9 +84,39 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(remaining) && remaining <= preparationSeconds + .000001;
     }
 
+    [Serializable]
+    public struct NaturalRecoveryPolicy
+    {
+        [HideInInspector] public int version;
+        [Min(0)] public float healthPerSecond, energyPerSecond;
+
+        internal static NaturalRecoveryPolicy Default => new()
+        {
+            version = 1,
+            healthPerSecond = MatchCoreRules.RecoveryPerSecond,
+            energyPerSecond = MatchCoreRules.RecoveryPerSecond
+        };
+
+        private bool Valid => version == 1 && float.IsFinite(healthPerSecond) && healthPerSecond >= 0 &&
+            float.IsFinite(energyPerSecond) && energyPerSecond >= 0;
+
+        internal static NaturalRecoveryPolicy Read(Map01Layout map) =>
+            map?.naturalRecovery is { Valid: true } policy ? policy : Default;
+
+        internal bool TryRestore(out NaturalRecoveryPolicy policy)
+        {
+            policy = version == 0 && healthPerSecond == 0 && energyPerSecond == 0 ? Default : this;
+            return policy.Valid;
+        }
+
+        internal float PerSecond(GrowthAttribute attribute) =>
+            attribute == GrowthAttribute.Energy ? energyPerSecond : healthPerSecond;
+    }
+
     public sealed class Map01Layout : ScriptableObject
     {
         public WeatherSettings weather = new();
+        public NaturalRecoveryPolicy naturalRecovery = NaturalRecoveryPolicy.Default;
         [Min(1)] public int windIntervalSeconds = WindCycle.IntervalSeconds;
         [Min(1)] public int worldDaySeconds = WorldClock.CycleSeconds;
 
