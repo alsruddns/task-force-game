@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -114,6 +115,38 @@ namespace TaskForce.Rts
         internal int FloorAt(Vector3 point) =>
             TrySurface(point, out var hit) ? SurfaceFloor(hit) : 1;
 
+        internal void CullMarkersAboveDisplayedFloor(List<Vector3> points)
+        {
+            // Small lists are cheaper to query on the main thread. Dense minimap lists use the same rays in a batch.
+            const int batchThreshold = 384;
+            int count = points.Count;
+            int write = 0;
+            if (count < batchThreshold)
+            {
+                for (int i = 0; i < count; i++)
+                    if (FloorAt(points[i]) <= DisplayedFloor) points[write++] = points[i];
+            }
+            else
+            {
+                using var commandStorage = new NativeArray<RaycastCommand>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+                using var results = new NativeArray<RaycastHit>(count, Allocator.TempJob);
+                var commands = commandStorage;
+                var query = new QueryParameters(groundMask, false, QueryTriggerInteraction.Ignore, Physics.queriesHitBackfaces);
+                for (int i = 0; i < count; i++)
+                    commands[i] = new RaycastCommand(SurfaceRayOrigin(points[i]), Vector3.down, query, SurfaceRayDistance);
+                RaycastCommand.ScheduleBatch(commands, results, minCommandsPerJob: 32, maxHits: 1).Complete();
+
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = results[i];
+                    int floor = hit.colliderEntityId == default ? 1 : SurfaceFloor(hit);
+                    if (floor <= DisplayedFloor) points[write++] = points[i];
+                }
+            }
+
+            points.RemoveRange(write, count - write);
+        }
+
         internal bool TryResolveAreaFloor(Vector3 point, out int floor) =>
             TryResolveAreaFloor(layout, point, groundMask, out floor);
 
@@ -138,8 +171,11 @@ namespace TaskForce.Rts
 
         private bool TrySurface(Vector3 point, out RaycastHit hit) => TrySurface(point, groundMask, out hit);
 
+        private const float SurfaceRayDistance = 1.5f;
+        private static Vector3 SurfaceRayOrigin(Vector3 point) => point + Vector3.up * (SurfaceRayDistance * .5f);
+
         private static bool TrySurface(Vector3 point, int mask, out RaycastHit hit) =>
-            Physics.Raycast(point + Vector3.up * .75f, Vector3.down, out hit, 1.5f, mask, QueryTriggerInteraction.Ignore);
+            Physics.Raycast(SurfaceRayOrigin(point), Vector3.down, out hit, SurfaceRayDistance, mask, QueryTriggerInteraction.Ignore);
 
         internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
         {

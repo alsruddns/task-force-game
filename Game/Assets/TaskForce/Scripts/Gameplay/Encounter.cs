@@ -245,10 +245,9 @@ namespace TaskForce.Rts
             {
                 // The dedicated worm layer supplies its single marker in both phases.
                 if (enemy == null || !enemy.Alive || enemy.CreatureConcealed || enemy.IsAbyssWorm) continue;
-                var point = enemy.CreatureMarkerPosition;
-                if (supportFloors == null || supportFloors.FloorAt(point) <= supportFloors.DisplayedFloor)
-                    points.Add(point);
+                points.Add(enemy.CreatureMarkerPosition);
             }
+            supportFloors?.CullMarkersAboveDisplayedFloor(points);
         }
 
         internal bool IsCreaturePresented(Combatant enemy) => IsCreaturePresented(enemy, Time.timeAsDouble);

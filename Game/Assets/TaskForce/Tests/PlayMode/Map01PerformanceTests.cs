@@ -64,6 +64,112 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator DenseMap01MinimapPreservesLiveMarkersAcrossLargePopulations()
+        {
+            float scale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                yield return null;
+                yield return null;
+
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                var map = UnityEngine.Object.FindFirstObjectByType<VisibleCreatureMapGraphic>();
+                Assert.That(map, Is.Not.Null);
+                var center = MapRoute.Flat(command.SquadMembers[0].transform.position);
+                encounter.AddTestFlare(command.SquadMembers[0].transform.position);
+                var creatures = new List<Combatant>(2500);
+                var markers = new List<Vector3>(2500);
+                int candidate = 0;
+                double now = Time.timeAsDouble;
+                foreach (int population in new[] { 500, 1000, 2500 })
+                {
+                    while (creatures.Count < population && candidate < 5000)
+                    {
+                        Vector2 flat = center + new Vector2((candidate % 70 - 35) * 1.7f, (candidate / 70 - 35) * 1.7f);
+                        candidate++;
+                        if (!MapRoute.TryGround(flat, out var point) || !Encounter.TryResolveSpawnPoint(point, out var navigable))
+                            continue;
+                        var creature = encounter.SpawnResolved(navigable);
+                        if (creature != null) creatures.Add(creature);
+                    }
+                    Assert.That(creatures.Count, Is.EqualTo(population));
+                    var outside = creatures[0];
+                    Vector3 hiddenPoint = new(1000, 0, 1000);
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(hiddenPoint), out hiddenPoint), Is.True);
+                    outside.transform.position = hiddenPoint;
+                    encounter.RefreshCreaturePresentation(now);
+                    var floors = encounter.PlacementFloors;
+                    var expected = creatures
+                        .Where(actor => encounter.IsCreaturePresented(actor) &&
+                            floors.FloorAt(actor.CreatureMarkerPosition) <= floors.DisplayedFloor)
+                        .Select(actor => actor.CreatureMarkerPosition).ToArray();
+                    Assert.That(expected.Length, Is.InRange(population / 2, population - 1));
+                    encounter.ReadVisibleCreatureMinimapPoints(markers);
+                    Assert.That(markers, Is.EquivalentTo(expected));
+                    map.Show(command.MinimapLayout.Bounds, encounter, now);
+                    Assert.That(map.MarkerCount, Is.EqualTo(expected.Length));
+
+                    for (int warmup = 0; warmup < 8; warmup++) map.Show(command.MinimapLayout.Bounds, encounter, now);
+                    const int updates = 75;
+                    long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    for (int update = 0; update < updates; update++) map.Show(command.MinimapLayout.Bounds, encounter, now);
+                    long ticks = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore;
+                    TestContext.WriteLine($"Minimap {population} NPCs, {expected.Length} markers: " +
+                        $"{ticks * 1_000_000d / System.Diagnostics.Stopwatch.Frequency / updates:0.0} us/update, " +
+                        $"{bytes / (double)updates:0.0} managed bytes/update.");
+
+                    var moved = creatures.First(actor => expected.Contains(actor.CreatureMarkerPosition));
+                    Vector3 movedPoint = moved.transform.position + Vector3.right * .07f;
+                    moved.transform.position = movedPoint;
+                    encounter.ReadVisibleCreatureMinimapPoints(markers);
+                    Assert.That(markers, Has.Member(movedPoint));
+                    Assert.That(markers, Has.No.Member(hiddenPoint));
+                }
+
+                // Verify the dense filter around a real tagged upper surface, including a ray miss.
+                var placement = encounter.PlacementFloors;
+                var ground = command.SquadMembers[0].transform.position;
+                var upper = ground + Vector3.up * 5;
+                var miss = upper + Vector3.up * 50;
+                var deck = new GameObject("Minimap floor sample") { layer = LayerMask.NameToLayer("Ground") };
+                try
+                {
+                    deck.transform.position = upper - Vector3.up * .25f;
+                    deck.AddComponent<BoxCollider>().size = new Vector3(3, .5f, 3);
+                    JsonUtility.FromJsonOverwrite("{\"floor\":2}", deck.AddComponent<MapFloorSurface>());
+                    Physics.SyncTransforms();
+                    Assert.That(placement.FloorAt(upper), Is.EqualTo(2));
+                    Assert.That(placement.FloorAt(miss), Is.EqualTo(1));
+                    Assert.That(placement.DisplayedFloor, Is.EqualTo(1));
+                    markers.Clear();
+                    for (int i = 0; i < 200; i++)
+                    {
+                        markers.Add(upper);
+                        markers.Add(ground);
+                        markers.Add(miss);
+                    }
+                    placement.CullMarkersAboveDisplayedFloor(markers);
+                    Assert.That(markers, Is.EqualTo(Enumerable.Repeat(new[] { ground, miss }, 200).SelectMany(pair => pair)));
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(deck);
+                }
+            }
+            finally
+            {
+                Time.timeScale = scale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ObserverRecordsActualAlertAndSettlementWithIndependentClocks()
         {
             string folder = Path.Combine(Path.GetTempPath(), "tf-map-performance-" + Guid.NewGuid().ToString("N"));
