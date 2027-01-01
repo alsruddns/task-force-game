@@ -6,13 +6,13 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     [Serializable]
-    internal struct InfiltrationFieldTuning
+    internal struct TimedCreatureAreaTuning
     {
         public float radius;
         public int initialLoss, tickLoss;
         public double duration, interval;
 
-        internal InfiltrationFieldTuning(SkillRankData rank)
+        internal TimedCreatureAreaTuning(SkillRankData rank)
         {
             radius = rank.AreaRadius;
             initialLoss = rank.DirectHealthLoss;
@@ -34,25 +34,29 @@ namespace TaskForce.Rts
             }
         }
 
-        internal bool Valid => float.IsFinite(radius) && radius > 0 && initialLoss > 0 && tickLoss > 0 && TickCount > 0;
+        internal bool ValidFor(string skillId) => float.IsFinite(radius) && radius > 0 &&
+            (skillId == ClassSkills.InfiltrationFieldId ? initialLoss > 0 : initialLoss == 0) &&
+            tickLoss > 0 && TickCount > 0;
     }
 
     [Serializable]
-    internal sealed class InfiltrationFieldCheckpoint
+    internal sealed class TimedCreatureAreaCheckpoint
     {
-        public string id, owner;
+        public string id, owner, skill;
+        internal string SkillId => string.IsNullOrEmpty(skill) ? ClassSkills.InfiltrationFieldId : skill;
         public Vector3 position;
         public int floor, ticksLeft;
         public double nextTick;
-        public InfiltrationFieldTuning tuning;
+        public TimedCreatureAreaTuning tuning;
 
         internal double Remaining => nextTick + (ticksLeft - 1) * tuning.interval;
         internal bool Valid => !string.IsNullOrEmpty(owner) && floor > 0 && CheckpointNumber.Vector(position) &&
-            tuning.Valid && ticksLeft >= 1 && ticksLeft <= tuning.TickCount &&
+            ClassSkills.TimedCreatureAreaRole(SkillId) != null && tuning.ValidFor(SkillId) &&
+            ticksLeft >= 1 && ticksLeft <= tuning.TickCount &&
             CheckpointNumber.Time(nextTick) && nextTick <= tuning.interval + .000001;
     }
 
-    internal sealed class InfiltrationEnergyField
+    internal sealed class TimedCreatureArea
     {
         private static readonly GameDamageClassification EnergyStatus =
             new(GameDamageType.Energy, GameDamageSource.Skill, shape: GameDamageShape.Area);
@@ -63,14 +67,15 @@ namespace TaskForce.Rts
         internal double EndsAt { get; }
         internal bool Complete => ticksLeft == 0;
 
-        private readonly string id;
-        private readonly InfiltrationFieldTuning tuning;
+        private readonly string id, skillId;
+        private readonly TimedCreatureAreaTuning tuning;
         private int ticksLeft;
         private double nextTick;
 
-        internal InfiltrationEnergyField(InfiltrationFieldCheckpoint saved, Combatant owner, double now)
+        internal TimedCreatureArea(TimedCreatureAreaCheckpoint saved, Combatant owner, double now)
         {
             id = saved.id;
+            skillId = saved.SkillId;
             Owner = owner;
             Position = saved.position;
             Floor = saved.floor;
@@ -83,8 +88,11 @@ namespace TaskForce.Rts
         internal bool Covers(Vector3 point) =>
             (MapRoute.Flat(point) - MapRoute.Flat(Position)).sqrMagnitude <= tuning.radius * tuning.radius;
 
-        internal void ApplyInitial() => Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius,
-            tuning.initialLoss, EnergyStatus);
+        internal void ApplyInitial()
+        {
+            if (tuning.initialLoss > 0)
+                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.initialLoss, EnergyStatus);
+        }
 
         internal void Advance(double now, Func<Vector3, double, bool> blocked)
         {
@@ -98,20 +106,20 @@ namespace TaskForce.Rts
             }
         }
 
-        internal InfiltrationFieldCheckpoint Capture(double now) => new()
+        internal TimedCreatureAreaCheckpoint Capture(double now) => new()
         {
-            id = id, owner = Owner.InstallationOwner.UnitId, position = Position, floor = Floor,
+            id = id, owner = Owner.InstallationOwner.UnitId, skill = skillId, position = Position, floor = Floor,
             tuning = tuning, ticksLeft = ticksLeft, nextTick = CheckpointNumber.Remaining(nextTick, now)
         };
     }
 
     public sealed partial class Encounter
     {
-        private readonly List<InfiltrationEnergyField> infiltrationFields = new();
+        private readonly List<TimedCreatureArea> timedCreatureAreas = new();
 
-        internal bool CanPlaceInfiltrationField(Combatant owner, Vector3 point, int floor, float radius, double now)
+        internal bool CanPlaceTimedCreatureArea(Combatant owner, Vector3 point, int floor, float radius, double now)
         {
-            foreach (var field in infiltrationFields)
+            foreach (var field in timedCreatureAreas)
             {
                 if (field.Floor != floor || field.EndsAt <= now) continue;
                 foreach (var creature in Actors)
@@ -125,49 +133,49 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool PlaceInfiltrationField(Combatant owner, Vector3 point, int floor, SkillRankData rank, double now)
+        internal bool PlaceTimedCreatureArea(string skillId, Combatant owner, Vector3 point, int floor, SkillRankData rank, double now)
         {
-            if (!CanPlaceInfiltrationField(owner, point, floor, rank.AreaRadius, now)) return false;
-            var tuning = new InfiltrationFieldTuning(rank);
-            var field = new InfiltrationEnergyField(new InfiltrationFieldCheckpoint
+            if (!CanPlaceTimedCreatureArea(owner, point, floor, rank.AreaRadius, now)) return false;
+            var tuning = new TimedCreatureAreaTuning(rank);
+            var field = new TimedCreatureArea(new TimedCreatureAreaCheckpoint
             {
-                id = Guid.NewGuid().ToString("N"), owner = owner.InstallationOwner.UnitId, position = point, floor = floor,
+                id = Guid.NewGuid().ToString("N"), owner = owner.InstallationOwner.UnitId, skill = skillId, position = point, floor = floor,
                 tuning = tuning, ticksLeft = tuning.TickCount, nextTick = tuning.interval
             }, owner, now);
-            infiltrationFields.Add(field);
+            timedCreatureAreas.Add(field);
             field.ApplyInitial();
             return true;
         }
 
-        internal void AdvanceInfiltrationFields(double now)
+        internal void AdvanceTimedCreatureAreas(double now)
         {
-            for (int i = 0; i < infiltrationFields.Count; i++)
+            for (int i = 0; i < timedCreatureAreas.Count; i++)
             {
-                var field = infiltrationFields[i];
+                var field = timedCreatureAreas[i];
                 field.Advance(now, (point, tickAt) =>
                 {
                     // As creatures move, an earlier active field keeps precedence over overlap.
                     for (int earlier = 0; earlier < i; earlier++)
                     {
-                        var active = infiltrationFields[earlier];
+                        var active = timedCreatureAreas[earlier];
                         if (active.Floor == field.Floor && active.EndsAt >= tickAt && active.Covers(point)) return true;
                     }
                     return false;
                 });
             }
-            infiltrationFields.RemoveAll(field => field.Complete);
+            timedCreatureAreas.RemoveAll(field => field.Complete);
         }
 
-        private InfiltrationFieldCheckpoint[] CaptureInfiltrationFields(double now) => infiltrationFields.Count == 0
-            ? null : infiltrationFields.Select(field => field.Capture(now)).ToArray();
+        private TimedCreatureAreaCheckpoint[] CaptureTimedCreatureAreas(double now) => timedCreatureAreas.Count == 0
+            ? null : timedCreatureAreas.Select(field => field.Capture(now)).ToArray();
 
-        private void RestoreInfiltrationFields(InfiltrationFieldCheckpoint[] saved,
+        private void RestoreTimedCreatureAreas(TimedCreatureAreaCheckpoint[] saved,
             IReadOnlyDictionary<string, Combatant> allies, double now)
         {
-            infiltrationFields.Clear();
+            timedCreatureAreas.Clear();
             if (saved == null) return;
             foreach (var row in saved)
-                infiltrationFields.Add(new InfiltrationEnergyField(row, allies[row.owner], now));
+                timedCreatureAreas.Add(new TimedCreatureArea(row, allies[row.owner], now));
         }
     }
 }

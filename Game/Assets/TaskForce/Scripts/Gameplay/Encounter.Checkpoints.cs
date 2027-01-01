@@ -20,7 +20,7 @@ namespace TaskForce.Rts
                 return CheckpointStatus.Unavailable;
 
             double now = Time.timeAsDouble;
-            AdvanceInfiltrationFields(now);
+            AdvanceTimedCreatureAreas(now);
             AdvanceStaticSupport(now);
             int surviving = 0, extracted = 0;
             for (int index = 0; index < squad.Count; index++)

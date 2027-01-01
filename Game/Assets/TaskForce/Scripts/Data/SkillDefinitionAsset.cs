@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, InfiltrationEnergyField }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase, TimedCreatureArea }
 
         [Serializable]
         internal struct Rank
@@ -73,9 +73,10 @@ namespace TaskForce.Rts
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid phase status ranks.");
 
             var data = Array.ConvertAll(ranks, rank => rank.ToRuntime());
-            if (effect == Effect.InfiltrationEnergyField && (investment != GrowthSkill.R || requiredRank != 1 ||
-                data.Length != GrowthInvestment.Limit || Array.Exists(data, rank => rank.Range <= 0 || rank.Charges != 1 ||
-                    rank.Preparation != 0 || !new InfiltrationFieldTuning(rank).Valid)))
+            if (effect == Effect.TimedCreatureArea && (investment != GrowthSkill.R || requiredRank != 1 ||
+                ClassSkills.TimedCreatureAreaRole(id) == null || data.Length != GrowthInvestment.Limit ||
+                Array.Exists(data, rank => rank.Range <= 0 || rank.Charges != 1 || rank.Preparation != 0 ||
+                    !new TimedCreatureAreaTuning(rank).ValidFor(id))))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid timed area ranks.");
             return effect switch
             {
@@ -119,10 +120,10 @@ namespace TaskForce.Rts
                     SkillTargetKind.MapPoint, data, null,
                     (actor, target, rank) => actor.CanApplyInfiltrationPhase(target.Point, rank), labelKey: labelKey, icon: icon,
                     tryCommit: (actor, target, rank) => actor.TryApplyInfiltrationPhase(target.Point, rank)),
-                Effect.InfiltrationEnergyField => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                Effect.TimedCreatureArea => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.MapPoint, data, null,
-                    (actor, target, rank) => actor.CanStartInfiltrationField(target.Point, rank), labelKey: labelKey, icon: icon,
-                    tryCommit: (actor, target, rank) => actor.TryStartInfiltrationField(target.Point, rank)),
+                    (actor, target, rank) => actor.CanStartTimedCreatureArea(id, target.Point, rank), labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, target, rank) => actor.TryStartTimedCreatureArea(id, target.Point, rank)),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

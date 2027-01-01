@@ -49,7 +49,7 @@ namespace TaskForce.Rts
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
-                infiltrationFields = CaptureInfiltrationFields(now),
+                infiltrationFields = CaptureTimedCreatureAreas(now),
                 silenceAura = silenceAura,
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
             };
@@ -240,7 +240,7 @@ namespace TaskForce.Rts
             if (saved.infiltrationFields != null)
                 foreach (var field in saved.infiltrationFields)
                     if (!IsolatedRoleRoster || !owners.TryGetValue(field.owner, out var owner) ||
-                        owner.State.role != MatchCoreRules.InfiltrationSpecialistId ||
+                        owner.State.role != ClassSkills.TimedCreatureAreaRole(field.SkillId) ||
                         owner.Progress.SkillRank(GrowthSkill.R) == 0 ||
                         supportFloors?.TryResolveAreaFloor(field.position, out int floor) != true || floor != field.floor)
                         return false;

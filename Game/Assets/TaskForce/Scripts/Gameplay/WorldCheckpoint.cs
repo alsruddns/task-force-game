@@ -22,7 +22,8 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
-        public InfiltrationFieldCheckpoint[] infiltrationFields;
+        // Keep the original serialized key for saves made before fields were shared.
+        public TimedCreatureAreaCheckpoint[] infiltrationFields;
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
         public RadioNetworkCheckpoint[] radioNetworks;
         public StaticSupportCheckpoint[] staticSupport;

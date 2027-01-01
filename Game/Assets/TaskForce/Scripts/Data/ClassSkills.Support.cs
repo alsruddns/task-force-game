@@ -37,6 +37,15 @@ namespace TaskForce.Rts
         internal static SkillDefinition InfiltrationPhase => SkillCatalog.Find(InfiltrationPhaseId);
         internal const string InfiltrationFieldId = "infiltration-energy-field";
         internal static SkillDefinition InfiltrationField => SkillCatalog.Find(InfiltrationFieldId);
+        internal const string PlasmaStormId = "plasma-storm";
+        internal static SkillDefinition PlasmaStorm => SkillCatalog.Find(PlasmaStormId);
+
+        internal static string TimedCreatureAreaRole(string skillId) => skillId switch
+        {
+            InfiltrationFieldId => MatchCoreRules.InfiltrationSpecialistId,
+            PlasmaStormId => MatchCoreRules.EnergySpecialistId,
+            _ => null
+        };
 
         internal const string InfiltrationFloorMoveId = "infiltration-floor-move";
         internal const int WireMasteryRank = 4;
@@ -84,6 +93,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
             (MatchCoreRules.EnergySpecialistId, GrowthSkill.Q) => EnergyRecoveryTraining,
+            (MatchCoreRules.EnergySpecialistId, GrowthSkill.R) => PlasmaStorm,
             _ => null
         };
 

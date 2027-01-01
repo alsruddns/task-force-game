@@ -276,18 +276,19 @@ namespace TaskForce.Rts
                 classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
                     shape: GameDamageShape.Area));
 
-        internal bool CanStartInfiltrationField(Vector3 point, SkillRankData rank) =>
-            TryGetInfiltrationFieldFloor(point, rank, out int floor) &&
-            encounter.CanPlaceInfiltrationField(this, point, floor, rank.AreaRadius, Time.timeAsDouble);
+        internal bool CanStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
+            TryGetTimedCreatureAreaFloor(skillId, point, rank, out int floor) &&
+            encounter.CanPlaceTimedCreatureArea(this, point, floor, rank.AreaRadius, Time.timeAsDouble);
 
-        internal bool TryStartInfiltrationField(Vector3 point, SkillRankData rank) =>
-            TryGetInfiltrationFieldFloor(point, rank, out int floor) &&
-            encounter.PlaceInfiltrationField(this, point, floor, rank, Time.timeAsDouble);
+        internal bool TryStartTimedCreatureArea(string skillId, Vector3 point, SkillRankData rank) =>
+            TryGetTimedCreatureAreaFloor(skillId, point, rank, out int floor) &&
+            encounter.PlaceTimedCreatureArea(skillId, this, point, floor, rank, Time.timeAsDouble);
 
-        private bool TryGetInfiltrationFieldFloor(Vector3 point, SkillRankData rank, out int floor)
+        private bool TryGetTimedCreatureAreaFloor(string skillId, Vector3 point, SkillRankData rank, out int floor)
         {
             floor = 0;
-            return CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
+            var role = ClassSkills.TimedCreatureAreaRole(skillId);
+            return role != null && CanUseIsolatedVitalSkill(role) &&
                 WithinStatusSkillRange(point, rank) && encounter.PlacementFloors?.TryResolveAreaFloor(point, out floor) == true;
         }
 

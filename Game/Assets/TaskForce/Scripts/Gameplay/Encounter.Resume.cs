@@ -204,7 +204,7 @@ namespace TaskForce.Rts
             }
             RestoreSilenceEvent(saved.silenceEvent);
             RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
-            RestoreInfiltrationFields(saved.entities.infiltrationFields, allies, now);
+            RestoreTimedCreatureAreas(saved.entities.infiltrationFields, allies, now);
             RegionalWeatherVisible = true;
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
