@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,12 +11,16 @@ namespace TaskForce.Rts
     {
         private readonly RectTransform overlay;
         private readonly Text title, body;
-        private readonly Button previous, next, close, returnCard, details;
+        private enum MemberSort { Formation, Survival, Level, Experience }
+
+        private readonly Button previous, next, close, returnCard, details, sort, direction;
         private readonly ScrollRect scroll;
         private readonly GameDisplayOptions display;
         private SurvivalMatchRecord match;
         private MatchStatisticsSnapshot snapshot;
         private int index;
+        private MemberSort sortBy;
+        private bool descending;
         private bool showingReturnCard, showingDetails, showingMemorial;
         private MatchMemberRecord[] members;
 
@@ -30,7 +35,17 @@ namespace TaskForce.Rts
             var card = Rect(overlay, "Statistics Card", new Vector2(690, 485), Vector2.zero);
             card.anchorMin = card.anchorMax = card.pivot = Vector2.one * .5f;
             card.gameObject.AddComponent<Image>().color = new Color(.065f, .10f, .12f, 1);
-            title = Label(card, "Statistics Heading", new Vector2(645, 34), new Vector2(18, -10), 20);
+            title = Label(card, "Statistics Heading", new Vector2(405, 34), new Vector2(18, -10), 20);
+            sort = Action(card, "Statistics Sort", new Vector2(430, -11), () =>
+            {
+                sortBy = sortBy == MemberSort.Experience ? MemberSort.Formation : sortBy + 1;
+                SortMembers();
+            }, width: 143);
+            direction = Action(card, "Statistics Sort Direction", new Vector2(581, -11), () =>
+            {
+                descending = !descending;
+                SortMembers();
+            }, width: 91);
             title.resizeTextForBestFit = true;
             title.resizeTextMinSize = 14;
             title.resizeTextMaxSize = title.fontSize;
@@ -68,6 +83,8 @@ namespace TaskForce.Rts
             match = entry;
             members = memorial ? OperationReturnCardText.MemorialMembers(entry) : entry?.members;
             snapshot = MatchStatistics.Read(entry?.detailedStatistics);
+            sortBy = MemberSort.Formation;
+            descending = true;
             index = memorial ? 0 : -1;
             showingDetails = false;
             showingReturnCard = false;
@@ -76,11 +93,38 @@ namespace TaskForce.Rts
             Refresh();
         }
 
+        private MemberMatchStats RowFor(MatchMemberRecord member) =>
+            Array.Find(snapshot?.members ?? Array.Empty<MemberMatchStats>(), row => row.id == member.id);
+
+        private void SortMembers()
+        {
+            int? selected = index < 0 ? null : members[index].id;
+            if (sortBy == MemberSort.Formation) members = match.members;
+            else
+            {
+                var available = match.members.Select(member => (Member: member, Value: SortValue(member)))
+                    .OrderByDescending(row => row.Value.HasValue);
+                var ordered = descending ? available.ThenByDescending(row => row.Value) : available.ThenBy(row => row.Value);
+                members = ordered.Select(row => row.Member).ToArray();
+            }
+            index = selected.HasValue ? Array.FindIndex(members, member => member.id == selected.Value) : -1;
+            Refresh();
+        }
+
+        private decimal? SortValue(MatchMemberRecord member)
+        {
+            if (sortBy == MemberSort.Level) return member.level;
+            var stats = RowFor(member);
+            if (sortBy == MemberSort.Survival)
+                return OperationReturnCardText.HasSurvivalTime(match, member, stats) ? (decimal)stats.aliveSeconds : null;
+            return CheckpointNumber.Xp(stats?.earnedXp, out var xp) ? xp : null;
+        }
+
         private void Refresh()
         {
             bool member = members != null && index >= 0 && index < members.Length;
             var identity = member ? members[index] : default;
-            var row = member ? Array.Find(snapshot?.members ?? Array.Empty<MemberMatchStats>(), stats => stats.id == identity.id) : snapshot?.team;
+            var row = member ? RowFor(identity) : snapshot?.team;
             if (!member) showingReturnCard = false;
             title.text = member
                 ? UiText.Get(showingMemorial ? "MemorialHeading" : showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
@@ -89,7 +133,8 @@ namespace TaskForce.Rts
             body.text = showingReturnCard || showingMemorial
                 ? OperationReturnCardText.Describe(match, identity, row, display.Shows(HudDisplay.ImportantDialogue))
                 : showingDetails && row != null
-                    ? Describe(row, member ? null : snapshot.environmentMonsters)
+                    ? DescribeHeading(row, member ? identity : null).AppendLine()
+                        .Append(Describe(row, member ? null : snapshot.environmentMonsters)).ToString()
                     : DescribeSummary(row, member ? identity : null);
             title.font = body.font = UiText.DisplayFont;
             body.rectTransform.sizeDelta = new Vector2(644, Mathf.Max(381, body.preferredHeight + 10));
@@ -106,21 +151,36 @@ namespace TaskForce.Rts
             SetLabel(previous, "SettlementOlderMember");
             SetLabel(next, "SettlementNextMember");
             SetLabel(close, "PlanClose");
+            bool sortable = !showingMemorial && match?.members is { Length: > 1 };
+            sort.gameObject.SetActive(sortable);
+            direction.gameObject.SetActive(sortable);
+            sort.interactable = sortable;
+            direction.interactable = sortable && sortBy != MemberSort.Formation;
+            SetLabel(sort, "StatisticsSort" + sortBy);
+            SetLabel(direction, descending ? "StatisticsSortDescending" : "StatisticsSortAscending");
+        }
+
+        private StringBuilder DescribeHeading(MemberMatchStats row, MatchMemberRecord? member)
+        {
+            var text = new StringBuilder(UiText.Get("EvacuationResult" + match.outcome)).AppendLine();
+            text.AppendLine(UiText.Get("StatisticsMatchTime", UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000))));
+            if (member is MatchMemberRecord identity)
+            {
+                text.AppendLine(UiText.Get("EvacuationState" + identity.state));
+                text.AppendLine(UiText.Get("ReturnCardLevel", identity.level));
+                if (OperationReturnCardText.HasSurvivalTime(match, identity, row))
+                    text.AppendLine(UiText.Get("ReturnCardSurvival", UiText.MinutesSeconds((int)row.aliveSeconds)));
+            }
+            else text.AppendLine(UiText.Get("StatisticsExtractedCount", match.Extracted, match.members.Length));
+            return text;
         }
 
         private string DescribeSummary(MemberMatchStats row, MatchMemberRecord? member)
         {
             if (match == null) return UiText.Get("StatisticsUnavailable");
-            var text = new StringBuilder(UiText.Get("EvacuationResult" + match.outcome)).AppendLine();
-            if (member is MatchMemberRecord identity)
-                text.AppendLine(UiText.Get("EvacuationState" + identity.state));
-            else
-                text.AppendLine(UiText.Get("StatisticsExtractedCount", match.Extracted, match.members.Length));
-            text.AppendLine(UiText.Get("StatisticsMatchTime", UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000))));
+            var text = DescribeHeading(row, member);
             if (row == null) return text.AppendLine().Append(UiText.Get("StatisticsUnavailable")).ToString();
-            if (member.HasValue)
-                text.AppendLine(UiText.Get("ReturnCardSurvival", UiText.MinutesSeconds((int)row.aliveSeconds)));
-
+            text.AppendLine(UiText.Get("StatisticsXp", row.earnedXp, row.postCapXp));
             text.AppendLine().AppendLine(UiText.Get("StatisticsDamageHeading"));
             text.AppendLine(UiText.Get("StatisticsTotalDamage", Impact(Sum(row.direct, row.installation))));
             for (int grade = 3; grade <= 4; grade++)

@@ -415,6 +415,143 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SurvivalAndGrowthRecordsDriveResultViewsAndSorting()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SurvivalStats-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Survival records";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                int firstId = first.DeploymentMember.Id, secondId = second.DeploymentMember.Id;
+                var patient = first.GetComponent<Combatant>();
+                first.Progression.AwardExperience(250);
+                long firstLevel = first.Progression.Level;
+
+                ClickRosterTestButton("Pause Match");
+                double pausedAt = encounter.StatisticsTime;
+                yield return new WaitForSecondsRealtime(.1f);
+                Assert.That(encounter.StatisticsTime, Is.EqualTo(pausedAt));
+                ClickRosterTestButton("Resume Match");
+                yield return null;
+                Assert.That(encounter.StatisticsTime, Is.GreaterThan(pausedAt));
+
+                AdvanceTo(30);
+                Assert.That(patient.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
+                AdvanceTo(60);
+                Assert.That(Snapshot().members[0].aliveSeconds, Is.EqualTo(60).Within(.001));
+                AdvanceTo(90);
+                patient.ReceiveDirectHealthDamage(patient.Maximum + 1, allowLastStand: false);
+                Assert.That(patient.Alive, Is.False);
+                AdvanceTo(120);
+                Assert.That(Snapshot().members[0].aliveSeconds, Is.EqualTo(90).Within(.001));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                first = command.SquadMembers[0];
+                second = command.SquadMembers[1];
+                patient = first.GetComponent<Combatant>();
+                Assert.That(patient.Alive, Is.False);
+                Assert.That(Snapshot().members[0].aliveSeconds, Is.EqualTo(90).Within(.001));
+                AdvanceTo(150);
+                Assert.That(patient.Revive(25, second.GetComponent<Combatant>()), Is.True);
+                AdvanceTo(3000);
+                Assert.That(first.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(first, false);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                AdvanceTo(3300);
+                encounter.ResolveMapEvacuation();
+
+                var match = encounter.CompletedSurvival;
+                Assert.That(match.elapsedMilliseconds, Is.EqualTo(3300000));
+                var result = MatchStatistics.Read(match.detailedStatistics);
+                Assert.That(result.members[0].aliveSeconds, Is.EqualTo(2940).Within(.001));
+                Assert.That(result.members[1].aliveSeconds, Is.EqualTo(3300).Within(.001));
+                Assert.That(result.members[0].earnedXp, Is.EqualTo("250"));
+                Assert.That(match.members[0].level, Is.EqualTo(firstLevel));
+
+                yield return null;
+                ClickRosterTestButton("Open Result Statistics");
+                Assert.That(Heading(), Is.EqualTo(UiText.Get("StatisticsTeam")));
+                ClickRosterTestButton("Statistics Sort");
+                ClickRosterTestButton("Statistics Next");
+                Assert.That(Heading(), Does.Contain(MemberHeading(secondId)));
+                ClickRosterTestButton("Statistics Previous");
+                ClickRosterTestButton("Statistics Sort Direction");
+                ClickRosterTestButton("Statistics Next");
+                Assert.That(Heading(), Is.EqualTo(MemberHeading(firstId)));
+                Assert.That(Body(), Does.Contain(UiText.Get("StatisticsMatchTime", "55:00")));
+                Assert.That(Body(), Does.Contain(UiText.Get("ReturnCardSurvival", "49:00")));
+                Assert.That(Body(), Does.Contain(UiText.Get("ReturnCardLevel", firstLevel)));
+                Assert.That(Body(), Does.Contain(UiText.Get("StatisticsXp", "250", "0")));
+                ClickRosterTestButton("Toggle Statistics Details");
+                Assert.That(Body(), Does.Contain(UiText.Get("StatisticsMatchTime", "55:00")));
+                Assert.That(Body(), Does.Contain(UiText.Get("ReturnCardLevel", firstLevel)));
+                ClickRosterTestButton("Toggle Operation Return Card");
+                Assert.That(Body(), Does.Contain(UiText.Get("ReturnCardLevel", firstLevel)));
+                ClickRosterTestButton("Statistics Previous");
+                ClickRosterTestButton("Statistics Sort");
+                ClickRosterTestButton("Statistics Next");
+                Assert.That(Heading(), Is.EqualTo(MemberHeading(secondId)));
+                ClickRosterTestButton("Statistics Previous");
+                ClickRosterTestButton("Statistics Sort");
+                ClickRosterTestButton("Statistics Sort Direction");
+                ClickRosterTestButton("Statistics Next");
+                Assert.That(Heading(), Is.EqualTo(MemberHeading(firstId)));
+
+                void AdvanceTo(double time) => encounter.Evacuation.Advance(time - encounter.StatisticsTime);
+                MatchStatisticsSnapshot Snapshot() =>
+                    MatchStatistics.Read(encounter.Statistics.Capture(encounter.StatisticsTime));
+                string MemberHeading(int id)
+                {
+                    var row = match.members.Single(member => member.id == id);
+                    return UiText.Get("StatisticsMember", row.id, SurvivalSettlementText.MemberName(row.role, row.label, row.name));
+                }
+
+                static string Heading() => GameObject.Find("Statistics Heading").GetComponent<Text>().text;
+                static string Body() => GameObject.Find("Statistics Text").GetComponent<Text>().text;
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));

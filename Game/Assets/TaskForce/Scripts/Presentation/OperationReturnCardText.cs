@@ -25,6 +25,10 @@ namespace TaskForce.Rts
             _ => "ReturnCardMissing"
         };
 
+        internal static bool HasSurvivalTime(SurvivalMatchRecord match, MatchMemberRecord member, MemberMatchStats stats) =>
+            stats?.id == member.id && CheckpointNumber.Time(stats.aliveSeconds) &&
+            stats.aliveSeconds <= match.elapsedMilliseconds / 1000d + 1;
+
         internal static string Describe(SurvivalMatchRecord match, MatchMemberRecord member, MemberMatchStats stats, bool showDialogue = true)
         {
             var culture = CultureInfo.GetCultureInfo(UiText.IsKorean ? "ko-KR" : "en-US");
@@ -41,9 +45,8 @@ namespace TaskForce.Rts
             string note = showDialogue && member.state == EvacuationMemberState.Extracted ? MissionDialogue.ResultLine(match) : null;
             text.AppendLine().AppendLine(UiText.Get(note ?? NoteKey(match.outcome, member.state)));
 
-            if (stats?.id != member.id || !double.IsFinite(stats.aliveSeconds) || stats.aliveSeconds < 0 ||
-                stats.aliveSeconds > match.elapsedMilliseconds / 1000d + 1)
-                return text.AppendLine().Append(UiText.Get("ReturnCardLevel", member.level)).ToString();
+            text.AppendLine().Append(UiText.Get("ReturnCardLevel", member.level));
+            if (!HasSurvivalTime(match, member, stats)) return text.ToString();
 
             text.AppendLine().Append(UiText.Get("ReturnCardSurvival", UiText.MinutesSeconds((int)stats.aliveSeconds)));
             if (stats.allyHp > 0 && double.IsFinite(stats.allyHp))
