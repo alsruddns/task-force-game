@@ -41,8 +41,7 @@ namespace TaskForce.Rts
         internal void StartMapEvacuation(Map01Layout map, MapEvacuationSettings settings = null)
         {
             var timeline = settings ?? map.evacuation;
-            productionTimeline = settings == null && timeline.revealSeconds == 2700 &&
-                timeline.arrivalSeconds == 3000 && timeline.closeSeconds == 3300;
+            productionTimeline = settings == null;
             var chosen = SelectMapRescue(map, matchSeed);
             Evacuation = new MapEvacuation(timeline, chosen.Point, chosen.Id);
         }
@@ -112,7 +111,7 @@ namespace TaskForce.Rts
             if (!evacuation.TryFinish(hasLivingUnboarded, roster, rescueResult)) return;
             if (runId != null)
             {
-                CompletedSurvival = SurvivalMatchRecord.From(runId, Difficulty, evacuation.Result, SurvivalWaves, Roaming);
+                CompletedSurvival = SurvivalMatchRecord.From(runId, Difficulty, evacuation.Result, SurvivalWaves, Roaming, evacuation.CloseSeconds);
                 CompletedSurvival.balanceVersion = balanceVersion;
                 CompletedSurvival.RecordObjectives(SideObjectives);
                 CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);

@@ -7,14 +7,17 @@ namespace TaskForce.Rts
     [Serializable]
     public sealed class MapEvacuationSettings
     {
-        [Min(0)] public float revealSeconds = 2700;
-        [Min(.01f)] public float arrivalSeconds = 3000;
-        [Min(.01f)] public float closeSeconds = 3300;
+        internal const float DefaultRevealSeconds = 2700, DefaultArrivalSeconds = 3000, DefaultCloseSeconds = 3300;
+        [Min(0)] public float revealSeconds = DefaultRevealSeconds;
+        [Min(.01f)] public float arrivalSeconds = DefaultArrivalSeconds;
+        [Min(.01f)] public float closeSeconds = DefaultCloseSeconds;
         [Min(.01f)] public float boardingRadius = SurvivalSettings.PrototypeBoardingRadius;
 
         internal bool Valid => float.IsFinite(revealSeconds) && float.IsFinite(arrivalSeconds) &&
-            float.IsFinite(closeSeconds) && float.IsFinite(boardingRadius) && revealSeconds >= 0 &&
+            ValidCloseSeconds(closeSeconds) && float.IsFinite(boardingRadius) && revealSeconds >= 0 &&
             revealSeconds < arrivalSeconds && arrivalSeconds < closeSeconds && boardingRadius > 0;
+
+        internal static bool ValidCloseSeconds(float seconds) => float.IsFinite(seconds) && seconds > 0 && seconds <= int.MaxValue;
     }
 
     internal enum EvacuationPhase { Hidden, Incoming, Boarding, Ended }
@@ -82,6 +85,7 @@ namespace TaskForce.Rts
         private readonly Vector3? site;
         private readonly string siteId;
         internal float BoardingRadius { get; }
+        internal float CloseSeconds => (float)close;
         internal double Elapsed { get; private set; }
         internal EvacuationResult Result { get; private set; }
 

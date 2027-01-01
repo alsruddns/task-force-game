@@ -1128,6 +1128,114 @@ namespace TaskForce.Rts.Tests
             Assert.That(profile.ExactExperience, Is.EqualTo(balance));
         }
 
+        [UnityTest]
+        public IEnumerator ConfiguredEvacuationStillSavesAndSettlesAsMap01Survival()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-EvacuationTuning-" + System.Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layoutField = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.evacuation = new MapEvacuationSettings { revealSeconds = 40, arrivalSeconds = 60, closeSeconds = 3330 };
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layoutField.SetValue(command, map);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Map01 evacuation tuning";
+                Click("Map01 Test Add rifleman");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival, Is.True, "Changing boat timing must not switch game mode.");
+                var run = encounter.Evacuation;
+                var runId = encounter.RunId;
+                run.Advance(39 - run.Elapsed);
+                Assert.That(run.Phase, Is.EqualTo(EvacuationPhase.Hidden));
+                Assert.That(run.VisibleSite, Is.Null);
+                run.Advance(1);
+                Assert.That(run.Phase, Is.EqualTo(EvacuationPhase.Incoming));
+                Assert.That(run.CanBoard, Is.False);
+                var site = run.VisibleSiteId;
+                Assert.That(site, Is.Not.Null);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.evacuation = new MapEvacuationSettings();
+                layoutField.SetValue(command, map);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival, Is.True);
+                Assert.That(encounter.RunId, Is.EqualTo(runId));
+                run = encounter.Evacuation;
+                Assert.That(run.Phase, Is.EqualTo(EvacuationPhase.Incoming));
+                Assert.That(run.VisibleSiteId, Is.EqualTo(site));
+                Assert.That(run.SecondsLeft, Is.EqualTo(20).Within(.5));
+                Assert.That(run.CloseSeconds, Is.EqualTo(3330));
+                Assert.That(GameObject.Find("Locate Rescue Site"), Is.Null);
+
+                run.Advance(60 - run.Elapsed);
+                yield return null;
+                Assert.That(run.CanBoard, Is.True);
+                Click("Locate Rescue Site");
+                var unit = command.SquadMembers[0];
+                Assert.That(unit.Navigation.Agent.Warp(run.VisibleSite.Value), Is.True);
+                Assert.That(encounter.BoardRescue(unit), Is.EqualTo(SkillResult.Applied));
+                Assert.That(run.Result, Is.Null, "The other member still has time to board.");
+                run.Advance(3330 - run.Elapsed);
+                encounter.ResolveMapEvacuation();
+                Assert.That(run.Result.Outcome, Is.EqualTo(EvacuationOutcome.Partial));
+                Assert.That(encounter.CompletedSurvival.elapsedMilliseconds, Is.EqualTo(3330000));
+                Assert.That(encounter.CompletedSurvival.Valid, Is.True);
+                Assert.That(JsonUtility.FromJson<SurvivalMatchRecord>(JsonUtility.ToJson(encounter.CompletedSurvival)).Valid, Is.True);
+                Assert.That(run.Result.Extracted, Is.EqualTo(1));
+                Assert.That(encounter.Settlement?.match, Is.SameAs(encounter.CompletedSurvival));
+                Assert.That(command.PlayerSaves.IsClosed(runId, null), Is.True);
+                yield return null;
+                Assert.That(GameObject.Find("Retry Match"), Is.Not.Null);
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (map != null) Object.Destroy(map);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
         private static void AssertRescueRoster(int boarded, int waiting, int approaching, string boardedIds = null)
         {
             var encounter = Object.FindFirstObjectByType<UnitCommand>().ActiveEncounter;

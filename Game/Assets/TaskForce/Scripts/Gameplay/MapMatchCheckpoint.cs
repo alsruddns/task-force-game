@@ -6,6 +6,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum CheckpointStatus { Ok, InvalidSlot, Missing, Incompatible, Corrupt, Ended, Unavailable, IoFailure, Unsafe }
+    internal enum EvacuationRunMode { Legacy, Survival, Diagnostic }
 
     [Serializable]
     internal sealed class MapMatchCheckpoint
@@ -36,6 +37,7 @@ namespace TaskForce.Rts
         public RoamingState roaming;
         public SilenceEventState silenceEvent;
         public MapEvacuationState evacuation;
+        public EvacuationRunMode evacuationMode;
         public string statistics;
         public string[] completedObjectives;
         public bool includesSquad;
@@ -53,6 +55,15 @@ namespace TaskForce.Rts
         internal bool CanResume => kind == PlayerKind && HasResumeState;
         internal bool CanResumeAs(bool isolatedRoster) => isolatedRoster
             ? kind == IsolatedRosterKind && HasResumeState && PlayerMatchSaves.ValidName(slotName) : CanResume;
+        internal bool IsSurvivalEvacuation => evacuationMode switch
+        {
+            EvacuationRunMode.Survival => true,
+            EvacuationRunMode.Diagnostic => false,
+            // Legacy user slots were written only for real survival matches.
+            _ => kind is PlayerKind or IsolatedRosterKind ||
+                evacuation.settings is { revealSeconds: MapEvacuationSettings.DefaultRevealSeconds,
+                    arrivalSeconds: MapEvacuationSettings.DefaultArrivalSeconds, closeSeconds: MapEvacuationSettings.DefaultCloseSeconds }
+        };
         internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
 
@@ -96,7 +107,7 @@ namespace TaskForce.Rts
                     temporary.unitId != SurvivalObjectiveRules.RescueMemberId(runId) ||
                     completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) != true)) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !naturalRecovery.TryRestore(out _) || !injuryDistribution.TryRestore(out _) || !Map01Layout.ValidWalkingConversion(WalkingMetersPerSecondPerStat) || !world.ValidOffset || !silenceEvent.Valid ||
-                evacuation.settings?.Valid != true ||
+                evacuation.settings?.Valid != true || !Enum.IsDefined(typeof(EvacuationRunMode), evacuationMode) ||
                 ((extracted > 0 || squad?.TemporaryMember?.life == SquadLife.Extracted) &&
                     (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
                 modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||

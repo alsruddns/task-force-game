@@ -73,8 +73,7 @@ namespace TaskForce.Rts
             Evacuation = resume.Evacuation;
             rescueAnnouncementHandled = Evacuation.Phase == EvacuationPhase.Boarding;
             SideObjectives = resume.Objectives;
-            productionTimeline = saved.evacuation.settings.revealSeconds == 2700 &&
-                saved.evacuation.settings.arrivalSeconds == 3000 && saved.evacuation.settings.closeSeconds == 3300;
+            productionTimeline = saved.IsSurvivalEvacuation;
             Statistics = new MatchStatistics(squad);
             Statistics.Restore(resume.Statistics, resume.Squad, saved.elapsed);
 

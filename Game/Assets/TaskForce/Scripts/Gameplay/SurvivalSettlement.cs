@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         public string runId;
         public string map = MapId, mode = ModeId, gameVersion, balanceVersion;
         public long endedUtcTicks, elapsedMilliseconds;
+        public float evacuationCloseSeconds;
         public WeatherDifficulty difficulty;
         public EvacuationOutcome outcome;
         public int finalWave, waveCreated, waveDefeated, roamingCreated, roamingDefeated;
@@ -46,8 +47,18 @@ namespace TaskForce.Rts
                 rescue.unitId == SurvivalObjectiveRules.RescueMemberId(runId) &&
                 completedObjectives?.Contains(SurvivalObjectiveRules.Rescue) == true &&
                 members.All(member => member.id != rescue.id && member.unitId != rescue.unitId));
+        private bool ValidElapsed
+        {
+            get
+            {
+                float close = evacuationCloseSeconds == 0 ? MapEvacuationSettings.DefaultCloseSeconds : evacuationCloseSeconds;
+                return MapEvacuationSettings.ValidCloseSeconds(close) &&
+                    elapsedMilliseconds >= 0 && elapsedMilliseconds <= Math.Floor((double)close * 1000);
+            }
+        }
+
         internal bool Valid => Guid.TryParseExact(runId, "N", out _) && map == MapId && mode == ModeId &&
-            endedUtcTicks > 0 && endedUtcTicks <= DateTime.MaxValue.Ticks && elapsedMilliseconds is >= 0 and <= 3300000 &&
+            endedUtcTicks > 0 && endedUtcTicks <= DateTime.MaxValue.Ticks && ValidElapsed &&
             ValidObjectives && Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
             waveCreated >= 0 && waveDefeated >= 0 && waveCreated >= waveDefeated &&
             roamingCreated >= 0 && roamingDefeated >= 0 && roamingCreated >= roamingDefeated &&
@@ -58,12 +69,13 @@ namespace TaskForce.Rts
                 Extracted == members.Length ? EvacuationOutcome.All : EvacuationOutcome.Partial);
 
         internal static SurvivalMatchRecord From(string runId, WeatherDifficulty difficulty, EvacuationResult result,
-            SurvivalWaveRun waves, RoamingRun roam)
+            SurvivalWaveRun waves, RoamingRun roam, float closeSeconds)
         {
             return new SurvivalMatchRecord
             {
                 runId = runId, difficulty = difficulty, outcome = result.Outcome, endedUtcTicks = DateTime.UtcNow.Ticks,
                 elapsedMilliseconds = (long)Math.Floor(result.Elapsed * 1000), gameVersion = Application.version,
+                evacuationCloseSeconds = closeSeconds,
                 finalWave = waves?.Wave ?? 0, waveCreated = waves?.Generated.Total ?? 0, waveDefeated = waves?.Defeated.Total ?? 0,
                 roamingCreated = roam?.Created ?? 0, roamingDefeated = roam?.Defeated ?? 0,
                 members = result.Members.Select(MatchMemberRecord.From).ToArray(),

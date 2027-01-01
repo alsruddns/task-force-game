@@ -47,6 +47,7 @@ namespace TaskForce.Rts
                 injuryDistribution = MatchInjuryDistribution,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, silenceEvent = silenceEvent,
                 evacuation = Evacuation.Snapshot,
+                evacuationMode = productionTimeline ? EvacuationRunMode.Survival : EvacuationRunMode.Diagnostic,
                 statistics = Statistics.Capture(Evacuation.Elapsed), completedObjectives = SideObjectives?.Capture(), includesSquad = true, squad = CaptureSquad(),
                 includesWorld = true, entities = CaptureWorld(),
                 diagnosticResumeVersion = !resumable ? 0 : pendingInstallations?.Length > 0 ? 2 : 1,
