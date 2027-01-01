@@ -54,7 +54,7 @@ namespace TaskForce.Rts
             nextHit = (float)(now + saved.attackRemaining);
             nextPath = (float)(now + saved.repathRemaining);
             nextHoldScan = (float)(now + saved.holdRemaining);
-            stunnedUntil = now + saved.stun;
+            RestoreGameStun(now, saved.stun);
             creatureLeapReadyAt = CheckpointNumber.Deadline(saved.RemainingCreatureLeap, now);
             healthVulnerability = saved.vulnerability;
             healthVulnerabilityUntil = now + saved.vulnerabilityRemaining;
@@ -107,7 +107,7 @@ namespace TaskForce.Rts
                 targetGeneration = Target != null ? targetGeneration : 0,
                 health = health, maximum = Maximum, shield = Shield, shieldMaximum = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now), repathRemaining = CheckpointNumber.Remaining(nextPath, now),
-                holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
+                holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = GameStunRemaining(now),
                 creatureIdleSeconds = CaptureCreatureIdle(now),
                 creatureLeapRemaining = CheckpointNumber.Remaining(creatureLeapReadyAt, now),
                 hunterMobilityRemaining = CheckpointNumber.Remaining(hunterMobilityUntil, now),

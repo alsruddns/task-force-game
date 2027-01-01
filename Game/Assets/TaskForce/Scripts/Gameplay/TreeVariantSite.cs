@@ -12,13 +12,14 @@ namespace TaskForce.Rts
         public Vector3 position;
         public TreeVariant variant;
         public bool hasCreatureState, removed;
-        public double health;
+        public double health, stun;
         public CreatureResourceCheckpoint resources;
         public CreatureDisruptionCheckpoint disruption;
 
         internal const float InfectedReactionRadius = 3f;
         internal bool Valid => CheckpointNumber.Vector(position) && (variant is TreeVariant.Normal or TreeVariant.Infected) &&
             (!disruption.Present || (hasCreatureState && !removed && disruption.Valid)) &&
+            CheckpointNumber.Time(stun) && (stun == 0 || (hasCreatureState && !removed)) &&
             (hasCreatureState ? variant == TreeVariant.Infected &&
                 (!resources.Present || (resources.Valid && resources.maximumMana == 0)) &&
                 (removed ? health == 0 : double.IsFinite(health) && health > 0 &&

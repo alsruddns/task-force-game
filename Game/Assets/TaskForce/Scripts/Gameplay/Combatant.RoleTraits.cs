@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         internal bool HasTrait(CommonTrait trait) => traits?.Equipped(trait) == true;
 
         internal bool IsStunned(double now) => Enemy && now < stunnedUntil;
+        internal double GameStunRemaining(double now) => CheckpointNumber.Remaining(stunnedUntil, now);
+        internal void RestoreGameStun(double now, double remaining) => stunnedUntil = now + remaining;
 
         private void ApplyRoleHitTraits(Combatant target, DamageResult result, double now)
         {

@@ -183,6 +183,9 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationMovement)
                     details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
+                else if (definition.Id == ClassSkills.InfiltrationPhaseId)
+                    details = UiText.Get("SkillInfiltrationPhaseTooltip", rank.Range, rank.AreaRadius,
+                        rank.AreaHealthLoss, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.InfiltrationFloorMove)
                     details = UiText.Get("SkillFloorMoveTooltip", label, rank.Range, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.LogisticsSupplyShare)

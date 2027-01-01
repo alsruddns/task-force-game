@@ -278,7 +278,7 @@ namespace TaskForce.Rts
             }
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
-                skill == ClassSkills.InfiltrationFloorMove ||
+                skill == ClassSkills.InfiltrationFloorMove || skill?.Id == ClassSkills.InfiltrationPhaseId ||
                 skill?.Id is ClassSkills.SurveyFacilityId or ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or
                     ClassSkills.StaticSupportId or ClassSkills.ManaPracticeId or ClassSkills.CreatureDisruptionId)
             {
@@ -288,7 +288,8 @@ namespace TaskForce.Rts
                     var readiness = Read(skill, now).Status;
                     if (readiness != SkillResult.None) return Fail(readiness);
                     if (skill.HasBenefit?.Invoke(actor, target, rank) == false)
-                        return Fail(skill == ClassSkills.InfiltrationFloorMove ? SkillResult.InvalidTarget : SkillResult.NoBenefit);
+                        return Fail(skill == ClassSkills.InfiltrationFloorMove || skill.Id == ClassSkills.InfiltrationPhaseId
+                            ? SkillResult.InvalidTarget : SkillResult.NoBenefit);
                 }
             }
 
@@ -768,7 +769,7 @@ namespace TaskForce.Rts
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
             ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId or
             ClassSkills.TankSupportSummonId or ClassSkills.TankSupportRepairId or ClassSkills.StaticSupportId or
-            ClassSkills.CreatureDisruptionId or "training-flare" or "training-binoculars";
+            ClassSkills.CreatureDisruptionId or ClassSkills.InfiltrationPhaseId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

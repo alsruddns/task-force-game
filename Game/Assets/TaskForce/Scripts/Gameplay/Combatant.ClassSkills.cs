@@ -266,8 +266,19 @@ namespace TaskForce.Rts
             return rank.AreaHealthLoss * multiplier;
         }
 
+        internal bool CanApplyInfiltrationPhase(Vector3 point, SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
+            WithinStatusSkillRange(point, rank) && CanApplyMonsterAreaStatus(point);
+
+        internal bool TryApplyInfiltrationPhase(Vector3 point, SkillRankData rank) =>
+            CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
+            TryApplyMonsterAreaHealthStatus(point, rank, actionLockSeconds: rank.Duration,
+                classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
+                    shape: GameDamageShape.Area));
+
         internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank,
-            GameEffectCategory category = GameEffectCategory.Unclassified, MonsterHabitat? habitat = null)
+            GameEffectCategory category = GameEffectCategory.Unclassified, MonsterHabitat? habitat = null,
+            double actionLockSeconds = 0, GameDamageClassification classification = default)
         {
             var floors = encounter.PlacementFloors;
             if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
@@ -283,9 +294,11 @@ namespace TaskForce.Rts
                 // Category-specific areas use the creature's map anchor for layer checks.
                 var position = habitat.HasValue && creature.UsesDirectCreatureMovement
                     ? creature.GetComponent<CreatureNavigation>().Snapshot.anchor : creature.transform.position;
-                if (IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
-                    radiusSquared) && floors.FloorAt(position) == floor)
-                    creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status);
+                if (!IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
+                        radiusSquared) || floors.FloorAt(position) != floor) continue;
+                creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
+                if (actionLockSeconds > 0 && creature.Alive)
+                    creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }
             return true;
         }

@@ -327,6 +327,145 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InfiltrationPhaseUsesSharedAreaStatusAndRestoresStun()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PhaseStatus-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Phase status";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(3000);
+                var skill = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(skill, Is.SameAs(ClassSkills.InfiltrationPhase));
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var data), Is.True);
+                    Assert.That((data.AreaHealthLoss, data.Range, data.AreaRadius, data.Duration, data.Energy, data.Cooldown),
+                        Is.EqualTo((500 + 500 * rank, 300f, 30f, 2d, 40, 30d)));
+                }
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillInfiltrationPhaseTooltip", 300, 30, 2000, 2, 40, 30)));
+
+                Vector3 origin = member.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.back * 80), out var center), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.back * 310), out var outOfReach), Is.True);
+                var inside = SpawnGround(center + Vector3.right * 24);
+                var outside = SpawnGround(center + Vector3.right * 36);
+                var above = SpawnGround(center + Vector3.back * 18);
+                var floorObject = new GameObject("Phase fixture upper floor") { layer = LayerMask.NameToLayer("Ground") };
+                floorObject.transform.position = above.transform.position + Vector3.up * .15f;
+                floorObject.AddComponent<BoxCollider>().size = new Vector3(.5f, .1f, .5f);
+                var floorTag = floorObject.AddComponent<MapFloorSurface>();
+                typeof(MapFloorSurface).GetField("floor", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(floorTag, 2);
+                Physics.SyncTransforms();
+                Guid insideId = inside.WorldEntityId;
+                double hp = inside.CurrentHealth;
+                double mp = actor.Energy;
+                Assert.That(encounter.SameSupportFloor(center, above.transform.position), Is.False);
+
+                input.PressSkill(GrowthSkill.W, false);
+                var preview = input.ReadRangePreview();
+                Assert.That(preview.HasValue, Is.True);
+                Assert.That((preview.Value.Distance, preview.Value.Radius), Is.EqualTo((300f, 30f)));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.ReadRangePreview(), Is.Null);
+                Assert.That(Cast(outOfReach), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(Cast(center + Vector3.up * 40), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                Assert.That(Cast(center), Is.EqualTo(SkillResult.Applied));
+                double now = Time.timeAsDouble;
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 2000));
+                Assert.That(inside.GameStunRemaining(now), Is.EqualTo(2).Within(.02));
+                Assert.That(inside.IsStunned(now), Is.True);
+                Assert.That((outside.CurrentHealth, above.CurrentHealth), Is.EqualTo((hp, hp)));
+                Assert.That(outside.IsStunned(now) || above.IsStunned(now), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 40));
+                Assert.That(member.SkillOrders.Read(skill, now).Seconds, Is.EqualTo(30).Within(.05));
+                floorObject.SetActive(false);
+                UnityEngine.Object.Destroy(floorObject);
+                Physics.SyncTransforms();
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = before.entities.monsters.Single(row => row.id == insideId.ToString("N"));
+                Assert.That(saved.stun, Is.Positive);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[1];
+                actor = member.GetComponent<Combatant>();
+                inside = encounter.Actors.Single(creature => creature.WorldEntityId == insideId);
+                double resumedAt = Time.timeAsDouble;
+                Assert.That(inside.CurrentHealth, Is.EqualTo(saved.health));
+                double remaining = inside.GameStunRemaining(resumedAt);
+                Assert.That(remaining, Is.EqualTo(saved.stun).Within(.5));
+                Assert.That(inside.IsStunned(resumedAt + remaining - .01), Is.True);
+                Assert.That(inside.IsStunned(resumedAt + remaining + .01), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 40).Within(.5));
+                Assert.That(member.SkillOrders.Read(skill, resumedAt).Seconds, Is.EqualTo(30).Within(.5));
+
+                SkillResult Cast(Vector3 point)
+                {
+                    input.PressSkill(GrowthSkill.W, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+
+                Combatant SpawnGround(Vector3 point)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, Map01MonsterDesignCatalog.HunterId);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CreatureDisruptionSavesOnlyTimedGameState()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Disruption-" + Guid.NewGuid().ToString("N"));

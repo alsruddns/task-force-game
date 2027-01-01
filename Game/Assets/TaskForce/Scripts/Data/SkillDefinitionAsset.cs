@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
         private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival,
-            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection }
+            PlasmaProtection, BioRegeneration, InfiltrationMovement, BioProtection, InfiltrationPhase }
 
         [Serializable]
         internal struct Rank
@@ -17,7 +17,7 @@ namespace TaskForce.Rts
             public int charges;
             public float preparation, duration;
             public int revivalPercent, healthRecovery;
-            public int healing, shieldCapacity;
+            public int healing, shieldCapacity, areaHealthLoss;
             public float range, areaRadius, movementBonus;
             public double protectionReduction, protectionUpkeep;
             public float protectionMoveMultiplier;
@@ -28,7 +28,7 @@ namespace TaskForce.Rts
             internal SkillRankData ToRuntime() =>
                 new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration,
                     healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
-                    shieldCapacity: shieldCapacity, movementBonus: movementBonus,
+                    shieldCapacity: shieldCapacity, movementBonus: movementBonus, areaHealthLoss: areaHealthLoss,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d, bioProtection: Protection);
         }
@@ -63,6 +63,12 @@ namespace TaskForce.Rts
                 ranks.Length != GrowthInvestment.Limit || Array.Exists(ranks, rank => !rank.Protection.Valid ||
                     rank.energy != 0 || rank.cooldown != 0 || rank.charges != 1)))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four valid protection ranks.");
+
+            if (effect == Effect.InfiltrationPhase && (investment != GrowthSkill.W || requiredRank != 1 ||
+                ranks.Length != GrowthInvestment.Limit || Array.Exists(ranks, rank =>
+                    rank.duration <= 0 || rank.range <= 0 || rank.areaRadius <= 0 || rank.areaHealthLoss <= 0 ||
+                    rank.charges != 1 || rank.preparation != 0)))
+                throw new InvalidOperationException($"Skill asset '{name}' requires four valid phase status ranks.");
 
             var data = Array.ConvertAll(ranks, rank => rank.ToRuntime());
             return effect switch
@@ -103,6 +109,10 @@ namespace TaskForce.Rts
                 Effect.BioProtection => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Self, data, (actor, _, rank) => actor.ToggleBioProtection(rank.BioProtection),
                     (actor, _, _) => actor.CanToggleBioProtection, labelKey: labelKey, icon: icon),
+                Effect.InfiltrationPhase => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.MapPoint, data, null,
+                    (actor, target, rank) => actor.CanApplyInfiltrationPhase(target.Point, rank), labelKey: labelKey, icon: icon,
+                    tryCommit: (actor, target, rank) => actor.TryApplyInfiltrationPhase(target.Point, rank)),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }
