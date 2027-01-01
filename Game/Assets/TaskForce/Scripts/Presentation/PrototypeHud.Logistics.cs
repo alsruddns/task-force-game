@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,9 +10,15 @@ namespace TaskForce.Rts
         {
             internal SquadUnit Source, Recipient;
             internal ItemInstance Item;
+            internal ItemInstance[] Stack;
             internal int Slot, TargetSlot = -1;
             internal bool SelectQuantity, IsTransfer;
             internal Vector3? Ground;
+
+            internal int Quantity => Stack?.Length ?? 1;
+
+            internal bool Matches(UnitInventory inventory) => inventory?.ItemForInventoryUi(Slot) == Item &&
+                (Stack == null || inventory.ItemsAt(Slot).SequenceEqual(Stack));
         }
 
         private SquadUnit recipient;
@@ -65,7 +72,11 @@ namespace TaskForce.Rts
             if (item == null || pendingMove != null || healthSubject?.ActionBlocked != false ||
                 inventorySubject.IsUsing || !command.AcceptsWorldInput) return;
             bool split = input.QueueModifierHeld;
-            inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
+            inventoryDrag = new InventoryMove
+            {
+                Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split,
+                Stack = item == inventorySubject.DisplayEquipment ? null : inventorySubject.ItemsAt(slot).ToArray()
+            };
             ShowInventoryDragCaption("InventoryWorldDragTarget");
         }
 
@@ -89,6 +100,11 @@ namespace TaskForce.Rts
         {
             var request = inventoryDrag;
             if (request == null || request.Source != inspectedUnit) return;
+            if (!request.Matches(inventorySubject))
+            {
+                ShowInventoryDragCaption("InventoryWorldDragUnavailable");
+                return;
+            }
             if (!input.TryReadInventoryDropPoint(position, out var target, out var ground))
             {
                 ShowInventoryDragCaption("InventoryWorldDragTarget");
@@ -97,8 +113,7 @@ namespace TaskForce.Rts
             bool valid = target == null
                 ? command.ActiveEncounter.TryResolveInventoryDrop(request.Source, ground, out _)
                 : command.ActiveEncounter.InventoryTransferAccess(request.Source, target, request.Slot) == null &&
-                    inventorySubject.CanTransferTo(target.Inventory, request.Slot, request.SelectQuantity ? 1 :
-                        request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot));
+                    inventorySubject.CanTransferTo(target.Inventory, request.Slot, request.SelectQuantity ? 1 : request.Quantity);
             ShowInventoryDragCaption(!valid ? "InventoryWorldDragUnavailable" :
                 target == null ? "InventoryWorldDragDrop" : "InventoryWorldDragTransfer");
         }
@@ -110,6 +125,11 @@ namespace TaskForce.Rts
             inventoryDrag = null;
             ShowInventoryDragCaption(null);
             if (request == null || request.Source != inspectedUnit) return;
+            if (!request.Matches(inventorySubject))
+            {
+                ShowSupplyResult(SupplyActionResult.TransferUnavailable);
+                return;
+            }
             if (Contains(recipientZone, position))
             {
                 if (recipient == null) return;
@@ -142,7 +162,7 @@ namespace TaskForce.Rts
                 }
             }
             pendingMove = request;
-            int quantity = request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot);
+            int quantity = request.Quantity;
             if (!request.SelectQuantity || quantity == 1) FinishInventoryMove(quantity);
             else
             {
@@ -165,12 +185,11 @@ namespace TaskForce.Rts
         {
             var request = pendingMove;
             if (request == null || request.Source != inspectedUnit ||
-                inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item ||
+                !request.Matches(inventorySubject) ||
                 healthSubject.ActionBlocked || inventorySubject.IsUsing || !command.AcceptsWorldInput)
                 return "InventoryConfirmUnavailable";
 
-            int available = request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot);
-            if (quantity <= 0 || quantity > available) return "InventoryConfirmAmount";
+            if (quantity <= 0 || quantity > request.Quantity) return "InventoryConfirmAmount";
             if (request.IsTransfer)
             {
                 var blocked = command.ActiveEncounter.InventoryTransferAccess(request.Source, request.Recipient, request.Slot);
@@ -207,7 +226,7 @@ namespace TaskForce.Rts
             var request = pendingMove;
             pendingMove = null;
             if (request == null) return;
-            if (request.Source != inspectedUnit || inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item)
+            if (request.Source != inspectedUnit || !request.Matches(inventorySubject))
             {
                 ShowSupplyResult(SupplyActionResult.TransferUnavailable);
                 RefreshInventoryPanel();

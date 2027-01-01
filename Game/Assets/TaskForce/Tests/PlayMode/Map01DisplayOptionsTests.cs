@@ -535,6 +535,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompactInventoryDragRejectsAStackThatChangedUnderThePointer()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-DragStack-" + System.Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Drag stack identity";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var source = command.SquadMembers[0];
+                var receiver = command.SquadMembers[1];
+                var definition = InventoryCatalog.FindPickup("energy");
+                var first = new ItemInstance(definition);
+                var next = new ItemInstance(definition);
+                Assert.That(source.Inventory.TryStore(first), Is.True);
+                Assert.That(source.Inventory.TryStore(next), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(i => source.Inventory.At(i) == first);
+                command.GetComponent<UnitSelection>().SelectSingle(source, false);
+                var input = command.GetComponent<RtsInputController>();
+                input.CameraController.FocusMapPoint(receiver.transform.position);
+                yield return null;
+
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                {
+                    button = UnityEngine.EventSystems.PointerEventData.InputButton.Left,
+                    position = input.CameraController.ViewCamera.WorldToScreenPoint(receiver.transform.position + Vector3.up)
+                };
+                Assert.That(input.TryReadInventoryDropPoint(pointer.position, out var picked, out _), Is.True);
+                Assert.That(picked, Is.SameAs(receiver));
+                var drag = GameObject.Find("Inventory F" + (slot + 1)).GetComponent<InventoryDragSource>();
+                drag.OnBeginDrag(pointer);
+                var arriving = new ItemInstance(definition);
+                Assert.That(source.Inventory.TryStore(arriving), Is.True);
+                var ids = new[] { first.InstanceId, next.InstanceId, arriving.InstanceId };
+                Assert.That(source.Inventory.ItemsAt(slot).Select(item => item.InstanceId), Is.EqualTo(ids));
+                drag.OnDrag(pointer);
+                drag.OnEndDrag(pointer);
+
+                Assert.That(source.Inventory.ItemsAt(slot).Select(item => item.InstanceId), Is.EqualTo(ids));
+                Assert.That(receiver.Inventory.Count(definition.Id), Is.Zero);
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+
+                drag.OnBeginDrag(pointer);
+                drag.OnEndDrag(pointer);
+                Assert.That(source.Inventory.Count(definition.Id), Is.Zero);
+                int receivedSlot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(i => receiver.Inventory.At(i)?.InstanceId == first.InstanceId);
+                Assert.That(receiver.Inventory.ItemsAt(receivedSlot).Select(item => item.InstanceId), Is.EqualTo(ids));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ResourceRefillAndSelfAidPreserveOrdinaryMap01Movement()
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
