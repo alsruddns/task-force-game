@@ -1818,6 +1818,8 @@ namespace TaskForce.Rts
             ["StatisticsNatural"] = ("Natural recovery · HP {0} · MP {1}", "자연 회복 · HP {0} · MP {1}"),
             ["StatisticsConditions"] = ("Conditions removed · self {0} · allies {1} · received {2}", "상태 해제 · 자기 {0} · 아군 {1} · 받음 {2}"),
             ["StatisticsLives"] = ("Deaths {0} · revivals given {1} · received {2} · alive {3}", "사망 {0} · 소생 제공 {1} · 받음 {2} · 생존 {3}"),
+            ["StatisticsInstallationRecovery"] = ("Facility recovery · before evacuation HP {0} / MP {1} · after HP {2} / MP {3}",
+                "시설 회복 · 탈출 전 HP {0} / MP {1} · 탈출 후 HP {2} / MP {3}"),
             ["StatisticsInstalls"] = ("Installations placed {0} · HP repaired {1}", "설치물 배치 {0} · 수리 HP {1}"),
             ["StatisticsXp"] = ("Match XP {0} · XP beyond level cap {1}", "경기 XP {0} · 만렙 이후 XP {1}"),
             ["StatisticsSkills"] = ("Skills committed · {0}", "확정된 스킬 사용 · {0}"),

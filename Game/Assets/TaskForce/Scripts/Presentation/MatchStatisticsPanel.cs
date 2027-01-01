@@ -152,6 +152,11 @@ namespace TaskForce.Rts
             text.AppendLine(UiText.Get("StatisticsHp", Number(row.selfHp), Number(row.allyHp), Number(row.receivedHp)));
             text.AppendLine(UiText.Get("StatisticsMp", Number(row.selfMp), Number(row.allyMp), Number(row.receivedMp), Number(row.installationMp)));
             text.AppendLine(UiText.Get("StatisticsNatural", Number(row.naturalHp), Number(row.naturalMp)));
+            if (row.installationHp > 0 || row.installationMp > 0)
+                text.AppendLine(UiText.Get("StatisticsInstallationRecovery",
+                    Number(row.installationHp - row.installationHpAfterExtraction),
+                    Number(row.installationMp - row.installationMpAfterExtraction),
+                    Number(row.installationHpAfterExtraction), Number(row.installationMpAfterExtraction)));
             text.AppendLine(UiText.Get("StatisticsConditions", row.selfConditions, row.allyConditions, row.conditionsReceived));
             text.AppendLine(UiText.Get("StatisticsLives", row.deaths, row.revivedOthers, row.revivalsReceived,
                 UiText.MinutesSeconds((int)row.aliveSeconds)));

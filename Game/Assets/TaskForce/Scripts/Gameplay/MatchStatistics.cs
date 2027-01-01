@@ -68,6 +68,7 @@ namespace TaskForce.Rts
         public List<ClassifiedHealthLoss> classifiedHealthLoss;
         public double selfHp, allyHp, receivedHp, selfMp, allyMp, receivedMp, naturalHp, naturalMp;
         public double installationMp, installationRepair, aliveSeconds;
+        public double installationHp, installationHpAfterExtraction, installationMpAfterExtraction;
         public int selfConditions, allyConditions, conditionsReceived, revivedOthers, revivalsReceived, deaths, installationsPlaced;
         public string earnedXp = "0", postCapXp = "0";
         public List<MatchEventCount> skills = new(), items = new(), acquiredItems = new();
@@ -75,6 +76,9 @@ namespace TaskForce.Rts
         internal bool Valid => direct?.Length == MatchStatistics.GradeBuckets &&
             installation?.Length == MatchStatistics.GradeBuckets && skills != null && items != null &&
             ClassifiedHealthLoss.Valid(classifiedHealthLoss) &&
+            CheckpointNumber.Time(installationHp) && CheckpointNumber.Time(installationHpAfterExtraction) &&
+            CheckpointNumber.Time(installationMpAfterExtraction) &&
+            installationHpAfterExtraction <= installationHp && installationMpAfterExtraction <= installationMp &&
             (acquiredItems == null || acquiredItems.All(entry => entry != null &&
                 !string.IsNullOrWhiteSpace(entry.id) && entry.count > 0));
 
@@ -244,13 +248,26 @@ namespace TaskForce.Rts
             team.receivedMp += mp;
             team.conditionsReceived += conditions;
             if (Find(source)?.Stats is not MemberMatchStats provider) return;
+            bool afterExtraction = source.HasExtracted;
             AddSupport(provider);
             AddSupport(team);
 
             void AddSupport(MemberMatchStats totals)
             {
-                if (installation) totals.installationMp += mp;
-                else if (source == target)
+                if (installation)
+                {
+                    totals.installationHp += hp;
+                    totals.installationMp += mp;
+                    if (source == target) totals.selfHp += hp;
+                    else totals.allyHp += hp;
+                    if (afterExtraction)
+                    {
+                        totals.installationHpAfterExtraction += hp;
+                        totals.installationMpAfterExtraction += mp;
+                    }
+                    return;
+                }
+                if (source == target)
                 {
                     totals.selfHp += hp;
                     totals.selfMp += mp;

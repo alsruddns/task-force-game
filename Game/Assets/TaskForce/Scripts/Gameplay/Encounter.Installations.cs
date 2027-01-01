@@ -666,12 +666,18 @@ namespace TaskForce.Rts
         internal double CampfireRecoveryAt(Vector3 point, double now) =>
             InstallationRecoveryAt(InstallationKind.Campfire, point, now);
 
-        internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now)
+        internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now) =>
+            InstallationRecoverySourceAt(kind, point, now).Rate;
+
+        internal (float Rate, SquadUnit Owner) InstallationRecoverySourceAt(InstallationKind kind, Vector3 point, double now)
         {
-            if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return 0;
-            float strongest = 0;
+            if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return default;
+            (float Rate, SquadUnit Owner) strongest = default;
             foreach (var value in installations)
-                strongest = Mathf.Max(strongest, value.RecoveryRateAt(kind, point, now));
+            {
+                float rate = value.RecoveryRateAt(kind, point, now);
+                if (rate > strongest.Rate) strongest = (rate, value.Owner);
+            }
             return strongest;
         }
 

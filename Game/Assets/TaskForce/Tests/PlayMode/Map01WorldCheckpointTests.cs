@@ -300,6 +300,121 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InfirmaryRecoveryCreditsOwnerBeforeAndAfterEvacuation()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-FacilityCredit-" + Guid.NewGuid().ToString("N"));
+            float scale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Facility contribution";
+                ClickRosterTestButton("Map01 Test Add engineer");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                var patient = recipient.GetComponent<Combatant>();
+                var originalPosition = recipient.transform.position;
+                int ownerId = owner.DeploymentMember.Id, recipientId = recipient.DeploymentMember.Id;
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                var item = new ItemInstance(InventoryCatalog.FindPickup("field-infirmary"));
+                Assert.That(owner.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => owner.Inventory.At(index) == item);
+                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.PlaceInventoryFlare(owner, slot, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+                var facility = encounter.Installations.Single(site => site.Item == item);
+                Assert.That(recipient.Navigation.Agent.Warp(facility.transform.position + Vector3.right * 2), Is.True);
+
+                double baseRate = patient.RecoveryRate(GrowthAttribute.Health) - facility.RecoveryRateAt(
+                    InstallationKind.FieldInfirmary, patient.transform.position, Time.timeAsDouble);
+                patient.ReceiveDirectHealthDamage(1);
+                patient.Recover(1);
+                Assert.That(patient.CurrentHealth, Is.EqualTo(patient.Maximum));
+                double before = 1 - baseRate;
+                VerifyCredit(before, 0);
+
+                encounter.Evacuation.Advance(3000 - encounter.StatisticsTime);
+                Assert.That(owner.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(owner.HasExtracted && !encounter.MatchEnded, Is.True);
+                patient.ReceiveDirectHealthDamage(1);
+                patient.Recover(1);
+                patient.Recover(1);
+                VerifyCredit(before, before);
+                Assert.That(recipient.Navigation.Agent.Warp(originalPosition), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(command.SquadMembers.Single(unit => unit.DeploymentMember.Id == ownerId).HasExtracted, Is.True);
+                VerifyCredit(before, before);
+
+                encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.MatchEnded, Is.True);
+                yield return null;
+                ClickRosterTestButton("Open Result Statistics");
+                ClickRosterTestButton("Toggle Statistics Details");
+                string value = before.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                string line = UiText.Get("StatisticsInstallationRecovery", value, "0", value, "0");
+                Assert.That(GameObject.Find("Statistics Text").GetComponent<Text>().text, Does.Contain(line));
+                ClickRosterTestButton("Statistics Next");
+                Assert.That(GameObject.Find("Statistics Text").GetComponent<Text>().text, Does.Contain(line));
+
+                void VerifyCredit(double beforeExtraction, double afterExtraction)
+                {
+                    var snapshot = MatchStatistics.Read(encounter.Statistics.Capture(encounter.StatisticsTime));
+                    var ownerRow = snapshot.members.Single(row => row.id == ownerId);
+                    var patientRow = snapshot.members.Single(row => row.id == recipientId);
+                    double total = beforeExtraction + afterExtraction;
+                    Assert.That(beforeExtraction, Is.Positive);
+                    Assert.That(ownerRow.allyHp, Is.EqualTo(total).Within(.001));
+                    Assert.That(ownerRow.installationHp, Is.EqualTo(total).Within(.001));
+                    Assert.That(ownerRow.installationHpAfterExtraction, Is.EqualTo(afterExtraction).Within(.001));
+                    Assert.That(patientRow.receivedHp, Is.EqualTo(total).Within(.001));
+                    Assert.That(patientRow.selfHp, Is.Zero);
+                    Assert.That(patientRow.naturalHp, Is.EqualTo(afterExtraction > 0 ? 2 * baseRate : baseRate).Within(.001));
+                    Assert.That(snapshot.team.installationHp, Is.EqualTo(total).Within(.001));
+                    Assert.That(snapshot.team.installationHpAfterExtraction, Is.EqualTo(afterExtraction).Within(.001));
+                }
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MixedRoleResupplyResearchAndPartialEvacuationShareOneSavedRun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MixedSurvival-" + Guid.NewGuid().ToString("N"));
