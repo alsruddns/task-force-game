@@ -10,39 +10,44 @@ namespace TaskForce.Rts
     {
         public string target, owner;
         public int stacks, perStack;
-        public double duration, remaining, nextTick, typedHpBonus;
+        public double duration, remaining, nextTick, typedHpBonus, gradeHpBonus;
 
         internal bool Valid => Guid.TryParseExact(target, "N", out var id) && id != Guid.Empty &&
             !string.IsNullOrEmpty(owner) && stacks > 0 && perStack > 0 &&
-            CheckpointNumber.Time(duration) && duration >= 1 && CheckpointNumber.Time(typedHpBonus) &&
+            CheckpointNumber.Time(duration) && duration >= 1 &&
+            CheckpointNumber.Time(typedHpBonus) && CheckpointNumber.Time(gradeHpBonus) &&
             CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= duration + .000001 &&
             CheckpointNumber.Time(nextTick) && nextTick <= 1.000001;
     }
 
     internal sealed class PyroBurnStatus
     {
+        private readonly Encounter encounter;
         private readonly Combatant target;
         private readonly Guid targetId;
         private readonly string owner;
         private readonly int stacks, perStack;
-        private readonly double typedHpBonus;
+        private readonly double typedHpBonus, gradeHpBonus;
         private double duration, expiresAt, nextTick;
 
-        internal PyroBurnStatus(Combatant target, PyroBurnStatusCheckpoint saved, double now)
+        internal PyroBurnStatus(Encounter encounter, Combatant target, PyroBurnStatusCheckpoint saved, double now)
         {
+            this.encounter = encounter;
             this.target = target;
             targetId = target.WorldEntityId;
             owner = saved.owner;
             stacks = saved.stacks;
             perStack = saved.perStack;
             typedHpBonus = saved.typedHpBonus;
+            gradeHpBonus = saved.gradeHpBonus;
             duration = saved.duration;
             expiresAt = now + saved.remaining;
             nextTick = now + saved.nextTick;
         }
 
         private bool TargetAlive => target != null && target.Alive && target.WorldEntityId == targetId;
-        private double PerSecond => (double)stacks * perStack * (1 + typedHpBonus);
+        private double BasePerSecond => (double)stacks * perStack;
+        private double PerSecond => Encounter.SkillHealthAmount(BasePerSecond, typedHpBonus, gradeHpBonus);
         internal bool IsActive(double now) => TargetAlive && now < expiresAt;
 
         // A capped reapplication refreshes the timer without replacing the original stacks or tick cadence.
@@ -58,8 +63,8 @@ namespace TaskForce.Rts
             while (TargetAlive && nextTick <= last)
             {
                 nextTick++;
-                target.ReceiveDirectHealthDamage(PerSecond, origin: MatchDamageOrigin.Status,
-                    classification: Encounter.PyroFireStatus);
+                encounter.ApplyCreatureSkillHealthResult(target, owner, ClassSkills.PyroBurnTrainingId,
+                    Encounter.PyroFireStatus, BasePerSecond, typedHpBonus, gradeHpBonus);
             }
         }
 
@@ -69,7 +74,7 @@ namespace TaskForce.Rts
         internal PyroBurnStatusCheckpoint Capture(double now) => new()
         {
             target = targetId.ToString("N"), owner = owner, stacks = stacks, perStack = perStack, duration = duration,
-            typedHpBonus = typedHpBonus,
+            typedHpBonus = typedHpBonus, gradeHpBonus = gradeHpBonus,
             remaining = CheckpointNumber.Remaining(expiresAt, now), nextTick = CheckpointNumber.Remaining(nextTick, now)
         };
     }
@@ -82,7 +87,8 @@ namespace TaskForce.Rts
         private readonly Dictionary<Guid, PyroBurnStatus> pyroBurns = new();
         private readonly List<Guid> expiredPyroBurns = new();
 
-        internal void ApplyPyroBurn(Combatant creature, SquadUnit owner, SkillRankData burn, double typedHpBonus, double now)
+        internal void ApplyPyroBurn(Combatant creature, SquadUnit owner, SkillRankData burn, double typedHpBonus, double now,
+            double gradeHpBonus)
         {
             Guid id = creature.WorldEntityId;
             if (pyroBurns.TryGetValue(id, out var active))
@@ -95,10 +101,10 @@ namespace TaskForce.Rts
                 }
             }
             if (!creature.Alive) return;
-            pyroBurns[id] = new PyroBurnStatus(creature, new PyroBurnStatusCheckpoint
+            pyroBurns[id] = new PyroBurnStatus(this, creature, new PyroBurnStatusCheckpoint
             {
                 owner = owner.UnitId, stacks = SkillCatalog.PyroBurnMaximumStacks, perStack = burn.AreaHealthLoss,
-                duration = burn.Duration, remaining = burn.Duration, nextTick = 1, typedHpBonus = typedHpBonus
+                duration = burn.Duration, remaining = burn.Duration, nextTick = 1, typedHpBonus = typedHpBonus, gradeHpBonus = gradeHpBonus
             }, now);
         }
 
@@ -136,7 +142,7 @@ namespace TaskForce.Rts
             {
                 Guid id = Guid.ParseExact(row.target, "N");
                 var target = monsters.TryGetValue(row.target, out var monster) ? monster : fixedTreeActors[id];
-                pyroBurns.Add(id, new PyroBurnStatus(target, row, now));
+                pyroBurns.Add(id, new PyroBurnStatus(this, target, row, now));
             }
         }
     }

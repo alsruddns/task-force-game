@@ -122,12 +122,18 @@ namespace TaskForce.Rts
             ActiveLeaderAura.TypedHpEffectBonus(classification.Type) + MortarExplosiveBonus(classification) +
             ExplosiveAffinityBonus(classification);
 
-        internal double GiantSlayerSkillBonus(int monsterGrade)
+        internal CreatureGradeHpTuning GiantSlayerTuning()
         {
-            if (encounter?.IsolatedRoleRoster != true) return 0;
+            if (encounter?.IsolatedRoleRoster != true) return default;
             const CommonTrait trait = CommonTrait.GiantSlayer;
-            return monsterGrade == ApprovedCommonTraits.Value(trait, 1) || monsterGrade == ApprovedCommonTraits.Value(trait, 2)
-                ? (traits?.EquippedBalanceValue(trait, 0) ?? 0) / 100d : 0;
+            double fraction = (traits?.EquippedBalanceValue(trait, 0) ?? 0) / 100d;
+            if (fraction <= 0) return default;
+            var tuning = new CreatureGradeHpTuning
+            {
+                fraction = fraction, firstGrade = (int)ApprovedCommonTraits.Value(trait, 1),
+                secondGrade = (int)ApprovedCommonTraits.Value(trait, 2)
+            };
+            return tuning.Valid ? tuning : default;
         }
 
         internal bool TryApplyMortarPulse(Vector3 point, SkillRankData rank)
@@ -135,8 +141,8 @@ namespace TaskForce.Rts
             if (!CanApplyMortarPulse(point, rank) || !encounter.PlacementFloors.TryResolveAreaFloor(point, out int floor))
                 return false;
             var classification = ClassSkills.MortarAreaStatus;
-            ApplyMonsterAreaHealthStatus(point, floor, rank.AreaRadius, rank.AreaHealthLoss * (1 + TypedSkillHpBonus(classification)),
-                classification);
+            ApplyMonsterAreaHealthStatus(point, floor, rank.AreaRadius, rank.AreaHealthLoss, classification,
+                resultEffectId: ClassSkills.MortarPulseId, gradeBonus: GiantSlayerTuning(), typedBonus: TypedSkillHpBonus(classification));
             return true;
         }
 
@@ -400,6 +406,7 @@ namespace TaskForce.Rts
             if (recipients.Length == 0) return false;
 
             var classification = ClassSkills.MutationFrenzyStatus;
+            var gradeBonus = GiantSlayerTuning();
             int remaining = rank.AreaEventCount;
             while (remaining > 0)
             {
@@ -407,7 +414,8 @@ namespace TaskForce.Rts
                 foreach (var creature in recipients)
                 {
                     if (!IsValidMonsterStatusTarget(creature)) continue;
-                    ApplyCreatureSkillHealthResult(creature, rank.AreaHealthLoss, classification, ClassSkills.MutationFrenzyId);
+                    encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.MutationFrenzyId,
+                        classification, rank.AreaHealthLoss, 0, gradeBonus.AtGrade(creature.MonsterGrade));
                     if (--remaining == 0) return true;
                 }
                 if (remaining == beforePass) break;
@@ -415,16 +423,6 @@ namespace TaskForce.Rts
             return remaining < rank.AreaEventCount;
         }
 
-        private void ApplyCreatureSkillHealthResult(Combatant creature, double amount, GameDamageClassification classification,
-            string effectId)
-        {
-            double before = creature.CurrentHealth;
-            double adjusted = amount * (1 + GiantSlayerSkillBonus(creature.MonsterGrade));
-            creature.ReceiveDirectHealthDamage(adjusted, origin: MatchDamageOrigin.Status, classification: classification);
-            double delta = creature.CurrentHealth - before;
-            encounter.PublishHealthEffectResult(squadMember.UnitId, creature.WorldEntityId.ToString("N"), effectId,
-                classification, delta, blocked: delta == 0 && amount > 0);
-        }
 
         private System.Collections.Generic.IEnumerable<Combatant> MutationFrenzyCandidates(SkillRankData rank)
         {
@@ -458,12 +456,14 @@ namespace TaskForce.Rts
 
             double now = Time.timeAsDouble;
             double bonus = TypedSkillHpBonus(Encounter.PyroFireStatus);
+            var grades = GiantSlayerTuning();
             foreach (var creature in recipients)
             {
-                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss * (1 + bonus), origin: MatchDamageOrigin.Status,
-                    classification: Encounter.PyroFireStatus);
+                double gradeBonus = grades.AtGrade(creature.MonsterGrade);
+                encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.PyroReleaseId,
+                    Encounter.PyroFireStatus, rank.AreaHealthLoss, bonus, gradeBonus);
                 if (creature.Alive)
-                    encounter.ApplyPyroBurn(creature, squadMember, burnRank, bonus, now);
+                    encounter.ApplyPyroBurn(creature, squadMember, burnRank, bonus, now, gradeBonus);
             }
             return true;
         }
@@ -512,6 +512,7 @@ namespace TaskForce.Rts
             float lengthSquared = segment.sqrMagnitude;
             float halfWidthSquared = side.sqrMagnitude;
             var classification = ClassSkills.EnergyAreaStatus;
+            var grades = GiantSlayerTuning();
             foreach (var creature in encounter.Actors.ToArray())
             {
                 if (!IsValidMonsterStatusTarget(creature)) continue;
@@ -521,8 +522,8 @@ namespace TaskForce.Rts
                 if (along < 0 || along > 1 || (offset - along * segment).sqrMagnitude > halfWidthSquared ||
                     encounter.PlacementFloors.FloorAt(position) != floor) continue;
 
-                creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status,
-                    classification: classification);
+                encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, ClassSkills.OverchargeId,
+                    classification, rank.AreaHealthLoss, 0, grades.AtGrade(creature.MonsterGrade));
             }
             return true;
         }
@@ -553,13 +554,15 @@ namespace TaskForce.Rts
                 !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
             ApplyMonsterAreaHealthStatus(center, floor, rank.AreaRadius, AreaHealthStatusAmount(rank, category),
-                classification, habitat, actionLockSeconds, resultEffectId: resultEffectId);
+                classification, habitat, actionLockSeconds, resultEffectId: resultEffectId,
+                gradeBonus: ClassSkills.UsesGiantSlayer(resultEffectId) ? GiantSlayerTuning() : default);
             return true;
         }
 
         internal void ApplyMonsterAreaHealthStatus(Vector3 center, int floor, float radius, double amount,
             GameDamageClassification classification, MonsterHabitat? habitat = null, double actionLockSeconds = 0,
-            Func<Vector3, bool> blocked = null, string resultEffectId = null)
+            Func<Vector3, bool> blocked = null, string resultEffectId = null,
+            CreatureGradeHpTuning gradeBonus = default, double typedBonus = 0)
         {
             var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
@@ -576,7 +579,8 @@ namespace TaskForce.Rts
                 if (resultEffectId == null)
                     creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
                 else
-                    ApplyCreatureSkillHealthResult(creature, amount, classification, resultEffectId);
+                    encounter.ApplyCreatureSkillHealthResult(creature, squadMember.UnitId, resultEffectId,
+                        classification, amount, typedBonus, gradeBonus.AtGrade(creature.MonsterGrade));
                 if (actionLockSeconds > 0 && creature.Alive)
                     creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }

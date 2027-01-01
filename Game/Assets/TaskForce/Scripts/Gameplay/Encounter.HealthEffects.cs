@@ -29,8 +29,34 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
+    internal struct CreatureGradeHpTuning
+    {
+        public int firstGrade, secondGrade;
+        public double fraction;
+
+        internal bool Valid => CheckpointNumber.Time(fraction) && (fraction == 0
+            ? firstGrade == 0 && secondGrade == 0
+            : firstGrade is >= 1 and <= 4 && secondGrade is >= 1 and <= 4);
+
+        internal double AtGrade(int grade) => grade == firstGrade || grade == secondGrade ? fraction : 0;
+    }
+
     public sealed partial class Encounter
     {
+        internal static double SkillHealthAmount(double amount, double typedBonus, double gradeBonus) =>
+            amount * (1 + typedBonus + gradeBonus);
+
+        internal void ApplyCreatureSkillHealthResult(Combatant creature, string sourceId, string effectId,
+            GameDamageClassification classification, double amount, double typedBonus, double gradeBonus)
+        {
+            double before = creature.CurrentHealth;
+            creature.ReceiveDirectHealthDamage(SkillHealthAmount(amount, typedBonus, gradeBonus),
+                origin: MatchDamageOrigin.Status, classification: classification);
+            double delta = creature.CurrentHealth - before;
+            PublishHealthEffectResult(sourceId, creature.WorldEntityId.ToString("N"), effectId,
+                classification, delta, blocked: delta == 0 && amount > 0);
+        }
         internal event Action<HealthEffectResult> HealthEffectResolved;
 
         internal void PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,

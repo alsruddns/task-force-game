@@ -78,6 +78,8 @@ namespace TaskForce.Rts
 
         internal static double MortarRadiusBonus(int rank) => rank > 0 ? MortarRules.qReference[rank - 1] / 100d : 0;
         internal static bool UsesMortarRadius(string id) => id is MortarPulseId or MortarFieldId;
+        internal static bool UsesGiantSlayer(string id) => id is MutationFrenzyId or InfiltrationPhaseId or InfiltrationFieldId
+            or OverchargeId or PlasmaStormId or PyroReleaseId or PyroBurnTrainingId or MortarPulseId or MortarFieldId;
 
         private static readonly System.Lazy<SkillDefinition> MortarRadius = new(() =>
             new SkillDefinition(MortarRadiusId, GrowthSkill.Q, 1, SkillDelivery.Instant, SkillTargetKind.Self,

@@ -496,8 +496,7 @@ namespace TaskForce.Rts
             }
             string damageTooltip = UiText.DamageTooltip(definition?.DamageClassification.Type);
             int damageLine = damageTooltip == null || details == null ? 0 : 16;
-            if (details != null && (definition?.Id is ClassSkills.MutationFrenzyId or ClassSkills.InfiltrationPhaseId) &&
-                actor.GiantSlayerSkillBonus((int)ApprovedCommonTraits.Value(CommonTrait.GiantSlayer, 1)) > 0)
+            if (details != null && ClassSkills.UsesGiantSlayer(definition?.Id) && actor.GiantSlayerTuning().fraction > 0)
             {
                 details += "\n" + ApprovedCommonTraits.Find(CommonTrait.GiantSlayer).Details(UiText.IsKorean);
                 damageLine += 16;

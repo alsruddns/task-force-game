@@ -1826,6 +1826,146 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GiantSlayerTimedSkillResultsKeepCastBonusesAfterContinue()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GiantSlayerSnapshots-" + Guid.NewGuid().ToString("N"));
+            var trait = ApprovedCommonTraits.Find(CommonTrait.GiantSlayer);
+            float originalPercent = trait.values[0];
+            float scale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Giant Slayer snapshots";
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add pyro-specialist");
+                ClickRosterTestButton("Map01 Test Add advanced-weapons-specialist");
+                ClickRosterTestButton("Map01 Test Add advanced-weapons-specialist");
+                ClickRosterTestButton("Leader 1");
+                Equip(2);
+                Equip(3);
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var pyro = command.SquadMembers[1];
+                var energy = command.SquadMembers[2];
+                var control = command.SquadMembers[3];
+                Vector3 origin = energy.transform.position;
+                Assert.That(control.Navigation.Agent.Warp(origin), Is.True);
+                var target = Spawn(origin + Vector3.right * 25);
+                var results = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += results.Add;
+                Learn(control, GrowthSkill.E);
+                PointCast(control, ClassSkills.Overcharge, Ground(origin + Vector3.right * 45));
+                Learn(energy, GrowthSkill.E, GrowthSkill.R);
+                PointCast(energy, ClassSkills.Overcharge, Ground(origin + Vector3.right * 45));
+                Assert.That(results.Select(result => result.HealthDelta), Is.EqualTo(new[] { -1000d, -1100d }));
+                Assert.That(results.Select(result => result.SourceEntityId), Is.EqualTo(new[] { control.UnitId, energy.UnitId }));
+                PointCast(energy, ClassSkills.PlasmaStorm, target.transform.position);
+
+                Vector3 fireOrigin = Ground(origin + Vector3.back * 65);
+                Assert.That(pyro.Navigation.Agent.Warp(fireOrigin), Is.True);
+                pyro.transform.rotation = Quaternion.LookRotation(Vector3.back);
+                var fireTarget = Spawn(fireOrigin + Vector3.back * 18);
+                Learn(pyro, GrowthSkill.Q, GrowthSkill.R);
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(pyro.GetComponent<Combatant>().TypedSkillHpBonus(Encounter.PyroFireStatus), Is.EqualTo(.1));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(results.Last().EffectId, Is.EqualTo(ClassSkills.PyroReleaseId));
+                Assert.That(results.Last().HealthDelta, Is.EqualTo(-1200).Within(.001));
+                string energyId = energy.UnitId, fireId = pyro.UnitId;
+                Guid targetId = target.WorldEntityId, fireTargetId = fireTarget.WorldEntityId;
+                double targetHp = target.CurrentHealth, fireHp = fireTarget.CurrentHealth;
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                trait.values[0] = 35;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                Assert.That(command.SquadMembers[2].GetComponent<Combatant>().GiantSlayerTuning().fraction, Is.EqualTo(.35));
+                target = encounter.Actors.Single(actor => actor.WorldEntityId == targetId);
+                fireTarget = encounter.Actors.Single(actor => actor.WorldEntityId == fireTargetId);
+                Assert.That(target.CurrentHealth, Is.EqualTo(targetHp).Within(.001));
+                Assert.That(fireTarget.CurrentHealth, Is.EqualTo(fireHp).Within(.001));
+                Assert.That(encounter.ReadPyroBurn(fireTarget, Time.timeAsDouble).PerSecond, Is.EqualTo(216).Within(.001));
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+
+                results.Clear();
+                encounter.HealthEffectResolved += results.Add;
+                double now = Time.timeAsDouble;
+                encounter.AdvanceTimedCreatureAreas(now + resumed.entities.infiltrationFields.Single().nextTick + .01);
+                encounter.AdvancePyroBurns(now + resumed.entities.pyroBurns.Single().nextTick + .01);
+                Assert.That(results.Select(result => (result.EffectId, result.SourceEntityId)),
+                    Is.EqualTo(new[] { (ClassSkills.PlasmaStormId, energyId), (ClassSkills.PyroBurnTrainingId, fireId) }));
+                Assert.That(results[0].HealthDelta, Is.EqualTo(-2200).Within(.001));
+                Assert.That(results[1].HealthDelta, Is.EqualTo(-216).Within(.001));
+                Assert.That(target.CurrentHealth, Is.EqualTo(targetHp - 2200).Within(.001));
+                Assert.That(fireTarget.CurrentHealth, Is.EqualTo(fireHp - 216).Within(.001));
+
+                void Learn(SquadUnit unit, params GrowthSkill[] slots)
+                {
+                    command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                    unit.Progression.AwardExperience(10000);
+                    foreach (var slot in slots)
+                        Assert.That(command.InvestSkill(unit, slot, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                void PointCast(SquadUnit unit, SkillDefinition skill, Vector3 point) =>
+                    Assert.That(command.UseSkill(unit, skill, new SkillTarget(point), false), Is.EqualTo(SkillResult.Applied));
+
+                Combatant Spawn(Vector3 point)
+                {
+                    var creature = encounter.SpawnMonster(Ground(point), Map01MonsterDesignCatalog.TitanId);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+
+                static Vector3 Ground(Vector3 desired)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(desired), out var ground), Is.True);
+                    return ground;
+                }
+
+                static void Equip(int member)
+                {
+                    ClickRosterTestButton("Formation Traits " + member);
+                    const string name = "Test trait giant-slayer";
+                    for (int page = 0; page < 8 && GameObject.Find(name) == null; page++)
+                        ClickRosterTestButton("Next test traits");
+                    ClickRosterTestButton(name);
+                    ClickRosterTestButton("Close Traits");
+                }
+            }
+            finally
+            {
+                trait.values[0] = originalPercent;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = scale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GiantSlayerOnlyIncreasesHighGradeSkillResultsAndResumesEquipped()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GiantSlayer-" + Guid.NewGuid().ToString("N"));

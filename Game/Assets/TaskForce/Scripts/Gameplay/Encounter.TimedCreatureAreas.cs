@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         public double duration, interval;
         public bool explosive;
         public double explosiveBonus;
+        public CreatureGradeHpTuning gradeBonus;
 
         internal TimedCreatureAreaTuning(SkillRankData rank)
         {
@@ -25,6 +26,7 @@ namespace TaskForce.Rts
             interval = rank.Tick;
             explosive = false;
             explosiveBonus = 0;
+            gradeBonus = default;
         }
 
         internal int TickCount
@@ -44,7 +46,8 @@ namespace TaskForce.Rts
 
         internal bool ValidFor(string skillId)
         {
-            if (!float.IsFinite(radius) || radius <= 0 ||
+            if (!float.IsFinite(radius) || radius <= 0 || !gradeBonus.Valid ||
+                (gradeBonus.fraction > 0 && !ClassSkills.UsesGiantSlayer(skillId)) ||
                 (explosive ? skillId != ClassSkills.MortarFieldId || !CheckpointNumber.Time(explosiveBonus) : explosiveBonus != 0))
                 return false;
             if (skillId == ClassSkills.GrenadierSlowAreaId)
@@ -113,7 +116,8 @@ namespace TaskForce.Rts
         internal void ApplyInitial()
         {
             if (tuning.initialLoss > 0)
-                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.initialLoss, ClassSkills.EnergyAreaStatus);
+                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.initialLoss, ClassSkills.EnergyAreaStatus,
+                    resultEffectId: ClassSkills.UsesGiantSlayer(skillId) ? skillId : null, gradeBonus: tuning.gradeBonus);
         }
 
         internal void Advance(double now, Func<Vector3, double, bool> blocked)
@@ -128,9 +132,11 @@ namespace TaskForce.Rts
                 double tickAt = nextTick;
                 ticksLeft--;
                 nextTick += tuning.interval;
-                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss * (1 + tuning.explosiveBonus),
-                    tuning.explosive ? ClassSkills.MortarAreaStatus : ClassSkills.EnergyAreaStatus,
-                    blocked: IndependentPulse ? null : point => blocked(point, tickAt));
+                var classification = tuning.explosive ? ClassSkills.MortarAreaStatus : ClassSkills.EnergyAreaStatus;
+                Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss, classification,
+                    blocked: IndependentPulse ? null : point => blocked(point, tickAt),
+                    resultEffectId: ClassSkills.UsesGiantSlayer(skillId) ? skillId : null,
+                    gradeBonus: tuning.gradeBonus, typedBonus: tuning.explosiveBonus);
             }
         }
 
@@ -164,6 +170,7 @@ namespace TaskForce.Rts
         internal bool PlaceTimedCreatureArea(string skillId, Combatant owner, Vector3 point, int floor, SkillRankData rank, double now)
         {
             var tuning = new TimedCreatureAreaTuning(rank);
+            if (ClassSkills.UsesGiantSlayer(skillId)) tuning.gradeBonus = owner.GiantSlayerTuning();
             if (skillId == ClassSkills.MortarFieldId)
             {
                 tuning.explosive = true;
