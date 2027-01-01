@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 416f23124e7349a9a31634aaffd62681, type: 3}
+  m_Name: InfiltrationEnergyField
+  m_EditorClassIdentifier:
+  id: infiltration-energy-field
+  labelKey: SkillInfiltrationField
+  icon: {fileID: 0}
+  effect: 12
+  investment: 3
+  requiredRank: 1
+  ranks:
+  - charges: 1
+    energy: 120
+    cooldown: 300
+    range: 600
+    areaRadius: 50
+    duration: 5
+    tick: 1
+    directHealthLoss: 5000
+    areaHealthLoss: 1000
+  - charges: 1
+    energy: 120
+    cooldown: 300
+    range: 600
+    areaRadius: 50
+    duration: 5
+    tick: 1
+    directHealthLoss: 6000
+    areaHealthLoss: 1500
+  - charges: 1
+    energy: 120
+    cooldown: 300
+    range: 600
+    areaRadius: 50
+    duration: 5
+    tick: 1
+    directHealthLoss: 7000
+    areaHealthLoss: 2000
+  - charges: 1
+    energy: 120
+    cooldown: 300
+    range: 600
+    areaRadius: 50
+    duration: 5
+    tick: 1
+    directHealthLoss: 8000
+    areaHealthLoss: 2500

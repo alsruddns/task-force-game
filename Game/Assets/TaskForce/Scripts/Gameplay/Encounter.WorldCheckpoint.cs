@@ -49,6 +49,7 @@ namespace TaskForce.Rts
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
+                infiltrationFields = CaptureInfiltrationFields(now),
                 silenceAura = silenceAura,
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
             };
@@ -235,6 +236,14 @@ namespace TaskForce.Rts
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         !ValidSupplyScan(area, owner.Progress)) return false;
+
+            if (saved.infiltrationFields != null)
+                foreach (var field in saved.infiltrationFields)
+                    if (!IsolatedRoleRoster || !owners.TryGetValue(field.owner, out var owner) ||
+                        owner.State.role != MatchCoreRules.InfiltrationSpecialistId ||
+                        owner.Progress.SkillRank(GrowthSkill.R) == 0 ||
+                        supportFloors?.TryResolveAreaFloor(field.position, out int floor) != true || floor != field.floor)
+                        return false;
 
             if (saved.manaPractice != null)
                 foreach (var marker in saved.manaPractice)

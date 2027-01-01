@@ -276,6 +276,21 @@ namespace TaskForce.Rts
                 classification: new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Skill,
                     shape: GameDamageShape.Area));
 
+        internal bool CanStartInfiltrationField(Vector3 point, SkillRankData rank) =>
+            TryGetInfiltrationFieldFloor(point, rank, out int floor) &&
+            encounter.CanPlaceInfiltrationField(this, point, floor, rank.AreaRadius, Time.timeAsDouble);
+
+        internal bool TryStartInfiltrationField(Vector3 point, SkillRankData rank) =>
+            TryGetInfiltrationFieldFloor(point, rank, out int floor) &&
+            encounter.PlaceInfiltrationField(this, point, floor, rank, Time.timeAsDouble);
+
+        private bool TryGetInfiltrationFieldFloor(Vector3 point, SkillRankData rank, out int floor)
+        {
+            floor = 0;
+            return CanUseIsolatedVitalSkill(MatchCoreRules.InfiltrationSpecialistId) &&
+                WithinStatusSkillRange(point, rank) && encounter.PlacementFloors?.TryResolveAreaFloor(point, out floor) == true;
+        }
+
         internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank,
             GameEffectCategory category = GameEffectCategory.Unclassified, MonsterHabitat? habitat = null,
             double actionLockSeconds = 0, GameDamageClassification classification = default)
@@ -284,9 +299,18 @@ namespace TaskForce.Rts
             if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
                 !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
+            ApplyMonsterAreaHealthStatus(center, floor, rank.AreaRadius, AreaHealthStatusAmount(rank, category),
+                classification, habitat, actionLockSeconds);
+            return true;
+        }
+
+        internal void ApplyMonsterAreaHealthStatus(Vector3 center, int floor, float radius, double amount,
+            GameDamageClassification classification, MonsterHabitat? habitat = null, double actionLockSeconds = 0,
+            Func<Vector3, bool> blocked = null)
+        {
+            var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
-            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
-            double amount = AreaHealthStatusAmount(rank, category);
+            float radiusSquared = radius * radius;
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
             {
@@ -295,12 +319,11 @@ namespace TaskForce.Rts
                 var position = habitat.HasValue && creature.UsesDirectCreatureMovement
                     ? creature.GetComponent<CreatureNavigation>().Snapshot.anchor : creature.transform.position;
                 if (!IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
-                        radiusSquared) || floors.FloorAt(position) != floor) continue;
+                        radiusSquared) || floors.FloorAt(position) != floor || blocked?.Invoke(position) == true) continue;
                 creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
                 if (actionLockSeconds > 0 && creature.Alive)
                     creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }
-            return true;
         }
 
         internal static bool IncludesMonsterAreaStatus(MonsterDefinition monster, MonsterHabitat? habitat,

@@ -35,6 +35,8 @@ namespace TaskForce.Rts
 
         internal const string InfiltrationPhaseId = "infiltration-phase";
         internal static SkillDefinition InfiltrationPhase => SkillCatalog.Find(InfiltrationPhaseId);
+        internal const string InfiltrationFieldId = "infiltration-energy-field";
+        internal static SkillDefinition InfiltrationField => SkillCatalog.Find(InfiltrationFieldId);
 
         internal const string InfiltrationFloorMoveId = "infiltration-floor-move";
         internal const int WireMasteryRank = 4;
@@ -66,6 +68,7 @@ namespace TaskForce.Rts
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.W) => InfiltrationPhase,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,
+            (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.R) => InfiltrationField,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.Q) => LogisticsLoadTraining,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,

@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
+        public InfiltrationFieldCheckpoint[] infiltrationFields;
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
         public RadioNetworkCheckpoint[] radioNetworks;
         public StaticSupportCheckpoint[] staticSupport;
@@ -91,6 +92,11 @@ namespace TaskForce.Rts
             if (monsterDefeatFields != null)
                 foreach (var field in monsterDefeatFields)
                     if (field?.Valid != true || !WorldIdentity.Add(field.sourceId, ids)) return false;
+
+            if (infiltrationFields != null)
+                foreach (var field in infiltrationFields)
+                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || field?.Valid != true ||
+                        !units.Contains(field.owner) || !WorldIdentity.Add(field.id, ids)) return false;
 
             foreach (var row in supplies)
             {

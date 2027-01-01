@@ -327,6 +327,163 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InfiltrationEnergyFieldResumesOnlyOutstandingTicks()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01EnergyField-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Energy field";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Map01 Test Add infiltration-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var owner = command.SquadMembers[1];
+                var other = command.SquadMembers[2];
+                var actor = owner.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                foreach (var member in new[] { owner, other })
+                {
+                    Select(member);
+                    member.Progression.AwardExperience(100000);
+                    for (int rank = 0; rank < GrowthInvestment.Limit; rank++)
+                        Assert.That(command.InvestSkill(member, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                Select(owner);
+                var skill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(skill, Is.SameAs(ClassSkills.InfiltrationField));
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    Assert.That(skill.TryGetRank(rank, out var data), Is.True);
+                    Assert.That((data.DirectHealthLoss, data.AreaHealthLoss, data.Range, data.AreaRadius,
+                        data.Duration, data.Tick, data.Energy, data.Cooldown),
+                        Is.EqualTo((4000 + 1000 * rank, 500 + 500 * rank, 600f, 50f, 5d, 1d, 120, 300d)));
+                }
+                yield return new WaitForSecondsRealtime(.15f);
+                var hover = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                GameObject.Find("Skill R").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(hover);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillInfiltrationFieldTooltip", 600, 50, 8000, 2500, 1, 5, 120, 300)));
+
+                Vector3 origin = owner.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.back * 82), out var center), Is.True);
+                var inside = SpawnGround(center + Vector3.right * 40);
+                var outside = SpawnGround(center + Vector3.right * 65);
+                Guid insideId = inside.WorldEntityId, outsideId = outside.WorldEntityId;
+                string ownerId = owner.UnitId;
+                double hp = inside.CurrentHealth, mp = actor.Energy;
+                double otherMp = other.GetComponent<Combatant>().Energy;
+                input.PressSkill(GrowthSkill.R, false);
+                var preview = input.ReadRangePreview();
+                Assert.That(preview.HasValue, Is.True);
+                Assert.That((preview.Value.Distance, preview.Value.Radius), Is.EqualTo((600f, 50f)));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(Cast(owner, center + Vector3.up * 40), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(Cast(owner, origin + Vector3.left * 601), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(owner.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                Assert.That(Cast(owner, center), Is.EqualTo(SkillResult.Applied));
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000));
+                Assert.That(outside.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 120));
+                Assert.That(owner.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(300).Within(.05));
+                Assert.That(Cast(other, center), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(other.GetComponent<Combatant>().Energy, Is.EqualTo(otherMp));
+                Assert.That(other.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                yield return new WaitForSeconds(1.1f);
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000 - 2500));
+                Assert.That(encounter.CaptureCheckpoint(out var before, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = before.entities.infiltrationFields.Single();
+                Assert.That((saved.owner, saved.position, saved.ticksLeft), Is.EqualTo((ownerId, center, 4)));
+                Assert.That(saved.nextTick, Is.InRange(0.1, 1));
+                before.entities.infiltrationFields = new[] { saved, saved };
+                Assert.That(before.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[1];
+                inside = encounter.Actors.Single(creature => creature.WorldEntityId == insideId);
+                outside = encounter.Actors.Single(creature => creature.WorldEntityId == outsideId);
+                var restoredActor = owner.GetComponent<Combatant>();
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                double resumedAt = Time.timeAsDouble;
+                var field = resumed.entities.infiltrationFields.Single();
+                Assert.That((field.id, field.owner, field.position, field.ticksLeft),
+                    Is.EqualTo((saved.id, ownerId, center, 4)));
+                Assert.That(field.Remaining, Is.EqualTo(saved.Remaining).Within(.5));
+                Assert.That((field.tuning.radius, field.tuning.initialLoss, field.tuning.tickLoss,
+                    field.tuning.interval, field.tuning.duration), Is.EqualTo((50f, 8000, 2500, 1d, 5d)));
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000 - 2500));
+                Assert.That(restoredActor.Energy, Is.EqualTo(resumed.squad.members[1].energy));
+                Assert.That(owner.SkillOrders.Read(skill, resumedAt).Seconds, Is.EqualTo(299).Within(.5));
+                encounter.AdvanceInfiltrationFields(resumedAt + field.nextTick - .01);
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000 - 2500));
+                double next = resumedAt + field.nextTick + .01;
+                encounter.AdvanceInfiltrationFields(next);
+                encounter.AdvanceInfiltrationFields(next);
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000 - 2 * 2500));
+                encounter.AdvanceInfiltrationFields(resumedAt + field.Remaining + .02);
+                encounter.AdvanceInfiltrationFields(resumedAt + field.Remaining + 3);
+                Assert.That(inside.CurrentHealth, Is.EqualTo(hp - 8000 - 5 * 2500));
+                Assert.That(outside.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(encounter.CaptureCheckpoint(out var ended, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(ended.entities.infiltrationFields, Is.Null.Or.Empty);
+
+                void Select(SquadUnit member) => command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                SkillResult Cast(SquadUnit member, Vector3 point)
+                {
+                    Select(member);
+                    input.PressSkill(GrowthSkill.R, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+
+                Combatant SpawnGround(Vector3 point)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, Map01MonsterDesignCatalog.TitanId);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01InfiltrationPhaseUsesSharedAreaStatusAndRestoresStun()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PhaseStatus-" + Guid.NewGuid().ToString("N"));

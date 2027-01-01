@@ -19,7 +19,9 @@ namespace TaskForce.Rts
                 Statistics == null || Evacuation == null || supportMap == null || Farming == null || positionRandom == null)
                 return CheckpointStatus.Unavailable;
 
-            AdvanceStaticSupport(Time.timeAsDouble);
+            double now = Time.timeAsDouble;
+            AdvanceInfiltrationFields(now);
+            AdvanceStaticSupport(now);
             int surviving = 0, extracted = 0;
             for (int index = 0; index < squad.Count; index++)
             {
