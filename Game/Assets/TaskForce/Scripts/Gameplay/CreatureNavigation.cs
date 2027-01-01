@@ -61,10 +61,10 @@ namespace TaskForce.Rts
 
         private bool SetGroundDestination(Vector3 point)
         {
-            if (!HasCompleteGroundPath || groundAgent.isPathStale) return groundAgent.SetDestination(point);
-            if (groundAgent.destination.Equals(point)) return true;
+            if (!HasCompleteGroundPath) return groundAgent.SetDestination(point);
+            if (!groundAgent.isPathStale && groundAgent.destination.Equals(point)) return true;
 
-            // Keep walking the current route while computing its replacement.
+            // A stale route can still carry the walker while its replacement is validated.
             groundRefreshPath ??= new NavMeshPath();
             if (!groundAgent.CalculatePath(point, groundRefreshPath) ||
                 groundRefreshPath.status != NavMeshPathStatus.PathComplete) return false;

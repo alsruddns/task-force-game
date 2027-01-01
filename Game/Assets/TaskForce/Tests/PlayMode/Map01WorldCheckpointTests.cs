@@ -162,6 +162,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WalkingCreatureReplacesAStaleRouteWithoutStopping()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01GroundRoute-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Ground route";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var pad = MapRoute.Flat(Map01Probe.CampfirePad);
+                Assert.That(MapRoute.TryGround(pad, out var origin), Is.True);
+                var walker = encounter.SpawnResolved(origin);
+                Assert.That(walker, Is.Not.Null);
+                walker.SetOrder(Order.Stop);
+                var movement = walker.GetComponent<CreatureNavigation>();
+                var agent = walker.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                Assert.That(agent.isOnNavMesh, Is.True);
+                agent.isStopped = false;
+                Vector3 waypoint = GroundAt(7);
+                Assert.That(movement.SetDestination(waypoint), Is.True);
+                yield return WaitUntil(() => agent.hasPath && !agent.pathPending && agent.velocity.x > .1f,
+                    "Walk toward the initial waypoint.");
+
+                float startX = walker.transform.position.x;
+                for (int i = 0; i < 4; i++)
+                {
+                    // Change only an unused area bit. Today's ground corridor still permits travel.
+                    agent.areaMask ^= 1 << 29;
+                    Assert.That(agent.isPathStale && agent.hasPath && !agent.pathPending, Is.True);
+                    Vector3 blocked = waypoint + Vector3.right * 100000;
+                    Assert.That(movement.SetDestination(blocked), Is.False);
+                    Assert.That(Vector3.Distance(agent.destination, waypoint), Is.LessThan(.25f));
+                    Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
+                    waypoint = GroundAt(7 + i);
+                    Assert.That(movement.SetDestination(waypoint), Is.True);
+                    Assert.That(agent.hasPath && !agent.pathPending && !agent.isStopped, Is.True);
+                    yield return null;
+                    Assert.That(agent.velocity.x, Is.GreaterThan(.01f));
+                }
+
+                Assert.That(walker.transform.position.x, Is.GreaterThan(startX));
+                yield return WaitUntil(() => !agent.pathPending && agent.velocity.sqrMagnitude < .01f &&
+                    (walker.transform.position - waypoint).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .2f, 2),
+                    "Stop at the final reachable waypoint.");
+                walker.SetOrder(Order.Stop);
+                Assert.That(agent.hasPath || agent.pathPending, Is.False);
+
+                Vector3 GroundAt(float meters)
+                {
+                    Assert.That(MapRoute.TryGround(pad + Vector2.right * meters, out var point), Is.True);
+                    return point;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                Time.timeScale = 1;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static IEnumerator WaitUntil(Func<bool> ready, string message)
+            {
+                float deadline = Time.realtimeSinceStartup + 8;
+                while (!ready() && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(ready(), Is.True, message);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MixedRosterBindsGeneralRecoveryToTankSupportAndLight()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01SupportRecovery-" + Guid.NewGuid().ToString("N"));
