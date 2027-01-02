@@ -11679,6 +11679,78 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AllyInfectionCureShowsTheReservationUntilCancelOrContact()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Ally infection cure";
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var giver = command.SquadMembers[0];
+                var patient = command.SquadMembers[1];
+                var patientActor = patient.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(giver, pad + Vector3.back * 4, Vector3.forward), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(patient, pad, Vector3.forward), Is.True);
+                Assert.That(patientActor.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(giver, false);
+                var input = command.GetComponent<RtsInputController>();
+                input.OpenDetailedInventory();
+                var cure = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.infectionCure));
+                Assert.That(giver.Inventory.TryStore(cure), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => giver.Inventory.At(index) == cure);
+                yield return null;
+                var status = GameObject.Find("Selected Infection Status").GetComponent<Text>();
+                string idle = status.text;
+
+                StartAid();
+                Assert.That(status.text, Is.EqualTo(UiText.Get("InventoryUsing")));
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(status.text, Is.EqualTo(idle));
+                Assert.That(giver.Inventory.At(slot), Is.SameAs(cure));
+                Assert.That(patientActor.IsInfected, Is.True);
+
+                StartAid();
+                Assert.That(giver.Navigation.Agent.Warp(giver.Navigation.Destination), Is.True);
+                command.AdvanceManualAid();
+                Assert.That(patientActor.IsInfected, Is.False);
+                Assert.That(cure.Owner, Is.Null);
+                Assert.That(command.CaptureManualAid(), Is.Null);
+                command.AdvanceManualAid();
+                Assert.That(giver.Inventory.At(slot), Is.Null);
+                Assert.That(status.text, Does.Not.EqualTo(UiText.Get("InventoryUsing")));
+
+                void StartAid()
+                {
+                    Click("Inventory F" + (slot + 1));
+                    Assert.That(input.AimingManualAid, Is.True);
+                    input.ConfirmManualAidTarget(patient);
+                    Assert.That(giver.Inventory.HasManualAidReservation(cure), Is.True);
+                    Assert.That(giver.Navigation.HasDestination, Is.True);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SavePreservesElapsedSupportRechargeBeforeTheNextUpdate()
         {
             const string saveName = "Due support recharge";

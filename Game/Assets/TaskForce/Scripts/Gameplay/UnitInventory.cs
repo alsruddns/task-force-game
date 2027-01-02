@@ -90,7 +90,9 @@ namespace TaskForce.Rts
         {
             if (pendingSlot >= 0 || item == null || At(slot) != item ||
                 (manualAidReservation != null && manualAidReservation != item)) return false;
+            if (manualAidReservation == item) return true;
             manualAidReservation = item;
+            Changed?.Invoke();
             return true;
         }
 
