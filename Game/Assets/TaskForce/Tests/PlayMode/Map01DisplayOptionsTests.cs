@@ -13,6 +13,84 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DisplayOptionsTests
     {
         [UnityTest]
+        public IEnumerator Map01AutomaticRepairReleasesNaturalEnergyRecoveryAsSoonAsTheReserveIsReached()
+        {
+            string key = "TaskForce-RepairReserveRelease-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                var encounter = command.ActiveEncounter;
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(450);
+                Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup("rest-site");
+                var item = new ItemInstance(definition)
+                {
+                    InstallationHealth = definition.Magnitude * .5,
+                    InstallationMaximum = definition.Magnitude
+                };
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                Assert.That(command.PlaceInventoryFlare(unit, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + definition.Duration + .01, .01f);
+                var rest = encounter.Installations.Single(value => value.Kind == InstallationKind.RestSite);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, rest.transform.position, Vector3.back), Is.True);
+                yield return null;
+
+                Click("Unit Details Button");
+                Click("Auto medicine reserve");
+                Click("Auto medicine reserve");
+                Assert.That(unit.AutoMedicalReserve, Is.EqualTo(MedicalReserve.Quarter));
+                double reserve = actor.MaximumEnergy * .25;
+                Assert.That(actor.TrySpendEnergy(actor.Energy - reserve - .25), Is.True);
+                Click("Auto facility repair");
+                Assert.That(unit.AutomaticFacilityRepair, Is.True);
+                encounter.AdvanceAutomaticFacilityRepair(Time.timeAsDouble + 1);
+                Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+                Assert.That(actor.NaturalEnergyRecoveryBlocked, Is.True);
+
+                encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+                Assert.That(rest.Health, Is.LessThan(rest.MaximumHealth), "The MP reserve ends the repair, not full facility HP.");
+                Assert.That(actor.Energy, Is.EqualTo(reserve).Within(.001));
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+                Assert.That(actor.NaturalEnergyRecoveryBlocked, Is.False);
+                actor.Recover(.25f);
+                Assert.That(actor.Energy, Is.GreaterThan(reserve));
+                Assert.That(unit.AutomaticFacilityRepair, Is.True);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RestSiteBadgeAppearsOnlyWhileTheSelectedMemberCanRecoverStamina()
         {
             string key = "TaskForce-RestSiteAura-" + System.Guid.NewGuid().ToString("N");

@@ -758,6 +758,8 @@ namespace TaskForce.Rts
                         double before = order.Target.Health;
                         order.Target.Heal(InstallationRepairHealthPerSecond * duration);
                         Statistics?.InstallationWork(actor.InstallationOwner, placed: false, repaired: order.Target.Health - before);
+                        if (order.AutomaticRepair && duration >= availableEnergy / InstallationRepairEnergyPerSecond)
+                            CancelInstallationOrder(actor);
                     }
                     continue;
                 }
