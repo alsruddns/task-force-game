@@ -231,6 +231,13 @@ namespace TaskForce.Rts
                     value.MaximumHealth) + "\n" +
                     UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);
             }
+            else if (value.Kind == InstallationKind.SurveyFacility)
+            {
+                string ownerName = value.Owner != null ? UiText.MemberDisplayName(value.Owner) : "?";
+                installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", facilityName, ownerName,
+                    displayedHealth, value.MaximumHealth,
+                    System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)));
+            }
             else if (value.Storage is { } storage)
             {
                 int occupied = 0;
@@ -262,9 +269,6 @@ namespace TaskForce.Rts
                         " | " + UiText.Get("TankSeatWalkSpeed", value.TankWalkingSpeed));
                 tankSpecializationStatus.text = TankSpecializationDetails(value.TankSpecializationRank);
             }
-            if (value.Kind == InstallationKind.SurveyFacility)
-                installationStatus.text = UiText.Get("InstallationSurveyFacilityStatus", Mathf.CeilToInt((float)value.Health),
-                    value.MaximumHealth, System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)));
             if (InstalledStructure.IsEngineerFacility(value.Kind))
                 installationStatus.text += "\n" + UiText.Get("EngineerFacilityPlaceholder");
             if (action != null) installationStatus.text += "\n" + UiText.Get(action);

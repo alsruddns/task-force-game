@@ -10627,6 +10627,82 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SurveyFacilityShowsItsIndividualOwnerWhenSelected()
+        {
+            string previousLanguage = UiText.PreferredLanguage;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = folder;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add electronic-warfare-specialist");
+                Click("Map01 Test Add electronic-warfare-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var owner = command.SquadMembers[0];
+                var viewer = command.SquadMembers[1];
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+                yield return null;
+                Click("Skill W");
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(pad)), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(ClassSkills.SurveyFacility.TryGetRank(1, out var rank), Is.True);
+                owner.SkillOrders.Advance(Time.timeAsDouble + rank.Preparation + .01);
+                var site = encounter.Installations.Single(value => value.Kind == InstallationKind.SurveyFacility);
+                selection.SelectSingle(viewer, false);
+                yield return null;
+
+                input.SelectInstallation(site);
+                yield return null;
+                AssertStatus("Owner ");
+                if (UiText.KoreanAvailable)
+                {
+                    Click("HUD Language Button");
+                    Assert.That(UiText.IsKorean, Is.True);
+                    AssertStatus("소유자 ");
+                }
+
+                void AssertStatus(string ownerLabel)
+                {
+                    var status = GameObject.Find("Installation status").GetComponent<Text>();
+                    Assert.That(UiText.MemberDisplayName(owner), Is.Not.EqualTo(UiText.MemberDisplayName(viewer)));
+                    Assert.That(status.text, Does.Contain(UiText.Get("InstallationSurveyFacility"))
+                        .And.Contain(ownerLabel + UiText.MemberDisplayName(owner))
+                        .And.Not.Contain(ownerLabel + UiText.MemberDisplayName(viewer))
+                        .And.Contain($"HP {Mathf.CeilToInt((float)site.Health)}/{site.MaximumHealth}")
+                        .And.Contain(UiText.Get("InstallationSurveyFacilityStatus", UiText.Get("InstallationSurveyFacility"),
+                            UiText.MemberDisplayName(owner), Mathf.CeilToInt((float)site.Health), site.MaximumHealth,
+                            Math.Ceiling(site.ExpiresAt - Time.timeAsDouble))));
+                    Assert.That(status.rectTransform.rect.height, Is.GreaterThanOrEqualTo(status.preferredHeight));
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(folder);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RadioNetworkTooltipShowsOwnedLifetimeOutsideTheAura()
         {
             UnitCommand.SelectMap01RosterTest(false);
