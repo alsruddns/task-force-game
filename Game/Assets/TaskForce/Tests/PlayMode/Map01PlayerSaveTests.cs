@@ -20785,6 +20785,50 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01RifleWTooltipUsesCurrentCooldownWithoutCasting()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            unit.Progression.AwardExperience(10000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest W");
+            Assert.That(hud.CloseSkillInvestment(), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+
+            var skill = ClassSkills.RifleAreaStatus;
+            Assert.That(skill.TryRank(unit.Progression, out var rank), Is.True);
+            var slot = GameObject.Find("Skill W");
+            ExecuteEvents.Execute(slot, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertTooltip(25);
+
+            Assert.That(unit.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("gear.communications"))), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertTooltip(22.5);
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+
+            void AssertTooltip(double cooldown)
+            {
+                double now = Time.timeAsDouble;
+                Assert.That(unit.SkillOrders.CooldownFor(skill, rank, now), Is.EqualTo(cooldown).Within(.001));
+                string expected = UiText.Get("SkillAreaHealthTooltip", UiText.Get(skill.LabelKey), rank.AreaRadius,
+                    rank.AreaHealthLoss, unit.SkillOrders.EnergyCost(skill, rank, now), cooldown);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(expected));
+                Assert.That(actor.Alive, Is.True);
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");
