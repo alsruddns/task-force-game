@@ -4738,6 +4738,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SniperQInvestsAndRestoresIndependentEffectiveStats()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SniperQStats-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Sniper Q stats";
+                ClickRosterTestButton("Map01 Test Add sniper");
+                ClickRosterTestButton("Map01 Test Add sniper");
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 3");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var trained = command.SquadMembers[0];
+                var control = command.SquadMembers[1];
+                var trainedId = trained.DeploymentMember.Id;
+                var controlId = control.DeploymentMember.Id;
+                var skill = ClassSkills.Resolve(ClassSkills.Sniper, GrowthSkill.Q);
+                Assert.That(skill.Id, Is.EqualTo("sniper-marksmanship"));
+                AssertStats(trained, control, 0);
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                command.GetComponent<UnitSelection>().SelectSingle(trained, false);
+                trained.Progression.AwardExperience(100000);
+                long startingPoints = trained.Progression.SkillPoints;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                for (int rank = 1; rank <= 4; rank++)
+                {
+                    ClickRosterTestButton("Invest Q");
+                    Assert.That(trained.Progression.SkillPoints, Is.EqualTo(startingPoints - rank));
+                    AssertStats(trained, control, rank);
+                }
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                trained = command.SquadMembers.Single(member => member.DeploymentMember.Id == trainedId);
+                control = command.SquadMembers.Single(member => member.DeploymentMember.Id == controlId);
+                Assert.That(trained.Progression.SkillPoints, Is.EqualTo(startingPoints - 4));
+                AssertStats(trained, control, 4);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void AssertStats(SquadUnit trained, SquadUnit control, int rank)
+            {
+                Assert.That(trained.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(rank));
+                Assert.That(control.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+                var baseline = control.GetComponent<Combatant>().AttackProfile;
+                var current = trained.GetComponent<Combatant>().AttackProfile;
+                Assert.That(baseline.CriticalChance, Is.EqualTo(.05).Within(.00001));
+                Assert.That(baseline.CriticalMultiplier, Is.EqualTo(1.5).Within(.00001));
+                Assert.That(current.Accuracy - baseline.Accuracy, Is.EqualTo(rank * .05).Within(.00001));
+                Assert.That(Math.Clamp(current.Accuracy, 0, 1),
+                    Is.EqualTo(Math.Clamp(baseline.Accuracy + rank * .05, 0, 1)).Within(.00001));
+                Assert.That(current.CriticalChance - baseline.CriticalChance, Is.EqualTo(rank * .05).Within(.00001));
+                Assert.That(current.CriticalMultiplier - baseline.CriticalMultiplier, Is.EqualTo(rank * 3));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MarksmanCriticalStatAddsDistinctBonusesAndOneAura()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarksmanCritical-" + Guid.NewGuid().ToString("N"));
