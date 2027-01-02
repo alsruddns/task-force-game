@@ -20,6 +20,66 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AdaptedMap01RunnerKeepsSprintBonusIntoHeadwind()
+        {
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, new TraitProfile(),
+                    new[] { (CommonTrait.WeatherAdaptation, CommonTrait.None) }), Is.True);
+                yield return null;
+                Time.timeScale = 0;
+
+                var encounter = command.ActiveEncounter;
+                SetWeather(encounter, WeatherKind.Snow, 0);
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                var navigation = unit.Navigation;
+                var map = command.MinimapLayout;
+                Assert.That(Map01Probe.TryCalibrationGround(navigation, map.timingStart, out var origin), Is.True);
+                Assert.That(navigation.Agent.Warp(origin), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+
+                var cycle = new WindCycle(encounter.DiagnosticSeed);
+                Vector3 destination = default;
+                bool foundHeadwind = false;
+                for (int i = 1; i * WindCycle.IntervalSeconds < encounter.Evacuation.CloseSeconds; i++)
+                {
+                    double elapsed = i * WindCycle.IntervalSeconds;
+                    var wind = cycle.At(elapsed);
+                    if (wind.HeadwindWalkPenalty <= 0) continue;
+                    destination = origin + wind.IncomingDirection * 12;
+                    if (command.MoveSelected(destination).MovedCount != 1) continue;
+                    var corners = navigation.OrdinaryMovePath.corners;
+                    if (corners.Length < 2 || wind.MovementPenalty(corners[1] - origin) <= 0)
+                        continue;
+                    encounter.Evacuation.Advance(elapsed - encounter.StatisticsTime);
+                    foundHeadwind = true;
+                    break;
+                }
+                Assert.That(foundHeadwind, Is.True);
+                Assert.That(command.MoveSelected(destination).MovedCount, Is.EqualTo(1));
+                float walking = navigation.Agent.speed;
+                Assert.That(walking, Is.EqualTo(actor.WalkSpeed).Within(.001));
+
+                command.ToggleSprintSelected();
+                Assert.That(navigation.SprintRequested, Is.True);
+                Assert.That(command.MoveSelected(destination).MovedCount, Is.EqualTo(1));
+                float sprintBonus = encounter.MatchStamina.running.At(navigation.CheckpointStamina).speedBonus *
+                    actor.MovementStatConversion;
+                Assert.That(sprintBonus, Is.GreaterThan(0));
+                Assert.That(navigation.Agent.speed, Is.EqualTo(walking + sprintBonus).Within(.001));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LiveMapWeatherCombinesNightVisionMovementAndResources()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");

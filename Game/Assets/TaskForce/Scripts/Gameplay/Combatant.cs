@@ -167,7 +167,7 @@ namespace TaskForce.Rts
         {
             if (squadMember == null || !CanReceiveMatchEffects) return normalSpeed;
             float penalty = encounter?.Wind?.MovementPenalty(travel) ?? 0;
-            return penalty == 0 ? normalSpeed : CalculateWalkSpeed(penalty);
+            return penalty == 0 ? normalSpeed : normalSpeed + (CalculateWalkSpeed(penalty) - WalkSpeed);
         }
 
         private float CalculateWalkSpeed(float penalty, float increase = 0) => UnitInventory.ApplyLoad(
