@@ -837,7 +837,8 @@ namespace TaskForce.Rts
             foreach (var value in installations)
             {
                 float rate = value.RecoveryRateAt(kind, point, now);
-                if (rate > strongest.Rate) strongest = (rate, value.Owner);
+                if (rate > strongest.Rate && SameSupportFloor(value.transform.position, point))
+                    strongest = (rate, value.Owner);
             }
             return strongest;
         }

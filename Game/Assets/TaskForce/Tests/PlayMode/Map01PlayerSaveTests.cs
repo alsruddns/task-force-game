@@ -20584,6 +20584,55 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01CampfireRecoveryStaysOnItsOwnFloorNearTerraces()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var deck = GameObject.Find("Forward base | Terrace 3 landing").GetComponent<BoxCollider>().bounds;
+            var upper = new Vector3(deck.center.x, deck.max.y, deck.center.z);
+            Assert.That(unit.Navigation.TrySpawnPosition(upper, .5f, out upper), Is.True);
+            Assert.That(command.FloorRules.FloorAt(upper), Is.EqualTo(3));
+
+            var definition = InventoryCatalog.FindPickup("campfire");
+            var kind = definition.Installation.Value;
+            var tuning = FacilityRecoverySettings.Read(command.MinimapLayout, kind);
+            var ground = Map01Probe.CampfirePad;
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Snow, 0);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, ground, Vector3.back), Is.True);
+            var item = new ItemInstance(definition);
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(command.PlaceInventoryFlare(unit, 0, item, ground), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + definition.Duration + .1, .01f);
+            var campfire = encounter.Installations.Single();
+            Assert.That(Vector3.Distance(upper, campfire.transform.position), Is.LessThan(tuning.Radius));
+
+            actor.ReceiveDirectHealthDamage(80, origin: MatchDamageOrigin.Environment);
+            double health = actor.CurrentHealth;
+            Assert.That(unit.Navigation.Agent.Warp(upper), Is.True);
+            Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(3));
+            actor.Recover(1);
+            double upperGain = actor.CurrentHealth - health;
+            Assert.That(encounter.InstallationRecoveryAt(kind, unit.transform.position, Time.timeAsDouble), Is.Zero);
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, ground, Vector3.back), Is.True);
+            health = actor.CurrentHealth;
+            actor.Recover(1);
+            Assert.That(actor.CurrentHealth - health, Is.EqualTo(upperGain + tuning.Rate).Within(.001));
+            var source = encounter.InstallationRecoverySourceAt(kind, unit.transform.position, Time.timeAsDouble);
+            Assert.That(source.Owner, Is.SameAs(unit));
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");
