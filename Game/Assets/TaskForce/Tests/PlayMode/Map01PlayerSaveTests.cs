@@ -16553,6 +16553,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LightStartsRechargingWithinItsDepletionFrameAtThreeTimesSpeed()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LightDepletion-" + Guid.NewGuid().ToString("N"));
+            string hudKey = "TaskForce-LightDepletion-Hud-" + Guid.NewGuid().ToString("N");
+            float previousScale = Time.timeScale;
+            float previousCaptureDelta = Time.captureDeltaTime;
+            Time.timeScale = 1;
+            Time.captureDeltaTime = .01f;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = hudKey;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Light depletion";
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var input = command.GetComponent<RtsInputController>();
+                var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(point);
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                var lamp = encounter.Installations.Single();
+                var lampId = lamp.EntityId;
+                input.SelectInstallation(lamp);
+                yield return null;
+
+                Click("Operate installation");
+                Assert.That(lamp.LightOn, Is.True);
+                lamp.Advance((float)(lamp.Energy - .25));
+                Click("Pause Match");
+                Click("Match Speed 30");
+                yield return null;
+                Assert.That(lamp.Energy, Is.EqualTo(.25));
+                Assert.That(lamp.LightOn, Is.True);
+
+                Click("Resume Match");
+                Assert.That(Time.timeScale, Is.EqualTo(3));
+                encounter.AdvanceInstallations(Time.timeAsDouble + .75, .75f);
+                Assert.That(lamp.LightOn, Is.False);
+                Assert.That(lamp.Energy, Is.EqualTo(.75).Within(.000001));
+                yield return null;
+
+                Click("Pause Match");
+                double savedEnergy = lamp.Energy;
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                lamp = command.ActiveEncounter.Installations.Single();
+                Assert.That(lamp.EntityId, Is.EqualTo(lampId));
+                Assert.That(lamp.LightOn, Is.False);
+                Assert.That(lamp.Energy, Is.InRange(savedEnergy, savedEnergy + .15));
+                Assert.That(Time.timeScale, Is.EqualTo(3));
+            }
+            finally
+            {
+                Time.captureDeltaTime = previousCaptureDelta;
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(hudKey);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LightRecoveryRequiresInventorySpaceAndReturnsTheSameItemAfterContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LightRecovery-" + Guid.NewGuid().ToString("N"));

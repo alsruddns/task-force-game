@@ -128,14 +128,24 @@ namespace TaskForce.Rts
         {
             if (!Active || seconds <= 0 || Kind is InstallationKind.ReconRadar or InstallationKind.TrainingTankSupport) return;
             Heal(seconds);
-            if (Kind == InstallationKind.OccupiedStation) AdvanceStation(seconds);
-            else if (Kind == InstallationKind.Light && LightOn)
+            if (Kind == InstallationKind.OccupiedStation)
             {
-                Energy = Math.Max(0, Energy - seconds);
+                AdvanceStation(seconds);
+                return;
+            }
+
+            double idleSeconds = seconds;
+            if (Kind == InstallationKind.Light && LightOn)
+            {
+                double runningSeconds = Math.Min(Energy, seconds);
+                Energy -= runningSeconds;
+                idleSeconds -= runningSeconds;
                 if (Energy == 0) SetLightState(false);
             }
-            else Energy = Math.Min(MaximumEnergy,
-                Energy + (IsEngineerFacility(Kind) ? ClassSkills.EngineerFacilityIdleRecovery : 1.5) * seconds);
+
+            if (idleSeconds > 0)
+                Energy = Math.Min(MaximumEnergy,
+                    Energy + (IsEngineerFacility(Kind) ? ClassSkills.EngineerFacilityIdleRecovery : 1.5) * idleSeconds);
         }
 
         internal double GeneratorChargeShare(float seconds, int recipients) =>
