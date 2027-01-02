@@ -298,6 +298,8 @@ namespace TaskForce.Rts
             if (inventoryPanel == null) return;
             if (inventoryDrag != null && (!command.AcceptsWorldInput || inventoryDrag.Source != inspectedUnit ||
                 !EligibleRecipient(inspectedUnit))) CancelInventoryDrag();
+            if (pendingMove is { IsTransfer: true } transfer && !EligibleRecipient(transfer.Recipient))
+                CancelInventoryQuantity();
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
             if (matchInventoryDock != null)

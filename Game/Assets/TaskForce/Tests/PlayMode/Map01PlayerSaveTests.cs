@@ -19573,6 +19573,84 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CancelsPendingInventoryTransferWhenTheRecipientLeavesTheMatch()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.PrepareRosterProbe(command, new TraitProfile(), 3), Is.True);
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var remaining = command.SquadMembers[2];
+            var pad = MapRoute.Flat(Map01Probe.CampfirePad);
+            for (int i = 0; i < command.SquadMembers.Count; i++)
+            {
+                Assert.That(MapRoute.TryGround(pad + Vector2.right * (i * 2 + 1), out var point), Is.True);
+                Assert.That(command.SquadMembers[i].Navigation.Agent.Warp(point), Is.True);
+            }
+
+            var definition = InventoryCatalog.FindPickup("energy");
+            var first = new ItemInstance(definition);
+            var second = new ItemInstance(definition);
+            Assert.That(donor.Inventory.TryStore(first), Is.True);
+            Assert.That(donor.Inventory.TryStore(second), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+            yield return null;
+            if (GameObject.Find("Inventory Recipient") == null) Click("Combat Inventory Details");
+            yield return null;
+
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.QueueModifier, Key.RightShift, out _),
+                    Is.EqualTo(ShortcutBindResult.Applied));
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                keyboard.MakeCurrent();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.RightShift));
+                yield return null;
+                Assert.That(command.GetComponent<RtsInputController>().QueueModifierHeld, Is.True);
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second }));
+                Canvas.ForceUpdateCanvases();
+                DragRecoveryToRecipient();
+                var quantity = GameObject.Find("Inventory Quantity");
+                Assert.That(quantity, Is.Not.Null);
+                var confirmation = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
+                Assert.That(confirmation.interactable, Is.True);
+
+                recipient.HasExtracted = true;
+                yield return null;
+                Assert.That(quantity.activeInHierarchy, Is.False);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.Not.SameAs(quantity));
+                confirmation.onClick.Invoke();
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second }));
+                Assert.That(recipient.Inventory.Count(definition.Id), Is.Zero);
+                Assert.That(remaining.Inventory.Count(definition.Id), Is.Zero);
+
+                DragRecoveryToRecipient();
+                Click("Inventory Apply Quantity");
+                Assert.That(donor.Inventory.At(0), Is.SameAs(second));
+                Assert.That(remaining.Inventory.At(0), Is.SameAs(first));
+                Assert.That(recipient.Inventory.Count(definition.Id), Is.Zero);
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RecoveryTransferPinsNamedRecipientAndPreservesInstancesThroughContinue([Values(1, 8)] int memberCount)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
