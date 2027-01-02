@@ -401,6 +401,18 @@ namespace TaskForce.Rts
                     if (active > 0)
                         details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
                 }
+                else if (definition.Id == ClassSkills.SurveyFacilityId)
+                {
+                    details = FormatSkillRank(actor, definition, rank, progress.SkillRank(definition.Investment), now);
+                    double remaining = command.ActiveEncounter.OwnedSurveyFacilityRemaining(actor.InstallationOwner, now);
+                    if (remaining > 0)
+                    {
+                        expandedDetails = true;
+                        details += "\n" + UiText.Get("SkillSurveyOwnedRemaining", Math.Ceiling(remaining));
+                        if (orders.Read(definition, now).Status == SkillResult.None)
+                            statusOverride = UiText.Get("SkillReconRadarCapacity");
+                    }
+                }
                 else if (definition == ClassSkills.ItemRadar)
                     details = UiText.Get("SkillItemRadarTooltip", label, actor.ItemRadarRadius,
                         UiText.Get(actor.ItemRadarActive ? "SkillRadarOn" : "SkillRadarOff"),

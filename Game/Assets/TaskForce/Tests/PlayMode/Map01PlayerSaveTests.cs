@@ -11030,6 +11030,75 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SurveyFacilityHoverShowsTheSelectedOwnersPlacementLimit()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.ElectronicWarfareRoleId);
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.ElectronicWarfareRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var selection = command.GetComponent<UnitSelection>();
+                var owner = command.SquadMembers[0];
+                var ally = command.SquadMembers[1];
+                foreach (var member in new[] { owner, ally })
+                {
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(450);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, point, Vector3.back), Is.True);
+                Assert.That(ClassSkills.SurveyFacility.TryRank(owner.Progression, out var rank), Is.True);
+                Assert.That(encounter.PlaceSurveyFacility(owner.GetComponent<Combatant>(), point, 0, rank), Is.True);
+
+                yield return CheckHover(owner, atLimit: true);
+                yield return CheckHover(ally, atLimit: false);
+                double now = Time.timeAsDouble;
+                encounter.AdvanceInstallations(now + encounter.OwnedSurveyFacilityRemaining(owner, now) + .01, .01f);
+                yield return CheckHover(owner, atLimit: false);
+
+                IEnumerator CheckHover(SquadUnit member, bool atLimit)
+                {
+                    selection.SelectSingle(member, false);
+                    yield return new WaitForSecondsRealtime(.15f);
+                    var hover = GameObject.Find("Skill W").GetComponent<EventTrigger>();
+                    hover.OnPointerEnter(null);
+                    yield return new WaitForSecondsRealtime(.15f);
+                    var text = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                    string limit = UiText.Get("SkillReconRadarCapacity");
+                    string ready = UiText.Get("SkillNone");
+                    if (atLimit)
+                    {
+                        double remaining = encounter.OwnedSurveyFacilityRemaining(member, Time.timeAsDouble);
+                        Assert.That(text, Does.Contain(limit).And.Not.Contain(ready));
+                        Assert.That(text, Does.Contain(UiText.Get("SkillSurveyOwnedRemaining", Math.Ceiling(remaining))));
+                    }
+                    else Assert.That(text, Does.Contain(ready).And.Not.Contain(limit));
+                    hover.OnPointerExit(null);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SurveyFacilityShowsItsIndividualOwnerWhenSelected()
         {
             string previousLanguage = UiText.PreferredLanguage;

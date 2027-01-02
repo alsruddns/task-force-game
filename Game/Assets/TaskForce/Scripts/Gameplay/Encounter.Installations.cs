@@ -340,15 +340,17 @@ namespace TaskForce.Rts
         internal bool CreateTankSupport(Combatant actor, Vector3 point) =>
             CreateInstallation(actor, InstallationKind.TrainingTankSupport, point, 0, ClassSkills.TankSupportRules.health);
 
-        internal bool CanPlaceSurveyFacility(Combatant actor, Vector3 point, double now)
+        internal double OwnedSurveyFacilityRemaining(SquadUnit owner, double now)
         {
-            if (!IsolatedRoleRoster || MatchEnded || !CanTargetInstallation(actor, point, InstallationKind.SurveyFacility, 0, now))
-                return false;
             foreach (var value in installations)
-                if (value.Kind == InstallationKind.SurveyFacility && value.Owner == actor.InstallationOwner &&
-                    value.Active && value.ExpiresAt > now) return false;
-            return true;
+                if (value.Kind == InstallationKind.SurveyFacility && value.Owner == owner &&
+                    value.Active && value.ExpiresAt > now) return value.ExpiresAt - now;
+            return 0;
         }
+
+        internal bool CanPlaceSurveyFacility(Combatant actor, Vector3 point, double now) =>
+            IsolatedRoleRoster && !MatchEnded && CanTargetInstallation(actor, point, InstallationKind.SurveyFacility, 0, now) &&
+            OwnedSurveyFacilityRemaining(actor.InstallationOwner, now) <= 0;
 
         internal bool PlaceSurveyFacility(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
             CanPlaceSurveyFacility(actor, point, Time.timeAsDouble) &&
