@@ -207,6 +207,7 @@ namespace TaskForce.Rts
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             ApplyTreeVariants(saved.entities.treeVariants);
             RestorePyroBurns(saved.entities.pyroBurns, monsters, now);
+            if (!RestoreCreatureLinks(saved.entities.creatureLinks, allies)) return CheckpointStatus.Corrupt;
             if (TemporaryRescueMember == null && SideObjectives.Completed(SurvivalObjectiveRules.Rescue))
             {
                 var site = SideObjectives.Sites.First(value => value.Id == SurvivalObjectiveRules.Rescue);

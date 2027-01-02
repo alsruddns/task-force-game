@@ -501,6 +501,12 @@ namespace TaskForce.Rts
                         rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, SupportEnergy(),
                         cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
+                else if (definition == ClassSkills.CreatureLink)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillCreatureLinkTooltip", label, rank.AreaHealthLoss,
+                        rank.AreaRadius, rank.Energy, rank.Cooldown);
+                }
                 else if (definition == ClassSkills.MarkerRecovery)
                 {
                     expandedDetails = true;
@@ -854,7 +860,8 @@ namespace TaskForce.Rts
             if (skillPanel == null) return;
             var unit = command.ActiveSkillUnit;
             double now = Time.timeAsDouble;
-            Vector3? cue = unit?.SkillOrders?.VisualPoint(now);
+            Vector3? cue = unit != null ? command.ActiveEncounter?.VisibleCreatureLinkPoint(unit) : null;
+            cue ??= unit?.SkillOrders?.VisualPoint(now);
             Camera view = Camera.main;
             skillCue.gameObject.SetActive(cue.HasValue && view != null);
             if (cue.HasValue && view != null)
@@ -1022,6 +1029,8 @@ namespace TaskForce.Rts
                 }
                 else if (entry.Status == SkillResult.Silenced)
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillSilenced")}";
+                else if (definition == ClassSkills.CreatureLink && actor.HasActiveCreatureLink)
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillCreatureLinkReady")}";
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
                 else if (SkillDisplayStatus(actor, definition, entry.Status) == SkillResult.NoBenefit)

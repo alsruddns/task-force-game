@@ -24,6 +24,7 @@ namespace TaskForce.Rts
             AdvanceTimedCreatureAreas(now);
             AdvancePyroBurns(now);
             AdvanceStaticSupport(now);
+            AdvanceCreatureLinks(now);
             int surviving = 0, extracted = 0;
             for (int index = 0; index < squad.Count; index++)
             {

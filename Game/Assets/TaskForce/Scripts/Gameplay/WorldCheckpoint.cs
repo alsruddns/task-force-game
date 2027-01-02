@@ -10,6 +10,16 @@ namespace TaskForce.Rts
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]
+    internal sealed class CreatureLinkCheckpoint
+    {
+        public string owner, creature;
+        public int rank;
+
+        internal bool Valid => rank is >= 1 and <= GrowthInvestment.Limit &&
+            Guid.TryParseExact(creature, "N", out var id) && id != Guid.Empty;
+    }
+
+    [Serializable]
     internal sealed class DemolitionPlacementCheckpoint
     {
         public string id, owner, skill;
@@ -37,6 +47,7 @@ namespace TaskForce.Rts
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
         public TerrainContaminationCheckpoint terrainContamination;
         public PyroBurnStatusCheckpoint[] pyroBurns;
+        public CreatureLinkCheckpoint[] creatureLinks;
         // Keep the original serialized key for saves made before fields were shared.
         public TimedCreatureAreaCheckpoint[] infiltrationFields;
         public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
@@ -115,6 +126,14 @@ namespace TaskForce.Rts
                 foreach (var burn in pyroBurns)
                     if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || burn?.Valid != true ||
                         !units.Contains(burn.owner) || !targets.Add(burn.target)) return false;
+            }
+
+            if (creatureLinks != null)
+            {
+                var linkedOwners = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var link in creatureLinks)
+                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || link?.Valid != true ||
+                        !units.Contains(link.owner) || !linkedOwners.Add(link.owner)) return false;
             }
 
             if (infiltrationFields != null)

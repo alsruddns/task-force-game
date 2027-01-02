@@ -56,6 +56,7 @@ namespace TaskForce.Rts
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
                 terrainContamination = terrainContamination?.Capture() ?? default,
                 pyroBurns = CapturePyroBurns(now),
+                creatureLinks = CaptureCreatureLinks(),
                 infiltrationFields = CaptureTimedCreatureAreas(now),
                 silenceAura = silenceAura,
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
@@ -272,6 +273,13 @@ namespace TaskForce.Rts
                             target.State.source != MonsterSpawnSource.IndependentDirect) && saved.treeVariants?.Any(tree =>
                             tree.id == burn.target && tree.variant == TreeVariant.Infected && !tree.removed) != true))
                         return false;
+
+            if (saved.creatureLinks != null)
+                foreach (var link in saved.creatureLinks)
+                    if (!owners.TryGetValue(link.owner, out var owner) || owner.State.role != DevelopmentDemolition.RoleId ||
+                        link.rank > owner.Progress.SkillRank(GrowthSkill.R) ||
+                        (!result.Monsters.ContainsKey(link.creature) && saved.treeVariants?.Any(tree =>
+                            tree.id == link.creature && tree.variant == TreeVariant.Infected && !tree.removed) != true)) return false;
 
             if (saved.demolitionPlacements != null)
                 foreach (var marker in saved.demolitionPlacements)

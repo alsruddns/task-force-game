@@ -2382,6 +2382,113 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CreatureLinkSharesSightAndEndsOnceThroughBothPaths()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01CreatureLink-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Shared creature mark";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var owner = command.SquadMembers[0];
+                var other = command.SquadMembers[1];
+
+                Vector3 origin = Ground(-1050, -1200);
+                Assert.That(owner.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(other.Navigation.Agent.Warp(Ground(-1052, -1200)), Is.True);
+                foreach (var member in command.SquadMembers)
+                {
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(100000);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                var marked = Spawn(-1044, -1180);
+                var nearby = Spawn(-1030, -940);
+                var outside = Spawn(-950, -940);
+                encounter.FlareVision.Add(marked.transform.position, Time.timeAsDouble,
+                    new VisionSettings.FlareSettings { radius = 5, durationSeconds = 20 }, planar: true);
+                double original = marked.CurrentHealth, nearHp = nearby.CurrentHealth, farHp = outside.CurrentHealth;
+                var ownerActor = owner.GetComponent<Combatant>();
+                double mp = ownerActor.Energy;
+                selection.SelectSingle(owner, false);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: marked)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(ownerActor.Energy, Is.EqualTo(mp - 100));
+                Assert.That(marked.CurrentHealth, Is.EqualTo(original));
+                Assert.That(owner.SkillOrders.Read(ClassSkills.CreatureLink, Time.timeAsDouble).Seconds, Is.Zero);
+
+                var newer = Ground(-1050, -940);
+                Assert.That(marked.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(newer), Is.True);
+                Assert.That(encounter.VisibleCreatureLinkPoint(owner), Is.EqualTo(marked.CreatureMarkerPosition));
+                Assert.That(encounter.CanExploreMapPoint(newer), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var captured, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(captured.entities.creatureLinks.Single().creature, Is.EqualTo(marked.WorldEntityId.ToString("N")));
+                Assert.That(encounter.PreviewCheckpoint(captured, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(encounter.HasCreatureLink(owner), Is.False);
+                Assert.That(marked.CurrentHealth, Is.EqualTo(original - 9000));
+                Assert.That(nearby.CurrentHealth, Is.EqualTo(nearHp - 9000));
+                Assert.That(outside.CurrentHealth, Is.EqualTo(farHp));
+                Assert.That(ownerActor.Energy, Is.EqualTo(mp - 100));
+                Assert.That(owner.SkillOrders.Read(ClassSkills.CreatureLink, Time.timeAsDouble).Seconds, Is.EqualTo(300).Within(.05));
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(marked.CurrentHealth, Is.EqualTo(original - 9000));
+
+                selection.SelectSingle(other, false);
+                Assert.That(other.Navigation.Agent.Warp(Ground(-1050, -960)), Is.True);
+                encounter.FlareVision.Add(newer, Time.timeAsDouble,
+                    new VisionSettings.FlareSettings { radius = 5, durationSeconds = 20 }, planar: true);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: marked)), Is.EqualTo(SkillResult.Applied));
+                marked.ReceiveDirectHealthDamage(marked.CurrentHealth, origin: MatchDamageOrigin.Status);
+                Assert.That(encounter.HasCreatureLink(other), Is.False);
+                Assert.That(other.SkillOrders.Read(ClassSkills.CreatureLink, Time.timeAsDouble).Seconds, Is.EqualTo(300).Within(.05));
+                Assert.That(nearby.CurrentHealth, Is.EqualTo(nearHp - 9000));
+                Assert.That(encounter.CaptureCheckpoint(out var finished, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(finished.entities.creatureLinks, Is.Null.Or.Empty);
+
+                Vector3 Ground(float x, float z)
+                {
+                    Assert.That(MapRoute.TryGround(new Vector2(x, z), out var point), Is.True);
+                    return point;
+                }
+
+                Combatant Spawn(float x, float z)
+                {
+                    var creature = encounter.SpawnMonster(Ground(x, z), "titan");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01BothSupportRolesRecoverInactiveMarkersWithBagSpace()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MarkerRecovery-" + Guid.NewGuid().ToString("N"));

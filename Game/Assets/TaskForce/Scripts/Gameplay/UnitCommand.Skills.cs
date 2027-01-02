@@ -72,6 +72,13 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
                 return SkillResult.Blocked;
             if (source.SkillOrders.BlocksNewSkill(skill)) return SkillResult.Silenced;
+            if (skill == ClassSkills.CreatureLink && ActiveEncounter.HasCreatureLink(source))
+            {
+                var owner = source.GetComponent<Combatant>();
+                if (!owner.CanUseIsolatedVitalSkill(DevelopmentDemolition.RoleId)) return SkillResult.Blocked;
+                return ActiveEncounter.TryCompleteCreatureLink(owner, Time.timeAsDouble)
+                    ? SkillResult.Applied : SkillResult.InvalidTarget;
+            }
             if (skill == ClassSkills.MarkerRecovery && source.TryGetComponent<Combatant>(out var caster) &&
                 !ActiveEncounter.TrySelectDemolitionMarker(caster, target.Point, out target)) return SkillResult.InvalidTarget;
             if (ClassSkills.IsLogisticsSupply(skill?.Id))

@@ -75,6 +75,7 @@ namespace TaskForce.Rts
                 {
                     AdvanceCorpseCooldowns(now);
                     AdvanceStaticSupport(now);
+                    AdvanceCreatureLinks(now);
                     AdvanceTimedCreatureAreas(now);
                     AdvancePyroBurns(now);
                     AdvanceSupplySharing(now);
@@ -264,7 +265,7 @@ namespace TaskForce.Rts
             Vector3 point = enemy.CreatureMarkerPosition;
             if (enemy.IsBuriedAbyssWormAt(now))
                 return FlareVision.Covers(point, now, RevealSource.InventoryIllumination);
-            return reconRadar.Covers(point, now) || CanSquadSeeAt(point, now, observers);
+            return CreatureLinkCovers(point) || reconRadar.Covers(point, now) || CanSquadSeeAt(point, now, observers);
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
@@ -277,7 +278,7 @@ namespace TaskForce.Rts
 
         // Supplies and neutral map objectives opt into continuous exploration visibility.
         internal bool CanExploreMapPoint(Vector3 point) =>
-            CanExploreBaseMapPoint(point) || StaticSupportCoversExploration(point, Time.timeAsDouble);
+            CreatureLinkCovers(point) || CanExploreBaseMapPoint(point) || StaticSupportCoversExploration(point, Time.timeAsDouble);
 
         private bool CanExploreBaseMapPoint(Vector3 point) => ExplorationLightCovers(point, installations) ||
             squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
@@ -295,6 +296,7 @@ namespace TaskForce.Rts
             {
                 foreach (var marker in staticSupport)
                     if (marker.ExpiresAt > now) explorationObservers.Add(marker.Sight);
+                CopyCreatureLinkSight(explorationObservers);
                 // Survey observers are only used to draw terrain; the existing item and creature paths are separate.
                 foreach (var area in radioSurveys.Areas)
                     explorationObservers.Add(new SquadVision.ObserverSight(area.Center,
@@ -1005,6 +1007,7 @@ namespace TaskForce.Rts
         private void OnEnemyDefeated(Combatant enemy, int generation)
         {
             if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
+            EndCreatureLinksFor(enemy, Time.timeAsDouble);
             CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves, Roaming);
             if (enemy.Monster?.CanSpawnFixedTree == true)
             {
@@ -1028,6 +1031,7 @@ namespace TaskForce.Rts
 
         internal void Recycle(Combatant enemy)
         {
+            EndCreatureLinksFor(enemy, Time.timeAsDouble);
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
             if (enemy == silenceActor)

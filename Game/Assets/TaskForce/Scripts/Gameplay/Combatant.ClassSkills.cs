@@ -812,6 +812,17 @@ namespace TaskForce.Rts
         internal bool PlaceEngineerFacility(InstallationKind kind, Vector3 point, float yaw, SkillRankData rank) =>
             encounter.PlaceEngineerFacility(this, kind, point, yaw, rank);
 
+        internal bool HasActiveCreatureLink => encounter?.HasCreatureLink(squadMember) == true;
+
+        internal bool CanMarkCreature(Combatant target) =>
+            CanUseIsolatedVitalSkill(DevelopmentDemolition.RoleId) &&
+            !encounter.HasCreatureLink(squadMember) && IsValidMonsterStatusTarget(target) &&
+            encounter.SameSupportFloor(transform.position, target.CreatureMarkerPosition) &&
+            encounter.IsCreaturePresented(target);
+
+        internal bool TryMarkCreature(Combatant target) =>
+            CanMarkCreature(target) && encounter.TryAddCreatureLink(this, target, ClassRank(GrowthSkill.R));
+
         internal bool CanRecoverDemolitionMarker(SkillTarget target) =>
             CanUseIsolatedVitalSkill(ClassRole) && ClassSkills.HasMarkerRecovery(ClassRole) &&
             encounter.CanRecoverDemolitionMarker(this, target);

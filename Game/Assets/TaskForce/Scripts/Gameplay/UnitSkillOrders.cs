@@ -223,7 +223,7 @@ namespace TaskForce.Rts
                 skill.Id == ClassSkills.StaticSupportId && actor.HasStaticSupport(now)))
                 return (SkillResult.Blocked, EnergyCost(skill, data, now), 0, data.Charges, 0);
             var state = Recharge(skill, data, now);
-            int energy = EnergyCost(skill, data, now);
+            int energy = skill == ClassSkills.CreatureLink && actor.HasActiveCreatureLink ? 0 : EnergyCost(skill, data, now);
             return (!CanAct ? SkillResult.Blocked : silenced ? SkillResult.Silenced :
                 !state.CanSpend(now) ? SkillResult.Cooldown :
                 actor.Energy < energy || (skill == ClassSkills.BioProtection && !actor.BioProtectionActive && actor.Energy <= 0) ||
@@ -319,6 +319,7 @@ namespace TaskForce.Rts
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
                 skill == ClassSkills.InfiltrationFloorMove || skill == ClassSkills.RifleFocus || skill == ClassSkills.MarkerRecovery ||
+                skill == ClassSkills.CreatureLink ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
                     ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId or ClassSkills.MortarPulseId or ClassSkills.MortarRecoveryId or ClassSkills.GrenadierSequenceId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
@@ -818,7 +819,7 @@ namespace TaskForce.Rts
         private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now, double? cooldown = null)
         {
             if (!actor.PaySkillEnergy(BaseEnergyCost(skill, rank), now)) return false;
-            if (skill.Id is not (ClassSkills.TankSupportSummonId or ClassSkills.StaticSupportId))
+            if (skill.Id is not (ClassSkills.TankSupportSummonId or ClassSkills.StaticSupportId or ClassSkills.CreatureLinkId))
                 recharge.Spend(now, cooldown ?? CooldownFor(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
             return true;

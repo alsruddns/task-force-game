@@ -194,6 +194,7 @@ namespace TaskForce.Rts
             (DevelopmentDemolition.RoleId, GrowthSkill.Q) => DemolitionAreaPreview,
             (DevelopmentDemolition.RoleId, GrowthSkill.W) => DemolitionPlacementW.Value,
             (DevelopmentDemolition.RoleId, GrowthSkill.E) => DemolitionPlacementE.Value,
+            (DevelopmentDemolition.RoleId, GrowthSkill.R) => CreatureLink,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
@@ -663,6 +664,18 @@ namespace TaskForce.Rts
         internal static SkillDefinition DemolitionAreaPreview => DemolitionAreaDefinition.Value;
 
         internal const string DemolitionPlacementWId = "demolition-placement-w", DemolitionPlacementEId = "demolition-placement-e";
+        internal const string CreatureLinkId = "demolition-creature-link";
+        internal static readonly SkillDefinition CreatureLink = new(CreatureLinkId, GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
+            {
+                new(100, 300, areaRadius: 70, areaHealthLoss: 9000),
+                new(100, 300, areaRadius: 70, areaHealthLoss: 12000),
+                new(100, 300, areaRadius: 70, areaHealthLoss: 15000),
+                new(100, 300, areaRadius: 70, areaHealthLoss: 17000)
+            }, null, (actor, target, _) => actor.CanMarkCreature(target.Monster), labelKey: "SkillCreatureLink",
+            tryCommit: (actor, target, _) => actor.TryMarkCreature(target.Monster),
+            damageClassification: ExplosiveAreaClassification);
+
         internal const string MarkerRecoveryId = "placement-marker-recovery";
         internal const float MarkerRecoveryReach = 1;
         internal static bool HasMarkerRecovery(string role) => role is Engineer or DevelopmentDemolition.RoleId;

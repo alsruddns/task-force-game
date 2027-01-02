@@ -131,6 +131,139 @@ namespace TaskForce.Rts
             }
             return rows;
         }
+        private readonly List<(Combatant Owner, Combatant Target, Guid TargetId, int Rank, float Radius)> creatureLinks = new();
+
+        private int CreatureLinkIndex(SquadUnit owner) => owner == null
+            ? -1 : creatureLinks.FindIndex(link => link.Owner.InstallationOwner == owner);
+
+        private static bool CreatureLinkTargetValid(Combatant target, Guid id) =>
+            target != null && target.CanReceiveMatchEffects && target.WorldEntityId == id;
+
+        internal bool HasCreatureLink(SquadUnit owner)
+        {
+            int index = CreatureLinkIndex(owner);
+            return index >= 0 && CreatureLinkTargetValid(creatureLinks[index].Target, creatureLinks[index].TargetId);
+        }
+
+        internal bool TryAddCreatureLink(Combatant owner, Combatant target, int rank)
+        {
+            if (CreatureLinkIndex(owner.InstallationOwner) >= 0 ||
+                !ClassSkills.CreatureLink.TryGetRank(rank, out _)) return false;
+
+            if (!target.TryGetComponent<Collider>(out var body)) body = target.GetComponentInChildren<Collider>();
+            var extents = body != null ? body.bounds.extents : Vector3.zero;
+            float radius = Mathf.Max(extents.x, extents.z);
+            if (radius <= 0 && target.GetComponentInChildren<Renderer>() is { } model)
+            {
+                extents = model.bounds.extents;
+                radius = Mathf.Max(extents.x, extents.z);
+            }
+            if (radius <= 0) return false;
+            creatureLinks.Add((owner, target, target.WorldEntityId, rank, radius));
+            InvalidateExplorationShade();
+            return true;
+        }
+
+        internal bool TryCompleteCreatureLink(Combatant owner, double now)
+        {
+            int index = CreatureLinkIndex(owner.InstallationOwner);
+            if (index < 0) return false;
+
+            var link = creatureLinks[index];
+            bool valid = CreatureLinkTargetValid(link.Target, link.TargetId) &&
+                ClassSkills.CreatureLink.TryGetRank(link.Rank, out _);
+            EndCreatureLink(index, now);
+            if (!valid) return false;
+
+            ClassSkills.CreatureLink.TryGetRank(link.Rank, out var rank);
+            Vector3 point = link.Target.CreatureMarkerPosition;
+            var classification = ClassSkills.CreatureLink.DamageClassification;
+            owner.ApplyMonsterAreaHealthStatus(point, CheckpointFloor(point), rank.AreaRadius,
+                rank.AreaHealthLoss, classification, readout: (ClassSkills.CreatureLinkId, classification));
+            return true;
+        }
+
+        private void EndCreatureLink(int index, double now)
+        {
+            var link = creatureLinks[index];
+            creatureLinks.RemoveAt(index);
+            if (!MatchEnded)
+                link.Owner.InstallationOwner.SkillOrders.BeginSupportCooldown(ClassSkills.CreatureLink, now);
+            InvalidateExplorationShade();
+        }
+
+        private void EndCreatureLinksFor(Combatant target, double now)
+        {
+            for (int i = creatureLinks.Count - 1; i >= 0; i--)
+                if (creatureLinks[i].Target == target) EndCreatureLink(i, now);
+        }
+
+        private void AdvanceCreatureLinks(double now)
+        {
+            for (int i = creatureLinks.Count - 1; i >= 0; i--)
+                if (!CreatureLinkTargetValid(creatureLinks[i].Target, creatureLinks[i].TargetId)) EndCreatureLink(i, now);
+        }
+
+        internal Vector3? VisibleCreatureLinkPoint(SquadUnit owner)
+        {
+            int index = CreatureLinkIndex(owner);
+            if (index < 0) return null;
+            var link = creatureLinks[index];
+            if (!CreatureLinkTargetValid(link.Target, link.TargetId)) return null;
+            Vector3 point = link.Target.CreatureMarkerPosition;
+            return MapSurfaceDisplayed(point) ? point : null;
+        }
+
+        private bool CreatureLinkCovers(Vector3 point)
+        {
+            if (MatchEnded) return false;
+            foreach (var link in creatureLinks)
+            {
+                if (!CreatureLinkTargetValid(link.Target, link.TargetId)) continue;
+                Vector3 center = link.Target.CreatureMarkerPosition;
+                var sight = new SquadVision.ObserverSight(center, CheckpointFloor(center), link.Radius);
+                if (squadVision.CanSeeFromExplorationObserver(point, sight)) return true;
+            }
+            return false;
+        }
+
+        private void CopyCreatureLinkSight(List<SquadVision.ObserverSight> observers)
+        {
+            foreach (var link in creatureLinks)
+            {
+                if (!CreatureLinkTargetValid(link.Target, link.TargetId)) continue;
+                Vector3 point = link.Target.CreatureMarkerPosition;
+                observers.Add(new SquadVision.ObserverSight(point, CheckpointFloor(point), link.Radius));
+            }
+        }
+
+        private CreatureLinkCheckpoint[] CaptureCreatureLinks()
+        {
+            if (creatureLinks.Count == 0) return null;
+            var rows = new CreatureLinkCheckpoint[creatureLinks.Count];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var link = creatureLinks[i];
+                rows[i] = new CreatureLinkCheckpoint
+                {
+                    owner = link.Owner.InstallationOwner.UnitId, creature = link.TargetId.ToString("N"), rank = link.Rank
+                };
+            }
+            return rows;
+        }
+
+        private bool RestoreCreatureLinks(CreatureLinkCheckpoint[] saved, IReadOnlyDictionary<string, Combatant> allies)
+        {
+            if (saved == null) return true;
+            foreach (var row in saved)
+            {
+                var id = Guid.ParseExact(row.creature, "N");
+                var target = Actors.Find(actor => actor != null && actor.Enemy && actor.WorldEntityId == id);
+                if (!CreatureLinkTargetValid(target, id) || !TryAddCreatureLink(allies[row.owner], target, row.rank)) return false;
+            }
+            return true;
+        }
+
         private readonly List<(InstalledStructure Site, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
 
         internal InstalledStructure FindStaticSupport(Guid id)

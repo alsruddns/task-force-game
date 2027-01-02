@@ -58,6 +58,11 @@ namespace TaskForce.Rts
                 RequestMagazineAction(MagazineAction.Reload);
                 return;
             }
+            if (definition == ClassSkills.CreatureLink && command.ActiveEncounter?.HasCreatureLink(source) == true)
+            {
+                SkillInputResult = command.UseSkill(source, definition, default, false);
+                return;
+            }
             if (source != null && definition?.DetailsOnlyPreview == true)
             {
                 var actor = source.GetComponent<Combatant>();
