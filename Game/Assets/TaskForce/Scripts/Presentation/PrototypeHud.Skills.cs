@@ -665,7 +665,9 @@ namespace TaskForce.Rts
                 if (charges > 1) Add("SkillTooltipCharges", charges);
             }
             else details.Add(UiText.Get("SkillPassive"));
-            Add("SkillTooltipDuration", rank.Duration);
+            Add("SkillTooltipDuration", definition.Id == ClassSkills.SupplyScanId
+                ? ClassSkills.SupplyScanRules.DurationAtTrainingRank(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))
+                : rank.Duration);
             Add("SkillTooltipPreparation", rank.Preparation);
             Add("SkillTooltipDelay", rank.Delay);
             if (UnitCommand.IsFacilityApproach(definition)) Add("SkillTooltipWorkReach", actor.FacilityWorkReach);

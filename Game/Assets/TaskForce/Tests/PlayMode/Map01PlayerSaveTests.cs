@@ -12768,6 +12768,60 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SupplyScanInvestmentComparisonShowsTrainedItemScanDuration()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.SupplyScanRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                unit.Progression.AwardExperience(3000);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                var rules = ClassSkills.SupplyScanRules;
+                double baseline = rules.DurationAtTrainingRank(0);
+                double trained = rules.DurationAtTrainingRank(2);
+                Assert.That(trained, Is.GreaterThan(baseline));
+
+                yield return CheckComparison(baseline, trained);
+                Click("Invest Training");
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(2));
+                yield return CheckComparison(trained, baseline);
+
+                IEnumerator CheckComparison(double expectedDuration, double wrongDuration)
+                {
+                    var trigger = GameObject.Find("Growth E").GetComponent<EventTrigger>();
+                    trigger.OnPointerEnter(null);
+                    yield return null;
+                    string tooltip = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                    Assert.That(tooltip, Does.Contain(UiText.Get("SkillTooltipDuration", expectedDuration))
+                        .And.Not.Contain(UiText.Get("SkillTooltipDuration", wrongDuration)));
+                    trigger.OnPointerExit(null);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GrenadierAccelerationHoverSeparatesActiveAndNextRank()
         {
             UnitCommand.SelectMap01RosterTest(false);
