@@ -283,7 +283,7 @@ namespace TaskForce.Rts
         private bool CanReceiveMedicRecovery(int index, RecoveryTuning tuning, double now) =>
             EligibleForSupport && (uint)index < GrowthInvestment.Limit &&
             MedicRecoveryEffect.Valid(tuning, tuning.duration) &&
-            (CanTreat(InjuryTreatment.InfectionCure) || (medicRecovery?[index].ExpiresAt ?? 0) < now + tuning.duration);
+            (CanTreat(InjuryTreatment.InfectionCure) || (medicRecovery?[index].CanRefresh(tuning, now) ?? true));
 
         internal bool ApplyMedicRecovery(Combatant recipient, SkillRankData rank, double now) =>
             ApplyMedicRecovery(recipient, ClassRank(GrowthSkill.W), rank, now);

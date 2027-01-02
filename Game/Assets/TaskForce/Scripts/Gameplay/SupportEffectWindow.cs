@@ -230,12 +230,15 @@ namespace TaskForce.Rts
             return strongest;
         }
 
+        internal bool CanRefresh(RecoveryTuning tuning, double now) =>
+            ExpiresAt <= now || tuning.rate > Rate ||
+            (tuning.rate == Rate && now + tuning.duration > ExpiresAt);
+
         internal static void Refresh(MedicRecoveryEffect[] effects, int index, RecoveryTuning tuning, double now,
             string sourceUnitId = null)
         {
-            double expires = now + tuning.duration;
-            if (effects[index].ExpiresAt < expires)
-                effects[index] = new MedicRecoveryEffect(expires, tuning, sourceUnitId);
+            if (effects[index].CanRefresh(tuning, now))
+                effects[index] = new MedicRecoveryEffect(now + tuning.duration, tuning, sourceUnitId);
         }
     }
 

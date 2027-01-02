@@ -20829,6 +20829,74 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01MedicWDoesNotReplaceStrongerSameRankRecovery()
+        {
+            const string slot = "Medic same-rank recovery";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 1), Is.True);
+            Click("Add Medic (2 max)");
+            Click("Add Medic (2 max)");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var medics = command.SquadMembers.Where(member => member.DeploymentMember.RoleId == ClassSkills.Medic).ToArray();
+            var ally = command.SquadMembers.Single(member => member.DeploymentMember.RoleId != ClassSkills.Medic);
+            var recipient = ally.GetComponent<Combatant>();
+            foreach (var medic in medics)
+            {
+                medic.Progression.AwardExperience(3000);
+                Assert.That(medic.GetComponent<Combatant>().InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            }
+            var trained = medics[0].GetComponent<Combatant>();
+            for (int rank = 0; rank < 2; rank++)
+                Assert.That(trained.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1199.25f), out var nearby), Is.True);
+            Assert.That(ally.Navigation.Agent.Warp(nearby), Is.True);
+            foreach (var medic in medics)
+                Assert.That(medic.Navigation.Agent.Warp(origin), Is.True);
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(UseW(medics[0]), Is.EqualTo(SkillResult.Applied));
+            var active = recipient.MedicRecoveryAt(Time.timeAsDouble);
+            Assert.That(active.Rate, Is.EqualTo(2.4).Within(.001));
+            yield return new WaitForSeconds(.15f);
+
+            var weaker = medics[1].GetComponent<Combatant>();
+            double energy = weaker.Energy;
+            Assert.That(UseW(medics[1]), Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(weaker.Energy, Is.EqualTo(energy));
+            Assert.That(medics[1].SkillOrders.Read(ClassSkills.InfectionTreatment, Time.timeAsDouble).Seconds, Is.Zero);
+
+            Assert.That(recipient.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+            Assert.That(UseW(medics[1]), Is.EqualTo(SkillResult.Applied));
+            Assert.That(recipient.IsInfected, Is.False);
+            Assert.That(recipient.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(2.4).Within(.001));
+
+            string allyId = ally.UnitId;
+            string sourceId = medics[0].UnitId;
+            yield return SaveGeneratorAndReturn(profile, slot);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, slot);
+            var effect = saved.squad.members.Single(member => member.unitId == allyId).effects.Single();
+            Assert.That(effect.recoverySourceUnitId, Is.EqualTo(sourceId));
+            ally = command.SquadMembers.Single(member => member.UnitId == allyId);
+            Assert.That(ally.GetComponent<Combatant>().MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(2.4).Within(.001));
+
+            SkillResult UseW(SquadUnit medic)
+            {
+                selection.SelectSingle(medic, false);
+                input.PressSkill(GrowthSkill.W, append: false);
+                return input.SubmitAimedSkill(new SkillTarget(default, recipient));
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

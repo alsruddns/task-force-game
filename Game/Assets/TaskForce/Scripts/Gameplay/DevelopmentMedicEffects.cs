@@ -78,11 +78,10 @@ namespace TaskForce.Rts
         {
             if (vitals?.RecoveryActive == true) return SkillResult.Blocked;
             bool canRemoveTag = developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
-            double expires = clock + tuning.duration;
             int index = learnedRank - 1;
             if ((uint)index >= GrowthInvestment.Limit || !MedicRecoveryEffect.Valid(tuning, tuning.duration))
                 return SkillResult.InvalidTarget;
-            if (!canRemoveTag && (medicRecovery?[index].ExpiresAt ?? 0) >= expires) return SkillResult.NoBenefit;
+            if (!canRemoveTag && medicRecovery?[index].CanRefresh(tuning, clock) == false) return SkillResult.NoBenefit;
 
             if (canRemoveTag) developmentInjuries.Treat(InjuryTreatment.InfectionCure);
             medicRecovery ??= new MedicRecoveryEffect[GrowthInvestment.Limit];
