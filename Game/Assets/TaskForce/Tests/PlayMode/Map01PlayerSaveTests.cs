@@ -2968,7 +2968,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(1)), Is.Zero);
             Assert.That(member.Navigation.Agent.Warp(direct.Position), Is.True);
             int cleared = 0;
-            command.TargetedSupplyChanged += value => { if (value == SupplyActionResult.GroundSupplyCleared) cleared++; };
+            command.TargetedSupplyChanged += (value, _) => { if (value == SupplyActionResult.GroundSupplyCleared) cleared++; };
             member.SkillOrders.Advance(Time.timeAsDouble);
             member.SkillOrders.Advance(Time.timeAsDouble);
             Assert.That(cleared, Is.EqualTo(1));
@@ -3122,7 +3122,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Click("Match Save Browser");
             int skippedNotices = 0;
-            command.TargetedSupplyChanged += _ => skippedNotices++;
+            command.TargetedSupplyChanged += (_, _) => skippedNotices++;
             Click("Continue Slot 0");
             yield return null;
             yield return null;
@@ -11679,6 +11679,50 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SharedSupplyPickupDoesNotClearTheSelectedMembersHudFocus()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var waiting = command.SquadMembers[0];
+            var arriving = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(waiting, pad + Vector3.back * 12, Vector3.forward), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(arriving, pad + Vector3.right * 7, Vector3.left), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            var crate = new SupplyCrate(pad, new[] { item }, 3.5f, SupplySource.Dropped);
+            ((List<SupplyCrate>)command.ActiveEncounter.SupplyCrates).Add(crate);
+            selection.SelectSingle(waiting, false);
+            command.PickupSupply(crate, append: false);
+            Assert.That(waiting.SkillOrders.Pending, Is.EqualTo(1));
+            selection.SelectSingle(arriving, false);
+            command.GetComponent<RtsInputController>().OpenDetailedInventory();
+            command.PickupSupply(crate, append: false);
+            Assert.That(arriving.SkillOrders.Pending, Is.EqualTo(1));
+            yield return null;
+            Assert.That(arriving.Navigation.Agent.Warp(pad), Is.True);
+            arriving.SkillOrders.Advance(Time.timeAsDouble);
+            Assert.That(item.Owner, Is.SameAs(arriving.Inventory));
+
+            var sort = GameObject.Find("Inventory Sort");
+            var events = EventSystem.current;
+            events.SetSelectedGameObject(sort);
+            waiting.SkillOrders.Advance(Time.timeAsDouble);
+            Assert.That(waiting.SkillOrders.Pending, Is.Zero);
+            Assert.That(waiting.Navigation.HasDestination, Is.False);
+            Assert.That(arriving.Inventory.Count("energy"), Is.EqualTo(1));
+            Assert.That(waiting.Inventory.Count("energy"), Is.Zero);
+            Assert.That(events.currentSelectedGameObject, Is.SameAs(sort));
+        }
+
+        [UnityTest]
         public IEnumerator Map01AllyInfectionCureShowsTheReservationUntilCancelOrContact()
         {
             UnitCommand.SelectMap01RosterTest(false);
@@ -17094,7 +17138,8 @@ namespace TaskForce.Rts.Tests
             command.Display = new GameDisplayOptions();
             command.Display.SetAutomaticPickup(true, 1u << 2);
             var notices = new List<SupplyActionResult>();
-            command.TargetedSupplyChanged += notices.Add;
+            void RecordPickup(SupplyActionResult result, SquadUnit _) => notices.Add(result);
+            command.TargetedSupplyChanged += RecordPickup;
             try
             {
                 var (restored, saved) = ContinueGeneratorSave(profile, slot);
@@ -17141,7 +17186,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(first.Navigation.HasDestination, Is.False);
                 Assert.That(full.Revision, Is.Zero);
             }
-            finally { command.TargetedSupplyChanged -= notices.Add; }
+            finally { command.TargetedSupplyChanged -= RecordPickup; }
 
             SupplyCrate Pile(string id, Vector3 position)
             {

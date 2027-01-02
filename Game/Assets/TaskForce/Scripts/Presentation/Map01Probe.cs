@@ -1676,7 +1676,7 @@ namespace TaskForce.Rts
             if (pickupWarp)
             {
                 SupplyActionResult latest = default;
-                void TrackPickup(SupplyActionResult result) => latest = result;
+                void TrackPickup(SupplyActionResult result, SquadUnit _) => latest = result;
                 command.TargetedSupplyChanged += TrackPickup;
                 var marker = FocusProbeCamera(camera, crate.Position + Vector3.up * .5f);
                 input.IssueWorldMove(marker);

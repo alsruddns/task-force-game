@@ -188,7 +188,8 @@ namespace TaskForce.Rts.Tests
             var startingArmor = first.Inventory.At(UnitInventory.ArmorSlot);
             var original = AddCrate(point, new ItemInstance(InventoryCatalog.Light));
             var notifications = new List<SupplyActionResult>();
-            command.TargetedSupplyChanged += notifications.Add;
+            void RecordPickup(SupplyActionResult result, SquadUnit _) => notifications.Add(result);
+            command.TargetedSupplyChanged += RecordPickup;
             try
             {
                 command.PickupSupply(original, false);
@@ -220,7 +221,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(notifications[^1], Is.EqualTo(SupplyActionResult.PickupUnreachable));
                 Assert.That(unreachable.IsEmpty, Is.False);
             }
-            finally { command.TargetedSupplyChanged -= notifications.Add; }
+            finally { command.TargetedSupplyChanged -= RecordPickup; }
         }
 
         [UnityTest]

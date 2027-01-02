@@ -659,7 +659,7 @@ namespace TaskForce.Rts
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
             input.InventorySlotUsed += ShowSupplyResult;
-            command.TargetedSupplyChanged += ShowSupplyResult;
+            command.TargetedSupplyChanged += ShowTargetedSupplyResult;
             command.ObjectiveInteractionChanged += ShowObjectiveResult;
             input.RescueOrderIssued += ShowRescueOrderResult;
             command.RescueApproachFailed += ShowRescueApproachFailure;
@@ -694,7 +694,7 @@ namespace TaskForce.Rts
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             input.InventorySlotUsed -= ShowSupplyResult;
-            command.TargetedSupplyChanged -= ShowSupplyResult;
+            command.TargetedSupplyChanged -= ShowTargetedSupplyResult;
             command.ObjectiveInteractionChanged -= ShowObjectiveResult;
             input.RescueOrderIssued -= ShowRescueOrderResult;
             command.RescueApproachFailed -= ShowRescueApproachFailure;
@@ -881,9 +881,14 @@ namespace TaskForce.Rts
         private void UseTreatment() => ShowSupplyResult(command.UseTreatment());
         private void UseInfectionCure() => ShowSupplyResult(command.UseInfectionCure());
 
-        private void ShowSupplyResult(SupplyActionResult result)
+        private void ShowTargetedSupplyResult(SupplyActionResult result, SquadUnit source) =>
+            ShowSupplyResult(result, clearFocus: source == null || source == command.ActiveSkillUnit);
+
+        private void ShowSupplyResult(SupplyActionResult result) => ShowSupplyResult(result, clearFocus: true);
+
+        private void ShowSupplyResult(SupplyActionResult result, bool clearFocus)
         {
-            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            if (clearFocus) UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
             RecordHelpSupplyResult(result);
             if (result == SupplyActionResult.Treating) return;
             ShowStatus(result switch

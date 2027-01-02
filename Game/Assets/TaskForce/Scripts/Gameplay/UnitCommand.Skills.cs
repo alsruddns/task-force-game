@@ -120,7 +120,7 @@ namespace TaskForce.Rts
             return result;
         }
 
-        internal event Action<SupplyActionResult> TargetedSupplyChanged;
+        internal event Action<SupplyActionResult, SquadUnit> TargetedSupplyChanged;
 
         internal void PickupSupply(SupplyCrate crate, bool append)
         {
@@ -128,7 +128,7 @@ namespace TaskForce.Rts
             var source = ActiveSkillUnit;
             if (source == null)
             {
-                TargetedSupplyChanged?.Invoke(SupplyActionResult.SelectOneLivingMember);
+                TargetedSupplyChanged?.Invoke(SupplyActionResult.SelectOneLivingMember, null);
                 return;
             }
 
@@ -139,14 +139,14 @@ namespace TaskForce.Rts
                 rejected = SupplyActionResult.InventoryFull;
             if (rejected is { } reason)
             {
-                TargetedSupplyChanged?.Invoke(reason);
+                TargetedSupplyChanged?.Invoke(reason, source);
                 return;
             }
             source.Inventory.CancelAutomaticRecovery();
             source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
                 (point, range) => TryQueuedMove(source.Navigation, point, range, requireContact: crate.RequiresGroundContact),
                 () => ActiveEncounter.TakeTargetedSupply(source, crate, revision),
-                result => TargetedSupplyChanged?.Invoke(result));
+                result => TargetedSupplyChanged?.Invoke(result, source));
         }
 
         internal void QueueGroundSupplyClear(SupplyCrate crate, bool append)
@@ -159,7 +159,7 @@ namespace TaskForce.Rts
             int revision = crate.Revision;
             if (encounter.CheckTargetedSupply(source, crate, revision) is { } rejected)
             {
-                TargetedSupplyChanged?.Invoke(rejected);
+                TargetedSupplyChanged?.Invoke(rejected, null);
                 return;
             }
 
@@ -167,7 +167,7 @@ namespace TaskForce.Rts
             source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
                 (point, range) => TryQueuedMove(source.Navigation, point, range, requireContact: true),
                 () => encounter.CompleteGroundSupplyClear(source, crate, revision),
-                result => TargetedSupplyChanged?.Invoke(result), clearGroundSupply: true);
+                result => TargetedSupplyChanged?.Invoke(result, null), clearGroundSupply: true);
         }
 
         internal SkillResult RecoverCorpse(Combatant corpse, bool append)

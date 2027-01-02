@@ -83,7 +83,7 @@ namespace TaskForce.Rts
                 staged.enabled = true;
                 RestoreManualAid(saved.manualAid);
                 if (skippedPickupDuringRestore)
-                    TargetedSupplyChanged?.Invoke(SupplyActionResult.PickupRestoreSkipped);
+                    TargetedSupplyChanged?.Invoke(SupplyActionResult.PickupRestoreSkipped, null);
                 if (skippedCheckpointMoves.Count > 0) FindFirstObjectByType<PrototypeHud>()?.ShowSkippedCheckpointMoves();
                 return CheckpointStatus.Ok;
             }
@@ -211,7 +211,7 @@ namespace TaskForce.Rts
                     supply == null ? null : clearGroundSupply
                         ? () => encounter.CompleteGroundSupplyClear(unit, supply, row.targetRevision)
                         : () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision),
-                    result => TargetedSupplyChanged?.Invoke(result), resumedPath,
+                    result => TargetedSupplyChanged?.Invoke(result, clearGroundSupply ? null : unit), resumedPath,
                     objective != null ? result => ReportObjectiveResult(objective.Id, result) :
                         validBoard ? ReportRescueApproach : null))
                 {
