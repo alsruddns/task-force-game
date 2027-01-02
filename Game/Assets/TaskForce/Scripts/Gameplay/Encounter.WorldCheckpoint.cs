@@ -304,6 +304,9 @@ namespace TaskForce.Rts
             if (saved.staticSupport != null)
                 foreach (var marker in saved.staticSupport)
                     if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(marker.position)) ||
+                        (marker.hasDestination && (!supportMap.Bounds.Contains(MapRoute.Flat(marker.destination)) ||
+                            supportFloors?.TryResolveAreaFloor(marker.destination, out int destinationFloor) != true ||
+                            destinationFloor != marker.floor)) ||
                         !owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
                         (marker.LegacyTuning && marker.remaining >

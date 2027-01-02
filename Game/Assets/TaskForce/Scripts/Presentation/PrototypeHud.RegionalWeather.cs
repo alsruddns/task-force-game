@@ -312,8 +312,20 @@ namespace TaskForce.Rts
             if (!focused) return false;
             if (MapNotesOpen) return button == PointerEventData.InputButton.Left && TryPickMapNotePoint(screen, eventCamera);
             if (button == PointerEventData.InputButton.Left) return TryPanMinimap(screen, eventCamera);
-            return button == PointerEventData.InputButton.Right &&
-                TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world, input.QueueModifierHeld);
+            if (button != PointerEventData.InputButton.Right || !TryMinimapClickPoint(screen, eventCamera, out var world))
+                return false;
+
+            if (selectedStaticSupport is System.Guid marker && command.Display.Shows(HudDisplay.MapFacilities))
+            {
+                var encounter = command.ActiveEncounter;
+                double now = Time.timeAsDouble;
+                if (encounter?.IsStaticSupportOnDisplayedMap(marker, now) == true)
+                    encounter.TryMoveStaticSupport(marker, world, now);
+                else selectedStaticSupport = null;
+                return true;
+            }
+
+            return input.TryIssueMinimapMove(world, input.QueueModifierHeld);
         }
 
         private void SelectStaticSupportOnMap(Vector2 point)

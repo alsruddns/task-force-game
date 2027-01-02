@@ -218,7 +218,7 @@ namespace TaskForce.Rts
                         string.IsNullOrEmpty(marker.owner) || !units.Contains(marker.owner) || !supportOwners.Add(marker.owner) ||
                         !WorldIdentity.Add(marker.id, ids) || !CheckpointNumber.Vector(marker.position) ||
                         !CheckpointNumber.Time(marker.remaining) || marker.remaining <= 0 || !marker.ValidTuning ||
-                        !marker.ValidHealth) return false;
+                        !marker.ValidHealth || !marker.ValidMovement) return false;
             }
             if (supplyScans != null)
             {

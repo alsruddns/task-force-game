@@ -8,11 +8,15 @@ namespace TaskForce.Rts
     internal sealed class StaticSupportCheckpoint
     {
         public string id, owner;
-        public Vector3 position;
+        public Vector3 position, destination;
+        public bool hasDestination;
+        public int floor;
         public double remaining, duration;
         [System.Runtime.Serialization.OptionalField] public double health, maximumHealth;
         public float radius;
 
+        internal bool ValidMovement => floor >= 0 &&
+            (!hasDestination || (floor > 0 && CheckpointNumber.Vector(destination)));
         internal bool LegacyHealth => health == 0 && maximumHealth == 0;
         internal bool ValidHealth => LegacyHealth || (double.IsFinite(maximumHealth) && maximumHealth > 0 &&
             double.IsFinite(health) && health > 0 && health <= maximumHealth);
@@ -265,7 +269,54 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private readonly List<(InstalledStructure Site, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt)> staticSupport = new();
+        private readonly List<(InstalledStructure Site, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt,
+            Vector3? Destination)> staticSupport = new();
+
+        internal bool IsStaticSupportOnDisplayedMap(Guid id, double now)
+        {
+            foreach (var marker in staticSupport)
+                if (marker.Site.EntityId == id && marker.Site.Active && marker.ExpiresAt > now)
+                    return supportFloors?.IsExplorationFloorDisplayed(marker.Sight.Origin, marker.Sight.Floor) == true;
+            return false;
+        }
+
+        internal bool TryMoveStaticSupport(Guid id, Vector2 mapPoint, double now)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || supportFloors == null ||
+                !supportFloors.TryDisplayedTerrainSurface(mapPoint, out var destination, out int floor)) return false;
+
+            int index = staticSupport.FindIndex(marker => marker.Site.EntityId == id);
+            if (index < 0 || !IsStaticSupportOnDisplayedMap(id, now)) return false;
+            var marker = staticSupport[index];
+            if (marker.Sight.Floor != floor || marker.Site.Owner == null || marker.Site.Owner.HasExtracted) return false;
+
+            marker.Destination = destination == marker.Sight.Origin ? null : destination;
+            staticSupport[index] = marker;
+            return true;
+        }
+
+        internal void AdvanceStaticSupportMovement(double now, double delta)
+        {
+            if (MatchEnded || delta <= 0) return;
+            float moveSpeed = ClassSkills.StaticSupportRules.movementReference * WalkingMetersPerSecondPerStat;
+            for (int i = 0; i < staticSupport.Count; i++)
+            {
+                var marker = staticSupport[i];
+                if (!marker.Site.Active || marker.Destination is not Vector3 destination) continue;
+
+                double seconds = Math.Min(delta, marker.ExpiresAt - (now - delta));
+                if (seconds <= 0) continue;
+                Vector3 point = Vector3.MoveTowards(marker.Sight.Origin, destination, moveSpeed * (float)seconds);
+                marker.Site.transform.position = point;
+                marker.Sight = new SquadVision.ObserverSight(point, marker.Sight.Floor, marker.Sight.Radius);
+                if (point == destination)
+                {
+                    marker.Destination = null;
+                    InvalidateExplorationShade();
+                }
+                staticSupport[i] = marker;
+            }
+        }
 
         internal InstalledStructure FindStaticSupport(Guid id)
         {
@@ -334,8 +385,9 @@ namespace TaskForce.Rts
                 value => RemoveStaticSupport(value, Time.timeAsDouble));
             site.RestoreStaticSupportHealth(id, saved is { LegacyHealth: false } ? saved.health : maximum);
             site.SetExpiry(expiresAt);
-            var sight = new SquadVision.ObserverSight(position, supportFloors?.FloorAt(position) ?? 1, radius);
-            staticSupport.Add((site, sight, duration, expiresAt));
+            int floor = saved is { floor: > 0 } ? saved.floor : supportFloors?.FloorAt(position) ?? 1;
+            var sight = new SquadVision.ObserverSight(position, floor, radius);
+            staticSupport.Add((site, sight, duration, expiresAt, saved is { hasDestination: true } ? saved.destination : null));
             InvalidateExplorationShade();
             return site;
         }
@@ -350,7 +402,7 @@ namespace TaskForce.Rts
             site.Owner?.SkillOrders?.BeginSupportCooldown(ClassSkills.StaticSupport, endedAt);
         }
 
-        private bool StaticSupportCoversExploration(Vector3 point, double now)
+        internal bool StaticSupportCoversExploration(Vector3 point, double now)
         {
             if (MatchEnded) return false;
             foreach (var marker in staticSupport)
@@ -425,7 +477,8 @@ namespace TaskForce.Rts
             if (MatchEnded) return;
             foreach (var marker in staticSupport)
                 if (marker.ExpiresAt > now && marker.Site.Owner != null &&
-                    (!displayedSurfaceOnly || MapSurfaceDisplayed(marker.Sight.Origin)))
+                    (!displayedSurfaceOnly ||
+                        supportFloors?.IsExplorationFloorDisplayed(marker.Sight.Origin, marker.Sight.Floor) == true))
                     results.Add((marker.Site.EntityId, marker.Site.Owner, marker.Sight.Origin, marker.Sight.Radius, marker.ExpiresAt - now));
         }
 
@@ -433,7 +486,9 @@ namespace TaskForce.Rts
         {
             points.Clear();
             foreach (var marker in staticSupport)
-                if (marker.ExpiresAt > now && MapSurfaceDisplayed(marker.Sight.Origin)) points.Add(marker.Sight.Origin);
+                if (marker.ExpiresAt > now &&
+                    supportFloors?.IsExplorationFloorDisplayed(marker.Sight.Origin, marker.Sight.Floor) == true)
+                    points.Add(marker.Sight.Origin);
         }
 
         private StaticSupportCheckpoint[] CaptureStaticSupport(double now)
@@ -447,7 +502,9 @@ namespace TaskForce.Rts
                 {
                     id = marker.Site.EntityId.ToString("N"), owner = marker.Site.Owner.UnitId, position = marker.Sight.Origin,
                     radius = marker.Sight.Radius, duration = marker.Duration, remaining = marker.ExpiresAt - now,
-                    health = marker.Site.Health, maximumHealth = marker.Site.BaseMaximumHealth
+                    health = marker.Site.Health, maximumHealth = marker.Site.BaseMaximumHealth,
+                    floor = marker.Sight.Floor, hasDestination = marker.Destination.HasValue,
+                    destination = marker.Destination.GetValueOrDefault()
                 };
             }
             return rows;

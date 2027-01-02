@@ -6914,6 +6914,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MinimapMovesExplorationMarkerAndSharedSightWithoutMovingUnits()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MovingExplorationMarker-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Mobile exploration marker";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[1];
+                var squadmate = command.SquadMembers[0];
+                var selection = command.GetComponent<UnitSelection>();
+                Assert.That(owner.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
+                selection.SelectSingle(squadmate, false);
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var entries = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                double now = Time.timeAsDouble;
+                encounter.ReadStaticSupportDetails(entries, now);
+                var initial = entries.Single();
+                Assert.That(encounter.PlacementFloors.TryDisplayedTerrainSurface(
+                    MapRoute.Flat(initial.Position + Vector3.right * 240), out var destination, out _), Is.True);
+                Assert.That(encounter.StaticSupportCoversExploration(initial.Position, now), Is.True);
+                Assert.That(encounter.StaticSupportCoversExploration(destination, now), Is.False);
+                var troopGoal = (squadmate.Navigation.HasDestination, squadmate.Navigation.Destination);
+                var ownerGoal = (owner.Navigation.HasDestination, owner.Navigation.Destination);
+
+                Assert.That(ClickMap(initial.Position, UnityEngine.EventSystems.PointerEventData.InputButton.Left), Is.True);
+                Assert.That(ClickMap(destination, UnityEngine.EventSystems.PointerEventData.InputButton.Right), Is.True);
+                Assert.That((squadmate.Navigation.HasDestination, squadmate.Navigation.Destination), Is.EqualTo(troopGoal));
+                Assert.That((owner.Navigation.HasDestination, owner.Navigation.Destination), Is.EqualTo(ownerGoal));
+
+                encounter.AdvanceStaticSupportMovement(now + 1, 1);
+                encounter.ReadStaticSupportDetails(entries, now + 1);
+                var traveling = entries.Single();
+                float speed = ClassSkills.StaticSupportRules.movementReference * encounter.WalkingMetersPerSecondPerStat;
+                Assert.That(Vector3.Distance(initial.Position, traveling.Position), Is.EqualTo(speed).Within(.02f));
+                Assert.That(encounter.FindStaticSupport(initial.Id).transform.position, Is.EqualTo(traveling.Position));
+                Assert.That(traveling.Owner, Is.SameAs(owner));
+                Assert.That(traveling.Radius, Is.EqualTo(initial.Radius));
+                Assert.That(traveling.Remaining, Is.EqualTo(initial.Remaining - 1).Within(.01));
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(checkpoint.entities.staticSupport.Single().hasDestination, Is.True);
+                Assert.That(encounter.PreviewCheckpoint(checkpoint, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+                encounter.AdvanceStaticSupportMovement(now + 21, 20);
+                encounter.ReadStaticSupportDetails(entries, now + 21);
+                var arrived = entries.Single();
+                Assert.That(Vector3.Distance(arrived.Position, destination), Is.LessThan(.02f));
+                Assert.That(encounter.StaticSupportCoversExploration(initial.Position, now + 21), Is.False);
+                Assert.That(encounter.StaticSupportCoversExploration(arrived.Position, now + 21), Is.True);
+                Assert.That(arrived.Id, Is.EqualTo(initial.Id));
+                Assert.That(arrived.Owner, Is.SameAs(owner));
+                Assert.That(arrived.Remaining, Is.EqualTo(initial.Remaining - 21).Within(.01));
+
+                bool ClickMap(Vector3 point, UnityEngine.EventSystems.PointerEventData.InputButton button)
+                {
+                    var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                    var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(point));
+                    var local = map.rect.min + Vector2.Scale(map.rect.size, uv);
+                    var screen = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(local));
+                    return hud.HandleMinimapClick(screen, null, button, focused: true);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MinimapInspectsStaticSupportWithoutChangingItsOwnerOrPosition()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportInspection-" + Guid.NewGuid().ToString("N"));

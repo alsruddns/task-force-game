@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                 if (!MatchEnded)
                 {
                     AdvanceCorpseCooldowns(now);
+                    AdvanceStaticSupportMovement(now, step);
                     AdvanceStaticSupport(now);
                     AdvanceCreatureLinks(now);
                     AdvanceTimedCreatureAreas(now);
