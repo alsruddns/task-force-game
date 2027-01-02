@@ -138,8 +138,13 @@ namespace TaskForce.Rts
             });
             installationCancel.onClick.AddListener(() =>
             {
-                command.CancelSelectedSkills();
-                command.CancelSelectedTreatment();
+                var unit = command.ActiveSkillUnit;
+                if (unit == null || !command.AcceptsWorldInput) return;
+                var encounter = command.ActiveEncounter;
+                if (!encounter.CancelInstallationOrder(unit.GetComponent<Combatant>()) &&
+                    input.SelectedInstallation is { } facility)
+                    unit.SkillOrders.CancelFacilityRepair(facility);
+                RefreshInstallationPanel();
             });
             planInstallationRecovery = CreateHudButton(installationPanel, "Plan installation recovery", 128,
                 out planInstallationRecoveryLabel, 8, 284);
@@ -177,6 +182,8 @@ namespace TaskForce.Rts
             installationPanel.gameObject.SetActive(command.AcceptsWorldInput && (selected || action != null));
             if (!installationPanel.gameObject.activeSelf) { RefreshStoragePanel(); return; }
             installationCancelLabel.text = UiText.Get("InstallationCancel");
+            installationCancel.interactable = action != null ||
+                (selected && unit?.SkillOrders?.HasReservedFacilityRepair(value) == true);
             RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
             bool station = selected && value.Kind == InstallationKind.OccupiedStation;

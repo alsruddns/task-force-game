@@ -11679,6 +11679,63 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FacilityCancelKeepsTheOtherSelectedMemberCharging()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            var firstActor = first.GetComponent<Combatant>();
+            var secondActor = second.GetComponent<Combatant>();
+            var point = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, point, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(second, point, Vector3.forward), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            var input = command.GetComponent<RtsInputController>();
+            selection.SelectSingle(first, false);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            Assert.That(first.Inventory.TryStore(item), Is.True);
+            int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => first.Inventory.At(index) == item);
+            Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.AimItem));
+            input.ConfirmInventoryPoint(point);
+            encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+            var generator = encounter.Installations.Single();
+            encounter.enabled = false;
+
+            Assert.That(firstActor.TrySpendEnergy(30), Is.True);
+            Assert.That(secondActor.TrySpendEnergy(30), Is.True);
+            input.SelectInstallation(generator);
+            yield return null;
+            Click("Operate installation");
+            selection.SelectSingle(second, false);
+            input.SelectInstallation(generator);
+            yield return null;
+            Click("Operate installation");
+            Assert.That(generator.Charging, Is.EquivalentTo(new[] { firstActor, secondActor }));
+
+            selection.SelectSquad();
+            yield return null;
+            var cancelled = command.ActiveSkillUnit.GetComponent<Combatant>();
+            var continuing = cancelled == firstActor ? secondActor : firstActor;
+            double cancelledEnergy = cancelled.Energy;
+            double continuingEnergy = continuing.Energy;
+            Click("Cancel installation action");
+            Assert.That(generator.Charging, Is.EqualTo(new[] { continuing }));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 1, 1);
+            Assert.That(cancelled.Energy, Is.EqualTo(cancelledEnergy));
+            Assert.That(continuing.Energy, Is.GreaterThan(continuingEnergy));
+            Assert.That(selection.Selected.Count, Is.EqualTo(2));
+        }
+
+        [UnityTest]
         public IEnumerator Map01SharedSupplyPickupDoesNotClearTheSelectedMembersHudFocus()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
