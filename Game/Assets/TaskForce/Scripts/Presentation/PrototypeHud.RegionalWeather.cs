@@ -22,7 +22,9 @@ namespace TaskForce.Rts
         private StaticSupportMapGraphic mapStaticSupport;
         private StaticSupportSelectionGraphic mapStaticSupportSelection;
         private Text mapStaticSupportDetails, mapStaticSupportSpecialization;
-        private System.Guid? selectedStaticSupport;
+        private System.Guid? selectedStaticSupport, pendingStaticSupportFinale;
+        private Button mapStaticSupportFinale;
+        private Text mapStaticSupportFinaleLabel;
         private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> mapStaticSupportEntries = new();
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
@@ -138,7 +140,7 @@ namespace TaskForce.Rts
             mapStaticSupportSelection.rectTransform.localRotation = SelectedDiamond;
             mapStaticSupportSelection.gameObject.SetActive(false);
             var supportDetails = CreatePanel("Minimap support details", disasterMap, Vector2.up,
-                new Vector2(-6, 0), new Vector2(274, 160));
+                new Vector2(-6, 0), new Vector2(274, 190));
             supportDetails.pivot = Vector2.one;
             supportDetails.GetComponent<Image>().raycastTarget = false;
             mapStaticSupportDetails = CreateLabel("Minimap support information", supportDetails, 6, 4, 262);
@@ -149,6 +151,10 @@ namespace TaskForce.Rts
             mapStaticSupportSpecialization.supportRichText = false;
             mapStaticSupportSpecialization.raycastTarget = false;
             PositionTop(mapStaticSupportSpecialization.rectTransform, 6, 49, 262, 107);
+            mapStaticSupportFinale = CreateHudButton(supportDetails, "Minimap support finale", 158,
+                out mapStaticSupportFinaleLabel, 6, 262);
+            mapStaticSupportFinale.onClick.AddListener(() =>
+                pendingStaticSupportFinale = pendingStaticSupportFinale.HasValue ? null : selectedStaticSupport);
             supportDetails.gameObject.SetActive(false);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
@@ -320,8 +326,11 @@ namespace TaskForce.Rts
                 var encounter = command.ActiveEncounter;
                 double now = Time.timeAsDouble;
                 if (encounter?.IsStaticSupportOnDisplayedMap(marker, now) == true)
-                    encounter.TryMoveStaticSupport(marker, world, now);
-                else selectedStaticSupport = null;
+                {
+                    bool endOnArrival = pendingStaticSupportFinale == marker;
+                    if (encounter.TryMoveStaticSupport(marker, world, now, endOnArrival)) pendingStaticSupportFinale = null;
+                }
+                else selectedStaticSupport = pendingStaticSupportFinale = null;
                 return true;
             }
 
@@ -336,7 +345,7 @@ namespace TaskForce.Rts
             var normalized = MapCoordinates(bounds, point);
             encounter.ReadStaticSupportDetails(mapStaticSupportEntries, Time.timeAsDouble, displayedSurfaceOnly: true);
             float distance = 7 * 7;
-            selectedStaticSupport = null;
+            selectedStaticSupport = pendingStaticSupportFinale = null;
             foreach (var entry in mapStaticSupportEntries)
             {
                 var offset = MapCoordinates(bounds, MapRoute.Flat(entry.Position)) - normalized;
@@ -369,11 +378,16 @@ namespace TaskForce.Rts
                     var marker = encounter.FindStaticSupport(entry.Id);
                     mapStaticSupportSpecialization.text = StaticSupportSpecializationDetails(
                         entry.Owner.Progression.SkillRank(GrowthSkill.R), marker);
+                    bool canFinish = encounter.CanEndStaticSupportOnArrival(id, Time.timeAsDouble);
+                    mapStaticSupportFinale.gameObject.SetActive(canFinish);
+                    mapStaticSupportFinaleLabel.text = UiText.Get(pendingStaticSupportFinale == id
+                        ? "StaticSupportFinaleChoosePoint" : "StaticSupportSpecialization4");
                     mapStaticSupportDetails.transform.parent.gameObject.SetActive(true);
                     return;
                 }
                 selectedStaticSupport = null;
             }
+            pendingStaticSupportFinale = null;
             mapStaticSupportSelection.gameObject.SetActive(false);
             mapStaticSupportDetails.transform.parent.gameObject.SetActive(false);
         }
@@ -390,7 +404,9 @@ namespace TaskForce.Rts
             for (int index = 0; index < rules.specializations.Length; index++)
             {
                 string name = UiText.IsKorean ? rules.specializations[index] : UiText.Get($"StaticSupportSpecialization{index + 1}");
-                lines[index + 2] = UiText.Get("StaticSupportSpecializationRow", index + 1, name, rank > index ? unavailable : locked);
+                string state = rank <= index ? locked : index == GrowthInvestment.Limit - 1
+                    ? UiText.Get("StaticSupportFinaleAvailable") : unavailable;
+                lines[index + 2] = UiText.Get("StaticSupportSpecializationRow", index + 1, name, state);
             }
             return string.Join("\n", lines);
         }

@@ -7007,6 +7007,104 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ExplorationMarkerFinaleAppliesAreaHealthOnceAndEndsSupport()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarkerFinale-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Exploration finale";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add uav-operator");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                Assert.That(owner.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
+                selection.SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(owner, ClassSkills.StaticSupport, default, false), Is.EqualTo(SkillResult.Applied));
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                var entries = new System.Collections.Generic.List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)>();
+                double now = Time.timeAsDouble;
+                encounter.ReadStaticSupportDetails(entries, now);
+                var marker = entries.Single();
+                Assert.That(encounter.PlacementFloors.TryDisplayedTerrainSurface(
+                    MapRoute.Flat(marker.Position + Vector3.right * 180), out var destination, out _), Is.True);
+                var inside = Spawn(destination);
+                var outside = Spawn(destination + Vector3.right * 110);
+                double insideHp = inside.CurrentHealth;
+                double outsideHp = outside.CurrentHealth;
+                Assert.That(ClickMap(marker.Position, UnityEngine.EventSystems.PointerEventData.InputButton.Left), Is.True);
+                Assert.That(GameObject.Find("Minimap support finale"), Is.Null);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClickMap(marker.Position, UnityEngine.EventSystems.PointerEventData.InputButton.Left), Is.True);
+                ClickRosterTestButton("Minimap support finale");
+                Assert.That(ClickMap(destination, UnityEngine.EventSystems.PointerEventData.InputButton.Right), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(checkpoint.entities.staticSupport.Single().endsOnArrival, Is.True);
+                Assert.That(encounter.PreviewCheckpoint(checkpoint, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+                encounter.AdvanceStaticSupportMovement(now + 1, 1);
+                Assert.That(inside.CurrentHealth, Is.EqualTo(insideHp));
+                Assert.That(encounter.FindStaticSupport(marker.Id), Is.Not.Null);
+                encounter.AdvanceStaticSupportMovement(now + 9, 8);
+                Assert.That(insideHp - inside.CurrentHealth, Is.EqualTo(4000).Within(.01));
+                Assert.That(outside.CurrentHealth, Is.EqualTo(outsideHp));
+                Assert.That(encounter.FindStaticSupport(marker.Id), Is.Null);
+                Assert.That(encounter.StaticSupportRemaining(owner, now + 9), Is.Zero);
+                var recharge = owner.SkillOrders.CaptureRecharges(now + 9).Single(row => row.id == ClassSkills.StaticSupportId);
+                Assert.That(recharge.count, Is.Zero);
+                double travel = Vector3.Distance(marker.Position, destination) /
+                    (ClassSkills.StaticSupportRules.movementReference * encounter.WalkingMetersPerSecondPerStat);
+                Assert.That(recharge.remaining, Is.EqualTo(150 - (9 - travel)).Within(.01));
+                encounter.AdvanceStaticSupportMovement(now + 10, 1);
+                Assert.That(insideHp - inside.CurrentHealth, Is.EqualTo(4000).Within(.01));
+
+                Combatant Spawn(Vector3 position)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(position), out var point), Is.True);
+                    var creature = encounter.SpawnMonster(point, "titan");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+
+                bool ClickMap(Vector3 point, UnityEngine.EventSystems.PointerEventData.InputButton button)
+                {
+                    var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                    var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(point));
+                    var local = map.rect.min + Vector2.Scale(map.rect.size, uv);
+                    return hud.HandleMinimapClick(RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(local)),
+                        null, button, focused: true);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MinimapInspectsStaticSupportWithoutChangingItsOwnerOrPosition()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-StaticSupportInspection-" + Guid.NewGuid().ToString("N"));
@@ -7396,7 +7494,8 @@ namespace TaskForce.Rts.Tests
                     string[] koreanNames = { "이중 화력", "폭렬 지원", "화력 증폭", "자폭" };
                     return koreanNames.Select((name, index) => UiText.Get("StaticSupportSpecializationRow", index + 1,
                         UiText.IsKorean ? name : UiText.Get($"StaticSupportSpecialization{index + 1}"),
-                        UiText.Get(index < rank ? "TankSpecializationUnlinked" : "EncyclopediaLocked"))).ToArray();
+                        UiText.Get(index >= rank ? "EncyclopediaLocked" : index == 3
+                            ? "StaticSupportFinaleAvailable" : "TankSpecializationUnlinked"))).ToArray();
                 }
             }
             finally

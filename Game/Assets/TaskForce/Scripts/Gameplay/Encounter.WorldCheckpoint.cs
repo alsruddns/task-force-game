@@ -309,6 +309,7 @@ namespace TaskForce.Rts
                             destinationFloor != marker.floor)) ||
                         !owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
                         owner.Progress.SkillRank(GrowthSkill.W) == 0 ||
+                        (marker.endsOnArrival && owner.Progress.SkillRank(GrowthSkill.R) != GrowthInvestment.Limit) ||
                         (marker.LegacyTuning && marker.remaining >
                             ClassSkills.StaticSupportRules.DurationAtSkillRank(owner.Progress.SkillRank(GrowthSkill.Q)) + .000001) ||
                         owner.State.skills.Any(skill => skill.id == ClassSkills.StaticSupportId && skill.count < skill.maximum))

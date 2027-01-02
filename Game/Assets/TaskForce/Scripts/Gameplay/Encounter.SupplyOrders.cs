@@ -9,13 +9,13 @@ namespace TaskForce.Rts
     {
         public string id, owner;
         public Vector3 position, destination;
-        public bool hasDestination;
+        public bool hasDestination, endsOnArrival;
         public int floor;
         public double remaining, duration;
         [System.Runtime.Serialization.OptionalField] public double health, maximumHealth;
         public float radius;
 
-        internal bool ValidMovement => floor >= 0 &&
+        internal bool ValidMovement => floor >= 0 && (!endsOnArrival || hasDestination) &&
             (!hasDestination || (floor > 0 && CheckpointNumber.Vector(destination)));
         internal bool LegacyHealth => health == 0 && maximumHealth == 0;
         internal bool ValidHealth => LegacyHealth || (double.IsFinite(maximumHealth) && maximumHealth > 0 &&
@@ -270,7 +270,7 @@ namespace TaskForce.Rts
         }
 
         private readonly List<(InstalledStructure Site, SquadVision.ObserverSight Sight, double Duration, double ExpiresAt,
-            Vector3? Destination)> staticSupport = new();
+            Vector3? Destination, bool EndsOnArrival)> staticSupport = new();
 
         internal bool IsStaticSupportOnDisplayedMap(Guid id, double now)
         {
@@ -280,7 +280,13 @@ namespace TaskForce.Rts
             return false;
         }
 
-        internal bool TryMoveStaticSupport(Guid id, Vector2 mapPoint, double now)
+        internal bool CanEndStaticSupportOnArrival(Guid id, double now) =>
+            IsStaticSupportOnDisplayedMap(id, now) &&
+            staticSupport.Exists(marker => marker.Site.EntityId == id && !marker.EndsOnArrival &&
+                marker.Site.Owner != null && !marker.Site.Owner.HasExtracted &&
+                marker.Site.Owner.Progression.SkillRank(GrowthSkill.R) == GrowthInvestment.Limit);
+
+        internal bool TryMoveStaticSupport(Guid id, Vector2 mapPoint, double now, bool endOnArrival = false)
         {
             if (!IsolatedRoleRoster || MatchEnded || supportFloors == null ||
                 !supportFloors.TryDisplayedTerrainSurface(mapPoint, out var destination, out int floor)) return false;
@@ -288,9 +294,11 @@ namespace TaskForce.Rts
             int index = staticSupport.FindIndex(marker => marker.Site.EntityId == id);
             if (index < 0 || !IsStaticSupportOnDisplayedMap(id, now)) return false;
             var marker = staticSupport[index];
-            if (marker.Sight.Floor != floor || marker.Site.Owner == null || marker.Site.Owner.HasExtracted) return false;
+            if (marker.Sight.Floor != floor || marker.Site.Owner == null || marker.Site.Owner.HasExtracted ||
+                marker.EndsOnArrival || (endOnArrival && !CanEndStaticSupportOnArrival(id, now))) return false;
 
-            marker.Destination = destination == marker.Sight.Origin ? null : destination;
+            marker.Destination = !endOnArrival && destination == marker.Sight.Origin ? null : destination;
+            marker.EndsOnArrival = endOnArrival;
             staticSupport[index] = marker;
             return true;
         }
@@ -306,11 +314,28 @@ namespace TaskForce.Rts
 
                 double seconds = Math.Min(delta, marker.ExpiresAt - (now - delta));
                 if (seconds <= 0) continue;
-                Vector3 point = Vector3.MoveTowards(marker.Sight.Origin, destination, moveSpeed * (float)seconds);
+                Vector3 previousPosition = marker.Sight.Origin;
+                Vector3 point = Vector3.MoveTowards(previousPosition, destination, moveSpeed * (float)seconds);
                 marker.Site.transform.position = point;
                 marker.Sight = new SquadVision.ObserverSight(point, marker.Sight.Floor, marker.Sight.Radius);
                 if (point == destination)
                 {
+                    if (marker.EndsOnArrival)
+                    {
+                        double arrival = now - delta + Vector3.Distance(previousPosition, point) / moveSpeed;
+                        var owner = marker.Site.Owner?.GetComponent<Combatant>();
+                        RemoveStaticSupport(marker.Site, arrival);
+                        marker.Site.Remove();
+                        i--;
+                        if (owner != null)
+                        {
+                            var rules = ClassSkills.StaticSupportRules;
+                            owner.ApplyMonsterAreaHealthStatus(point, marker.Sight.Floor, rules.finaleRadius,
+                                rules.finaleHealthLoss, new GameDamageClassification(GameDamageType.Explosive,
+                                    GameDamageSource.Skill, shape: GameDamageShape.Area));
+                        }
+                        continue;
+                    }
                     marker.Destination = null;
                     InvalidateExplorationShade();
                 }
@@ -387,7 +412,8 @@ namespace TaskForce.Rts
             site.SetExpiry(expiresAt);
             int floor = saved is { floor: > 0 } ? saved.floor : supportFloors?.FloorAt(position) ?? 1;
             var sight = new SquadVision.ObserverSight(position, floor, radius);
-            staticSupport.Add((site, sight, duration, expiresAt, saved is { hasDestination: true } ? saved.destination : null));
+            staticSupport.Add((site, sight, duration, expiresAt,
+                saved is { hasDestination: true } ? saved.destination : null, saved?.endsOnArrival ?? false));
             InvalidateExplorationShade();
             return site;
         }
@@ -503,7 +529,7 @@ namespace TaskForce.Rts
                     id = marker.Site.EntityId.ToString("N"), owner = marker.Site.Owner.UnitId, position = marker.Sight.Origin,
                     radius = marker.Sight.Radius, duration = marker.Duration, remaining = marker.ExpiresAt - now,
                     health = marker.Site.Health, maximumHealth = marker.Site.BaseMaximumHealth,
-                    floor = marker.Sight.Floor, hasDestination = marker.Destination.HasValue,
+                    floor = marker.Sight.Floor, hasDestination = marker.Destination.HasValue, endsOnArrival = marker.EndsOnArrival,
                     destination = marker.Destination.GetValueOrDefault()
                 };
             }

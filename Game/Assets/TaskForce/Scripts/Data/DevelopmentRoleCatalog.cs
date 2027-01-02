@@ -274,6 +274,8 @@ namespace TaskForce.Rts
         public int duration, cost, cooldown, b4CooldownReduction, healthReference, defenseReference, criticalDefenseReference;
         public bool machineRepairReference;
         public float b3Radius, b3EnergyRecovery, movementReference;
+        public float finaleRadius;
+        public double finaleHealthLoss;
         public string[] specializations;
 
         internal int DurationAtSkillRank(int rank) =>
@@ -290,6 +292,8 @@ namespace TaskForce.Rts
             float.IsFinite(b3Radius) && b3Radius > 0 && float.IsFinite(b3EnergyRecovery) && b3EnergyRecovery >= 0 &&
             healthReference > 0 && defenseReference >= 0 && criticalDefenseReference is >= 0 and <= 100 &&
             float.IsFinite(movementReference) && movementReference > 0 &&
+            float.IsFinite(finaleRadius) && finaleRadius > 0 &&
+            double.IsFinite(finaleHealthLoss) && finaleHealthLoss > 0 &&
             specializations?.Length == GrowthInvestment.Limit &&
             specializations.All(value => !string.IsNullOrWhiteSpace(value));
     }
