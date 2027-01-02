@@ -8,6 +8,7 @@ namespace TaskForce.Rts
         private const int WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
         private const int RescueSeedSalt = 0x2c71aa2;
         private string balanceVersion;
+        internal (double Elapsed, int Wave) AutosaveBaseline { get; private set; }
 
         internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint, bool isolatedRoster = false)
         {

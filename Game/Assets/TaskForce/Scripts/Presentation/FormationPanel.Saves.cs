@@ -115,7 +115,8 @@ namespace TaskForce.Rts
             if (scheduledEncounter != encounter)
             {
                 scheduledEncounter = encounter;
-                autosaves = new MatchAutosaves(elapsed, wave, Saves.RecoveryMinutes);
+                var start = encounter.AutosaveBaseline;
+                autosaves = new MatchAutosaves(start.Elapsed, start.Wave, Saves.RecoveryMinutes);
             }
             autosaves.Tick(elapsed, wave, Saves.RecoveryMinutes,
                 type => Saves.Save(encounter, type, type == MatchSaveType.Wave ? "Wave autosave" : "Recovery autosave") == CheckpointStatus.Ok);

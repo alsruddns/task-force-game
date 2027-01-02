@@ -71,6 +71,7 @@ namespace TaskForce.Rts
             SurvivalWaves = resume.Waves;
             Roaming = resume.Roaming;
             Evacuation = resume.Evacuation;
+            AutosaveBaseline = (Evacuation.Elapsed, SurvivalWaves.Wave);
             rescueAnnouncementHandled = Evacuation.Phase == EvacuationPhase.Boarding;
             SideObjectives = resume.Objectives;
             productionTimeline = saved.IsSurvivalEvacuation;
