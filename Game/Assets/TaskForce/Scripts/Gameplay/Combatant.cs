@@ -51,7 +51,7 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             double bio = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0;
             return NaturalHealthRecoveryBlocked ? bio :
-                bio + RecoveryRateWithoutMedicalKit(attribute, through) + MedicalKitRecoveryAt(now) +
+                bio + RecoveryRateWithoutMedicalKit(attribute, through) + MedicRecoveryAt(now).Rate + MedicalKitRecoveryAt(now) +
                 (traits?.LastStandRecoveryRate(now) ?? 0);
         }
 
@@ -64,7 +64,7 @@ namespace TaskForce.Rts
                     ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
                     RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble) +
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
-                : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
+                : ActiveLeaderAura.HealthRecovery + RolePassives.HealthRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (infirmaryRate ?? encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
@@ -816,37 +816,25 @@ namespace TaskForce.Rts
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
             double visibleShield = System.Math.Ceiling(Shield);
             double bioRecoveryDelta = 0, medicRecoveryDelta = 0, infirmaryRecoveryDelta = 0;
-            string medicSource = null;
             if (roleStats.HasValue)
             {
                 double beforeHealth = health, beforeEnergy = Energy;
                 if (!NaturalHealthRecoveryBlocked)
                 {
-                    var medic = EligibleForSupport ? MedicRecoveryEffect.StrongestEffectAt(medicRecovery, Time.timeAsDouble) : default;
                     var infirmary = encounter.InstallationRecoverySourceAt(InstallationKind.FieldInfirmary,
                         transform.position, Time.timeAsDouble);
-                    double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health, infirmaryRate: infirmary.Rate);
+                    double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health, infirmaryRate: 0);
                     double kit = MedicalKitRecoveryDuring(now - seconds, now);
                     double lastStand = traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0;
                     health = System.Math.Min(Maximum, health + ordinary + kit + lastStand);
-                    // Attribute the available HP left after the other recovery sources.
-                    double medicAmount = seconds * (double)medic.Rate;
-                    if (medicAmount > 0)
-                    {
-                        double otherRecovery = ordinary - medicAmount + kit + lastStand;
-                        medicRecoveryDelta = System.Math.Clamp(health - beforeHealth - otherRecovery, 0, medicAmount);
-                        medicSource = medic.SourceUnitId;
-                    }
-                    // Credit only the infirmary HP that fits after other ordinary recovery, before medic recovery.
-                    double infirmaryAmount = seconds * (double)infirmary.Rate;
-                    if (infirmaryAmount > 0)
-                    {
-                        double otherRecovery = ordinary - medicAmount - infirmaryAmount + kit + lastStand;
-                        infirmaryRecoveryDelta = System.Math.Clamp(health - beforeHealth - medicRecoveryDelta -
-                            otherRecovery, 0, infirmaryAmount);
-                        if (infirmaryRecoveryDelta > 0)
-                            encounter.Statistics?.Support(infirmary.Owner, squadMember, hp: infirmaryRecoveryDelta, installation: true);
-                    }
+
+                    double beforeInfirmary = health;
+                    health = System.Math.Min(Maximum, health + seconds * (double)infirmary.Rate);
+                    infirmaryRecoveryDelta = health - beforeInfirmary;
+                    if (infirmaryRecoveryDelta > 0)
+                        encounter.Statistics?.Support(infirmary.Owner, squadMember, hp: infirmaryRecoveryDelta, installation: true);
+
+                    medicRecoveryDelta = RecoverFromMedic(now - seconds, now);
                 }
                 double beforeBioRecovery = health;
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
@@ -873,9 +861,6 @@ namespace TaskForce.Rts
                 System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
             var recovery = GameDamageClassification.SustainedSkillRecovery;
-            if (medicRecoveryDelta > 0)
-                encounter.PublishHealthEffectResult(medicSource, squadMember.UnitId, ClassSkills.InfectionTreatmentId,
-                    recovery, medicRecoveryDelta);
             if (bioRecoveryDelta > 0)
                 encounter.PublishHealthEffectResult(squadMember.UnitId, squadMember.UnitId, ClassSkills.BioRegenerationId,
                     recovery, bioRecoveryDelta);

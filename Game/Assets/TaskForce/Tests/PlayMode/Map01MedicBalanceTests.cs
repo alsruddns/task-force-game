@@ -52,7 +52,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(patient.MedicRecoveryAt(now + 100.01).Rate, Is.Zero);
 
             double expectedRate = patient.RecoveryRate(GrowthAttribute.Health);
-            patient.Recover(1);
+            patient.Recover(1, through: now + 41);
             Assert.That(patient.CurrentHealth, Is.EqualTo(hp + expectedRate).Within(.001));
             Assert.That(patient.TryApplyInjury(Injury.AdvancedInfection, now), Is.True);
             hp = patient.CurrentHealth;
@@ -62,6 +62,50 @@ namespace TaskForce.Rts.Tests
             Assert.That(caster.ApplyMedicRecovery(patient, 1, weak, now + 6), Is.True);
             Assert.That(patient.IsInfected, Is.False);
             Assert.That(patient.MedicRecoveryAt(now + 6).Rate, Is.EqualTo(5));
+        }
+
+        [UnityTest]
+        public IEnumerator Map01MedicRecoveryCreditsOnlyTheActivePartOfEachSource()
+        {
+            yield return Deploy(secondMedic: true);
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var units = command.SquadMembers;
+            var first = units[0].GetComponent<Combatant>();
+            var second = units[1].GetComponent<Combatant>();
+            var patient = units[2].GetComponent<Combatant>();
+            Assert.That(ClassSkills.InfectionTreatment.TryGetRank(4, out var strong), Is.True);
+            Assert.That(ClassSkills.InfectionTreatment.TryGetRank(1, out var weak), Is.True);
+            patient.ReceiveDirectHealthDamage(65);
+
+            double natural = patient.RecoveryRate(GrowthAttribute.Health);
+            double start = Time.timeAsDouble;
+            var strongTuning = first.MedicRecoveryTuning(strong);
+            var weakTuning = second.MedicRecoveryTuning(weak);
+            Assert.That(first.ApplyMedicRecovery(patient, 4, strong, start + .25 - strongTuning.duration), Is.True);
+            double weakStart = start - 1;
+            Assert.That(second.ApplyMedicRecovery(patient, 1, weak, weakStart), Is.True);
+            var results = new System.Collections.Generic.List<HealthEffectResult>();
+            command.ActiveEncounter.HealthEffectResolved += result =>
+            {
+                if (result.EffectId == ClassSkills.InfectionTreatmentId && result.TargetEntityId == units[2].UnitId)
+                    results.Add(result);
+            };
+
+            double before = patient.CurrentHealth;
+            patient.AdvanceRecoveryFrame(start + 1, 1);
+            Assert.That(results.Select(result => result.SourceEntityId),
+                Is.EqualTo(new[] { units[0].UnitId, units[1].UnitId }));
+            Assert.That(results[0].HealthDelta, Is.EqualTo(strongTuning.rate * .25).Within(.0001));
+            Assert.That(results[1].HealthDelta, Is.EqualTo(weakTuning.rate * .75).Within(.0001));
+            Assert.That(patient.CurrentHealth - before, Is.EqualTo(natural + results.Sum(result => result.HealthDelta)).Within(.0001));
+
+            results.Clear();
+            double weakEnd = weakStart + weakTuning.duration;
+            patient.AdvanceRecoveryFrame(weakEnd + .75, 1);
+            Assert.That(results.Single().SourceEntityId, Is.EqualTo(units[1].UnitId));
+            Assert.That(results[0].HealthDelta, Is.EqualTo(weakTuning.rate * .25).Within(.0001));
+            patient.AdvanceRecoveryFrame(weakEnd + 1.75, 1);
+            Assert.That(results, Has.Count.EqualTo(1));
         }
 
         [UnityTest]
@@ -314,7 +358,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(healer.Energy, Is.EqualTo(energy - rank.Energy));
             Assert.That(healer.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(trainedRate).Within(.0001));
             double before = healer.CurrentHealth;
-            healer.Recover(1);
+            healer.Recover(1, through: Time.timeAsDouble + 1);
             Assert.That(healer.CurrentHealth - before, Is.EqualTo(ordinaryRate + trainedRate).Within(.0001));
 
             Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
@@ -350,7 +394,7 @@ namespace TaskForce.Rts.Tests
             button.onClick.Invoke();
         }
 
-        private IEnumerator Deploy()
+        private IEnumerator Deploy(bool secondMedic = false)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -359,7 +403,8 @@ namespace TaskForce.Rts.Tests
             command.UseIsolatedSaves(saveFolder);
             command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
             GameObject.Find("Team Name").GetComponent<InputField>().text = "Medic balance";
-            foreach (string button in new[] { "Add Medic (2 max)", "Add Rifleman (3 max)", "Add Rifleman (3 max)", "Leader 1", "Start combat" })
+            foreach (string button in new[] { "Add Medic (2 max)", secondMedic ? "Add Medic (2 max)" : "Add Rifleman (3 max)",
+                "Add Rifleman (3 max)", "Leader 1", "Start combat" })
                 Click(button);
             var roaming = command.ActiveEncounter.Roaming;
             for (int batch = 0; batch < 300 && roaming.Skipped < roaming.Planned; batch++)

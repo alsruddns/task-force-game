@@ -286,6 +286,26 @@ namespace TaskForce.Rts
 
         internal (double Rate, double Remaining) MedicRecoveryAt(double now) =>
             EligibleForSupport ? MedicRecoveryEffect.StrongestAt(medicRecovery, now) : default;
+        private double RecoverFromMedic(double start, double end)
+        {
+            if (!EligibleForSupport || medicRecovery == null) return 0;
+            double before = health;
+            int maximum = Maximum;
+            while (start < end && health < maximum)
+            {
+                var effect = MedicRecoveryEffect.ReadInterval(medicRecovery, start, end, out double next);
+                double amount = Math.Min(maximum - health, effect.Rate * (next - start));
+                if (amount > 0)
+                {
+                    health += amount;
+                    encounter.PublishHealthEffectResult(effect.SourceUnitId, squadMember.UnitId,
+                        ClassSkills.InfectionTreatmentId, GameDamageClassification.SustainedSkillRecovery, amount);
+                }
+                start = next;
+            }
+            return health - before;
+        }
+
         private double lastReconAttack = double.NegativeInfinity;
 
         internal bool StealthEnabled => stealthRequested && EligibleForSupport && CanUseSkill && Energy > 0;

@@ -209,6 +209,27 @@ namespace TaskForce.Rts
             return strongest;
         }
 
+        // End the interval at the next start or expiration so only the strongest active source heals.
+        internal static MedicRecoveryEffect ReadInterval(MedicRecoveryEffect[] effects, double start, double end, out double next)
+        {
+            next = end;
+            MedicRecoveryEffect strongest = default;
+            for (int index = effects.Length - 1; index >= 0; index--)
+            {
+                var effect = effects[index];
+                if (effect.ExpiresAt <= start || effect.Rate <= 0) continue;
+                double activeFrom = effect.ExpiresAt - effect.Tuning.duration;
+                if (activeFrom > start)
+                {
+                    next = Math.Min(next, activeFrom);
+                    continue;
+                }
+                next = Math.Min(next, effect.ExpiresAt);
+                if (effect.Rate > strongest.Rate) strongest = effect;
+            }
+            return strongest;
+        }
+
         internal static void Refresh(MedicRecoveryEffect[] effects, int index, RecoveryTuning tuning, double now,
             string sourceUnitId = null)
         {
