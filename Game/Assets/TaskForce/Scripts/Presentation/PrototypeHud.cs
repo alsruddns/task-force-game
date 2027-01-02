@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace TaskForce.Rts
 {
@@ -64,8 +65,19 @@ namespace TaskForce.Rts
         private Button takeTreatmentButton;
         private Button useTreatmentButton;
         private Button useCureButton;
-        private Text infectionText, injuryList;
-        private RectTransform injuryPanel;
+        private Text infectionText, injuryList, injuryTreatmentText;
+        private RectTransform injuryPanel, injuryTreatmentTooltip;
+        private bool hoveringInjuries;
+        private readonly System.Text.StringBuilder injuryTreatments = new();
+        private static readonly (InjuryTreatment Treatment, string Label)[] InjuryTreatmentLabels =
+        {
+            (InjuryTreatment.InfectionCure, "InjuryCareInfection"),
+            (InjuryTreatment.MedicAid, "InjuryCareMedic"),
+            (InjuryTreatment.FirstAidItem, "InjuryCareItem"),
+            (InjuryTreatment.SelfAid, "InjuryCareSelf"),
+            (InjuryTreatment.GroupAid, "InjuryCareGroup"),
+            (InjuryTreatment.FieldMedicSelfAid, "InjuryCareFieldMedic")
+        };
         private int injuryStamp = -1;
         private readonly System.Text.StringBuilder injuryLines = new();
         private Combatant healthSubject;
@@ -217,6 +229,25 @@ namespace TaskForce.Rts
                 injuryPanel = CreatePanel("Selected Unit Injuries", canvas, Vector2.one, new Vector2(-16, -130), new Vector2(250, 30));
                 injuryList = CreateLabel("Injury Timers", injuryPanel, 10, 5, 230);
                 injuryList.alignment = TextAnchor.UpperLeft;
+                injuryTreatmentTooltip = CreatePanel("Injury treatment tooltip", injuryPanel, Vector2.up,
+                    new Vector2(-8, 0), new Vector2(310, 30));
+                injuryTreatmentTooltip.pivot = Vector2.one;
+                injuryTreatmentTooltip.GetComponent<Image>().raycastTarget = false;
+                injuryTreatmentText = CreateLabel("Injury treatment guidance", injuryTreatmentTooltip, 10, 5, 290);
+                injuryTreatmentText.alignment = TextAnchor.UpperLeft;
+                injuryTreatmentTooltip.gameObject.SetActive(false);
+                var hover = injuryPanel.gameObject.AddComponent<EventTrigger>();
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ =>
+                {
+                    hoveringInjuries = true;
+                    injuryStamp = -1;
+                    RefreshInjuryTimers();
+                });
+                hover.triggers.Add(enter);
+                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                exit.callback.AddListener(_ => HideInjuryTreatmentTooltip());
+                hover.triggers.Add(exit);
                 injuryPanel.gameObject.SetActive(false);
             }
             CreateRosterStrip();
@@ -931,13 +962,16 @@ namespace TaskForce.Rts
             if (!command.Display.Shows(HudDisplay.Injuries))
             {
                 injuryPanel.gameObject.SetActive(false);
+                HideInjuryTreatmentTooltip();
                 injuryStamp = -1;
                 return;
             }
+            if (!command.AcceptsWorldInput) HideInjuryTreatmentTooltip();
             int stamp = Mathf.FloorToInt(Time.time * 4);
             if (stamp == injuryStamp) return;
             injuryStamp = stamp;
             injuryLines.Clear();
+            injuryTreatments.Clear();
             int count = 0;
             if (healthSubject != null && healthSubject.Alive)
             {
@@ -951,16 +985,51 @@ namespace TaskForce.Rts
                     if (command.Display.UsesColorVisionCues && injury == Injury.Critical) injuryLines.Append("! ");
                     injuryLines.Append(injury == Injury.Critical ? UiText.Get("InjuryCriticalTimer", seconds)
                         : UiText.Get("InjuryTimer", UiText.Get("Injury" + injury), seconds));
+                    if (hoveringInjuries) AppendInjuryTreatmentGuidance(injury);
                 }
             }
             injuryPanel.gameObject.SetActive(count > 0);
-            if (count == 0) return;
+            if (count == 0)
+            {
+                HideInjuryTreatmentTooltip();
+                return;
+            }
+            if (hoveringInjuries)
+            {
+                injuryTreatmentText.text = injuryTreatments.ToString();
+                float height = injuryTreatmentText.preferredHeight;
+                injuryTreatmentText.rectTransform.sizeDelta = new Vector2(290, height);
+                injuryTreatmentTooltip.sizeDelta = new Vector2(310, height + 10);
+                injuryTreatmentTooltip.gameObject.SetActive(true);
+            }
             injuryPanel.sizeDelta = new Vector2(250, count * 19 + 12);
             injuryList.rectTransform.sizeDelta = new Vector2(230, count * 19);
             injuryList.color = healthSubject.ActionBlocked
                 ? command.Display.UsesColorVisionCues ? ColorVisionPalette.For(command.Display.ColorVision).Effect : new Color(1f, .68f, .37f)
                 : selectedText.color;
             injuryList.text = injuryLines.ToString();
+        }
+
+        private void HideInjuryTreatmentTooltip()
+        {
+            hoveringInjuries = false;
+            injuryTreatmentTooltip.gameObject.SetActive(false);
+        }
+
+        private void AppendInjuryTreatmentGuidance(Injury injury)
+        {
+            if (injuryTreatments.Length > 0) injuryTreatments.AppendLine();
+            injuryTreatments.Append(UiText.Get("InjuryCareHeading", UiText.Get("Injury" + injury)));
+            bool needsSeparator = false;
+            foreach (var (treatment, label) in InjuryTreatmentLabels)
+            {
+                if (!InjuryRules.Treats(treatment, injury) ||
+                    (treatment == InjuryTreatment.FieldMedicSelfAid && InjuryRules.Treats(InjuryTreatment.SelfAid, injury))) continue;
+                if (needsSeparator) injuryTreatments.Append(" / ");
+                injuryTreatments.Append(UiText.Get(label));
+                needsSeparator = true;
+            }
+            if (injury != Injury.Critical) injuryTreatments.Append(" / ").Append(UiText.Get("InjuryCareExpiry"));
         }
 
         private void RefreshWorldTime()

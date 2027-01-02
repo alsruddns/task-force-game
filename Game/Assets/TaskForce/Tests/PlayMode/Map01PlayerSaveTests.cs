@@ -175,6 +175,51 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InjuryHudExplainsWhichTreatmentClearsEachActiveStatus()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            var selection = Object.FindFirstObjectByType<UnitSelection>();
+            var unit = command.SquadMembers[0];
+            selection.SelectSingle(unit, false);
+            var actor = unit.GetComponent<Combatant>();
+            bool oldLanguage = UiText.IsKorean;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                double now = Time.timeAsDouble;
+                Assert.That(actor.TryApplyInjury(Injury.Critical, now), Is.True);
+                Assert.That(actor.TryApplyInjury(Injury.AdvancedInfection, now), Is.True);
+                var statusPanel = GameObject.Find("Selected Unit Injuries");
+                Assert.That(GameObject.Find("Injury treatment guidance"), Is.Null);
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(statusPanel, pointer,
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                var guidance = GameObject.Find("Injury treatment guidance").GetComponent<Text>();
+                Assert.That(guidance.text, Does.StartWith("Critical injury: Medic first aid" + System.Environment.NewLine));
+                Assert.That(guidance.text, Does.Contain("Advanced infection: Medic infection treatment or infection cure item / Natural recovery"));
+
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    Assert.That(guidance.text, Does.Contain("중상: 의무병 응급치료"));
+                }
+                Assert.That(actor.TreatInjuries(InjuryTreatment.MedicAid), Is.True);
+                Assert.That(guidance.text, Does.Not.Contain(UiText.Get("InjuryCritical")));
+                Assert.That(guidance.text, Does.Contain(UiText.Get("InjuryAdvancedInfection")));
+                UnityEngine.EventSystems.ExecuteEvents.Execute(statusPanel, pointer,
+                    UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+                Assert.That(GameObject.Find("Injury treatment guidance"), Is.Null);
+            }
+            finally { UiText.SetLanguage(oldLanguage ? UiText.KoreanCode : UiText.EnglishCode, persist: false); }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxTimelineIsIndependentOfStandardMatchAndAccount()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
