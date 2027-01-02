@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "trait": "Rookie",
+      "id": "rookie",
+      "ko": "병아리",
+      "en": "Rookie",
+      "values": [20, 11, 10],
+      "koInfo": "LV{1}까지 획득 경험치 +{0}% · 장착 중 받는 피해 -{2}%",
+      "enInfo": "+{0}% XP through Lv. {1} · {2}% less damage while equipped",
+      "active": true
+    },
+    {
       "trait": "LastStand",
       "id": "last-stand",
       "ko": "구사일생",

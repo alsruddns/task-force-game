@@ -2529,6 +2529,114 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RookieDefaultsAndBonusesRespectLevelAndSavedTraitSelections()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RookieTrait-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                Assert.That(new TraitProfile().IsUnlocked(CommonTrait.Rookie), Is.True);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Rookie trait";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add medic");
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Leader 1");
+
+                ClickRosterTestButton("Formation Traits 2");
+                ClickRosterTestButton("Test trait slot 1");
+                ClickRosterTestButton("Clear test trait slot");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Formation Traits 3");
+                ClickRosterTestButton("Test trait slot 1");
+                while (GameObject.Find("Test trait physical") == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait physical");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var rookie = command.SquadMembers[0];
+                var cleared = command.SquadMembers[1];
+                var replaced = command.SquadMembers[2];
+                var ids = command.SquadMembers.Select(member => member.DeploymentMember.Id).ToArray();
+                AssertSlots(rookie, cleared, replaced);
+
+                while (rookie.Progression.Level < 11)
+                    rookie.Progression.AwardExperience(rookie.Progression.NextLevelExperience - rookie.Progression.Experience);
+                AssertAward(rookie, 120m);
+                AssertHealthLoss(rookie, 90);
+                rookie.Progression.AwardExperience(rookie.Progression.NextLevelExperience - rookie.Progression.Experience);
+                Assert.That(rookie.Progression.Level, Is.EqualTo(12));
+                AssertAward(rookie, 100m);
+                AssertHealthLoss(rookie, 90);
+                AssertAward(cleared, 100m);
+                AssertHealthLoss(cleared, 100);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                rookie = Restored(ids[0]);
+                cleared = Restored(ids[1]);
+                replaced = Restored(ids[2]);
+                AssertSlots(rookie, cleared, replaced);
+                Assert.That(rookie.Progression.Level, Is.EqualTo(12));
+                AssertAward(rookie, 100m);
+                AssertHealthLoss(rookie, 90);
+
+                SquadUnit Restored(int id) => command.SquadMembers.Single(member => member.DeploymentMember.Id == id);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void AssertSlots(SquadUnit rookie, SquadUnit cleared, SquadUnit replaced)
+            {
+                Assert.That(rookie.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.Rookie));
+                Assert.That(rookie.DeploymentMember.TraitAt(1), Is.EqualTo(CommonTrait.None));
+                Assert.That(cleared.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.None));
+                Assert.That(replaced.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.Physical));
+            }
+
+            static void AssertAward(SquadUnit unit, decimal expected)
+            {
+                decimal before = unit.Progression.TotalEarnedExperience;
+                unit.Progression.AwardMatchExperience(100m);
+                Assert.That(unit.Progression.TotalEarnedExperience - before, Is.EqualTo(expected));
+            }
+
+            static void AssertHealthLoss(SquadUnit unit, double expected)
+            {
+                var actor = unit.GetComponent<Combatant>();
+                double before = actor.Health;
+                actor.ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Environment);
+                Assert.That(before - actor.Health, Is.EqualTo(expected).Within(.0001));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01MachineWConsumesOnlyOwnedPrimaryHealthWhileToggled()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MachineWHealthResult-" + Guid.NewGuid().ToString("N"));

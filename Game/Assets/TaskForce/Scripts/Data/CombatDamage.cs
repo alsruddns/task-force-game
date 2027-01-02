@@ -73,14 +73,17 @@ namespace TaskForce.Rts
     {
         internal readonly bool Hit, Critical;
         internal readonly double Amount, ShieldLoss, HealthLoss;
+        internal readonly DamageKind Kind;
 
-        internal DamageResult(bool hit, bool critical, double amount, double shieldLoss, double healthLoss)
+        internal DamageResult(bool hit, bool critical, double amount, double shieldLoss, double healthLoss,
+            DamageKind kind = DamageKind.Attack)
         {
             Hit = hit;
             Critical = critical;
             Amount = amount;
             ShieldLoss = shieldLoss;
             HealthLoss = healthLoss;
+            Kind = kind;
         }
     }
 
@@ -105,7 +108,7 @@ namespace TaskForce.Rts
             if (kind == DamageKind.FixedArea) amount *= 1 - Math.Clamp(fixedAreaReduction, 0, 1);
             double absorbed = kind == DamageKind.DirectHealth ? 0 : Math.Min(amount, shield);
             double overflow = kind == DamageKind.Attack && shield > 0 ? 0 : amount - absorbed;
-            return new DamageResult(true, critical, amount, absorbed, Math.Min(health, overflow));
+            return new DamageResult(true, critical, amount, absorbed, Math.Min(health, overflow), kind);
         }
 
         private static bool Succeeds(double roll, double chance) => chance >= 1 || chance > 0 && roll < chance;

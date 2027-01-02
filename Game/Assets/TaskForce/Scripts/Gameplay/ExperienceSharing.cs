@@ -34,7 +34,7 @@ namespace TaskForce.Rts
             if (reward <= 0 || recipients.Count == 0) return;
             decimal amount = MatchAward(reward, recipients);
             foreach (var member in recipients)
-                member.AwardExperience(amount);
+                member.AwardMatchExperience(amount);
         }
 
         internal decimal MatchAward(decimal reward, IReadOnlyList<UnitProgression> recipients)

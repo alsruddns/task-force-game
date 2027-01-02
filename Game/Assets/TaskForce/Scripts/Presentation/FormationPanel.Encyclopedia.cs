@@ -565,7 +565,7 @@ namespace TaskForce.Rts
 
         private static string TraitDescription(CommonTraitDefinition definition) => definition.Trait switch
         {
-            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle =>
+            CommonTrait.Rookie or CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle =>
                 ApprovedCommonTraits.Find(definition.Trait).Details(UiText.IsKorean),
             CommonTrait.FocusRecharge => UiText.Get(definition.LabelKey + "Info", CommonTraits.FocusDefeatRechargeReductionSeconds),
             CommonTrait.RadioSupportEnergy => UiText.Get(definition.LabelKey + "Info", CommonTraits.RadioSupportRecovery),

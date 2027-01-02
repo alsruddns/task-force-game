@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         FocusRecharge, EngineerRebuild, RadioSupportEnergy,
         Vaccine, CartridgeCapacity, Physical, EnergyStorage, EnergyCirculation, LongMarch, NightOwl, WeatherAdaptation,
         SteelHeart, CombatSense, GiantSlayer, CoolJudgment, FieldMedic, SupplyManagement, ExplosiveAffinity,
-        Adrenaline, Marksman, LuckyDraw, AirborneTraining, InitialSupplies
+        Adrenaline, Marksman, LuckyDraw, AirborneTraining, InitialSupplies, Rookie
     }
 
     internal enum TraitClearDifficulty { Unspecified, Hell }
@@ -86,6 +86,7 @@ namespace TaskForce.Rts
         internal static readonly System.Collections.Generic.IReadOnlyList<CommonTraitDefinition> Definitions =
             Array.AsReadOnly(new[]
             {
+                new CommonTraitDefinition(CommonTrait.Rookie, "rookie"),
                 new CommonTraitDefinition(CommonTrait.LastStand, "last-stand", 250),
                 new CommonTraitDefinition(CommonTrait.Escape, "escape", 150),
                 new CommonTraitDefinition(CommonTrait.QuickHands, "quick-hands", 150, 60),
@@ -164,7 +165,8 @@ namespace TaskForce.Rts
             CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine or
             CommonTrait.CoolJudgment or CommonTrait.InitialSupplies or CommonTrait.FieldMedic or CommonTrait.AirborneTraining or
             CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle or CommonTrait.ExplosiveAffinity or
-            CommonTrait.GiantSlayer or CommonTrait.LuckyDraw or CommonTrait.CartridgeCapacity or CommonTrait.Marksman;
+            CommonTrait.GiantSlayer or CommonTrait.LuckyDraw or CommonTrait.CartridgeCapacity or CommonTrait.Marksman or
+            CommonTrait.Rookie;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
@@ -230,7 +232,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool IsUnlocked(CommonTrait trait) => unlocked.Contains(trait);
+        internal bool IsUnlocked(CommonTrait trait) => trait == CommonTrait.Rookie || unlocked.Contains(trait);
 
         internal bool PinRoleGoal(FormationSettings.Role role) =>
             role != null && role.unlockExperience > 0 && MatchCoreRules.HasRole(role.id) &&
@@ -313,7 +315,7 @@ namespace TaskForce.Rts
         {
             var ids = new System.Collections.Generic.List<string>();
             foreach (var definition in CommonTraits.Definitions)
-                if (IsUnlocked(definition.Trait)) ids.Add(definition.Id);
+                if (unlocked.Contains(definition.Trait)) ids.Add(definition.Id);
             return JsonUtility.ToJson(new Data
             {
                 version = Version, experience = Experience, unlocked = ids.ToArray(),
@@ -333,8 +335,8 @@ namespace TaskForce.Rts
                 var profile = new TraitProfile(data.experience);
                 foreach (string id in data.unlocked)
                 {
-                    if (!CommonTraits.TryParse(id, out var trait) || trait == CommonTrait.None || profile.IsUnlocked(trait)) return null;
-                    profile.unlocked.Add(trait);
+                    if (!CommonTraits.TryParse(id, out var trait) || trait == CommonTrait.None ||
+                        !profile.unlocked.Add(trait)) return null;
                 }
                 if (data.version == Version)
                 {
@@ -409,7 +411,7 @@ namespace TaskForce.Rts
         {
             CommonTrait.WeatherAdaptation or CommonTrait.SupplyManagement => 1,
             CommonTrait.Physical or CommonTrait.EnergyCirculation or CommonTrait.LongMarch => 2,
-            CommonTrait.SteelHeart => 3,
+            CommonTrait.SteelHeart or CommonTrait.Rookie => 3,
             CommonTrait.FieldMedic => 4,
             _ => 0
         };
@@ -424,6 +426,7 @@ namespace TaskForce.Rts
             CommonTrait.LongMarch => new[] { 30f, .5f },
             CommonTrait.SteelHeart => new[] { 30f, 30f, .5f },
             CommonTrait.FieldMedic => new[] { 25f, 50f, 20f, 30f },
+            CommonTrait.Rookie => (float[])ApprovedCommonTraits.Find(CommonTrait.Rookie).values.Clone(),
             _ => null
         };
 
@@ -435,6 +438,7 @@ namespace TaskForce.Rts
             return trait switch
             {
                 CommonTrait.WeatherAdaptation => values[0] <= 100,
+                CommonTrait.Rookie => values[1] >= 1 && values[1] == MathF.Truncate(values[1]) && values[2] <= 100,
                 CommonTrait.EnergyCirculation or CommonTrait.SteelHeart or CommonTrait.FieldMedic =>
                     values[1] == MathF.Truncate(values[1]),
                 CommonTrait.Physical or CommonTrait.SupplyManagement => values[0] == MathF.Truncate(values[0]),
@@ -469,6 +473,10 @@ namespace TaskForce.Rts
             }
             return index == saved.Length;
         }
+
+        internal decimal RookieExperienceBonus => (decimal)EquippedBalanceValue(CommonTrait.Rookie, 0) / 100m;
+        internal int RookieExperienceLastLevel => (int)EquippedBalanceValue(CommonTrait.Rookie, 1);
+        internal double RookieDamageFactor => 1 - EquippedBalanceValue(CommonTrait.Rookie, 2) / 100d;
 
         internal float WeatherResistance => EquippedBalanceValue(CommonTrait.WeatherAdaptation, 0) / 100;
         internal float NightExplorationSight => EquippedBalanceValue(CommonTrait.NightOwl, 0);

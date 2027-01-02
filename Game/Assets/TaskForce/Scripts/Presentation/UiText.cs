@@ -1023,6 +1023,7 @@ namespace TaskForce.Rts
             ["TraitUnlocked"] = ("Unlocked", "해금됨"),
             ["TraitEquip"] = ("Equip", "장착"),
             ["TraitUnequip"] = ("Unequip", "해제"),
+            ["TraitRookie"] = ("Rookie", "병아리"),
             ["TraitLastStand"] = ("Last stand", "구사일생"),
             ["TraitEscape"] = ("Escape", "위기탈출"),
             ["TraitQuickHands"] = ("Quick hands", "재빠른 손"),

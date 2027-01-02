@@ -204,7 +204,7 @@ namespace TaskForce.Rts
             {
                 formation = new SquadFormation(settings.formation) { TeamName = "Task Force" };
                 for (int index = 0; index < selection.Units.Count; index++)
-                    if (formation.TryAdd(MatchCoreRules.DefaultRoleId) != FormationIssue.None) break;
+                    if (formation.TryAdd(MatchCoreRules.DefaultRoleId, equipRookie: true) != FormationIssue.None) break;
                 if (formation.Members.Count == 0) return false;
                 formation.SetLeader(formation.Members[0]);
             }

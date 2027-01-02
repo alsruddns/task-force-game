@@ -308,7 +308,7 @@ namespace TaskForce.Rts
         private void AddMember(FormationSettings.Role role)
         {
             if (!command.QaRolePreview && role.unlockExperience > 0 && traitProfile?.HasRole(role) != true) return;
-            var result = formation.TryAdd(role.id);
+            var result = formation.TryAdd(role.id, equipRookie: command.HasMapSettlement);
             if (result == FormationIssue.None && planPanel != null && !command.Map01RosterTest)
                 formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role.id) ?? new GrowthPlan();
             Refresh(result);

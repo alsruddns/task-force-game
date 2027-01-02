@@ -151,6 +151,18 @@ namespace TaskForce.Rts
             return progress;
         }
 
+        private decimal rookieExperienceBonus;
+        private int rookieExperienceLastLevel;
+
+        internal void SetRookieExperience(decimal bonus, int lastLevel)
+        {
+            rookieExperienceBonus = bonus;
+            rookieExperienceLastLevel = lastLevel;
+        }
+
+        internal void AwardMatchExperience(decimal amount) =>
+            AwardExperience(Level <= rookieExperienceLastLevel ? amount * (1 + rookieExperienceBonus) : amount);
+
         internal void AwardExperience(decimal amount)
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));

@@ -112,7 +112,7 @@ namespace TaskForce.Rts
 
         public string Add(string roleId) => DescribeEnglish(TryAdd(roleId));
 
-        internal FormationIssue TryAdd(string roleId, int? presetId = null)
+        internal FormationIssue TryAdd(string roleId, int? presetId = null, bool equipRookie = false)
         {
             var role = settings.FindRole(roleId);
             if (role == null) return FormationIssue.UnknownRole;
@@ -123,6 +123,7 @@ namespace TaskForce.Rts
                 return FormationIssue.InvalidMemberId;
             nextId = Math.Max(nextId, id);
             var member = new Member(id, role, developmentTraits);
+            if (equipRookie) member.TrySetTraitSelection(0, CommonTrait.Rookie);
             string name = string.IsNullOrEmpty(role.defaultName) ? role.label : role.defaultName;
             member.SetDefaultName(members.Any(other => other.Name == name) ? $"{name} {member.Id}" : name);
             members.Add(member);

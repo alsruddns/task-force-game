@@ -353,6 +353,7 @@ namespace TaskForce.Rts
             traits = roleStats.HasValue
                 ? new TraitRun(deployment?.TraitAt(0) ?? CommonTrait.None, deployment?.TraitAt(1) ?? CommonTrait.None)
                 : null;
+            ApplyTraitProgressionBonuses();
             trainingRank = ClassRank(GrowthSkill.Training);
             isolatedLeaderMovement = 0;
             if (roleStats.HasValue)
@@ -702,6 +703,9 @@ namespace TaskForce.Rts
                 statusSource.ApplyResonanceHealthResult(primaryId, primaryPoint, beforeHealth - Health);
         }
 
+        private void ApplyTraitProgressionBonuses() =>
+            progression?.SetRookieExperience(traits?.RookieExperienceBonus ?? 0, traits?.RookieExperienceLastLevel ?? 0);
+
         private DamageResult ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
             MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default,
             bool bypassBioProtection = false, bool primaryBasicResult = false)
@@ -716,6 +720,10 @@ namespace TaskForce.Rts
                         result.ShieldLoss, System.Math.Min(health, hpLoss));
                 }
             }
+            // Forced expiry of a critical state uses the existing unmitigated path.
+            if (allowLastStand && traits?.RookieDamageFactor is double rookieFactor && rookieFactor < 1 && result.Hit)
+                result = CombatDamage.Route(result.Kind, result.Amount * rookieFactor, Shield + TemporaryShield,
+                    health, result.Critical);
             if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return result;
             double beforeHp = health, beforeShield = Shield + TemporaryShield;
             SpendProtection(result.ShieldLoss);

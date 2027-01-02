@@ -116,6 +116,7 @@ namespace TaskForce.Rts
             closeContactReadyAt = CheckpointNumber.Deadline(saved.closeContactRemaining, now);
             shield = restored.Shield;
             traits = restored.Traits;
+            ApplyTraitProgressionBonuses();
             injuries = restored.Injuries;
             infection = restored.Infection;
             wasInfected = IsInfected;
