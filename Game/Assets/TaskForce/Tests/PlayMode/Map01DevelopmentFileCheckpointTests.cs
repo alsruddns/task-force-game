@@ -13,6 +13,73 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentFileCheckpointTests
     {
         [UnityTest]
+        public IEnumerator TrainingFileRestoresAnActiveWalkButNotAnArrivedWalk()
+        {
+            float previousScale = Time.timeScale;
+            string folder = Path.Combine(Path.GetTempPath(), "tf-training-walk-" + System.Guid.NewGuid().ToString("N"));
+            var store = new DevelopmentTrainingStore(folder);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Medic), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var layout = command.MinimapLayout;
+                var heading = (layout.timingEnd - layout.timingStart).normalized;
+                var first = command.DevelopmentTrainingUnits[0];
+                var second = command.DevelopmentTrainingUnits[1];
+                Assert.That(Map01Probe.TryCalibrationGround(first.Navigation, layout.timingStart, out var origin), Is.True);
+                Assert.That(first.Navigation.Agent.Warp(origin), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(first, false);
+                Assert.That(command.MoveSelected(origin + heading * 8).MovedCount, Is.EqualTo(1));
+
+                float deadline = Time.time + 5;
+                while ((!first.Navigation.PathFinished(out bool reached) || !reached ||
+                    first.Navigation.Agent.velocity.sqrMagnitude > 0) && Time.time < deadline)
+                    yield return null;
+                Assert.That(first.Navigation.PathFinished(out bool arrived) && arrived, Is.True);
+                Assert.That(first.Navigation.Agent.velocity.sqrMagnitude, Is.Zero);
+                Assert.That(first.Navigation.HasDestination, Is.True, "The settled agent still holds the destination.");
+                var arrivedPosition = first.transform.position;
+
+                Assert.That(second.Navigation.Agent.Warp(origin + heading * 12), Is.True);
+                selection.SelectSingle(second, false);
+                Assert.That(command.MoveSelected(origin + heading * 45).MovedCount, Is.EqualTo(1));
+                var activeDestination = second.Navigation.Destination;
+                Assert.That(second.Navigation.PathFinished(out _), Is.False);
+
+                string file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                var saved = store.Import(file);
+                Assert.That(saved.Members[0].Moving, Is.False);
+                Assert.That(saved.Members[0].AutomaticPickupTravel, Is.False);
+                Assert.That(saved.Members[1].Moving, Is.True);
+                Assert.That(saved.Members[1].Destination, Is.EqualTo(activeDestination));
+
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+                first = command.DevelopmentTrainingUnits[0];
+                second = command.DevelopmentTrainingUnits[1];
+                Assert.That(first.Navigation.HasDestination, Is.False);
+                Assert.That(Vector3.Distance(first.transform.position, arrivedPosition), Is.LessThan(.2f));
+                Assert.That(second.Navigation.HasDestination, Is.True);
+                Assert.That(second.Navigation.Destination, Is.EqualTo(activeDestination));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = previousScale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ChangedSupplyQuantitiesKeepSavedBundleHistory()
         {
             var farmTreatment = FarmPolicy.ApprovedBasicSupplies.Single(entry => entry.id == "treatment");

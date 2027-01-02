@@ -314,39 +314,45 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        internal DevelopmentMemberSnapshot CaptureMember(UnitNavigation movement, double? trainingNow = null) => new()
+        internal DevelopmentMemberSnapshot CaptureMember(UnitNavigation movement, double? trainingNow = null)
         {
-            Id = Member.Id, Role = Member.RoleId, Name = Member.Name,
-            Vitals = vitals?.Capture(), Support = support?.Capture(), Demolition = demolition?.Capture(),
-            Logistics = logistics?.Capture(clock),
-            Progress = Design == null || Design.Qa21SourceOnly ? Progression.CaptureProgress() : null,
-            GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
-            Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
-            AutomaticPickup = AutomaticPickup, AutomaticPickupTravel = movement.HasDestination && movement.AutomaticPickupTravel,
-            ArmorShield = CaptureArmorShield(),
-            DevelopmentStartingItem = Inventory.DevelopmentStartingItem?.CaptureItem(clock),
-            MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
-            LegacySupport = CaptureLegacySupport(), UavSupport = CaptureUavSupport(trainingNow ?? clock),
-            SourceBuff = CaptureSourceBuff(),
-            SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
-            ManaExerciseCooldownRemaining = ManaExerciseCooldown,
-            TankSummonRemaining = TankSummonCooldown, TankRepairRemaining = TankRepairCooldown,
-            Radio = CaptureRadio(),
-            MedicEffects = CaptureMedicEffects(),
-            DevelopmentTraits = CaptureDevelopmentTraits(),
-            BarricadeRecharge = CaptureBarricadeRecharge(),
-            ScoutMarkerRemaining = ScoutSupportCooldown(GrowthSkill.W), ScoutLeapRemaining = ScoutSupportCooldown(GrowthSkill.R),
-            PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
-            RevivalCooldown = RevivalCooldown, RevivalRemaining = RevivalRemaining, RevivalRank = revivalRank,
-            FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
-            HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
-            MedicalRemaining = MedicalRemaining,
-            MedicalRecoveryTuning = MedicalRemaining > 0 ? medicalRecoveryTuning : default,
-            GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
-            Injuries = developmentInjuries.CaptureInjuries(clock), HealthLossByType = classifiedHealthLoss?.ToArray(),
-            Position = movement.transform.position, Destination = movement.Destination, QueuedMoves = QueuedMoves.ToArray(),
-            Moving = movement.HasDestination, Sprint = movement.SprintRequested, Stamina = Stamina
-        };
+            bool settledWalk = movement.AutomaticPickupTravel && movement.PathFinished(out bool reached) &&
+                reached && movement.Agent.velocity.sqrMagnitude == 0;
+            bool moving = movement.HasDestination && !settledWalk;
+            return new DevelopmentMemberSnapshot
+            {
+                Id = Member.Id, Role = Member.RoleId, Name = Member.Name,
+                Vitals = vitals?.Capture(), Support = support?.Capture(), Demolition = demolition?.Capture(),
+                Logistics = logistics?.Capture(clock),
+                Progress = Design == null || Design.Qa21SourceOnly ? Progression.CaptureProgress() : null,
+                GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
+                Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
+                AutomaticPickup = AutomaticPickup, AutomaticPickupTravel = moving && movement.AutomaticPickupTravel,
+                ArmorShield = CaptureArmorShield(),
+                DevelopmentStartingItem = Inventory.DevelopmentStartingItem?.CaptureItem(clock),
+                MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
+                LegacySupport = CaptureLegacySupport(), UavSupport = CaptureUavSupport(trainingNow ?? clock),
+                SourceBuff = CaptureSourceBuff(),
+                SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
+                ManaExerciseCooldownRemaining = ManaExerciseCooldown,
+                TankSummonRemaining = TankSummonCooldown, TankRepairRemaining = TankRepairCooldown,
+                Radio = CaptureRadio(),
+                MedicEffects = CaptureMedicEffects(),
+                DevelopmentTraits = CaptureDevelopmentTraits(),
+                BarricadeRecharge = CaptureBarricadeRecharge(),
+                ScoutMarkerRemaining = ScoutSupportCooldown(GrowthSkill.W), ScoutLeapRemaining = ScoutSupportCooldown(GrowthSkill.R),
+                PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
+                RevivalCooldown = RevivalCooldown, RevivalRemaining = RevivalRemaining, RevivalRank = revivalRank,
+                FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
+                HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
+                MedicalRemaining = MedicalRemaining,
+                MedicalRecoveryTuning = MedicalRemaining > 0 ? medicalRecoveryTuning : default,
+                GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
+                Injuries = developmentInjuries.CaptureInjuries(clock), HealthLossByType = classifiedHealthLoss?.ToArray(),
+                Position = movement.transform.position, Destination = moving ? movement.Destination : default, QueuedMoves = QueuedMoves.ToArray(),
+                Moving = moving, Sprint = movement.SprintRequested, Stamina = Stamina
+            };
+        }
 
         internal static DevelopmentRosterMember RestoreMember(DevelopmentMemberSnapshot row, SquadFormation.Member member,
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
