@@ -465,8 +465,8 @@ namespace TaskForce.Rts
                         ? InstallationKind.EngineerAirFacility : InstallationKind.EngineerGroundFacility;
                     int count = command.ActiveEncounter.EngineerFacilitiesOwned(actor.InstallationOwner, kind);
                     details = UiText.Get("SkillEngineerFacilityPlacement", label, count, preview.SimultaneousLimit,
-                        rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, rank.Energy,
-                        rank.Cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
+                        rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, SupportEnergy(),
+                        cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
                 else if (definition == ClassSkills.RadioAreaSequencePreview)
                 {

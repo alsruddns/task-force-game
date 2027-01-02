@@ -12699,6 +12699,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01EngineerFacilityTooltipsShowEffectivePlacementCosts()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Formation Traits 1");
+                EquipTrait("energy-cycle");
+                Click("Close Traits");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                unit.Progression.AwardExperience(3000);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest W");
+                Click("Invest E");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return CheckTooltip("Skill W", ClassSkills.EngineerAirInstallation);
+                yield return CheckTooltip("Skill E", ClassSkills.EngineerGroundInstallation);
+
+                IEnumerator CheckTooltip(string name, SkillDefinition skill)
+                {
+                    yield return new WaitForSecondsRealtime(.15f);
+                    var hover = GameObject.Find(name).GetComponent<EventTrigger>();
+                    hover.OnPointerEnter(null);
+                    yield return new WaitForSecondsRealtime(.15f);
+
+                    double now = Time.timeAsDouble;
+                    Assert.That(skill.TryRank(unit.Progression, out var rank), Is.True);
+                    Assert.That(unit.SkillOrders.EnergyCost(skill, rank, now), Is.EqualTo(20));
+                    Assert.That(unit.SkillOrders.CooldownFor(skill, rank, now), Is.EqualTo(60).Within(.001));
+                    var preview = rank.InstallationPreview.Value;
+                    string expected = UiText.Get("SkillEngineerFacilityPlacement", UiText.Get(skill.LabelKey),
+                        0, preview.SimultaneousLimit, rank.InstallationHealth, preview.ResourceCeiling,
+                        actor.FacilityWorkReach, rank.Preparation, 20, 60,
+                        UiText.Get("SkillInstallationUntilRemoved"), ClassSkills.EngineerFacilityIdleRecovery);
+                    Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(expected));
+                    hover.OnPointerExit(null);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static void EquipTrait(string id)
+            {
+                string button = "Test trait " + id;
+                while (GameObject.Find(button) == null &&
+                       GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    Click("Next test traits");
+                Click(button);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EngineerFacilitiesPlaceRepairRecoverAndResumeWithoutSpecialEffects()
         {
             const string team = "Engineer facility lifecycle";
