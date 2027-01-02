@@ -507,6 +507,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ContaminationOverlayEncodesTierMarkersForColorVisionModes()
+        {
+            string key = "TaskForce-TerrainMarkers-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Terrain tier markers";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var view = command.GetComponent<RtsInputController>().CameraController;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(MapRoute.TryGround(new Vector2(-1045, -1195), out var point), Is.True);
+                Assert.That(command.SquadMembers[0].Navigation.Agent.Warp(point), Is.True);
+                view.FocusMapPoint(point);
+                yield return null;
+                encounter.RecordTerrainDefeat(point, 4);
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                Click("Toggle Quick Display");
+                Click("Preview Terrain Contamination");
+                yield return null;
+
+                var meshField = typeof(PrototypeHud).GetField("terrainMesh",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var mesh = (Mesh)meshField.GetValue(hud);
+                Assert.That(mesh, Is.Not.Null);
+                var markers = new System.Collections.Generic.List<Vector3>();
+                mesh.GetUVs(0, markers);
+                Assert.That(markers, Has.Count.EqualTo(5));
+                Assert.That(markers.All(uv => uv.z == 1), Is.True, "Positive SAFE cell uses a dash.");
+                CollectionAssert.AreEqual(new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right, new Vector2(.5f, .5f) },
+                    markers.Select(uv => (Vector2)uv));
+
+                Click("Quick Display TerrainContamination");
+                int[] additionalDefeats = { 6, 4, 2, 2, 2, 2 };
+                for (int tier = 1; tier <= additionalDefeats.Length; tier++)
+                {
+                    for (int i = 0; i < additionalDefeats[tier - 1]; i++)
+                        encounter.RecordTerrainDefeat(point, 4);
+                    yield return null;
+                    mesh.GetUVs(0, markers);
+                    Assert.That(markers, Has.Count.EqualTo(5));
+                    Assert.That(markers.All(uv => uv.z == tier + 1), Is.True, $"Tier {tier} uses {tier} pips.");
+                }
+
+                command.Display.SetColorVision(ColorVisionMode.Deutan);
+                yield return null;
+                mesh.GetUVs(0, markers);
+                Assert.That(markers.All(uv => uv.z == 7) && markers.Count == 5, Is.True);
+                command.Display.SetColorVision(ColorVisionMode.Tritan);
+                yield return null;
+                mesh.GetUVs(0, markers);
+                Assert.That(markers.All(uv => uv.z == 7) && markers.Count == 5, Is.True);
+                command.Display.SetColorVision(ColorVisionMode.Off);
+                yield return null;
+                mesh.GetUVs(0, markers);
+                Assert.That(markers, Is.Empty);
+                Assert.That(mesh.vertexCount, Is.EqualTo(5), "The ordinary tint geometry still renders.");
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01InvestsWithoutOpeningDetailsAndPersistsPanSpeedAndResolvedBundles()
         {
             string key = "taskforce.qa-fixes." + System.Guid.NewGuid().ToString("N");

@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         private readonly Plane[] terrainFrustum = new Plane[6];
         private readonly List<Vector3> terrainVertices = new();
         private readonly List<Color> terrainColors = new();
+        private readonly List<Vector3> terrainMarkerUvs = new();
         private readonly List<int> terrainTriangles = new();
         private Mesh terrainMesh;
         private Material terrainMaterial;
@@ -97,7 +98,9 @@ namespace TaskForce.Rts
             GeometryUtility.CalculateFrustumPlanes(camera, terrainFrustum);
             terrainVertices.Clear();
             terrainColors.Clear();
+            terrainMarkerUvs.Clear();
             terrainTriangles.Clear();
+            bool showTierMarkers = command.Display.UsesColorVisionCues;
             var layout = command.MinimapLayout;
             if (layout == null) return false;
             int displayedFloor = command.FloorRules?.DisplayedFloor ?? 1;
@@ -125,6 +128,16 @@ namespace TaskForce.Rts
                 AddVertex(c, tint);
                 AddVertex(d, tint);
                 AddVertex(middle, tint);
+                if (showTierMarkers)
+                {
+                    // Zero in the shader means no marker. Encode the existing tier as tier + 1.
+                    float marker = cell.Tier + 1;
+                    terrainMarkerUvs.Add(new Vector3(0, 0, marker));
+                    terrainMarkerUvs.Add(new Vector3(0, 1, marker));
+                    terrainMarkerUvs.Add(new Vector3(1, 1, marker));
+                    terrainMarkerUvs.Add(new Vector3(1, 0, marker));
+                    terrainMarkerUvs.Add(new Vector3(.5f, .5f, marker));
+                }
                 for (int corner = 0; corner < 4; corner++)
                 {
                     terrainTriangles.Add(index + corner);
@@ -139,9 +152,11 @@ namespace TaskForce.Rts
                 terrainMesh = new Mesh { name = "Visible terrain contamination", indexFormat = IndexFormat.UInt32 };
                 terrainMesh.MarkDynamic();
             }
-            terrainMesh.Clear();
+            bool hadTierMarkers = terrainMesh.HasVertexAttribute(VertexAttribute.TexCoord0);
+            terrainMesh.Clear(keepVertexLayout: hadTierMarkers == showTierMarkers);
             terrainMesh.SetVertices(terrainVertices);
             terrainMesh.SetColors(terrainColors);
+            if (showTierMarkers) terrainMesh.SetUVs(0, terrainMarkerUvs);
             terrainMesh.SetTriangles(terrainTriangles, 0);
             return true;
         }
