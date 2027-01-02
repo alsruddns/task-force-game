@@ -82,8 +82,18 @@ namespace TaskForce.Rts
             RefreshEquipment();
         }
 
-        private void ApplySuppression(float fraction, double now) =>
-            TryApplyMoveSlow(fraction, now, ClassSkills.SuppressionDuration(MonsterGrade));
+        internal void ConsumeRiotSuppressionResult(HealthEffectResult result, Combatant target)
+        {
+            if (!result.IsPrimaryBasicResourceLoss || ClassRole != ClassSkills.Riot || !EligibleForSupport ||
+                result.SourceEntityId != squadMember.UnitId || target == null || !target.Enemy ||
+                target.encounter != encounter || !target.CanReceiveMatchEffects ||
+                !System.Guid.TryParseExact(result.TargetEntityId, "N", out var targetId) ||
+                targetId != target.WorldEntityId) return;
+
+            float fraction = ClassSkills.SuppressionFraction(ClassRole, ClassRank(GrowthSkill.Q));
+            if (fraction > 0) target.TryApplyMoveSlow(fraction, Time.timeAsDouble,
+                ClassSkills.SuppressionDuration(target.MonsterGrade));
+        }
 
         private bool TryApplyMoveSlow(float fraction, double now, double duration)
         {

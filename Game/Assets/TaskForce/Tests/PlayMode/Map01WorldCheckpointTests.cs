@@ -2529,6 +2529,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RiotQUsesOwnedShieldOnlyPrimaryResults()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RiotShieldResult-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Riot shield result";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add " + ClassSkills.Riot);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var other = command.SquadMembers[0];
+                var owner = command.SquadMembers[1];
+                var actor = owner.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var point = owner.transform.position + Vector3.right * 100;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var ground), Is.True);
+                var creature = encounter.SpawnMonster(ground, "infected-standard");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                int floor = encounter.PlacementFloors.FloorAt(creature.transform.position);
+                double hp = creature.Health;
+                var shield = new CombatShield();
+                shield.Reset(100);
+                typeof(Combatant).GetField("shield", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(creature, shield);
+
+                var results = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += results.Add;
+                var submit = typeof(Combatant).GetMethod("ApplyDamage", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(submit, Is.Not.Null);
+
+                ApplyResult(owner, default);
+                Assert.That(results, Is.Empty);
+                ApplyResult(other, new DamageResult(true, false, 10, 10, 0));
+                Assert.That(creature.CaptureMonster(Time.timeAsDouble, floor).suppression, Is.Zero);
+                actor.ConsumeRiotSuppressionResult(results[0], creature);
+                Assert.That(creature.CaptureMonster(Time.timeAsDouble, floor).suppression, Is.Zero);
+
+                var secondary = encounter.PublishHealthEffectResult(owner.UnitId, creature.WorldEntityId.ToString("N"),
+                    null, GameDamageClassification.BasicPhysical, 0, primaryEventId: results[0].EventId, shieldDelta: -10);
+                actor.ConsumeRiotSuppressionResult(secondary, creature);
+                Assert.That(creature.CaptureMonster(Time.timeAsDouble, floor).suppression, Is.Zero);
+
+                results.Clear();
+                ApplyResult(owner, new DamageResult(true, false, 25, 25, 0));
+                Assert.That(creature.Health, Is.EqualTo(hp));
+                Assert.That(creature.Shield, Is.EqualTo(65));
+                Assert.That(results.Count, Is.EqualTo(1));
+                Assert.That(results[0].HealthDelta, Is.Zero);
+                Assert.That(results[0].ShieldDelta, Is.EqualTo(-25));
+                Assert.That(results[0].IsPrimaryBasicHealthLoss, Is.False);
+                double now = Time.timeAsDouble;
+                var state = creature.CaptureMonster(now, floor);
+                Assert.That(state.suppressionFraction, Is.EqualTo(.15).Within(.00001));
+                Assert.That(state.suppression, Is.EqualTo(2).Within(.01));
+                Assert.That(creature.CaptureMonster(now + 2.01, floor).suppressionFraction, Is.Zero);
+
+                // Feed an adjudicated RPG result into the common health layer.
+                void ApplyResult(SquadUnit source, DamageResult result) =>
+                    submit.Invoke(creature, new object[] { result, true, source, MatchDamageOrigin.Actor,
+                        default(GameDamageClassification), false, true });
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01PyroQConsumesOwnedBasicResultsWithinTheApprovedRadius()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-PyroQBasicResult-" + Guid.NewGuid().ToString("N"));

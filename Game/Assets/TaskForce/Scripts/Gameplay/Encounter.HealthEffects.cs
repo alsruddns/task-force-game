@@ -14,16 +14,20 @@ namespace TaskForce.Rts
         internal string EffectId { get; }
         internal GameDamageClassification Classification { get; }
         internal double HealthDelta { get; }
+        internal double ShieldDelta { get; }
         internal bool Blocked { get; }
         internal Guid? ActivationId { get; }
         internal bool IsPeriodic { get; }
         internal bool IsCritical { get; }
-        internal bool IsPrimaryBasicHealthLoss => EventId != Guid.Empty && !IsSecondary && !Blocked && !IsPeriodic &&
-            Classification.Source == GameDamageSource.BasicAttack && double.IsFinite(HealthDelta) && HealthDelta < 0;
+        private bool IsPrimaryBasicResult => EventId != Guid.Empty && !IsSecondary && !Blocked && !IsPeriodic &&
+            Classification.Source == GameDamageSource.BasicAttack;
+        internal bool IsPrimaryBasicHealthLoss => IsPrimaryBasicResult && double.IsFinite(HealthDelta) && HealthDelta < 0;
+        internal bool IsPrimaryBasicResourceLoss => IsPrimaryBasicHealthLoss ||
+            (IsPrimaryBasicResult && double.IsFinite(ShieldDelta) && ShieldDelta < 0);
 
         internal HealthEffectResult(Guid eventId, Guid? primaryEventId, string sourceEntityId, string targetEntityId,
             string effectId, GameDamageClassification classification, double healthDelta, bool blocked,
-            Guid? activationId = null, bool periodic = false, bool critical = false)
+            Guid? activationId = null, bool periodic = false, bool critical = false, double shieldDelta = 0)
         {
             EventId = eventId;
             PrimaryEventId = primaryEventId;
@@ -32,6 +36,7 @@ namespace TaskForce.Rts
             EffectId = effectId;
             Classification = classification;
             HealthDelta = healthDelta;
+            ShieldDelta = shieldDelta;
             Blocked = blocked;
             ActivationId = activationId;
             IsPeriodic = periodic;
@@ -77,24 +82,27 @@ namespace TaskForce.Rts
         internal event Action<HealthEffectResult> HealthEffectResolved;
         private readonly DamageReadouts damageReadouts = new();
 
-        internal void PublishBasicCreatureHealthChange(Combatant creature, SquadUnit owner, double delta, bool critical)
+        internal void PublishBasicCreatureHealthChange(Combatant creature, SquadUnit owner, double delta, bool critical,
+            double shieldDelta = 0)
         {
             var creatureId = creature.WorldEntityId;
             var point = creature.transform.position;
             var result = PublishHealthEffectResult(owner.UnitId, creatureId.ToString("N"), null,
-                GameDamageClassification.BasicPhysical, delta, critical: critical);
-            if (!result.IsPrimaryBasicHealthLoss || !owner.TryGetComponent(out Combatant actor)) return;
+                GameDamageClassification.BasicPhysical, delta, critical: critical, shieldDelta: shieldDelta);
+            if (!result.IsPrimaryBasicResourceLoss || !owner.TryGetComponent(out Combatant actor)) return;
+            actor.ConsumeRiotSuppressionResult(result, creature);
+            if (!result.IsPrimaryBasicHealthLoss) return;
             actor.ConsumeResonanceResult(result, creatureId, point);
             actor.ConsumePyroBurnResult(result, point);
         }
 
         internal HealthEffectResult PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,
             GameDamageClassification classification, double healthDelta, bool blocked = false, Guid? primaryEventId = null,
-            Guid? activationId = null, bool periodic = false, bool critical = false)
+            Guid? activationId = null, bool periodic = false, bool critical = false, double shieldDelta = 0)
         {
-            if (healthDelta == 0 && !blocked) return default;
+            if (healthDelta == 0 && shieldDelta == 0 && !blocked) return default;
             var result = new HealthEffectResult(Guid.NewGuid(), primaryEventId, sourceEntityId,
-                targetEntityId, effectId, classification, healthDelta, blocked, activationId, periodic, critical);
+                targetEntityId, effectId, classification, healthDelta, blocked, activationId, periodic, critical, shieldDelta);
             Statistics?.RecordHealthEffect(result);
             if (IsProductionSurvival) damageReadouts.Record(result, Time.timeAsDouble);
             HealthEffectResolved?.Invoke(result);

@@ -525,11 +525,6 @@ namespace TaskForce.Rts
             var result = target.ReceiveAttack(AttackProfile, affinity, hitRoll, damageRoll, criticalRoll, statusRoll,
                 Enemy && !target.Enemy, MonsterGrade, Monster == null ? stats.injuries : null, injuryDraw, Monster?.InjuryChance, source: this);
             ApplyRoleHitTraits(target, result, now);
-            if (result.Hit && target.Enemy && target.Alive && EligibleForSupport)
-            {
-                float fraction = ClassSkills.SuppressionFraction(ClassRole, ClassRank(GrowthSkill.Q));
-                if (fraction > 0) target.ApplySuppression(fraction, Time.timeAsDouble);
-            }
             if (!Enemy && LoadedRounds == 0) BeginMagazineAction(MagazineAction.Reload, now, manual: false);
             return result;
         }
@@ -762,16 +757,16 @@ namespace TaskForce.Rts
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,
                 System.Math.Max(0, beforeHp - health), System.Math.Max(0, beforeShield - Shield - TemporaryShield),
                 Health <= 0, encounter.StatisticsTime, classification);
-            if (health < beforeHp || Shield + TemporaryShield < beforeShield)
-                RecordGhillieDamage(now);
-            if (Enemy && source != null && origin == MatchDamageOrigin.Actor && health < beforeHp)
+            double healthDelta = System.Math.Max(0, health) - beforeHp;
+            double shieldDelta = Shield + TemporaryShield - beforeShield;
+            if (healthDelta < 0 || shieldDelta < 0) RecordGhillieDamage(now);
+            if (Enemy && source != null && origin == MatchDamageOrigin.Actor)
             {
-                double delta = System.Math.Max(0, health) - beforeHp;
-                if (primaryBasicResult)
-                    encounter.PublishBasicCreatureHealthChange(this, source, delta, result.Critical);
-                else if (result.Critical)
+                if (primaryBasicResult && result.Hit && (healthDelta < 0 || shieldDelta < 0))
+                    encounter.PublishBasicCreatureHealthChange(this, source, healthDelta, result.Critical, shieldDelta);
+                else if (!primaryBasicResult && result.Critical && healthDelta < 0)
                     encounter.PublishHealthEffectResult(source.UnitId, WorldEntityId.ToString("N"), null,
-                        GameDamageClassification.BasicPhysical, delta, critical: true);
+                        GameDamageClassification.BasicPhysical, healthDelta, critical: true);
             }
             HealthChanged?.Invoke();
             if (Health > 0) return result;
