@@ -2382,6 +2382,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01DemolitionTrainingAddsToLeaderAuraOnCreatureLink()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionAreaTraining-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Area training amount";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                var leader = command.SquadMembers[0];
+                var trained = command.SquadMembers[1];
+                var actor = trained.GetComponent<Combatant>();
+                Warp(leader, -1050, -1200);
+                Warp(trained, -1052, -1200);
+                foreach (var member in command.SquadMembers)
+                {
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(100000);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                Assert.That(leader.GetComponent<Combatant>().CreatureLinkAreaHpBonus(), Is.Zero);
+                Assert.That(actor.CreatureLinkAreaHpBonus(), Is.EqualTo(.10).Within(.00001));
+                selection.SelectSingle(trained, false);
+                for (int rank = 0; rank < 4; rank++)
+                {
+                    Assert.That(command.InvestSkill(trained, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(actor.CreatureLinkAreaHpBonus(), Is.EqualTo(.10 + .05 * (rank + 1)).Within(.00001));
+                }
+
+                var untrainedTarget = Spawn(-1050, -1180);
+                double untrainedHp = untrainedTarget.CurrentHealth;
+                Apply(leader, untrainedTarget);
+                Assert.That(untrainedHp - untrainedTarget.CurrentHealth, Is.EqualTo(9000).Within(.01));
+
+                var trainedTarget = Spawn(-1030, -1180);
+                double trainedHp = trainedTarget.CurrentHealth;
+                Apply(trained, trainedTarget);
+                Assert.That(trainedHp - trainedTarget.CurrentHealth, Is.EqualTo(11700).Within(.01));
+
+                void Apply(SquadUnit member, Combatant creature)
+                {
+                    selection.SelectSingle(member, false);
+                    encounter.FlareVision.Add(creature.transform.position, Time.timeAsDouble,
+                        new VisionSettings.FlareSettings { radius = 5, durationSeconds = 20 }, planar: true);
+                    input.PressSkill(GrowthSkill.R, false);
+                    Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: creature)), Is.EqualTo(SkillResult.Applied));
+                    input.PressSkill(GrowthSkill.R, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                }
+
+                void Warp(SquadUnit member, float x, float z)
+                {
+                    Assert.That(MapRoute.TryGround(new Vector2(x, z), out var point), Is.True);
+                    Assert.That(member.Navigation.Agent.Warp(point), Is.True);
+                }
+
+                Combatant Spawn(float x, float z)
+                {
+                    Assert.That(MapRoute.TryGround(new Vector2(x, z), out var point), Is.True);
+                    var creature = encounter.SpawnMonster(point, "titan");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CreatureLinkSharesSightAndEndsOnceThroughBothPaths()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01CreatureLink-" + Guid.NewGuid().ToString("N"));
@@ -11590,17 +11680,17 @@ namespace TaskForce.Rts.Tests
                 int baseEnergy = actor.MaximumEnergy;
                 double baseRecovery = actor.RecoveryRate(GrowthAttribute.Energy);
                 var q = command.ActiveDefinition(GrowthSkill.Q);
-                Assert.That(q, Is.SameAs(ClassSkills.DemolitionAreaPreview));
+                Assert.That(q, Is.SameAs(ClassSkills.DemolitionAreaTraining));
                 for (int rank = 1; rank <= 4; rank++)
                 {
                     ClickRosterTestButton("Invest Q");
                     Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(rank));
-                    Assert.That(GrowthLabel("Q"), Does.Contain(UiText.Get("GrowthEffectPreview", rank * 5)));
+                    Assert.That(GrowthLabel("Q"), Does.Contain(UiText.Get("GrowthEffectActive", rank * 5)));
                 }
-                Assert.That(member.SkillOrders.Read(q, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
-                Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.Null);
-                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.Null);
-                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.Null);
+                Assert.That(member.SkillOrders.Read(q, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));
+                Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.SameAs(ClassSkills.DemolitionPlacementW.Value));
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.DemolitionPlacementE.Value));
+                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(ClassSkills.CreatureLink));
 
                 ClickRosterTestButton("Invest Training");
                 Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));

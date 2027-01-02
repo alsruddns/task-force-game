@@ -179,7 +179,8 @@ namespace TaskForce.Rts
             Vector3 point = link.Target.CreatureMarkerPosition;
             var classification = ClassSkills.CreatureLink.DamageClassification;
             owner.ApplyMonsterAreaHealthStatus(point, CheckpointFloor(point), rank.AreaRadius,
-                rank.AreaHealthLoss, classification, readout: (ClassSkills.CreatureLinkId, classification));
+                rank.AreaHealthLoss, classification, resultEffectId: ClassSkills.CreatureLinkId,
+                typedBonus: owner.CreatureLinkAreaHpBonus());
             return true;
         }
 

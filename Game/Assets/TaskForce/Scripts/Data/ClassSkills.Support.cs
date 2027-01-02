@@ -191,7 +191,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.Q) => SurveyEnergyTraining,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.R) => CreatureDisruption,
-            (DevelopmentDemolition.RoleId, GrowthSkill.Q) => DemolitionAreaPreview,
+            (DevelopmentDemolition.RoleId, GrowthSkill.Q) => DemolitionAreaTraining,
             (DevelopmentDemolition.RoleId, GrowthSkill.W) => DemolitionPlacementW.Value,
             (DevelopmentDemolition.RoleId, GrowthSkill.E) => DemolitionPlacementE.Value,
             (DevelopmentDemolition.RoleId, GrowthSkill.R) => CreatureLink,
@@ -659,9 +659,9 @@ namespace TaskForce.Rts
             "demolition-area-training", GrowthSkill.Q, 1, SkillDelivery.Instant, SkillTargetKind.Self,
             System.Array.ConvertAll(SkillCatalog.DemolitionTraining.areaPercent,
                 percent => new SkillRankData(0, 0, passiveEffectBonus: percent / 100d)), null,
-            passive: true, labelKey: "SkillDemolitionAreaTraining", implemented: false,
+            passive: true, labelKey: "SkillDemolitionAreaTraining",
             passiveEffectCategory: GameEffectCategory.Burst));
-        internal static SkillDefinition DemolitionAreaPreview => DemolitionAreaDefinition.Value;
+        internal static SkillDefinition DemolitionAreaTraining => DemolitionAreaDefinition.Value;
 
         internal const string DemolitionPlacementWId = "demolition-placement-w", DemolitionPlacementEId = "demolition-placement-e";
         internal const string CreatureLinkId = "demolition-creature-link";

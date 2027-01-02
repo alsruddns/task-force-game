@@ -143,6 +143,14 @@ namespace TaskForce.Rts
             ActiveLeaderAura.TypedHpEffectBonus(classification.Type) + MortarExplosiveBonus(classification) +
             ExplosiveAffinityBonus(classification);
 
+        internal double CreatureLinkAreaHpBonus()
+        {
+            if (encounter?.IsolatedRoleRoster != true || ClassRole != DevelopmentDemolition.RoleId) return 0;
+            double training = ClassSkills.DemolitionAreaTraining.PassiveEffectMultiplier(GameEffectCategory.Burst,
+                ClassRank(GrowthSkill.Q)) - 1;
+            return TypedSkillHpBonus(ClassSkills.CreatureLink.DamageClassification) + training;
+        }
+
         internal CreatureGradeHpTuning GiantSlayerTuning()
         {
             if (encounter?.IsolatedRoleRoster != true) return default;

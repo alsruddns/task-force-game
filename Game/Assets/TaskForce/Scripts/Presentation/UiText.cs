@@ -436,7 +436,7 @@ namespace TaskForce.Rts
             ["SkillDemolitionPlacementTooltip"] = ("{0} · Inactive placement marker\n{1} MP · {2} charges max · {3:0.#}s recharge",
                 "{0} · 비작동 배치 표식\nMP {1} · 최대 {2}회 · 충전 {3:0.#}초"),
             ["SkillDemolitionAreaTraining"] = ("Area effect training", "폭발물 전문훈련"),
-            ["SkillDemolitionAreaPreview"] = ("Area HP-loss bonus +{0:0.##}% · Match effect pending", "범위 HP 감소 +{0:0.##}% · 경기 효과 미연결"),
+            ["SkillDemolitionAreaBonus"] = ("R area HP-loss bonus +{0:0.##}%", "R 영역 HP 감소 보정 +{0:0.##}%"),
             ["GrowthDemolitionB2"] = ("B2 Recharge {0:0.#}→{1:0.#}s · Match effect pending", "B2 재충전 {0:0.#}→{1:0.#}초 · 경기 효과 미연결"),
             ["GrowthDemolitionB3"] = ("B3 Placed effect +{0} · Match effect pending", "B3 설치형 효과 +{0} · 경기 효과 미연결"),
             ["GrowthDemolitionB4"] = ("B4 Max MP +{0} · MP +{1:0.##}/s", "B4 최대 MP +{0} · 초당 MP +{1:0.##}"),

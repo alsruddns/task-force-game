@@ -455,8 +455,8 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.TankSupportProtection)
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
-                else if (definition == ClassSkills.DemolitionAreaPreview)
-                    details = UiText.Get("SkillDemolitionAreaPreview",
+                else if (definition == ClassSkills.DemolitionAreaTraining)
+                    details = UiText.Get("SkillDemolitionAreaBonus",
                         rank.PassiveEffectBonus * 100);
                 else if (definition == ClassSkills.TankSpecialization)
                     details = UiText.Get("TankSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
@@ -504,7 +504,8 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.CreatureLink)
                 {
                     expandedDetails = true;
-                    details = UiText.Get("SkillCreatureLinkTooltip", label, rank.AreaHealthLoss,
+                    details = UiText.Get("SkillCreatureLinkTooltip", label,
+                        Encounter.SkillHealthAmount(rank.AreaHealthLoss, actor.CreatureLinkAreaHpBonus(), gradeBonus: 0),
                         rank.AreaRadius, rank.Energy, rank.Cooldown);
                 }
                 else if (definition == ClassSkills.MarkerRecovery)
