@@ -96,7 +96,7 @@ namespace TaskForce.Rts
 
             if (effect == Effect.PyroBurnTraining && (investment != GrowthSkill.Q || requiredRank != 1 ||
                 data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>
-                    rank.Duration < 1 || rank.AreaHealthLoss <= 0 || rank.Energy != 0 || rank.Cooldown != 0)))
+                    rank.Duration < 1 || rank.AreaRadius <= 0 || rank.AreaHealthLoss <= 0 || rank.Energy != 0 || rank.Cooldown != 0)))
                 throw new InvalidOperationException($"Skill asset '{name}' requires four passive burn ranks.");
             if (effect == Effect.PyroRelease && (investment != GrowthSkill.R || requiredRank != 1 ||
                 data.Length != GrowthInvestment.Limit || Array.Exists(data, rank =>

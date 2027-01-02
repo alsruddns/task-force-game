@@ -26,7 +26,8 @@ namespace TaskForce.Rts
         private readonly Combatant target;
         private readonly Guid targetId;
         private readonly string owner;
-        private readonly int stacks, perStack;
+        private int stacks;
+        private readonly int perStack;
         private readonly double typedHpBonus, gradeHpBonus;
         private double duration, expiresAt, nextTick;
 
@@ -51,8 +52,9 @@ namespace TaskForce.Rts
         internal bool IsActive(double now) => TargetAlive && now < expiresAt;
 
         // A capped reapplication refreshes the timer without replacing the original stacks or tick cadence.
-        internal void Refresh(double seconds, double now)
+        internal void Refresh(double seconds, double now, int stacksToAdd)
         {
+            stacks = Math.Min(SkillCatalog.PyroBurnMaximumStacks, stacks + stacksToAdd);
             duration = seconds;
             expiresAt = now + seconds;
         }
@@ -88,22 +90,23 @@ namespace TaskForce.Rts
         private readonly List<Guid> expiredPyroBurns = new();
 
         internal void ApplyPyroBurn(Combatant creature, SquadUnit owner, SkillRankData burn, double typedHpBonus, double now,
-            double gradeHpBonus)
+            double gradeHpBonus, int? stacksToAdd = null)
         {
+            int added = stacksToAdd ?? SkillCatalog.PyroBurnMaximumStacks;
             Guid id = creature.WorldEntityId;
             if (pyroBurns.TryGetValue(id, out var active))
             {
                 active.Advance(now);
                 if (active.IsActive(now))
                 {
-                    active.Refresh(burn.Duration, now);
+                    active.Refresh(burn.Duration, now, added);
                     return;
                 }
             }
             if (!creature.Alive) return;
             pyroBurns[id] = new PyroBurnStatus(this, creature, new PyroBurnStatusCheckpoint
             {
-                owner = owner.UnitId, stacks = SkillCatalog.PyroBurnMaximumStacks, perStack = burn.AreaHealthLoss,
+                owner = owner.UnitId, stacks = added, perStack = burn.AreaHealthLoss,
                 duration = burn.Duration, remaining = burn.Duration, nextTick = 1, typedHpBonus = typedHpBonus, gradeHpBonus = gradeHpBonus
             }, now);
         }

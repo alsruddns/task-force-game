@@ -484,11 +484,13 @@ namespace TaskForce.Rts
         }
 
 
-        private System.Collections.Generic.IEnumerable<Combatant> MutationFrenzyCandidates(SkillRankData rank)
+        private System.Collections.Generic.IEnumerable<Combatant> MutationFrenzyCandidates(SkillRankData rank) =>
+            ValidGroundAreaRecipients(transform.position, rank.AreaRadius);
+
+        private System.Collections.Generic.IEnumerable<Combatant> ValidGroundAreaRecipients(Vector3 origin, float radius)
         {
-            Vector3 origin = transform.position;
             var center = MapRoute.Flat(origin);
-            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            float radiusSquared = radius * radius;
             foreach (var creature in encounter.Actors)
             {
                 if (!IsValidMonsterStatusTarget(creature) || creature.WorldEntityId == Guid.Empty ||
@@ -502,6 +504,20 @@ namespace TaskForce.Rts
         internal int PyroTrainingActionSpeedPoints =>
             encounter?.IsolatedRoleRoster == true && ClassRole == MatchCoreRules.PyroSpecialistId
                 ? ClassSkills.PyroAdaptationPoints(ClassRank(GrowthSkill.Training)) : 0;
+
+        internal void ConsumePyroBurnResult(HealthEffectResult result, Vector3 point)
+        {
+            if (!result.IsPrimaryBasicHealthLoss || result.SourceEntityId != squadMember?.UnitId ||
+                !CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) ||
+                !ClassSkills.PyroBurnTraining.TryRank(progression, out var burn)) return;
+
+            double now = Time.timeAsDouble;
+            double typedBonus = TypedSkillHpBonus(Encounter.PyroFireStatus);
+            var grades = GiantSlayerTuning();
+            foreach (var target in ValidGroundAreaRecipients(point, burn.AreaRadius))
+                encounter.ApplyPyroBurn(target, squadMember, burn, typedBonus, now, grades.AtGrade(target.MonsterGrade),
+                    stacksToAdd: 1);
+        }
 
         internal bool CanApplyPyroRelease(SkillRankData rank) =>
             CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) &&

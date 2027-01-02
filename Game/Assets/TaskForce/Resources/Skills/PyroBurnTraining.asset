@@ -21,13 +21,17 @@ MonoBehaviour:
   ranks:
   - charges: 1
     duration: 15
+    areaRadius: 3
     areaHealthLoss: 20
   - charges: 1
     duration: 15
+    areaRadius: 3
     areaHealthLoss: 25
   - charges: 1
     duration: 15
+    areaRadius: 3
     areaHealthLoss: 30
   - charges: 1
     duration: 15
+    areaRadius: 3
     areaHealthLoss: 40

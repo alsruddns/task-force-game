@@ -18,6 +18,8 @@ namespace TaskForce.Rts
         internal Guid? ActivationId { get; }
         internal bool IsPeriodic { get; }
         internal bool IsCritical { get; }
+        internal bool IsPrimaryBasicHealthLoss => EventId != Guid.Empty && !IsSecondary && !Blocked && !IsPeriodic &&
+            Classification.Source == GameDamageSource.BasicAttack && double.IsFinite(HealthDelta) && HealthDelta < 0;
 
         internal HealthEffectResult(Guid eventId, Guid? primaryEventId, string sourceEntityId, string targetEntityId,
             string effectId, GameDamageClassification classification, double healthDelta, bool blocked,
@@ -81,8 +83,9 @@ namespace TaskForce.Rts
             var point = creature.transform.position;
             var result = PublishHealthEffectResult(owner.UnitId, creatureId.ToString("N"), null,
                 GameDamageClassification.BasicPhysical, delta, critical: critical);
-            if (owner.TryGetComponent(out Combatant actor))
-                actor.ConsumeResonanceResult(result, creatureId, point);
+            if (!result.IsPrimaryBasicHealthLoss || !owner.TryGetComponent(out Combatant actor)) return;
+            actor.ConsumeResonanceResult(result, creatureId, point);
+            actor.ConsumePyroBurnResult(result, point);
         }
 
         internal HealthEffectResult PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,

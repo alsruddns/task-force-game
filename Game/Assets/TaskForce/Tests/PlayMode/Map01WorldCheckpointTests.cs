@@ -2529,6 +2529,79 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01PyroQConsumesOwnedBasicResultsWithinTheApprovedRadius()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-PyroQBasicResult-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Pyro status results";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add " + MatchCoreRules.PyroSpecialistId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var other = command.SquadMembers[0];
+                var owner = command.SquadMembers[1];
+                var center = owner.transform.position + Vector3.right * 100;
+                var primary = Spawn(0);
+                var inside = Spawn(2);
+                var outside = Spawn(4);
+
+                encounter.PublishBasicCreatureHealthChange(primary, owner, -20, critical: false);
+                Assert.That(encounter.ReadPyroBurn(primary, Time.timeAsDouble).Stacks, Is.Zero);
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                encounter.PublishBasicCreatureHealthChange(primary, other, -20, critical: false);
+                Assert.That(encounter.ReadPyroBurn(primary, Time.timeAsDouble).Stacks, Is.Zero);
+                encounter.PublishBasicCreatureHealthChange(primary, owner, -20, critical: false);
+                var status = encounter.ReadPyroBurn(primary, Time.timeAsDouble);
+                Assert.That(status.Stacks, Is.EqualTo(1));
+                Assert.That(status.PerSecond, Is.EqualTo(20));
+                Assert.That(status.Remaining, Is.EqualTo(15).Within(.01));
+                Assert.That(encounter.ReadPyroBurn(inside, Time.timeAsDouble).Stacks, Is.EqualTo(1));
+                Assert.That(encounter.ReadPyroBurn(outside, Time.timeAsDouble).Stacks, Is.Zero);
+
+                yield return new WaitForSeconds(.25f);
+                for (int i = 0; i < 10; i++)
+                    encounter.PublishBasicCreatureHealthChange(primary, owner, -20, critical: false);
+                var refreshed = encounter.ReadPyroBurn(inside, Time.timeAsDouble);
+                Assert.That(refreshed.Stacks, Is.EqualTo(9));
+                Assert.That(refreshed.PerSecond, Is.EqualTo(180));
+                Assert.That(refreshed.Remaining, Is.EqualTo(15).Within(.01));
+                Assert.That(encounter.ReadPyroBurn(outside, Time.timeAsDouble).Stacks, Is.Zero);
+
+                Combatant Spawn(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(center + Vector3.right * offset), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, "infected-standard");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ResonanceConsumesOnlyOwnedPrimaryHealthResults()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ResonanceHealthResult-" + Guid.NewGuid().ToString("N"));
