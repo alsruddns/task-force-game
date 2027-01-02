@@ -1179,6 +1179,108 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01ElectronicWarfareRankPreviewMatchesSupportHudAfterResume()
+        {
+            string key = "taskforce.survey-skill-preview." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            string previousLanguage = UiText.PreferredLanguage;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            UiText.SetLanguage(UiText.EnglishCode, persist: false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add electronic-warfare-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                member.Progression.AwardExperience(100000);
+                Invest(GrowthSkill.Q, 2);
+                Invest(GrowthSkill.W, 1);
+                Invest(GrowthSkill.E, 1);
+                Invest(GrowthSkill.Training, 3);
+
+                var actor = member.GetComponent<Combatant>();
+                string facility = UiText.Get("SkillSurveyFacilityTooltip", 200, actor.FacilityWorkReach, 2, 180, 27, 180);
+                string exercise = UiText.Get("SkillManaPracticeTooltip", 100, 100, 54, 120);
+                Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                Assert.That(Hover("Growth Q", "Investment Skill Tooltip"),
+                    Does.Contain("W / E / R MP cost reduced by 5%").And.Contain("W / E / R MP cost reduced by 20%"));
+                Assert.That(Hover("Growth W", "Investment Skill Tooltip"), Does.Contain(facility)
+                    .And.Contain(UiText.Get("SkillSurveyConcealmentRadius", 250)));
+                Assert.That(Hover("Growth E", "Investment Skill Tooltip"), Does.Contain(exercise)
+                    .And.Contain(UiText.Get("SkillManaPracticeTooltip", 250, 100, 54, 120)));
+                Assert.That(Object.FindFirstObjectByType<PrototypeHud>().CloseSkillInvestment(), Is.True);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                foreach (var (slot, expected) in new[] { ("Q", "W / E / R MP cost reduced by 10%"), ("W", facility), ("E", exercise) })
+                {
+                    Pointer("Skill " + slot, UnityEngine.EventSystems.EventTriggerType.PointerEnter);
+                    yield return null;
+                    Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(expected), slot);
+                    Pointer("Skill " + slot, UnityEngine.EventSystems.EventTriggerType.PointerExit);
+                }
+
+                void Invest(GrowthSkill skill, int ranks)
+                {
+                    for (int rank = 0; rank < ranks; rank++)
+                        Assert.That(command.InvestSkill(member, skill, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static string Hover(string control, string tooltip)
+            {
+                Pointer(control, UnityEngine.EventSystems.EventTriggerType.PointerEnter);
+                var text = GameObject.Find(tooltip).GetComponent<Text>().text;
+                Pointer(control, UnityEngine.EventSystems.EventTriggerType.PointerExit);
+                return text;
+            }
+
+            static void Pointer(string control, UnityEngine.EventSystems.EventTriggerType type)
+            {
+                var trigger = GameObject.Find(control).GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                trigger.triggers.Single(entry => entry.eventID == type).callback.Invoke(data);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

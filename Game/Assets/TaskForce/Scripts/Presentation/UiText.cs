@@ -788,7 +788,7 @@ namespace TaskForce.Rts
             ["InstallationTrainingTankSupport"] = ("Neutral support object", "중립 지원 오브젝트"),
             ["InstallationTankSupportRepair"] = ("Emergency recovery remaining: {0:0.0}s", "긴급 정비 남은 시간 {0:0.0}초"),
             ["SkillSurveyEnergyTraining"] = ("Support energy training", "전자전 전문훈련"),
-            ["SkillSurveyEnergyTrainingTooltip"] = ("W / E practice MP cost reduced by {0}%", "W / E 연습 MP 비용 {0}% 감소"),
+            ["SkillSurveyEnergyTrainingTooltip"] = ("W / E / R MP cost reduced by {0}%", "W / E / R MP 비용 {0}% 감소"),
             ["SkillManaPractice"] = ("EMP", "EMP"),
             ["SkillCreatureDisruption"] = ("Cognitive disruption", "\uc778\uc9c0 \uad50\ub780"),
             ["SkillCreatureDisruptionTooltip"] = ("Disruption {1:0.#}s within {0:0}m · Game action-speed stat +{2:0}% · MP {3} · CD {4:0}s",

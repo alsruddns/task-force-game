@@ -426,20 +426,10 @@ namespace TaskForce.Rts
                     details = UiText.Get("TankSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
                 else if (definition == ClassSkills.StaticSupportSpecialization)
                     details = UiText.Get("StaticSupportSpecializationTooltip", actor.InstallationOwner.Progression.SkillRank(GrowthSkill.R));
-                else if (definition.Id == ClassSkills.ManaPracticeId)
-                    details = UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius,
-                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.CreatureDisruptionId)
                     details = UiText.Get("SkillCreatureDisruptionTooltip", actor.CreatureDisruptionRadius(rank),
                         rank.Duration, rank.CreatureActionSpeedBonus * 100,
                         actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
-                else if (definition.Id == ClassSkills.SurveyFacilityId)
-                    details = UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, actor.FacilityWorkReach, rank.Preparation,
-                        rank.Duration, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown) +
-                        "\n" + UiText.Get("SkillSurveyConcealmentRadius", rank.AreaRadius);
-                else if (definition == ClassSkills.SurveyEnergyTraining)
-                    details = UiText.Get("SkillSurveyEnergyTrainingTooltip", ClassSkills.SurveyFacilityRules.DiscountAtSkillRank(
-                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));
                 else if (definition.Id == ClassSkills.SupplyScanId)
                     details = UiText.Get("SkillSupplyScanTooltip", rank.AreaRadius, ClassSkills.SupplyScanRules.DurationAtTrainingRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training)), SupportEnergy(), cooldown);
@@ -592,6 +582,19 @@ namespace TaskForce.Rts
 
         private static string FormatSkillRank(Combatant actor, SkillDefinition definition, SkillRankData rank, int level, double now)
         {
+            if (definition == ClassSkills.SurveyEnergyTraining)
+                return UiText.Get("SkillSurveyEnergyTrainingTooltip", ClassSkills.SurveyFacilityRules.DiscountAtSkillRank(level));
+            if (definition.Id is ClassSkills.SurveyFacilityId or ClassSkills.ManaPracticeId)
+            {
+                var orders = actor.InstallationOwner.SkillOrders;
+                int energy = orders.EnergyCost(definition, rank, now);
+                double cooldown = orders.CooldownFor(definition, rank, now);
+                return definition.Id == ClassSkills.SurveyFacilityId
+                    ? UiText.Get("SkillSurveyFacilityTooltip", rank.InstallationHealth, actor.FacilityWorkReach,
+                        rank.Preparation, rank.Duration, energy, cooldown) + "\n" +
+                        UiText.Get("SkillSurveyConcealmentRadius", rank.AreaRadius)
+                    : UiText.Get("SkillManaPracticeTooltip", rank.ManaReduction, rank.AreaRadius, energy, cooldown);
+            }
             if (definition == ClassSkills.LogisticsLoadTraining) return FormatLogisticsExpertise(level);
             if (definition == ClassSkills.InstallationRepair) return FormatInstallationRepair(actor);
             if (definition == ClassSkills.BioAdaptation)
