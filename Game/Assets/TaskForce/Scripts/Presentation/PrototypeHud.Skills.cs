@@ -276,7 +276,16 @@ namespace TaskForce.Rts
                         details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
                 }
                 else if (definition == ClassSkills.PlasmaProtection)
+                {
                     details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, SupportEnergy(), cooldown);
+                    var plasma = actor.ActivePlasmaProtectionAt(now);
+                    if (plasma.Shield > 0)
+                    {
+                        expandedDetails = true;
+                        details = UiText.Get("SkillPlasmaShieldActive", plasma.Shield, Math.Ceiling(plasma.Remaining)) + "\n" +
+                            UiText.Get("SkillNextUse", details);
+                    }
+                }
                 else if (definition == ClassSkills.InfiltrationMovement)
                     details = label + " · " + UiText.Get("SkillInfiltrationMovementBonus", rank.MovementBonus);
                 else if (definition.Id == ClassSkills.MarksmanFocusId)
@@ -363,7 +372,7 @@ namespace TaskForce.Rts
                     {
                         expandedDetails = true;
                         details = UiText.Get("SkillBioRegenerationActive", rate, remaining) + "\n" +
-                            UiText.Get("SkillBioRegenerationNextUse", details);
+                            UiText.Get("SkillNextUse", details);
                     }
                 }
                 else if (definition.Id == ClassSkills.PyroMovementId)

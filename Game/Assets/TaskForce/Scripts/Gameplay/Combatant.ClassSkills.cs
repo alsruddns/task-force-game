@@ -89,6 +89,9 @@ namespace TaskForce.Rts
 
         private double PlasmaShieldAt(double now) => plasmaWindow.IsActive(now) ? plasmaShield : 0;
 
+        internal (double Shield, double Remaining) ActivePlasmaProtectionAt(double now) =>
+            (PlasmaShieldAt(now), plasmaWindow.Remaining(now));
+
         private static ShieldSupportTuning SavedPlasmaTuning(SquadMemberCheckpoint saved, int rank) =>
             saved.plasmaTuning.Present ? saved.plasmaTuning :
                 new ShieldSupportTuning(ClassSkills.LegacyPlasmaCapacity(rank), ClassSkills.LegacyPlasmaDuration);
