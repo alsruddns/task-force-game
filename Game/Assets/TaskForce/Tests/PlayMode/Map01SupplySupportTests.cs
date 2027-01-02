@@ -13,6 +13,58 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SupplySupportTests
     {
         [UnityTest]
+        public IEnumerator StaticSupportRestoresManaOnlyUntilItsMidFrameExpiry()
+        {
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(
+                    new[] { DevelopmentRoleCatalog.SupplyScanRoleId, ClassSkills.Rifleman }, 0, new TraitProfile()), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                var actor = recipient.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(owner.Navigation.TrySpawnPosition(pad + Vector3.back * 3, .6f, out var launch), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(launch), Is.True);
+                Assert.That(recipient.Navigation.TrySpawnPosition(launch + Vector3.left * 3, .6f, out var adjacent), Is.True);
+                Assert.That(recipient.Navigation.Agent.Warp(adjacent), Is.True);
+                owner.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
+
+                owner.Progression.AwardExperience(450);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(owner.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                double baseRate = actor.RecoveryRate(GrowthAttribute.Energy);
+                Assert.That(encounter.PlaceStaticSupport(owner, 300), Is.True);
+                double now = Time.timeAsDouble;
+                double bonus = actor.RecoveryRate(GrowthAttribute.Energy, now) - baseRate;
+                Assert.That(bonus, Is.GreaterThan(0));
+                double expiry = now + encounter.StaticSupportRemaining(owner, now);
+                Assert.That(actor.TrySpendEnergy(20), Is.True);
+                double before = actor.Energy;
+
+                Time.timeScale = 0;
+                encounter.AdvanceStaticSupport(expiry + .75);
+                Assert.That(encounter.StaticSupportRemaining(owner, expiry + .75), Is.Zero);
+                actor.AdvanceRecoveryFrame(expiry + .75, 1);
+
+                Assert.That(actor.Energy - before, Is.EqualTo(baseRate + bonus * .25).Within(.001));
+                before = actor.Energy;
+                actor.AdvanceRecoveryFrame(expiry + 1.75, 1);
+                Assert.That(actor.Energy - before, Is.EqualTo(baseRate).Within(.001));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01BioSupportTooltipsSeparateActiveRecoveryFromTheNextRank()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-BioSupportHud-" + Guid.NewGuid().ToString("N"));

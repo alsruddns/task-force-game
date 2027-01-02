@@ -225,12 +225,21 @@ namespace TaskForce.Rts
             return false;
         }
 
+        private readonly List<(SquadUnit Owner, double ExpiresAt)> staticSupportExpiredThisFrame = new();
+        private int staticSupportExpiryFrame = -1;
+
         internal void AdvanceStaticSupport(double now)
         {
             for (int i = staticSupport.Count - 1; i >= 0; i--)
             {
                 var marker = staticSupport[i];
                 if (marker.ExpiresAt > now) continue;
+                if (staticSupportExpiryFrame != Time.frameCount)
+                {
+                    staticSupportExpiredThisFrame.Clear();
+                    staticSupportExpiryFrame = Time.frameCount;
+                }
+                staticSupportExpiredThisFrame.Add((marker.Site.Owner, marker.ExpiresAt));
                 RemoveStaticSupport(marker.Site, marker.ExpiresAt);
                 marker.Site.Remove();
             }
@@ -246,24 +255,33 @@ namespace TaskForce.Rts
         internal double StaticSupportEnergyRecoveryAt(SquadUnit recipient, double now) =>
             StaticSupportEnergyEffectAt(recipient, now).Rate;
 
-        internal (double Rate, double Remaining) StaticSupportEnergyEffectAt(SquadUnit recipient, double now)
+        internal (double Rate, double Remaining) StaticSupportEnergyEffectAt(SquadUnit recipient, double now,
+            bool includeExpiredThisFrame = false)
         {
-            if (!IsolatedRoleRoster || MatchEnded || staticSupport.Count == 0 ||
+            if (!IsolatedRoleRoster || MatchEnded ||
                 recipient == null || !recipient.isActiveAndEnabled || recipient.HasExtracted) return default;
+            bool readExpired = includeExpiredThisFrame && staticSupportExpiryFrame == Time.frameCount;
+            if (staticSupport.Count == 0 && !readExpired) return default;
+
             var rules = ClassSkills.StaticSupportRules;
             double best = 0, remaining = 0;
             foreach (var marker in staticSupport)
+                Consider(marker.Site.Owner, marker.ExpiresAt);
+            if (readExpired)
+                foreach (var marker in staticSupportExpiredThisFrame)
+                    Consider(marker.Owner, marker.ExpiresAt);
+            return (best, remaining);
+
+            void Consider(SquadUnit owner, double expiresAt)
             {
-                var owner = marker.Site.Owner;
-                if (marker.ExpiresAt <= now || owner == null || owner == recipient || !owner.isActiveAndEnabled ||
-                    owner.HasExtracted || !owner.TryGetComponent<Combatant>(out var source) || !source.Alive) continue;
+                if (expiresAt <= now || owner == null || owner == recipient || !owner.isActiveAndEnabled ||
+                    owner.HasExtracted || !owner.TryGetComponent<Combatant>(out var source) || !source.Alive) return;
                 double rate = rules.EnergyRecoveryAt(owner.Progression.SkillRank(GrowthSkill.Training),
                     owner.transform.position, recipient.transform.position);
-                if (rate <= 0 || rate < best) continue;
-                remaining = rate == best ? Math.Max(remaining, marker.ExpiresAt - now) : marker.ExpiresAt - now;
+                if (rate <= 0 || rate < best) return;
+                remaining = rate == best ? Math.Max(remaining, expiresAt - now) : expiresAt - now;
                 best = rate;
             }
-            return (best, remaining);
         }
 
         internal void ReadStaticSupportDetails(List<(Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> results,

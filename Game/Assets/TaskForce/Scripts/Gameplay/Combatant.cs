@@ -47,22 +47,23 @@ namespace TaskForce.Rts
         internal double RecoveryRate(GrowthAttribute attribute, double? through = null)
         {
             if (attribute == GrowthAttribute.Energy && NaturalEnergyRecoveryBlocked) return 0;
-            if (attribute != GrowthAttribute.Health) return RecoveryRateWithoutMedicalKit(attribute, through);
+            if (attribute != GrowthAttribute.Health)
+                return RecoveryRateWithoutMedicalKit(attribute) + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble);
             double now = Time.timeAsDouble;
             double bio = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0;
             return NaturalHealthRecoveryBlocked ? bio :
-                bio + RecoveryRateWithoutMedicalKit(attribute, through) + MedicRecoveryAt(now).Rate + MedicalKitRecoveryAt(now) +
+                bio + RecoveryRateWithoutMedicalKit(attribute) + MedicRecoveryAt(now).Rate + MedicalKitRecoveryAt(now) +
                 (encounter?.CampfireRecoveryAt(transform.position, now) ?? 0) + (traits?.LastStandRecoveryRate(now) ?? 0);
         }
 
-        private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute, double? through = null, float? infirmaryRate = null) =>
+        private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute, float? infirmaryRate = null) =>
             (encounter?.MatchNaturalRecovery.PerSecond(attribute) ?? MatchCoreRules.RecoveryPerSecond) +
             (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) +
                     (squadMember?.Inventory?.CatalogPassives.EnergyRecovery ?? 0) +
                     ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
-                    RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble) +
+                    RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + RolePassives.HealthRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +
@@ -864,18 +865,7 @@ namespace TaskForce.Rts
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
                     bioRecoveryDuration, bioRecoveryRate));
                 bioRecoveryDelta = health - beforeBioRecovery;
-                double energyRecovery = RecoveryRate(GrowthAttribute.Energy, now);
-                double energySpent = 0;
-                if (BioProtectionActive)
-                {
-                    double drain = ActiveBioProtection.upkeep;
-                    var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery, drain, seconds, active: true);
-                    double activeSeconds = upkeep.Active ? seconds : Energy > 0 ? Energy / (drain - energyRecovery) : 0;
-                    energySpent = drain * activeSeconds;
-                    Energy = upkeep.Energy;
-                    protectionExpired = !upkeep.Active;
-                }
-                else Energy = System.Math.Min(MaximumEnergy, Energy + seconds * energyRecovery);
+                double energySpent = RecoverEnergy(now - seconds, now, out protectionExpired);
                 encounter.Statistics?.NaturalRecovery(squadMember,
                     System.Math.Max(0, health - beforeHealth - medicRecoveryDelta - bioRecoveryDelta - infirmaryRecoveryDelta),
                     System.Math.Max(0, Energy - beforeEnergy + energySpent));
@@ -889,6 +879,36 @@ namespace TaskForce.Rts
             if (bioRecoveryDelta > 0)
                 encounter.PublishHealthEffectResult(squadMember.UnitId, squadMember.UnitId, ClassSkills.BioRegenerationId,
                     recovery, bioRecoveryDelta);
+        }
+
+        private double RecoverEnergy(double start, double end, out bool protectionExpired)
+        {
+            bool blocked = NaturalEnergyRecoveryBlocked;
+            double baseRate = blocked ? 0 : RecoveryRateWithoutMedicalKit(GrowthAttribute.Energy);
+            bool receivesAura = !blocked && EligibleForSupport && isActiveAndEnabled;
+            double leaderRate = receivesAura ? ActiveLeaderAura.EnergyRecovery : 0;
+            double spent = 0;
+            protectionExpired = false;
+            while (start < end)
+            {
+                var support = receivesAura ?
+                    encounter.StaticSupportEnergyEffectAt(squadMember, start, includeExpiredThisFrame: true) : default;
+                double until = support.Rate > leaderRate ? System.Math.Min(end, start + support.Remaining) : end;
+                double duration = until - start;
+                double rate = baseRate + System.Math.Max(leaderRate, support.Rate);
+                if (BioProtectionActive && !protectionExpired)
+                {
+                    double drain = ActiveBioProtection.upkeep;
+                    var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, rate, drain, duration, active: true);
+                    double activeSeconds = upkeep.Active ? duration : Energy > 0 ? Energy / (drain - rate) : 0;
+                    spent += drain * activeSeconds;
+                    Energy = upkeep.Energy;
+                    protectionExpired = !upkeep.Active;
+                }
+                else Energy = System.Math.Min(MaximumEnergy, Energy + duration * rate);
+                start = until;
+            }
+            return spent;
         }
 
         private void Update()
