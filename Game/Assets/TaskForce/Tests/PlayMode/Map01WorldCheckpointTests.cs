@@ -2299,7 +2299,7 @@ namespace TaskForce.Rts.Tests
 
                 double mp = actor.Energy;
                 input.PressSkill(GrowthSkill.R, false);
-                var preview = input.ReadGrenadierSequencePreview(anchor);
+                var preview = input.ReadAreaSequencePreview(anchor);
                 Assert.That(preview, Has.Length.EqualTo(3));
                 for (int i = 0; i < centers.Length; i++)
                     Assert.That(Vector2.Distance(MapRoute.Flat(preview[i]), MapRoute.Flat(centers[i])), Is.LessThan(.001f));
@@ -2358,6 +2358,98 @@ namespace TaskForce.Rts.Tests
                 Assert.That(targets[2].CurrentHealth, Is.EqualTo(hp[2]));
                 Assert.That(encounter.CaptureCheckpoint(out var ended, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
                 Assert.That(ended.entities.infiltrationFields, Is.Null.Or.Empty);
+
+                Vector3 Ground(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.right * offset), out var ground), Is.True);
+                    return ground;
+                }
+
+                Combatant Spawn(float offset)
+                {
+                    var creature = encounter.SpawnMonster(Ground(offset), "experiment-giant");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01RadioAreaSequenceAppliesAtAnchorAndThenOverlapsOnSchedule()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RadioAreas-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio area sequence";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add " + ClassSkills.Radio);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsProductionSurvival && encounter.IsolatedRoleRoster, Is.True);
+                var member = command.SquadMembers[1];
+                var actor = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(ClassSkills.RadioAreaSequence));
+
+                Vector3 origin = member.transform.position;
+                Vector3 anchor = Ground(130);
+                var overlap = Spawn(145);
+                var secondOnly = Spawn(195);
+                var outside = Spawn(215);
+                double overlapHp = overlap.CurrentHealth;
+                double secondHp = secondOnly.CurrentHealth;
+                double outsideHp = outside.CurrentHealth;
+                double mp = actor.Energy;
+
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.R, false);
+                var preview = input.ReadAreaSequencePreview(anchor);
+                Assert.That(preview, Has.Length.EqualTo(2));
+                Assert.That(preview[0], Is.EqualTo(anchor));
+                Assert.That(Vector2.Distance(MapRoute.Flat(preview[1]), MapRoute.Flat(Ground(160))), Is.LessThan(.001f));
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(anchor)), Is.EqualTo(SkillResult.Applied));
+                double now = Time.timeAsDouble;
+                Assert.That(actor.Energy, Is.EqualTo(mp - 70));
+                Assert.That(member.SkillOrders.Read(ClassSkills.RadioAreaSequence, now).Seconds, Is.EqualTo(120).Within(.05));
+                Assert.That(overlap.CurrentHealth, Is.EqualTo(overlapHp - 2500));
+                Assert.That(secondOnly.CurrentHealth, Is.EqualTo(secondHp));
+
+                encounter.AdvanceTimedCreatureAreas(now + .49);
+                Assert.That(overlap.CurrentHealth, Is.EqualTo(overlapHp - 2500));
+                Assert.That(secondOnly.CurrentHealth, Is.EqualTo(secondHp));
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(checkpoint.entities.infiltrationFields, Has.Length.EqualTo(1));
+
+                encounter.AdvanceTimedCreatureAreas(now + .51);
+                Assert.That(overlap.CurrentHealth, Is.EqualTo(overlapHp - 5000));
+                Assert.That(secondOnly.CurrentHealth, Is.EqualTo(secondHp - 2500));
+                Assert.That(outside.CurrentHealth, Is.EqualTo(outsideHp));
+                encounter.AdvanceTimedCreatureAreas(now + 1.1);
+                Assert.That(overlap.CurrentHealth, Is.EqualTo(overlapHp - 5000));
+                Assert.That(encounter.CaptureCheckpoint(out var finished, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(finished.entities.infiltrationFields, Is.Null.Or.Empty);
 
                 Vector3 Ground(float offset)
                 {

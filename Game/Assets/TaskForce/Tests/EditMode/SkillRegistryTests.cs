@@ -86,16 +86,16 @@ namespace TaskForce.Rts.Tests
         [TestCase(2, 2500, 70)]
         [TestCase(3, 3000, 80)]
         [TestCase(4, 4000, 90)]
-        public void RadioRUsesOnlyApprovedAreaSequenceMetadata(int level, int hp, int mp)
+        public void RadioRUsesApprovedAreaSequenceTuning(int level, int hp, int mp)
         {
             var skill = ClassSkills.Resolve(ClassSkills.Radio, GrowthSkill.R);
-            Assert.That(skill, Is.SameAs(ClassSkills.RadioAreaSequencePreview));
-            Assert.That(skill.Implemented, Is.False);
-            Assert.That(skill.Apply, Is.Null);
-            Assert.That(skill.TryCommit, Is.Null);
+            Assert.That(skill, Is.SameAs(ClassSkills.RadioAreaSequence));
+            Assert.That(skill.Implemented, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(skill.TryCommit, Is.Not.Null);
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
-            Assert.That((rank.AreaRadius, rank.AreaHealthLoss, rank.AreaEventCount, rank.Energy, rank.Cooldown),
-                Is.EqualTo((50f, hp, level, mp, 120d)));
+            Assert.That((rank.AreaRadius, rank.AreaHealthLoss, rank.AreaEventCount, rank.Energy, rank.Cooldown,
+                rank.AreaSpacing, rank.Tick), Is.EqualTo((50f, hp, level, mp, 120d, 30f, .5d)));
         }
 
         [TestCase(1, 1, 50, 160)]

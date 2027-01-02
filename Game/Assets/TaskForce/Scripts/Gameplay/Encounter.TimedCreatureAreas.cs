@@ -53,8 +53,9 @@ namespace TaskForce.Rts
             if (skillId is ClassSkills.GrenadierSlowAreaId or EquipmentContent.SmokeGrenadeId)
                 return slowFraction is > 0 and <= 1 && double.IsFinite(duration) && duration > 0 &&
                     interval == 0 && initialLoss == 0 && tickLoss == 0;
-            if (skillId == ClassSkills.GrenadierSequenceId)
-                return sequenceCount >= 2 && slowFraction == 0 && initialLoss == 0 && tickLoss > 0 &&
+            if (ClassSkills.IsIndependentAreaSequence(skillId))
+                return sequenceCount >= (skillId == ClassSkills.RadioAreaSequenceId ? 1 : 2) &&
+                    slowFraction == 0 && initialLoss == 0 && tickLoss > 0 &&
                     TickCount == 1 && double.IsFinite(interval * sequenceCount);
             return sequenceCount == 0 && slowFraction == 0 && (skillId == ClassSkills.InfiltrationFieldId ? initialLoss > 0 : initialLoss == 0) &&
                 tickLoss > 0 && TickCount > 0;
@@ -72,7 +73,7 @@ namespace TaskForce.Rts
         public double nextTick;
         public TimedCreatureAreaTuning tuning;
 
-        private double MaxNextTick => SkillId == ClassSkills.GrenadierSequenceId ? tuning.interval * tuning.sequenceCount : tuning.interval;
+        private double MaxNextTick => ClassSkills.IsIndependentAreaSequence(SkillId) ? tuning.interval * tuning.sequenceCount : tuning.interval;
         internal double Remaining => nextTick + (ticksLeft - 1) * tuning.interval;
         internal bool Valid => !string.IsNullOrEmpty(owner) && floor > 0 && CheckpointNumber.Vector(position) &&
             (InventorySmoke || ClassSkills.TimedCreatureAreaRole(SkillId) != null) && tuning.ValidFor(SkillId) &&
@@ -92,7 +93,7 @@ namespace TaskForce.Rts
         internal bool IsMovementArea => tuning.IsMovementArea;
         internal bool InventorySmoke => skillId == EquipmentContent.SmokeGrenadeId;
         internal float Radius => tuning.radius;
-        internal bool IndependentPulse => skillId == ClassSkills.GrenadierSequenceId;
+        internal bool IndependentPulse => ClassSkills.IsIndependentAreaSequence(skillId);
         internal float SlowFraction => tuning.slowFraction;
 
         private readonly string id, skillId;
@@ -135,7 +136,8 @@ namespace TaskForce.Rts
                 double tickAt = nextTick;
                 ticksLeft--;
                 nextTick += tuning.interval;
-                var classification = tuning.explosive ? ClassSkills.MortarAreaStatus : ClassSkills.EnergyAreaStatus;
+                var classification = skillId == ClassSkills.RadioAreaSequenceId ? ClassSkills.RadioAreaSequence.DamageClassification :
+                    tuning.explosive ? ClassSkills.MortarAreaStatus : ClassSkills.EnergyAreaStatus;
                 Owner.ApplyMonsterAreaHealthStatus(Position, Floor, tuning.radius, tuning.tickLoss, classification,
                     blocked: IndependentPulse ? null : point => blocked(point, tickAt),
                     resultEffectId: ClassSkills.UsesGiantSlayer(skillId) ? skillId : null,
@@ -236,14 +238,15 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
-        internal bool TryPlanGrenadierSequence(Vector3 origin, Vector3 anchor, SkillRankData rank,
+        internal bool TryPlanIndependentAreaSequence(Vector3 origin, Vector3 anchor, SkillRankData rank,
             out Vector3[] centers, out int floor)
         {
             centers = null;
             floor = 0;
             var direction = MapRoute.Flat(anchor - origin);
-            if (direction.sqrMagnitude <= .000001f || rank.AreaEventCount < 2 ||
-                supportFloors?.TryResolveAreaFloor(anchor, out floor) != true) return false;
+            if (rank.AreaEventCount < 1 ||
+                supportFloors?.TryResolveAreaFloor(anchor, out floor) != true ||
+                (rank.AreaEventCount > 1 && direction.sqrMagnitude <= .000001f)) return false;
 
             direction.Normalize();
             var step = new Vector3(direction.x, 0, direction.y) * rank.AreaSpacing;
@@ -259,9 +262,10 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool QueueGrenadierSequence(Combatant owner, Vector3[] centers, int floor, SkillRankData rank, double now)
+        internal bool QueueIndependentAreaSequence(string skillId, Combatant owner, Vector3[] centers, int floor,
+            SkillRankData rank, double now)
         {
-            const string skillId = ClassSkills.GrenadierSequenceId;
+            bool immediateFirstPulse = skillId == ClassSkills.RadioAreaSequenceId;
             var tuning = new TimedCreatureAreaTuning(rank);
             if (centers.Length != tuning.sequenceCount || !tuning.ValidFor(skillId)) return false;
             for (int i = 0; i < centers.Length; i++)
@@ -269,9 +273,12 @@ namespace TaskForce.Rts
                 var pulse = new TimedCreatureAreaCheckpoint
                 {
                     id = Guid.NewGuid().ToString("N"), owner = owner.InstallationOwner.UnitId, skill = skillId,
-                    position = centers[i], floor = floor, tuning = tuning, ticksLeft = 1, nextTick = tuning.interval * (i + 1)
+                    position = centers[i], floor = floor, tuning = tuning, ticksLeft = 1,
+                    nextTick = tuning.interval * (immediateFirstPulse ? i : i + 1)
                 };
-                timedCreatureAreas.Add(new TimedCreatureArea(pulse, owner, now));
+                var field = new TimedCreatureArea(pulse, owner, now);
+                if (pulse.nextTick == 0) field.Advance(now, null);
+                else timedCreatureAreas.Add(field);
             }
             return true;
         }

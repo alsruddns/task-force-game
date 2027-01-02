@@ -55,13 +55,16 @@ namespace TaskForce.Rts
             return point;
         }
 
-        internal Vector3[] ReadGrenadierSequencePreview(Vector3 point)
+        internal Vector3[] ReadAreaSequencePreview(Vector3 point)
         {
-            if (aimedSkill?.Id != ClassSkills.GrenadierSequenceId || ReadRangePreview() == null ||
+            if (!ClassSkills.IsIndependentAreaSequence(aimedSkill?.Id) || ReadRangePreview() == null ||
                 skillSource == null || !skillSource.TryGetComponent<Combatant>(out var actor) ||
-                !aimedSkill.TryRank(skillSource.Progression, out var rank) ||
-                !actor.TryPlanGrenadierSequence(point, rank, out var centers, out _)) return null;
-            return centers;
+                !aimedSkill.TryRank(skillSource.Progression, out var rank)) return null;
+
+            bool valid = aimedSkill.Id == ClassSkills.RadioAreaSequenceId
+                ? actor.TryPlanRadioAreaSequence(point, rank, out var centers, out _)
+                : actor.TryPlanGrenadierSequence(point, rank, out centers, out _);
+            return valid ? centers : null;
         }
 
         private void DrawSkillRangePreview()
@@ -85,9 +88,9 @@ namespace TaskForce.Rts
                     GUI.color = RangeCueColor(effect: true);
                     if (ReadSkillEffectCenter(point) is Vector3 centerPoint)
                     {
-                        if (aimedSkill?.Id == ClassSkills.GrenadierSequenceId)
+                        if (ClassSkills.IsIndependentAreaSequence(aimedSkill?.Id))
                         {
-                            if (ReadGrenadierSequencePreview(point) is { } centers)
+                            if (ReadAreaSequencePreview(point) is { } centers)
                                 foreach (var center in centers)
                                     DrawRangeRing(camera, center, preview.Radius, dashed: true, outlined: command.Display.UsesColorVisionCues);
                         }

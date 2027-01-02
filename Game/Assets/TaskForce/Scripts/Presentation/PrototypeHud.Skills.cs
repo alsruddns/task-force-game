@@ -501,11 +501,11 @@ namespace TaskForce.Rts
                         rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, SupportEnergy(),
                         cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
-                else if (definition == ClassSkills.RadioAreaSequencePreview)
+                else if (definition == ClassSkills.RadioAreaSequence)
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillRadioAreaSequenceTooltip", label, rank.AreaRadius, rank.AreaHealthLoss,
-                        rank.AreaEventCount, rank.Energy, rank.Cooldown);
+                        rank.AreaEventCount, rank.Energy, rank.Cooldown, rank.AreaSpacing, rank.Tick);
                 }
                 else if (definition == ClassSkills.RifleFocusPreview)
                 {

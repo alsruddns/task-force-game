@@ -133,8 +133,8 @@ namespace TaskForce.Rts.Tests
             }
 
             Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Policy, Is.EqualTo(GameDamagePolicy.DirectHealth));
-            Assert.That(ClassSkills.RadioAreaSequencePreview.Implemented, Is.False);
-            Assert.That(ClassSkills.RadioAreaSequencePreview.DetailsOnlyPreview, Is.True);
+            Assert.That(ClassSkills.RadioAreaSequence.Implemented, Is.True);
+            Assert.That(ClassSkills.RadioAreaSequence.DamageClassification.Shape, Is.EqualTo(GameDamageShape.Area));
             Assert.That(UiText.DamageGlyph(SkillCatalog.SelfAid.DamageClassification.Type), Is.Null);
         }
 

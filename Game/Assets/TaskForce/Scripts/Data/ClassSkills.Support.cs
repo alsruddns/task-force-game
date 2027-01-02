@@ -126,6 +126,7 @@ namespace TaskForce.Rts
         internal static string TimedCreatureAreaRole(string skillId) => skillId switch
         {
             GrenadierSlowAreaId or GrenadierSequenceId => GrenadierRole,
+            RadioAreaSequenceId => Radio,
             MortarFieldId => MortarRole,
             InfiltrationFieldId => MatchCoreRules.InfiltrationSpecialistId,
             PlasmaStormId => MatchCoreRules.EnergySpecialistId,
@@ -721,15 +722,27 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillRadioSurvey",
             tryCommit: (actor, target, rank) => actor.PlaceRadioSurvey(target.Point, rank));
 
-        internal static readonly SkillDefinition RadioAreaSequencePreview = new("radio-area-sequence-preview", GrowthSkill.R, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+        internal const string RadioAreaSequenceId = "radio-area-sequence-preview";
+        private const float RadioAreaSpacing = 30;
+        private const double RadioAreaInterval = .5;
+
+        internal static bool IsIndependentAreaSequence(string id) => id is GrenadierSequenceId or RadioAreaSequenceId;
+
+        internal static readonly SkillDefinition RadioAreaSequence = new(RadioAreaSequenceId, GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
             {
-                new(60, 120, areaRadius: 50, areaHealthLoss: 2000, areaEventCount: 1),
-                new(70, 120, areaRadius: 50, areaHealthLoss: 2500, areaEventCount: 2),
-                new(80, 120, areaRadius: 50, areaHealthLoss: 3000, areaEventCount: 3),
-                new(90, 120, areaRadius: 50, areaHealthLoss: 4000, areaEventCount: 4)
-            }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true,
-            damageClassification: new(GameDamageType.Explosive, GameDamageSource.Skill));
+                RadioAreaRank(60, 2000, 1),
+                RadioAreaRank(70, 2500, 2),
+                RadioAreaRank(80, 3000, 3),
+                RadioAreaRank(90, 4000, 4)
+            }, null, (actor, target, rank) => actor.TryPlanRadioAreaSequence(target.Point, rank, out _, out _),
+            labelKey: "SkillRadioAreaSequence",
+            tryCommit: (actor, target, rank) => actor.TryStartRadioAreaSequence(target.Point, rank),
+            damageClassification: ExplosiveAreaClassification);
+
+        private static SkillRankData RadioAreaRank(int energy, int healthLoss, int count) =>
+            new(energy, 120, duration: RadioAreaInterval, tick: RadioAreaInterval, areaRadius: 50,
+                areaHealthLoss: healthLoss, areaEventCount: count, areaSpacing: RadioAreaSpacing);
 
         internal const string LogisticsBasicSupplyId = "logistics-basic-supply", LogisticsSpecialSupplyId = "logistics-special-supply",
             LogisticsGearSupplyId = "logistics-gear-supply";
