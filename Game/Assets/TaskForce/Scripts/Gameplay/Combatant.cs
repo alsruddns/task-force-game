@@ -591,6 +591,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             ResetCreatureVisibility();
+            ghillieRecovery = default;
             RestoreCreatureDisruption(default, 0);
             stunnedUntil = 0;
             healthVulnerability = healthVulnerabilityUntil = 0;
@@ -734,6 +735,8 @@ namespace TaskForce.Rts
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,
                 System.Math.Max(0, beforeHp - health), System.Math.Max(0, beforeShield - Shield - TemporaryShield),
                 Health <= 0, encounter.StatisticsTime, classification);
+            if (health < beforeHp || Shield + TemporaryShield < beforeShield)
+                RecordGhillieDamage(now);
             if (Enemy && source != null && result.Critical && origin == MatchDamageOrigin.Actor && health < beforeHp)
                 encounter.PublishHealthEffectResult(source.UnitId, WorldEntityId.ToString("N"), null,
                     GameDamageClassification.BasicPhysical, System.Math.Max(0, health) - beforeHp, critical: true);

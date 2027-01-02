@@ -381,6 +381,9 @@ namespace TaskForce.Rts
             if (subject.ClassRole == ClassSkills.Radio && rank == ClassSkills.EnergyTrainingRank)
                 return UiText.Get("GrowthEnergyRecoveryBonus", ClassSkills.RecoveryBonus(subject.ClassRole, rank));
 
+            if (subject.ClassRole == ClassSkills.Sniper && rank == ClassSkills.SniperGhillieRank)
+                return UiText.Get("GrowthSniperGhillie", ClassSkills.SniperGhillieRecoverySeconds);
+
             if (subject.ClassRole == ClassSkills.Sniper && rank == ClassSkills.SniperMasteryRank &&
                 ClassSkills.SniperFocusedStatus.TryGetRank(1, out var focus))
                 return UiText.Get("GrowthSniperMasteryCharges", focus.Charges + ClassSkills.SniperMasteryAdditionalCharges,

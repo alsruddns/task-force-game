@@ -146,6 +146,7 @@ namespace TaskForce.Rts
         public bool worldTarget;
         public Vector3 targetPoint;
         public double magazineRemaining, attackRemaining, stealthRecovery, generalJumpRemaining;
+        [System.Runtime.Serialization.OptionalField] public double ghillieRecovery;
         public RunStaminaState runStamina;
         public InventoryCheckpoint inventory;
         public ItemCheckpoint[] startingItemRecords;
@@ -178,7 +179,12 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(infection) && CheckpointNumber.Time(infectionTick) && CheckpointNumber.Time(infectionPeriod) &&
             infectionDamage >= 0 && (infection == 0 || infectionPeriod > 0) &&
             CheckpointNumber.Time(magazineRemaining) && CheckpointNumber.Time(attackRemaining) &&
-            CheckpointNumber.Time(stealthRecovery) && progress != null && plan?.IsValid == true &&
+            CheckpointNumber.Time(stealthRecovery) && CheckpointNumber.Time(ghillieRecovery) &&
+            (ghillieRecovery == 0 || (role == ClassSkills.Sniper && life == SquadLife.Active &&
+                ghillieRecovery <= ClassSkills.SniperGhillieRecoverySeconds &&
+                progress?.skills is { Length: > (int)GrowthSkill.Training } &&
+                progress.skills[(int)GrowthSkill.Training] >= ClassSkills.SniperGhillieRank)) &&
+            progress != null && plan?.IsValid == true &&
             spentAp?.Length == GrowthPlan.Levels && spentSp?.Length == GrowthPlan.Levels &&
             effects != null && effects.All(effect => effect.Valid) && effects.Select(effect => effect.id).Distinct().Count() == effects.Length &&
             traits != null && skills != null && injuries != null && inventory != null &&

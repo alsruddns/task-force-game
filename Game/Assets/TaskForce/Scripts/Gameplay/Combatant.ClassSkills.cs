@@ -256,6 +256,22 @@ namespace TaskForce.Rts
         private SupportEffectWindow stimulantWindow;
         private SkillRankData stimulant;
         private bool itemRadarEnabled, stealthRequested, machineSecondaryHealthEnabled;
+        private SupportEffectWindow ghillieRecovery;
+
+        private bool HasGhillieTraining => ClassRole == ClassSkills.Sniper &&
+            ClassRank(GrowthSkill.Training) >= ClassSkills.SniperGhillieRank;
+
+        internal bool GhillieSuitActive(double now) => CanReceiveMatchEffects && HasGhillieTraining &&
+            IsProne && !ghillieRecovery.IsActive(now);
+
+        internal double GhillieRecoveryRemaining(double now) => CanReceiveMatchEffects && HasGhillieTraining
+            ? ghillieRecovery.Remaining(now) : 0;
+
+        private void RecordGhillieDamage(double now)
+        {
+            if (HasGhillieTraining)
+                ghillieRecovery = SupportEffectWindow.Start(now, ClassSkills.SniperGhillieRecoverySeconds);
+        }
         private MedicRecoveryEffect[] medicRecovery;
 
         internal RecoveryTuning MedicRecoveryTuning(SkillRankData rank) =>

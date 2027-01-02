@@ -450,6 +450,8 @@ namespace TaskForce.Rts
             _ => "SkillRadarOff"
         };
 
+        internal const int SniperGhillieRank = 3;
+        internal const double SniperGhillieRecoverySeconds = 5;
         internal const int SniperMasteryRank = 4, SniperMasteryAdditionalCharges = 1;
         internal const double SniperMasteryRechargeReduction = 10;
 

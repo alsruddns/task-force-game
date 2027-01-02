@@ -54,6 +54,7 @@ namespace TaskForce.Rts
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 runStamina = navigation.CheckpointRunStamina,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
+                ghillieRecovery = Math.Min(ClassSkills.SniperGhillieRecoverySeconds, GhillieRecoveryRemaining(now)),
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
                 generalJumpRemaining = navigation.GeneralJumpRemaining(now),
                 stealthRecovery = CheckpointNumber.Remaining(lastReconAttack + ClassSkills.ReconStealthRecoverySeconds, now),
@@ -120,6 +121,7 @@ namespace TaskForce.Rts
             externalEnergy = saved.externalEnergy;
             generation = saved.generation;
             IsProne = saved.prone;
+            ghillieRecovery = SupportEffectWindow.Restore(now, saved.ghillieRecovery);
             itemRadarEnabled = saved.itemRadar;
             stealthRequested = saved.stealth;
             machineSecondaryHealthEnabled = saved.machineSecondaryHealth && CanEnableMachineSecondaryHealth;

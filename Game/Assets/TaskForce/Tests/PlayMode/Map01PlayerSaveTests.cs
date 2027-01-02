@@ -20487,6 +20487,103 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01SniperGhillieFollowsProneDamageAndResume()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add sniper");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                command.ToggleProneSelected();
+                Assert.That(actor.IsProne, Is.True);
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.False);
+
+                unit.Progression.AwardExperience(100000);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest Training");
+                Click("Invest Training");
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillGhillieActive")));
+
+                var start = new Vector3(-1050, 0, -1200);
+                Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                Assert.That(command.MoveSelected(start + Vector3.forward * 15).Status, Is.EqualTo(MoveCommandStatus.Success));
+                yield return new WaitForSeconds(.4f);
+                Assert.That(Vector3.Distance(unit.transform.position, start), Is.GreaterThan(.05f));
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.True);
+                command.ToggleProneSelected();
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.False);
+                command.ToggleProneSelected();
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.True);
+
+                double energy = actor.Energy;
+                double health = actor.CurrentHealth;
+                actor.ReceiveDirectHealthDamage(9, origin: MatchDamageOrigin.Environment);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health - 9));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.False);
+                yield return new WaitForSeconds(.6f);
+                double now = Time.timeAsDouble;
+                Assert.That(actor.GhillieRecoveryRemaining(now), Is.LessThan(4.5));
+                actor.ReceiveDirectHealthDamage(3, origin: MatchDamageOrigin.Environment);
+                Assert.That(actor.GhillieRecoveryRemaining(now), Is.EqualTo(5).Within(.01));
+                Assert.That(actor.GhillieSuitActive(now + 4.99), Is.False);
+                Assert.That(actor.GhillieSuitActive(now + 5), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillGhillieRecovery", 5)));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.IsProne, Is.True);
+                now = Time.timeAsDouble;
+                double remaining = actor.GhillieRecoveryRemaining(now);
+                Assert.That(remaining, Is.InRange(3d, 5d));
+                Assert.That(actor.GhillieSuitActive(now), Is.False);
+                Assert.That(actor.GhillieSuitActive(now + remaining + .01), Is.True);
+                yield return new WaitForSeconds((float)remaining + .15f);
+                Assert.That(actor.GhillieSuitActive(Time.timeAsDouble), Is.True);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");
