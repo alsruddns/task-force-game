@@ -1676,7 +1676,7 @@ namespace TaskForce.Rts
             ["JumpCompleted"] = ("Jump complete", "도약 완료"),
             ["JumpLandingUnavailable"] = ("Cannot jump to that spot", "그 지점으로 도약할 수 없습니다"),
             ["JumpNotReady"] = ("Jump is recharging", "도약 재사용 대기 중"),
-            ["JumpPreparationUnavailable"] = ("F jump unavailable in this build", "이 빌드에서는 F 점프를 사용할 수 없습니다"),
+            ["JumpPreparationUnavailable"] = ("Select one member who can jump", "도약할 수 있는 대원 한 명을 선택하세요"),
             ["SelectionMixedFloors"] = ("{0}/{1} · Mixed floors", "{0}/{1} · 여러 층"),
             ["Details"] = ("Details", "상세"),
             ["HideDetails"] = ("Hide details", "상세 닫기"),

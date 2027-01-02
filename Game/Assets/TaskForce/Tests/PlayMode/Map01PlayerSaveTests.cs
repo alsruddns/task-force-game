@@ -10627,6 +10627,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TerraceJumpPromptUpdatesWhenTheSelectedMemberFracturesALeg()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            Mouse mouse = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add infiltration-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(10000);
+                for (int rank = 0; rank < GeneralJumpFallRules.InfiltrationTrainingRank; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                var deck = GameObject.Find("Forward base | Terrace 3 landing").GetComponent<BoxCollider>().bounds;
+                var point = new Vector3(deck.center.x, deck.max.y, deck.center.z);
+                Assert.That(unit.Navigation.TrySpawnPosition(point, .5f, out var onDeck), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(onDeck), Is.True);
+                Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(3));
+                input.CameraController.FocusMapPoint(onDeck);
+                EventSystem.current?.SetSelectedGameObject(null);
+
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                mouse = InputSystem.AddDevice<Mouse>();
+                Vector2 pointer = new(Screen.width * .5f, Screen.height * .55f);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
+                yield return null;
+                yield return null;
+                var status = GameObject.Find("Status").GetComponent<Text>();
+                Assert.That(input.PreparingJump, Is.True);
+                Assert.That(status.text, Is.EqualTo(UiText.Get("JumpPreparation")));
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                Assert.That(actor.TryApplyInjury(Injury.LegFracture, Time.timeAsDouble), Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(input.PreparingJump, Is.True);
+                Assert.That(status.text, Is.EqualTo(UiText.Get("JumpPreparationUnavailable")));
+                Assert.That(input.CanAimGeneralJump, Is.False);
+
+                double health = actor.CurrentHealth;
+                var position = unit.transform.position;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
+                yield return null;
+                Assert.That(input.PreparingJump, Is.False);
+                Assert.That(unit.transform.position, Is.EqualTo(position));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health));
+                Assert.That(unit.Navigation.GeneralJumpRemaining(Time.timeAsDouble), Is.Zero);
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SurveyFacilityShowsItsIndividualOwnerWhenSelected()
         {
             string previousLanguage = UiText.PreferredLanguage;

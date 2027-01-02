@@ -32,7 +32,8 @@ namespace TaskForce.Rts
         private bool targeting;
         internal bool PreparingJump { get; private set; }
         private MapFloorRules GeneralJumpFloors => command.FloorRules ?? command.ActiveEncounter?.PlacementFloors;
-        internal bool CanAimGeneralJump => selection.Selected.Count == 1 && GeneralJumpFloors != null;
+        internal bool CanAimGeneralJump => selection.Selected.Count == 1 && GeneralJumpFloors != null &&
+            MapFloorRules.CanPrepareGeneralJump(selection.Selected[0], out _);
         internal event System.Action JumpPreparationChanged;
         internal event System.Action<SkillResult> RescueOrderIssued;
         private bool placingTestFlare;

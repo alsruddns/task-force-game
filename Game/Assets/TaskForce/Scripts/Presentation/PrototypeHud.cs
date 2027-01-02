@@ -471,8 +471,8 @@ namespace TaskForce.Rts
         {
             if (input.PreparingJump)
             {
-                if (force || shownSupport.HasValue || shownInstallationWork.HasValue)
-                    statusText.text = UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable");
+                string prompt = UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable");
+                if (statusText.text != prompt) statusText.text = prompt;
                 shownSupport = null;
                 shownInstallationWork = null;
                 return;

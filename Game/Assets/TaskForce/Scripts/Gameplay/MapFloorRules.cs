@@ -178,11 +178,16 @@ namespace TaskForce.Rts
         private static bool TrySurface(Vector3 point, int mask, out RaycastHit hit) =>
             Physics.Raycast(SurfaceRayOrigin(point), Vector3.down, out hit, SurfaceRayDistance, mask, QueryTriggerInteraction.Ignore);
 
+        internal static bool CanPrepareGeneralJump(SquadUnit unit, out Combatant member)
+        {
+            member = null;
+            return unit != null && !unit.HasExtracted && unit.Navigation.IsReady &&
+                unit.TryGetComponent(out member) && member.CanReceiveMatchEffects && member.CanSprintOrJump;
+        }
+
         internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
         {
-            if (unit == null || unit.HasExtracted || !unit.Navigation.IsReady ||
-                !unit.Navigation.GeneralJumpReady(now) || !unit.TryGetComponent<Combatant>(out var member) ||
-                !member.CanReceiveMatchEffects || !member.CanSprintOrJump) return false;
+            if (!CanPrepareGeneralJump(unit, out var member) || !unit.Navigation.GeneralJumpReady(now)) return false;
 
             GeneralJumpLanding completion = null;
             if (!TryResolveGeneralJump(unit.Navigation, clicked, out var landing, out int floor, out var connection) ||
