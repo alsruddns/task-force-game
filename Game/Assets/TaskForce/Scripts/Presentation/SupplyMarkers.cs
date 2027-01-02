@@ -30,13 +30,13 @@ namespace TaskForce.Rts
 
                 if (countPickups) pickups++;
                 bool radarOnly = kind == SupplyMarkerVisibility.Radar;
-                if (pointer is Vector2 screen && HitsMarker(point, screen))
+                if (!radarOnly && pointer is Vector2 screen && HitsMarker(point, screen))
                 {
                     float distance = (point - screen).sqrMagnitude;
                     if (distance < nearest)
                     {
                         nearest = distance;
-                        hovered = radarOnly ? null : crate;
+                        hovered = crate;
                     }
                 }
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
@@ -115,6 +115,7 @@ namespace TaskForce.Rts
         {
             int width = Screen.width, height = Screen.height;
             SupplyCrate picked = null;
+            SupplyMarkerVisibility bestKind = SupplyMarkerVisibility.Hidden;
             float best = float.PositiveInfinity;
             for (int i = 0; i < crates.Count; i++)
             {
@@ -123,9 +124,14 @@ namespace TaskForce.Rts
                 if (!InScreen(native, width, height) || !TryMarkerPoint(crate, native, out var point)) continue;
                 if (!HitsMarker(point, pointer)) continue;
 
+                SupplyMarkerVisibility kind = visibility(crate);
+                if (kind == SupplyMarkerVisibility.Hidden ||
+                    (bestKind == SupplyMarkerVisibility.Normal && kind == SupplyMarkerVisibility.Radar)) continue;
+
                 float distance = (point - pointer).sqrMagnitude;
-                if (distance >= best || visibility(crate) == SupplyMarkerVisibility.Hidden) continue;
+                if (kind == bestKind && distance >= best) continue;
                 best = distance;
+                bestKind = kind;
                 picked = crate;
             }
             return picked;

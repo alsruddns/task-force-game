@@ -10627,6 +10627,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ItemRadarDoesNotInterceptVisibleSupplyInOverlappingMarkers()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Overlapping radar markers";
+                Click("Map01 Test Add scout");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var scout = command.SquadMembers.Single();
+                var encounter = command.ActiveEncounter;
+                command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+                scout.Progression.AwardExperience(1000);
+                Assert.That(command.InvestSkill(scout, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                var weather = encounter.Weather.Snapshot;
+                weather.hasPlans = false;
+                weather.options.fixedKind = WeatherKind.Fog;
+                Assert.That(encounter.RestoreWeather(weather), Is.True);
+                Vector3 origin = new(-1050, 0, -1255);
+                Assert.That(scout.Navigation.Agent.Warp(origin), Is.True);
+                yield return null;
+
+                var supplies = (List<SupplyCrate>)encounter.SupplyCrates;
+                supplies.Clear();
+                var visible = new SupplyCrate(origin + Vector3.back,
+                    new TreatmentDefinition { id = "radar-overlap-treatment", healthRestored = 10 }, 3.5f);
+                var radar = new SupplyCrate(origin + Vector3.back * 235,
+                    new ItemInstance(EquipmentContent.Find("gear.medical")), 3.5f);
+                supplies.Insert(0, radar);
+                supplies.Insert(0, visible);
+                Assert.That(encounter.SupplyVisibility(visible), Is.EqualTo(SupplyMarkerVisibility.Normal));
+                Assert.That(encounter.SupplyVisibility(radar), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+                Click("Skill E");
+                Assert.That(encounter.SupplyVisibility(radar), Is.EqualTo(SupplyMarkerVisibility.Radar));
+
+                var camera = Camera.main;
+                camera.orthographic = true;
+                camera.orthographicSize = (visible.Position - radar.Position).magnitude * Screen.height / 6;
+                var focus = radar.Position + Vector3.up * .5f;
+                camera.transform.SetPositionAndRotation(focus + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                Vector2 pointer = camera.WorldToScreenPoint(focus);
+                Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(visible));
+
+                command.GetComponent<RtsInputController>().IssueWorldMove(pointer);
+                var pickup = scout.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single();
+                Assert.That(pickup.kind, Is.EqualTo("world"));
+                Assert.That(pickup.targetWorld, Is.EqualTo(visible.EntityId.ToString("N")));
+
+                supplies.Remove(visible);
+                Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(radar));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01BioProtectionDepletionNotifiesHudOnce()
         {
             UnitCommand.SelectMap01RosterTest(false);
