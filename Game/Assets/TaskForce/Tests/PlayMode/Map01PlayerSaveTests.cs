@@ -10627,6 +10627,63 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TemporaryRescueMemberRefreshesWalkSpeedWhenSnowStartsAndExpires()
+        {
+            float captureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = .025f;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Rescue weather";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Clear, 0);
+                var rescue = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
+                encounter.Evacuation.Advance(rescue.AvailableAt - encounter.StatisticsTime);
+                Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
+                yield return null;
+                Click("Side objective 1");
+
+                var recruit = encounter.TemporaryRescueMember;
+                Assert.That(recruit, Is.Not.Null);
+                var actor = recruit.GetComponent<Combatant>();
+                float clearSpeed = recruit.Navigation.WalkSpeed;
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Snow, 0);
+                Assert.That(actor.WalkSpeed, Is.LessThan(clearSpeed));
+                Assert.That(recruit.Navigation.WalkSpeed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+                Assert.That(recruit.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+
+                double snowDuration = encounter.Weather.Active.Effect.durationSeconds;
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Snow, snowDuration - .05);
+                for (int frame = 0; frame < 6 && encounter.Weather.ActiveKind == WeatherKind.Snow; frame++)
+                    yield return null;
+                Assert.That(encounter.Weather.ActiveKind, Is.Not.EqualTo(WeatherKind.Snow));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(clearSpeed).Within(.001));
+                Assert.That(recruit.Navigation.WalkSpeed, Is.EqualTo(clearSpeed).Within(.001));
+                Assert.That(recruit.Navigation.Agent.speed, Is.EqualTo(clearSpeed).Within(.001));
+            }
+            finally
+            {
+                Time.captureDeltaTime = captureDelta;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RecoveryConsumableHoverUsesCatalogEffectsAndTheLiveStackLimit()
         {
             string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;

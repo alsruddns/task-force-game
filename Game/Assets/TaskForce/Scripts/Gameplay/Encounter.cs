@@ -199,8 +199,8 @@ namespace TaskForce.Rts
         {
             if (previous != Weather.ActiveKind) InvalidateCarriedSight();
             if (previousMovement == Weather.Movement) return;
-            foreach (var unit in squad)
-                if (unit != null && !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive)
+            foreach (var actor in squadCombatants)
+                if (actor != null && actor.CanReceiveMatchEffects)
                     actor.RefreshWeatherMovement();
         }
 
