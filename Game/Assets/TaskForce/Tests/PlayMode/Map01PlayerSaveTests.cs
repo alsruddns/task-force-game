@@ -20633,6 +20633,94 @@ namespace TaskForce.Rts.Tests
             Assert.That(source.Owner, Is.SameAs(unit));
         }
 
+        [UnityTest]
+        public IEnumerator Map01GrenadierQShowsRankedRpgAttackStatAndRestoresIt()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add grenadier");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                Assert.That(actor.BasicAttackStatBonus, Is.Zero);
+
+                var baseline = actor.AttackProfile;
+                unit.Progression.AwardExperience(100000);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover("Growth Q");
+                yield return null;
+                string compare = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                foreach (int percent in new[] { 5, 10, 15, 20 })
+                {
+                    Assert.That(compare, Does.Contain(UiText.Get("SkillBasicAttackBonus", percent)));
+                    double energy = actor.Energy;
+                    Click("Invest Q");
+                    Assert.That(actor.Energy, Is.EqualTo(energy));
+                    Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(percent / 5));
+                    Assert.That(actor.BasicAttackStatBonus, Is.EqualTo(percent / 100d).Within(.00001));
+                    Assert.That(actor.BasicAttackStat.Minimum, Is.EqualTo(baseline.Minimum * (1 + percent / 100d)).Within(.001));
+                    Assert.That(actor.BasicAttackStat.Maximum, Is.EqualTo(baseline.Maximum * (1 + percent / 100d)).Within(.001));
+                    Assert.That(actor.AttackProfile.Maximum, Is.EqualTo(baseline.Maximum));
+                }
+
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Hover("Skill Q");
+                yield return null;
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("SkillBasicAttackBonus", 20)));
+                Assert.That(GameObject.Find("Selected member game stats").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("HudDockBasicAttackStats", baseline.Minimum * 1.2, baseline.Maximum * 1.2,
+                        actor.Defense, actor.WalkSpeed)));
+                var passive = command.ActiveDefinition(GrowthSkill.Q);
+                Assert.That(passive.Passive, Is.True);
+                Assert.That(passive.TryGetRank(4, out var rank), Is.True);
+                Assert.That(rank.Energy, Is.Zero);
+                Assert.That(rank.Cooldown, Is.Zero);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(4));
+                Assert.That(actor.BasicAttackStat.Maximum, Is.EqualTo(baseline.Maximum * 1.2).Within(.001));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static void Hover(string name) => GameObject.Find(name).GetComponent<EventTrigger>().triggers
+                .Single(entry => entry.eventID == EventTriggerType.PointerEnter).callback.Invoke(null);
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

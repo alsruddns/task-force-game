@@ -179,8 +179,9 @@ namespace TaskForce.Rts
                 selectedStats.text = "";
                 return;
             }
-            var attack = actor.AttackProfile;
-            selectedStats.text = UiText.Get("HudDockStats", attack.Minimum, attack.Maximum, actor.Defense, actor.WalkSpeed);
+            var attack = actor.BasicAttackStat;
+            selectedStats.text = UiText.Get(actor.BasicAttackStatBonus > 0 ? "HudDockBasicAttackStats" : "HudDockStats",
+                attack.Minimum, attack.Maximum, actor.Defense, actor.WalkSpeed);
         }
     }
 }

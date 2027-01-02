@@ -95,6 +95,13 @@ namespace TaskForce.Rts
                 tryCommit: (actor, _, rank) => actor.TryApplyMortarRecovery(rank)));
 
         internal const string GrenadierRole = "grenadier", GrenadierSequenceId = "grenadier-area-sequence";
+        internal static readonly SkillDefinition GrenadierBasicTraining = new("grenadier-basic-training", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(0, 0, attackBonus: .05f), new SkillRankData(0, 0, attackBonus: .10f),
+                new SkillRankData(0, 0, attackBonus: .15f), new SkillRankData(0, 0, attackBonus: .20f)
+            }, null, passive: true, labelKey: "SkillGrenadierBasicTraining");
+
         internal const int AreaEquipmentTrainingRank = 2, AreaSupportMasteryRank = 4;
         internal static bool HasMapAreaTraining(string role) => role is MortarRole or GrenadierRole;
         internal static readonly GameDamageClassification MortarAreaStatus =
@@ -159,6 +166,7 @@ namespace TaskForce.Rts
             (MortarRole, GrowthSkill.W) => SkillCatalog.Find(MortarPulseId),
             (MortarRole, GrowthSkill.E) => MortarRecovery.Value,
             (MortarRole, GrowthSkill.R) => SkillCatalog.Find(MortarFieldId),
+            (GrenadierRole, GrowthSkill.Q) => GrenadierBasicTraining,
             (GrenadierRole, GrowthSkill.W) => SkillCatalog.Find(GrenadierSlowAreaId),
             (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
             (GrenadierRole, GrowthSkill.R) => SkillCatalog.Find(GrenadierSequenceId),

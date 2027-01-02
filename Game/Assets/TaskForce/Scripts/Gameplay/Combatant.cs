@@ -138,6 +138,26 @@ namespace TaskForce.Rts
             }
         }
 
+        internal double BasicAttackStatBonus
+        {
+            get
+            {
+                var passive = ClassSkills.Resolve(ClassRole, GrowthSkill.Q);
+                return passive?.Passive == true && passive.TryGetRank(ClassRank(GrowthSkill.Q), out var rank)
+                    ? rank.AttackBonus : 0;
+            }
+        }
+
+        internal (double Minimum, double Maximum) BasicAttackStat
+        {
+            get
+            {
+                var profile = AttackProfile;
+                double multiplier = 1 + BasicAttackStatBonus;
+                return (profile.Minimum * multiplier, profile.Maximum * multiplier);
+            }
+        }
+
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
         internal float WalkSpeed => CalculateWalkSpeed(0);

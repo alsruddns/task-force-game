@@ -645,6 +645,7 @@ namespace TaskForce.Rts
             Add("SkillTooltipCritical", rank.CriticalChanceBonus * 100d);
             Add("SkillTooltipCriticalAmount", rank.CriticalDamageBonus * 100d);
             Add("SkillTooltipPower", rank.PassiveEffectBonus * 100d);
+            if (definition.Passive) Add("SkillBasicAttackBonus", rank.AttackBonus * 100d);
             Add("SkillTooltipEvents", rank.AreaEventCount);
             Add("SkillTooltipGameHp", Math.Max(rank.DirectHealthLoss, Math.Max(rank.AreaHealthLoss, rank.ContactHealthLoss)));
             Add("SkillTooltipGameMp", rank.ManaReduction);

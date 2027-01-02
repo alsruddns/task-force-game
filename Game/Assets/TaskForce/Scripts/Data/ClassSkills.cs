@@ -118,7 +118,7 @@ namespace TaskForce.Rts
                 RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant, PyroMovement, RescueAid, BioAdaptation, InfiltrationFloorMove, LogisticsBasicSupply, LogisticsSpecialSupply, LogisticsGearSupply, LogisticsLoadTraining, LogisticsSupplyShare,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey, RadioAreaSequencePreview, SupplyScan, EnergyRecoveryTraining, SurveyFacility, SurveyEnergyTraining, ManaPractice, CreatureDisruption, DemolitionAreaPreview, TankSupportProtection, TankSupportSummon, TankSupportRepair, TankSpecialization, StaticSupport, StaticSupportDurationTraining, StaticSupportSpecialization,
                 MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerAirInstallation, EngineerGroundInstallation, EngineerCompanion, JavelinExplosiveTraining, JavelinAirAreaStatus, JavelinAreaRocket, JavelinHeavyAreaStatus,
-                TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply, GrenadierAcceleration.Value, ResonanceDefinition.Value, MortarRadius.Value, MortarRecovery.Value
+                TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply, GrenadierBasicTraining, GrenadierAcceleration.Value, ResonanceDefinition.Value, MortarRadius.Value, MortarRecovery.Value
             };
 
         internal static SkillDefinition Resolve(string role, GrowthSkill slot) => SkillCatalog.Resolve(role, slot, auxiliary: false);
