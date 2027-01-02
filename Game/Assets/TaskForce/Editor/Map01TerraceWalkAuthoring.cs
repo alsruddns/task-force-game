@@ -10,49 +10,60 @@ namespace TaskForce.Rts.Editor
 {
     public static class Map01TerraceWalkAuthoring
     {
-        private const string AssetPath = Map01NavigationBaker.Root + "/Data/Map01TerraceRamps.asset";
-        private const string GroupName = "Forward base | Open terraces";
+        internal const string ForwardBaseSitePath = Map01NavigationBaker.Root + "/Data/Map01ForwardBaseTerraceSite.asset";
 
-        public static void Probe() => Generate(save: false);
+        [MenuItem("Task Force/Map01/Probe selected terrace site")]
+        public static void Probe() => GenerateSelected(save: false);
 
-        [MenuItem("Task Force/Map01/Connect forward base terraces")]
-        public static void Apply()
+        [MenuItem("Task Force/Map01/Connect selected terrace site")]
+        public static void Apply() => GenerateSelected(save: true);
+
+        private static void GenerateSelected(bool save)
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            Generate(save: true);
-        }
+            var site = Selection.activeObject as Map01TerraceSite ??
+                AssetDatabase.LoadAssetAtPath<Map01TerraceSite>(ForwardBaseSitePath);
+            if (site == null) throw new InvalidOperationException("Select an authored Map01 terrace site asset.");
+            foreach (string guid in AssetDatabase.FindAssets("t:Map01TerraceSite"))
+            {
+                var other = AssetDatabase.LoadAssetAtPath<Map01TerraceSite>(AssetDatabase.GUIDToAssetPath(guid));
+                if (other != null && other != site && other.siteId == site.siteId)
+                    throw new InvalidOperationException($"Duplicate Map01 terrace site ID: {site.siteId}.");
+            }
 
-        private static void Generate(bool save)
-        {
             var scene = EditorSceneManager.OpenScene(Map01NavigationBaker.ScenePath);
             var layout = AssetDatabase.LoadAssetAtPath<Map01Layout>(Map01NavigationBaker.LayoutPath);
+            bool saved = false;
+            try
+            {
+                GenerateInOpenScene(layout, site, save);
+                saved = save;
+            }
+            finally
+            {
+                // Discard temporary geometry after a probe or an unsuccessful application.
+                if (!saved) EditorSceneManager.OpenScene(scene.path);
+            }
+        }
+
+        internal static void GenerateInOpenScene(Map01Layout layout, Map01TerraceSite site, bool save = false)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            site.ValidateIdentity(layout);
             var surface = Object.FindFirstObjectByType<NavMeshSurface>();
+            if (surface == null || surface.gameObject.scene != scene)
+                throw new InvalidOperationException("Open a Map01 scene with its navigation surface.");
             var parent = surface.transform;
-            if (parent.Find(GroupName) != null)
-                throw new InvalidOperationException("The forward base already has terrace connections.");
+            if (parent.Find(site.GroupName) != null || AssetDatabase.LoadMainAssetAtPath(site.RampAssetPath) != null)
+                throw new InvalidOperationException($"Terrace site {site.siteId} already has authored scene geometry or a ramp asset.");
 
-            var first = Mass(1);
-            var second = Mass(2);
-            var third = Mass(3);
-            Bounds footprint = first.bounds;
-            float level = layout.floorHeight;
-            float middle = footprint.center.x;
-            float laneWidth = 2 * level;
-            float west = middle - 2 * laneWidth;
-            float south = footprint.min.z;
-            float bend = footprint.center.z + level;
-            float north = bend + 1.5f * level;
-            float upperEnd = third.bounds.min.z + level;
-            float topDeckSouth = second.bounds.min.z + .5f * level;
-            if (layout.regions[0].id != "forward-base" || layout.regions[0].floors != 3 ||
-                !Mathf.Approximately(footprint.min.y, 0) || !Mathf.Approximately(footprint.max.y, level) ||
-                !Mathf.Approximately(second.bounds.max.y, 2 * level) || !Mathf.Approximately(third.bounds.min.y, 2 * level) ||
-                west <= third.bounds.min.x || middle >= third.bounds.max.x ||
-                north >= third.bounds.max.z || topDeckSouth >= upperEnd || upperEnd >= bend ||
-                !(footprint.Contains(new Vector3(west, 0, south)) && footprint.Contains(new Vector3(middle, 0, north))))
-                throw new InvalidOperationException("The existing footprint and elevations do not leave space for the open switchback.");
-
-            var group = new GameObject(GroupName).transform;
+            var first = Mass(0);
+            var second = Mass(1);
+            var third = Mass(2);
+            var court = site.Resolve(first.bounds, second.bounds, third.bounds, layout.floorHeight);
+            float level = court.Step;
+            string prefix = site.sceneLabel + " | ";
+            var group = new GameObject(site.GroupName).transform;
             group.SetParent(parent, false);
             var material = first.GetComponent<Renderer>().sharedMaterial;
             var ghost = AssetDatabase.LoadAssetAtPath<Material>(
@@ -62,12 +73,15 @@ namespace TaskForce.Rts.Editor
             CutCourt(second, 3);
             CutCourt(third, 4);
 
-            var lowerRamp = Ramp("Forward base | Ground to terrace 2", west, west + laneWidth, south, bend, 0, 1);
-            var upperRamp = Ramp("Forward base | Terrace 2 to terrace 3", west + laneWidth, middle, bend, upperEnd, level, 2);
+            var lowerRamp = Ramp(prefix + "Ground to terrace 2",
+                court.West, court.Middle, court.South, court.Bend, court.BaseY, 1);
+            var upperRamp = Ramp(prefix + "Terrace 2 to terrace 3",
+                court.Middle, court.East, court.Bend, court.UpperEnd, court.BaseY + level, 2);
             const float seam = .15f;
-            Block("Forward base | Terrace 2 turn", west, middle, bend - seam, north, 0, level, 2, ground);
-            Block("Forward base | Terrace 3 landing", west + laneWidth, middle, topDeckSouth, upperEnd + seam,
-                level, 2 * level, 3, ground);
+            Block(prefix + "Terrace 2 turn", court.West, court.East, court.Bend - seam, court.North,
+                court.BaseY, court.BaseY + level, 2, ground);
+            Block(prefix + "Terrace 3 landing", court.Middle, court.East, court.DeckSouth, court.UpperEnd + seam,
+                court.BaseY + level, court.BaseY + 2 * level, 3, ground);
 
             Physics.SyncTransforms();
             var original = surface.navMeshData;
@@ -76,21 +90,15 @@ namespace TaskForce.Rts.Editor
             if (baked == null || baked == original)
                 throw new InvalidOperationException("The NavMesh did not rebuild.");
 
-            Vector3 entry = new(west + laneWidth / 2, 0, south - 3);
-            Vector3 turn = new(west + laneWidth, level, bend + level * .6f);
-            Vector3 landing = new(middle - laneWidth / 2, 2 * level, (topDeckSouth + upperEnd) / 2);
-            Verify(entry, turn);
-            Verify(turn, landing);
-            Verify(landing, entry);
-            Debug.Log($"Terrace court X {west} to {middle}, Z {south} to {north}, lane {laneWidth}m. " +
-                $"Northbound rise Z {south} to {bend}; southbound rise Z {bend} to {upperEnd}. " +
-                $"Entry {entry}; turn {turn}; upper landing {landing}.");
+            Verify(court.GroundEntry, court.Turn);
+            Verify(court.Turn, court.Landing);
+            Verify(court.Landing, court.GroundEntry);
+            Debug.Log($"Terrace {site.siteId}: X {court.West} to {court.East}, Z {court.South} to {court.North}, " +
+                $"lane {court.LaneWidth}m. Entry {court.GroundEntry}; turn {court.Turn}; landing {court.Landing}.");
 
             if (!save) return;
-            if (AssetDatabase.LoadMainAssetAtPath(AssetPath) != null)
-                throw new InvalidOperationException("The ramp asset already exists.");
-            AssetDatabase.CreateAsset(lowerRamp, AssetPath);
-            AssetDatabase.AddObjectToAsset(upperRamp, AssetPath);
+            AssetDatabase.CreateAsset(lowerRamp, site.RampAssetPath);
+            AssetDatabase.AddObjectToAsset(upperRamp, site.RampAssetPath);
             surface.RemoveData();
             EditorUtility.CopySerialized(baked, original);
             EditorUtility.SetDirty(original);
@@ -101,16 +109,28 @@ namespace TaskForce.Rts.Editor
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the terrace scene.");
             AssetDatabase.SaveAssets();
 
-            BoxCollider Mass(int floor) => parent.Find($"Forward base | Floor {floor} massing").GetComponent<BoxCollider>();
+            BoxCollider Mass(int index)
+            {
+                var body = parent.Find(site.massingPaths[index]);
+                if (body == null || !body.TryGetComponent<BoxCollider>(out var collider) ||
+                    !collider.enabled || !body.gameObject.activeInHierarchy ||
+                    collider.center != Vector3.zero || collider.size != Vector3.one ||
+                    (body.parent.lossyScale - Vector3.one).sqrMagnitude > .0001f ||
+                    Quaternion.Angle(body.rotation, Quaternion.identity) > .01f)
+                    throw new InvalidOperationException($"Terrace site {site.siteId} needs an active axis-aligned massing collider at {site.massingPaths[index]}.");
+                return collider;
+            }
 
             void CutCourt(BoxCollider originalMass, int floor)
             {
                 Bounds bounds = originalMass.bounds;
                 Transform east = originalMass.transform;
-                PlaceBox(east, middle, bounds.max.x, bounds.min.z, bounds.max.z, bounds.min.y, bounds.max.y);
-                Block($"Forward base | Floor {floor - 1} west return", bounds.min.x, west, bounds.min.z, bounds.max.z,
+                east.gameObject.layer = floor == 4 ? LayerMask.NameToLayer("Obstacle") : ground;
+                Tag(east.gameObject, floor, false);
+                PlaceBox(east, court.East, bounds.max.x, bounds.min.z, bounds.max.z, bounds.min.y, bounds.max.y);
+                Block(prefix + $"Floor {floor - 1} west return", bounds.min.x, court.West, bounds.min.z, bounds.max.z,
                     bounds.min.y, bounds.max.y, floor, east.gameObject.layer);
-                Block($"Forward base | Floor {floor - 1} north return", west, middle, north, bounds.max.z,
+                Block(prefix + $"Floor {floor - 1} north return", court.West, court.East, court.North, bounds.max.z,
                     bounds.min.y, bounds.max.y, floor, east.gameObject.layer);
             }
 
@@ -154,7 +174,7 @@ namespace TaskForce.Rts.Editor
 
             void Tag(GameObject piece, int floor, bool transition)
             {
-                var tag = new SerializedObject(piece.AddComponent<MapFloorSurface>());
+                var tag = new SerializedObject(piece.GetComponent<MapFloorSurface>() ?? piece.AddComponent<MapFloorSurface>());
                 tag.FindProperty("floor").intValue = floor;
                 tag.FindProperty("transition").boolValue = transition;
                 tag.FindProperty("exposure").enumValueIndex = (int)(floor == 4 ? MapExposure.Rooftop : MapExposure.Outdoor);

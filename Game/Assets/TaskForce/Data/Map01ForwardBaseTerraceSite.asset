@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0788a1442ba549f0926dbf0816e7a63c, type: 3}
+  m_Name: Map01ForwardBaseTerraceSite
+  m_EditorClassIdentifier: TaskForce.Rts.Editor::TaskForce.Rts.Editor.Map01TerraceSite
+  siteId: forward-base
+  regionId: forward-base
+  sceneLabel: Forward base
+  rampAssetName: Map01TerraceRamps
+  massingPaths:
+  - Forward base | Floor 1 massing
+  - Forward base | Floor 2 massing
+  - Forward base | Floor 3 massing
+  approvedFootprint:
+    serializedVersion: 2
+    x: -1159
+    y: -1099
+    width: 52
+    height: 40
+  laneWidth: 10
+  courtCenterOffsetX: 0
+  turnFromCenterZ: 5
+  turnDepth: 7.5
+  upperRunInset: 5
+  upperLandingInset: 2.5
