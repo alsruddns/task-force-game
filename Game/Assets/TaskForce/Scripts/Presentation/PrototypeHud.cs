@@ -1129,7 +1129,8 @@ namespace TaskForce.Rts
         {
             using var measurement = Map01PerformanceMonitor.ProfilingCaptureActive ? RefreshMarker.Auto() : default;
             var shortcuts = command.Display.Shortcuts;
-            if (displayedShortcuts != shortcuts || displayedShortcutRevision != shortcuts.Revision)
+            bool shortcutsChanged = displayedShortcuts != shortcuts || displayedShortcutRevision != shortcuts.Revision;
+            if (shortcutsChanged)
             {
                 displayedShortcuts = shortcuts;
                 displayedShortcutRevision = shortcuts.Revision;
@@ -1202,7 +1203,7 @@ namespace TaskForce.Rts
             bool sprinting = navigation.IsSprinting;
             bool warning = navigation.SprintWarning;
             bool exhausted = navigation.Exhausted;
-            if (displayedSprintPercent == percent && displayedSprintRequested == requested && displayedSprinting == sprinting &&
+            if (!shortcutsChanged && displayedSprintPercent == percent && displayedSprintRequested == requested && displayedSprinting == sprinting &&
                 displayedSprintWarning == warning && displayedExhausted == exhausted)
                 return;
 
@@ -1215,7 +1216,7 @@ namespace TaskForce.Rts
             displayedExhausted = exhausted;
             string state = UiText.Get(exhausted ? "SprintExhausted" : warning ? "SprintWarning" :
                 sprinting ? "Sprinting" : requested ? "SprintReady" : "Walking");
-            sprintText.text = UiText.Get("SprintStatus", state, percent);
+            sprintText.text = UiText.Get("SprintStatus", state, percent, shortcuts.KeyLabel(ShortcutAction.Sprint));
         }
 
         private void RefreshStance()

@@ -1360,6 +1360,76 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01ExhaustionHudUpdatesWhenSprintBindingChanges()
+        {
+            string key = "TaskForce-ExhaustionHud-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var navigation = member.Navigation;
+                Vector3 origin = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, origin, Vector3.back), Is.True);
+                origin = member.transform.position;
+                var stamina = navigation.StaminaPolicy.running;
+                navigation.RestoreMovementState(new SquadMemberCheckpoint
+                {
+                    runStamina = new RunStaminaState { exhaustedRemaining = stamina.exhaustedDuration, warningUsed = true }
+                }, Time.timeAsDouble);
+                Assert.That(command.MoveSelected(origin + Vector3.back * 12).MovedCount, Is.EqualTo(1));
+                yield return new WaitForSeconds(.2f);
+
+                var label = GameObject.Find("Selected Unit Sprint").GetComponent<Text>();
+                var bindings = command.Display.Shortcuts;
+                string exhausted = UiText.Get("SprintExhausted");
+                Assert.That(navigation.Exhausted, Is.True);
+                Assert.That(navigation.CheckpointStamina, Is.Zero);
+                Assert.That(navigation.IsSprinting, Is.False);
+                Assert.That(Vector3.Distance(member.transform.position, origin), Is.GreaterThan(.05f));
+                Assert.That(label.text, Is.EqualTo(UiText.Get("SprintStatus", exhausted, 0, "T")));
+
+                Assert.That(bindings.Bind(ShortcutAction.Sprint, UnityEngine.InputSystem.Key.J, out _),
+                    Is.EqualTo(ShortcutBindResult.Applied));
+                yield return null;
+                yield return null;
+
+                string sprintKey = bindings.KeyLabel(ShortcutAction.Sprint);
+                Assert.That(label.text, Is.EqualTo(UiText.Get("SprintStatus", exhausted, 0, sprintKey)));
+                Assert.That(label.text, Does.Contain("   |   " + sprintKey + " "));
+
+                yield return new WaitForSeconds(stamina.exhaustedDuration);
+                Assert.That(navigation.Exhausted, Is.False);
+                Assert.That(navigation.CheckpointStamina, Is.Positive);
+                Assert.That(label.text, Is.EqualTo(UiText.Get("SprintStatus", UiText.Get("Walking"),
+                    navigation.SprintPercent, sprintKey)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

@@ -1703,7 +1703,7 @@ namespace TaskForce.Rts
             ["SprintWarning"] = ("Low stamina", "스태미나 고갈 임박"),
             ["SprintExhausted"] = ("Exhausted", "탈진"),
             ["Walking"] = ("Walking", "걷기"),
-            ["SprintStatus"] = ("{0}   |   Stamina {1}%   |   T Toggle", "{0}   |   기력 {1}%   |   T 전환"),
+            ["SprintStatus"] = ("{0}   |   Stamina {1}%   |   {2} Toggle", "{0}   |   기력 {1}%   |   {2} 전환"),
             ["Prone"] = ("Prone", "포복"),
             ["Standing"] = ("Standing", "서기"),
             ["Stance"] = ("{0}   |   Range {1:0.##}   |   C Toggle", "{0}   |   사거리 {1:0.##}   |   C 전환"),
