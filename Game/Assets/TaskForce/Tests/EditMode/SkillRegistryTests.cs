@@ -102,15 +102,15 @@ namespace TaskForce.Rts.Tests
         [TestCase(2, 1, 60, 140)]
         [TestCase(3, 2, 70, 120)]
         [TestCase(4, 2, 80, 90)]
-        public void RiflemanRUsesApprovedPendingResourceRules(int level, int units, int mp, double seconds)
+        public void RiflemanRUsesApprovedResourceRules(int level, int units, int mp, double seconds)
         {
             var skill = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.R);
-            Assert.That(skill, Is.SameAs(ClassSkills.RifleFocusPreview));
+            Assert.That(skill, Is.SameAs(ClassSkills.RifleFocus));
             Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Monster));
-            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.Implemented, Is.True);
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
             Assert.That((rank.VirtualInventoryUnits, rank.Energy, rank.Cooldown), Is.EqualTo((units, mp, seconds)));
-            Assert.That(skill.TryCommit, Is.Null);
+            Assert.That(skill.TryCommit, Is.Not.Null);
         }
 
         [TestCase(0, 100)]

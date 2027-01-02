@@ -34,7 +34,7 @@ namespace TaskForce.Rts
         internal bool ChoosingSniperMode => aimedSkill == ClassSkills.SniperModeSelector &&
             skillSource != null && skillSource == command.ActiveSkillUnit;
         internal SkillDefinition DetailsPreviewSkill => aimedSkill?.DetailsOnlyPreview == true ? aimedSkill : null;
-        internal bool PreviewingRifleFocus => aimedSkill == ClassSkills.RifleFocusPreview;
+        internal bool PreviewingRifleFocus => aimedSkill == ClassSkills.RifleFocus;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
         private SquadUnit companionFeedbackUnit;
@@ -58,7 +58,7 @@ namespace TaskForce.Rts
                 RequestMagazineAction(MagazineAction.Reload);
                 return;
             }
-            if (source != null && (definition == ClassSkills.RifleFocusPreview || definition?.DetailsOnlyPreview == true))
+            if (source != null && definition?.DetailsOnlyPreview == true)
             {
                 var actor = source.GetComponent<Combatant>();
                 if (closeDetailsPreview)
@@ -198,16 +198,6 @@ namespace TaskForce.Rts
             {
                 CancelGesture();
                 return SkillInputResult = SkillResult.Unsupported;
-            }
-            if (PreviewingRifleFocus)
-            {
-                bool valid = skillSource != null && command.ActiveSkillUnit == skillSource &&
-                    command.AcceptsWorldInput && Time.timeScale > 0 &&
-                    skillSource.TryGetComponent<Combatant>(out var actor) && actor.CanUseSkill && !actor.ActiveSkillSuppressed &&
-                    target.Resolve(SkillTargetKind.Monster, actor, out _) &&
-                    actor.CanSelectMonsterWithinGameRange(target.Monster);
-                CancelGesture();
-                return SkillInputResult = valid ? SkillResult.Unsupported : SkillResult.InvalidTarget;
             }
             if (ClassSkills.IsSupplyDelivery(aimedSkill.Id))
             {

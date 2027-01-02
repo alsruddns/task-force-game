@@ -8290,8 +8290,7 @@ namespace TaskForce.Rts.Tests
             agent.updatePosition = false;
             try
             {
-                Assert.That(PreviewAt(actor.AttackRange + .25f), Is.EqualTo(SkillResult.InvalidTarget));
-                Assert.That(PreviewAt(actor.AttackRange), Is.EqualTo(SkillResult.Unsupported));
+                Assert.That(PreviewAt(actor.AttackRange + .25f), Is.EqualTo(SkillResult.NoBenefit));
                 Assert.That(creature.Health, Is.EqualTo(hp));
             }
             finally

@@ -427,6 +427,26 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanApplyRifleFocus(Combatant target, SkillRankData rank) =>
+            ClassRole == ClassSkills.Rifleman && CanUseSkill && GameMagazineCapacity > 0 &&
+            squadMember?.Inventory.CanConsumeReserve(rank.VirtualInventoryUnits) == true &&
+            CanSelectMonsterWithinGameRange(target);
+
+        internal bool TryApplyRifleFocus(Combatant target, SkillRankData rank)
+        {
+            if (!CanApplyRifleFocus(target, rank)) return false;
+
+            var attack = BasicAttackStat;
+            double amount = (attack.Minimum + (attack.Maximum - attack.Minimum) * UnityEngine.Random.value) *
+                GameMagazineCapacity * rank.VirtualInventoryUnits;
+            if (!double.IsFinite(amount) || amount <= 0 ||
+                !squadMember.Inventory.TryConsumeReserve(rank.VirtualInventoryUnits)) return false;
+
+            target.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status,
+                classification: ClassSkills.RifleFocus.DamageClassification);
+            return true;
+        }
+
         internal bool CanSelectMonsterWithinGameRange(Combatant target)
         {
             if (!IsValidMonsterStatusTarget(target)) return false;

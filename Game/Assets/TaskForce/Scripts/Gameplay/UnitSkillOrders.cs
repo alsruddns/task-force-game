@@ -318,7 +318,7 @@ namespace TaskForce.Rts
             }
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
-                skill == ClassSkills.InfiltrationFloorMove ||
+                skill == ClassSkills.InfiltrationFloorMove || skill == ClassSkills.RifleFocus ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
                     ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId or ClassSkills.MortarPulseId or ClassSkills.MortarRecoveryId or ClassSkills.GrenadierSequenceId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||

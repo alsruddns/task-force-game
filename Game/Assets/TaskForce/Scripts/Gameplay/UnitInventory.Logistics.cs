@@ -37,6 +37,16 @@ namespace TaskForce.Rts
             (source - target).sqrMagnitude <= TransferDistance * TransferDistance;
 
         internal int ReserveCount => HasEquipmentSlots ? Quantity(ReserveSlot) : 0;
+        internal bool CanConsumeReserve(int quantity) => CanRemove(ReserveSlot, quantity);
+
+        internal bool TryConsumeReserve(int quantity)
+        {
+            if (!CanConsumeReserve(quantity)) return false;
+            RemoveBatch(ReserveSlot, quantity);
+            NotifyMoved(ReserveSlot);
+            return true;
+        }
+
         internal bool TryCommitMagazine(ItemInstance primary)
         {
             if (!CanRemove(ReserveSlot, 1) || At(PrimarySlot) != primary || primary?.Definition.Weapon == null ||

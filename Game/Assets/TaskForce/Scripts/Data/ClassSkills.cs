@@ -34,16 +34,18 @@ namespace TaskForce.Rts
                 _ => 0
             };
 
-        internal static readonly SkillDefinition RifleFocusPreview = new("rifle-focus-preview", GrowthSkill.R, 1,
+        internal static readonly SkillDefinition RifleFocus = new("rifle-focus-preview", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
             {
                 new(50, 160, virtualInventoryUnits: 1),
                 new(60, 140, virtualInventoryUnits: 1),
                 new(70, 120, virtualInventoryUnits: 2),
                 new(80, 90, virtualInventoryUnits: 2)
-            }, null, labelKey: "SkillRifleFocus", implemented: false,
+            }, null, (actor, target, rank) => actor.CanApplyRifleFocus(target.Monster, rank),
+            labelKey: "SkillRifleFocus",
+            tryCommit: (actor, target, rank) => actor.TryApplyRifleFocus(target.Monster, rank),
             damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill, GameDamageApplication.Unspecified,
-                GameDamageShape.Single, GameDamagePolicy.Standard));
+                GameDamageShape.Single, GameDamagePolicy.DirectHealth));
 
         internal static readonly SkillDefinition RifleAreaStatus = new("rifle-area-status", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
@@ -115,7 +117,7 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant, PyroMovement, RescueAid, BioAdaptation, InfiltrationFloorMove, LogisticsBasicSupply, LogisticsSpecialSupply, LogisticsGearSupply, LogisticsLoadTraining, LogisticsSupplyShare,
+                RifleAreaStatus, RifleStimulant, RifleFocus, MedicStimulant, PyroMovement, RescueAid, BioAdaptation, InfiltrationFloorMove, LogisticsBasicSupply, LogisticsSpecialSupply, LogisticsGearSupply, LogisticsLoadTraining, LogisticsSupplyShare,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey, RadioAreaSequence, SupplyScan, EnergyRecoveryTraining, SurveyFacility, SurveyEnergyTraining, ManaPractice, CreatureDisruption, DemolitionAreaPreview, TankSupportProtection, TankSupportSummon, TankSupportRepair, TankSpecialization, StaticSupport, StaticSupportDurationTraining, StaticSupportSpecialization,
                 MachineIncendiary, MarksmanRearEffect, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerAirInstallation, EngineerGroundInstallation, EngineerCompanion, JavelinExplosiveTraining, JavelinAirAreaStatus, JavelinAreaRocket, JavelinHeavyAreaStatus,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply, GrenadierBasicTraining, GrenadierAcceleration.Value, ResonanceDefinition.Value, MortarRadius.Value, MortarRecovery.Value

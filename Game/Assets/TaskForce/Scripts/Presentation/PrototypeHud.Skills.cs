@@ -507,7 +507,7 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillRadioAreaSequenceTooltip", label, rank.AreaRadius, rank.AreaHealthLoss,
                         rank.AreaEventCount, rank.Energy, rank.Cooldown, rank.AreaSpacing, rank.Tick);
                 }
-                else if (definition == ClassSkills.RifleFocusPreview)
+                else if (definition == ClassSkills.RifleFocus)
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillRifleFocusTooltip", label, actor.AttackRange, rank.Energy, rank.Cooldown,

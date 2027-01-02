@@ -32,7 +32,7 @@ namespace TaskForce.Rts
                 aimedSkill.Target == SkillTargetKind.Self ||
                 !aimedSkill.TryRank(unit.Progression, out var rank)) return null;
 
-            float distance = aimedSkill == ClassSkills.SniperFocusedStatus || aimedSkill == ClassSkills.RifleFocusPreview
+            float distance = aimedSkill == ClassSkills.SniperFocusedStatus || aimedSkill == ClassSkills.RifleFocus
                 ? actor.AttackRange
                 : aimedSkill.Target == SkillTargetKind.Placement ? 0 : rank.Range;
             float width = aimedSkill == ClassSkills.RiotBreakthrough ? ClassSkills.RiotBreakthroughWidth : rank.AreaWidth;

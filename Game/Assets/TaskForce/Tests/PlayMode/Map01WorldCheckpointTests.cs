@@ -2382,6 +2382,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RifleFocusSpendsReserveAndScalesOneCreatureHealthResult()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RifleFocus-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Rifleman RPG result";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(100000);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(unit, GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+                var creature = encounter.SpawnMonster(origin + Vector3.forward * 16, "titan");
+                var nearby = encounter.SpawnMonster(origin + Vector3.forward * 23, "experiment-giant");
+                Assert.That(creature, Is.Not.Null);
+                Assert.That(nearby, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                nearby.SetOrder(Order.Stop);
+                encounter.FlareVision.Add(creature.transform.position, Time.timeAsDouble,
+                    new VisionSettings.FlareSettings { radius = 5, durationSeconds = 20 }, planar: true);
+
+                var inventory = unit.Inventory;
+                var hp = creature.CurrentHealth;
+                var nearbyHp = nearby.CurrentHealth;
+                var mp = actor.Energy;
+                var skill = command.ActiveDefinition(GrowthSkill.R);
+                Assert.That(skill, Is.SameAs(ClassSkills.RifleFocus));
+                Assert.That(inventory.ReserveCount, Is.GreaterThanOrEqualTo(2));
+                if (inventory.ReserveCount > 1)
+                    Assert.That(inventory.Drop(UnitInventory.ReserveSlot, inventory.ReserveCount - 1), Is.Not.Null);
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: creature)), Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(hp));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(inventory.ReserveCount, Is.EqualTo(1));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+                var supplies = UnitInventory.CreateDevelopmentPack("rifleman");
+                Assert.That(supplies.TryStore(new ItemInstance(ItemDefinition.Magazine)), Is.True);
+                Assert.That(supplies.TransferLooseMagazineTo(inventory), Is.True);
+                var attack = actor.BasicAttackStat;
+                int quantity = 2 * actor.GameMagazineCapacity;
+                Assert.That(quantity, Is.GreaterThan(2));
+                Assert.That(hp, Is.GreaterThan(attack.Maximum * quantity));
+
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: creature)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(hp - creature.CurrentHealth, Is.InRange(attack.Minimum * quantity, attack.Maximum * quantity));
+                Assert.That(nearby.CurrentHealth, Is.EqualTo(nearbyHp));
+                Assert.That(inventory.ReserveCount, Is.Zero);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 70));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(120).Within(.05));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RadioAreaSequenceAppliesAtAnchorAndThenOverlapsOnSchedule()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RadioAreas-" + Guid.NewGuid().ToString("N"));
