@@ -717,8 +717,16 @@ namespace TaskForce.Rts
                 }
                 if (!unit.Navigation.PathFinished(out bool arrived)) return false;
                 actor.ApplyOrder(Order.Stop, null);
-                if (!arrived) Fail(SkillResult.NoPath);
-                else Result = SkillResult.Applied;
+                if (!arrived)
+                {
+                    Fail(SkillResult.NoPath);
+                    return true;
+                }
+
+                // Adjacent duplicates are already satisfied by this arrival.
+                while (pending.TryPeek(out var next) && IsPlainMove(next) && next.Target.Point.Equals(current.Target.Point))
+                    pending.Dequeue();
+                Result = SkillResult.Applied;
                 return true;
             }
 

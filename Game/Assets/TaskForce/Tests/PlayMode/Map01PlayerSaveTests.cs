@@ -10627,6 +10627,66 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WaypointQueueDoesNotReapplyAnImmediatelyRepeatedArrival()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                var heading = (layout.timingEnd - layout.timingStart).normalized;
+                Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart, out var origin), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+                Vector2 firstClick = MapRoute.Flat(origin + heading * 8);
+                Vector2 secondClick = MapRoute.Flat(origin + heading * 18);
+                Assert.That(input.TryIssueMinimapMove(firstClick, append: true), Is.True);
+                Vector3 first = unit.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single().point;
+
+                int duplicateDispatches = 0;
+                unit.SkillOrders.QueueMove(first, (_, _) =>
+                {
+                    duplicateDispatches++;
+                    return false;
+                });
+                Assert.That(input.TryIssueMinimapMove(secondClick, append: true), Is.True);
+                Assert.That(input.TryIssueMinimapMove(firstClick, append: true), Is.True);
+                var queued = unit.SkillOrders.CaptureDeferred(Time.timeAsDouble);
+                Assert.That(queued.Select(order => order.point), Is.EqualTo(new[] { first, first, queued[2].point, first }));
+                Vector3 second = queued[2].point;
+
+                float deadline = Time.time + 4;
+                while ((!unit.Navigation.HasDestination || Vector3.Distance(unit.Navigation.Destination, second) > .2f) &&
+                    Time.time < deadline) yield return null;
+                Assert.That(Vector3.Distance(unit.Navigation.Destination, second), Is.LessThanOrEqualTo(.2f));
+                Assert.That(duplicateDispatches, Is.Zero);
+                Assert.That(unit.SkillOrders.CaptureDeferred(Time.timeAsDouble).Select(order => order.point),
+                    Is.EqualTo(new[] { second, first }), "A return after visiting a different waypoint must remain queued.");
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(unit.SkillOrders.Pending, Is.Zero);
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SaveResumesAnActiveWalkWithoutRestoringTheCompletedWalk()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
