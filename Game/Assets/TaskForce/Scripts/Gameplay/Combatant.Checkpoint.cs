@@ -159,12 +159,8 @@ namespace TaskForce.Rts
                         double duration = effect.recoveryDuration;
                         if (item == ItemEffect.Medical)
                         {
-                            var kit = EquipmentContent.Find("gear.medical");
-                            if (effect.secondary != 0 || (duration == 0
-                                    ? effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001
-                                    : !new RecoveryTuning(duration, effect.magnitude).ValidFor(effect.remaining)))
-                                return false;
-                            if (duration == 0) duration = kit.Duration;
+                            if (!effect.TryMedicalKitTuning(out var tuning)) return false;
+                            duration = tuning.duration;
                         }
                         // Older saves could capture an expired enhancement before the frame had removed it.
                         if (item is not (ItemEffect.HealthUp or ItemEffect.Mobility) || effect.remaining > 0)

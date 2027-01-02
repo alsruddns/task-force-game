@@ -11679,6 +11679,64 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ContinueKeepsLegacyMedicalKitRecoveryAfterCatalogChanges()
+        {
+            const string slotName = "Legacy medical kit";
+            var kit = EquipmentContent.Find("gear.medical");
+            var rateBefore = kit.Magnitude;
+            var durationBefore = kit.Duration;
+            const System.Reflection.BindingFlags fields =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var rateField = typeof(ItemDefinition).GetField("<Magnitude>k__BackingField", fields);
+            var durationField = typeof(ItemDefinition).GetField("<Duration>k__BackingField", fields);
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                SkipRoamingFixture(command.ActiveEncounter);
+                yield return null;
+
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                var member = saved.squad.members.Single();
+                var legacy = new TimedSquadEffect { id = "item:Medical", magnitude = 3, remaining = 45 };
+                member.effects = member.effects.Append(legacy).ToArray();
+                saved.kind = MapMatchCheckpoint.PlayerKind;
+                saved.slotName = slotName;
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+
+                rateField.SetValue(kit, 5f);
+                durationField.SetValue(kit, 10f);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+
+                var (resumed, _) = ContinueGeneratorSave(profile, slotName);
+                Assert.That(resumed.ActiveEncounter, Is.Not.Null);
+                var actor = resumed.SquadMembers.Single().GetComponent<Combatant>();
+                var effect = actor.ReadItemEffect(ItemEffect.Medical, Time.timeAsDouble);
+                Assert.That(effect.Bonus, Is.EqualTo(3));
+                Assert.That(effect.Remaining, Is.EqualTo(45).Within(.04));
+                Assert.That(resumed.ActiveEncounter.CaptureCheckpoint(out var roundTrip), Is.EqualTo(CheckpointStatus.Ok));
+                var migrated = roundTrip.squad.members.Single().effects.Single(row => row.id == legacy.id);
+                Assert.That(migrated.recoveryDuration, Is.EqualTo(60));
+                Assert.That(migrated.magnitude, Is.EqualTo(3));
+            }
+            finally
+            {
+                rateField.SetValue(kit, rateBefore);
+                durationField.SetValue(kit, durationBefore);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01QuickDisplayRespectsTheLiveGrowthPlanAndSharesPauseSettings()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

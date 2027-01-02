@@ -277,6 +277,9 @@ namespace TaskForce.Rts
     [Serializable]
     internal struct TimedSquadEffect
     {
+        // The format without recoveryDuration was written with a 60-second kit at 3 HP/s.
+        private static readonly RecoveryTuning LegacyMedicalKitTuning = new(60, 3);
+
         public string id;
         public double remaining;
         public float magnitude, secondary;
@@ -292,10 +295,20 @@ namespace TaskForce.Rts
         {
             int index = MedicRecoveryEffect.IndexOf(id);
             if (index < 0)
-                return string.IsNullOrEmpty(recoverySourceUnitId) && (recoveryDuration == 0 ||
-                    (id == "item:Medical" && new RecoveryTuning(recoveryDuration, magnitude).ValidFor(remaining)));
+                return string.IsNullOrEmpty(recoverySourceUnitId) &&
+                    (id == "item:Medical" ? TryMedicalKitTuning(out _) : recoveryDuration == 0);
             var tuning = MedicTuning(index);
             return secondary == 0 && tuning.rate == magnitude && MedicRecoveryEffect.Valid(tuning, remaining);
+        }
+
+        internal bool TryMedicalKitTuning(out RecoveryTuning tuning)
+        {
+            tuning = new RecoveryTuning(recoveryDuration, magnitude);
+            if (secondary != 0) return false;
+            if (recoveryDuration != 0) return tuning.ValidFor(remaining);
+
+            tuning = LegacyMedicalKitTuning;
+            return magnitude == tuning.rate && CheckpointNumber.Time(remaining) && remaining <= tuning.duration + .000001;
         }
 
         internal RecoveryTuning MedicTuning(int index) => recoveryDuration == 0 ? MedicRecoveryEffect.LegacyTuning(index) :
