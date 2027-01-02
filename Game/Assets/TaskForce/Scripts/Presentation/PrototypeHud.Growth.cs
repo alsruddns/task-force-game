@@ -9,7 +9,7 @@ namespace TaskForce.Rts
     {
         private sealed class GrowthRow
         {
-            internal Text Description, ActionLabel;
+            internal Text Description, ActionLabel, DamageBadge;
             internal Button Action;
             internal SquadUnit Unit;
             internal int Rank;
@@ -95,7 +95,11 @@ namespace TaskForce.Rts
                 row.Description.raycastTarget = true;
                 var hit = (RectTransform)row.Description.transform;
                 PositionTop(hit, 12, 66 + i * 33, 402, 29);
+                row.DamageBadge = CreateDamageBadge(hit);
+                row.DamageBadge.rectTransform.anchoredPosition = new Vector2(16, -4);
+                row.DamageBadge.raycastTarget = true;
                 AddSkillTooltipEvents(row.Description.gameObject, skill, investment: true);
+                AddSkillTooltipEvents(row.DamageBadge.gameObject, skill, investment: true);
                 AddSkillTooltipEvents(row.Action.gameObject, skill, investment: true);
             }
             growthPanel.gameObject.SetActive(false);
@@ -237,9 +241,9 @@ namespace TaskForce.Rts
                 if (skill == GrowthSkill.Training) values = TrainingValue(subject.ClassRole, rank, values);
                 if (subject.ClassRole == ClassSkills.Medic && skill is GrowthSkill.Q or GrowthSkill.R)
                 {
-                    var definition = skill == GrowthSkill.Q ? ClassSkills.FirstAid : ClassSkills.Resurrection;
-                    name = $"{skill} {UiText.Get(definition.LabelKey)}";
-                    if (rank < GrowthInvestment.Limit && definition.TryGetRank(rank + 1, out var next))
+                    var treatment = skill == GrowthSkill.Q ? ClassSkills.FirstAid : ClassSkills.Resurrection;
+                    name = $"{skill} {UiText.Get(treatment.LabelKey)}";
+                    if (rank < GrowthInvestment.Limit && treatment.TryGetRank(rank + 1, out var next))
                     {
                         values = skill == GrowthSkill.Q
                             ? UiText.Get("GrowthMedicAidNext", System.Math.Round(next.Healing * ClassSkills.HealingMultiplier(
@@ -249,9 +253,9 @@ namespace TaskForce.Rts
                     }
                 }
 
+                var definition = ClassSkills.Resolve(subject.ClassRole, skill);
                 if (skill != GrowthSkill.Training)
                 {
-                    var definition = ClassSkills.Resolve(subject.ClassRole, skill);
                     if (definition == ClassSkills.EnergyRecoveryTraining)
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";
@@ -301,8 +305,12 @@ namespace TaskForce.Rts
                         name = GrowthSkillSlotLabel(name, definition);
                 }
 
+                var row = skillRows[i];
+                RefreshDamageBadge(row.DamageBadge, definition?.DamageClassification.Type);
+                row.Description.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                    row.DamageBadge.gameObject.activeSelf ? 385 : 402);
                 var availability = command.CheckSkillInvestment(inspectedUnit, skill, rank);
-                SetRow(skillRows[i], growthSkills, rank, name, values, availability,
+                SetRow(row, growthSkills, rank, name, values, availability,
                     SkillInvestmentAction(availability, progress.RequiredLevel(skill, rank)));
             }
             RefreshGrowthSkillTooltip(subject);
@@ -337,7 +345,8 @@ namespace TaskForce.Rts
                     summary += " · " + SkillInvestmentAction(availability, progress.RequiredLevel(skill, current));
                 lines.AppendLine().Append(prefix).Append(" — ").Append(summary);
             }
-            growthSkillTooltip.text = lines.ToString();
+            growthSkillTooltip.text = UiText.AppendDamageTooltip(lines.ToString(),
+                UiText.DamageTooltip(definition?.DamageClassification.Type));
             float height = Mathf.Max(85, growthSkillTooltip.preferredHeight);
             growthSkillTooltip.rectTransform.sizeDelta = new Vector2(500, height);
             growthSkillTooltipPanel.sizeDelta = new Vector2(520, height + 10);

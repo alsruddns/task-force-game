@@ -41,11 +41,12 @@ namespace TaskForce.Rts
                 korean, LeaderAura.Radius, Format("LeaderAuraEffect." + effect, korean, amount));
         }
 
-        internal static string DamageTooltip(GameDamageType? type) => type is null or GameDamageType.None ? null :
-            Get("DamageTypeTooltip", Get("DamageType" + type.Value));
+        internal static string DamageTooltip(GameDamageType? type) => DamageTooltip(type, IsKorean);
 
-        internal static string DamageTooltip(GameDamageType? type, bool korean) => type is null or GameDamageType.None ? null :
-            Format("DamageTypeTooltip", korean, Format("DamageType" + type.Value, korean));
+        internal static string DamageTooltip(GameDamageType? type, bool korean) =>
+            type is { } damageType && DamageGlyph(damageType) != null
+                ? Format("DamageTypeTooltip", korean, Format("DamageType" + damageType, korean))
+                : null;
 
         internal static string AppendDamageTooltip(string detail, string damage)
         {

@@ -1104,6 +1104,81 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01InvestmentDamageBadgeUsesLocalizedDefinitionAndHidesForSupport()
+        {
+            string key = "taskforce.investment-damage-test." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            string previousLanguage = UiText.PreferredLanguage;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add machine-gunner");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(command.SquadMembers[0], false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                var row = GameObject.Find("Growth W");
+                var badge = row.transform.Find("Damage Type Badge").GetComponent<Text>();
+                Assert.That(badge.gameObject.activeInHierarchy, Is.True);
+                Assert.That(badge.text, Is.EqualTo("F"));
+
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                Hover(badge.gameObject);
+                var tooltip = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>();
+                Assert.That(tooltip.text, Does.Contain("Damage type: Fire"));
+                Assert.That(tooltip.text.Split('\n').Count(line => line == "Damage type: Fire"), Is.EqualTo(1));
+
+                command.Display.SetColorVision(ColorVisionMode.Tritan);
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(UiText.IsKorean, Is.True);
+                Assert.That(tooltip.text, Does.Contain("피해 유형: 화염"));
+                Assert.That(tooltip.text, Does.Not.Contain("Damage type: Fire"));
+                Assert.That(badge.text, Is.EqualTo("F"));
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                selection.SelectSingle(command.SquadMembers[1], false);
+                yield return null;
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Hover(row);
+                Assert.That(badge.gameObject.activeInHierarchy, Is.False);
+                Assert.That(tooltip.text, Does.Not.Contain("피해 유형"));
+                Assert.That(UiText.DamageTooltip((GameDamageType)255), Is.Null);
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void Hover(GameObject control)
+            {
+                var trigger = control.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                trigger.triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                    .callback.Invoke(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();
