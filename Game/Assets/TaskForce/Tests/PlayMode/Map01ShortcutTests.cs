@@ -22,6 +22,102 @@ namespace TaskForce.Rts.Tests
                 label.text.Contains("조정간", System.StringComparison.Ordinal)), Is.False);
         }
         [UnityTest]
+        public IEnumerator Map01SavedCancelKeyLeavesAnotherShortcutCaptureWithoutChangingItsBinding()
+        {
+            string key = "TaskForce-ShortcutCaptureCancel-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestShortcutPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var menu = command.GetComponent<FormationPanel>();
+                var router = command.GetComponent<RtsInputController>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return Tap(keyboard, RouteWhenHidden, Key.F10);
+                Assert.That(Time.timeScale, Is.Zero);
+                Click("Open Display Options");
+                Click("Open Keyboard Shortcuts");
+                for (int page = 0; page < 6 && GameObject.Find("Bind Cancel") == null; page++)
+                {
+                    Click("Shortcut Next");
+                    yield return null;
+                }
+                Click("Bind Cancel");
+                yield return Tap(keyboard, RouteWhenHidden, Key.F9);
+                Click("Back from Shortcuts");
+                Click("Back from Display Options");
+
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                command.Display.UseShortcutPreferences(key);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                Click("Open Display Options");
+                Click("Open Keyboard Shortcuts");
+                for (int page = 0; page < 6 && GameObject.Find("Bind CameraReset") == null; page++)
+                {
+                    Click("Shortcut Next");
+                    yield return null;
+                }
+                Click("Bind CameraReset");
+                Assert.That(Feedback(), Does.Contain("F9"));
+                yield return Tap(keyboard, RouteWhenHidden, Key.F9);
+
+                Assert.That(GameObject.Find("Cancel Shortcut Capture"), Is.Null);
+                Assert.That(GameObject.Find("Bind CameraReset").GetComponent<Button>().interactable, Is.True);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.CameraReset], Is.EqualTo(Key.PageUp));
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                Assert.That(Time.timeScale, Is.Zero);
+
+                for (int page = 0; page < 6 && GameObject.Find("Bind Cancel") == null; page++)
+                {
+                    Click("Shortcut Next");
+                    yield return null;
+                }
+                Click("Bind Cancel");
+                yield return Tap(keyboard, RouteWhenHidden, Key.Escape);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.Escape));
+                Assert.That(GameObject.Find("Cancel Shortcut Capture"), Is.Null);
+
+                void RouteWhenHidden()
+                {
+                    if (!Application.isFocused) router.ReadControlShortcuts(menu, keyboard, focused: true);
+                }
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestShortcutPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ControlGuideUsesTheSavedCancelKey()
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),

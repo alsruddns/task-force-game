@@ -41,7 +41,9 @@ namespace TaskForce.Rts
         {
             if (!shortcutsOpen || !capturing.HasValue) return false;
             if (keyboard == null || captureStartedFrame == Time.frameCount) return true;
-            if (keyboard.escapeKey.wasPressedThisFrame && capturing != ShortcutAction.Cancel)
+            Key cancelKey = command.Display.Shortcuts[ShortcutAction.Cancel];
+            if (capturing != ShortcutAction.Cancel && (keyboard.escapeKey.wasPressedThisFrame ||
+                (cancelKey != Key.None && keyboard[cancelKey].wasPressedThisFrame)))
             {
                 CancelShortcutCapture();
                 return true;
@@ -123,8 +125,13 @@ namespace TaskForce.Rts
 
             if (capturing is ShortcutAction capturingAction)
             {
-                Label(saveCard, shortcutMessage ?? UiText.Get("ShortcutPrompt", ShortcutBindings.ActionLabel(capturingAction)),
-                    24, 364, 386, 42, 14).name = "Shortcut Feedback";
+                Key cancelKey = bindings[ShortcutAction.Cancel];
+                string cancelLabel = cancelKey is Key.Escape or Key.None ? "Esc" :
+                    bindings.KeyLabel(ShortcutAction.Cancel) + " / Esc";
+                string prompt = capturingAction == ShortcutAction.Cancel
+                    ? UiText.Get("ShortcutCancelBindingPrompt")
+                    : UiText.Get("ShortcutPrompt", ShortcutBindings.ActionLabel(capturingAction), cancelLabel);
+                Label(saveCard, shortcutMessage ?? prompt, 24, 364, 386, 42, 14).name = "Shortcut Feedback";
                 SaveButton(saveCard, "Cancel Shortcut Capture", "InventoryCancel", 523, 370, 125, CancelShortcutCapture);
                 if (ShortcutBindings.CanClear(capturingAction))
                     SaveButton(saveCard, "Clear Shortcut", "ShortcutClear", 416, 370, 101, () => ApplyCapturedKey(Key.None));
