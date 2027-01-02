@@ -15,6 +15,56 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TrainingContinuesWithAnMpFreePracticeMarker()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "TaskForce-MpFreePractice-" + System.Guid.NewGuid().ToString("N"));
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            try
+            {
+                var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.ElectronicWarfareRoleId), Is.EqualTo(FormationIssue.None));
+                var leader = panel.Roster.Selected;
+                Assert.That(panel.Roster.Formation.SetLeader(leader.Member), Is.True);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                command.SelectDevelopmentMember(leader.Member);
+                yield return null;
+
+                var point = command.DevelopmentTrainingUnits.Single().transform.position;
+                Assert.That(command.BeginDevelopmentManaPracticeMarker(Map01MonsterDesignCatalog.CreeperId), Is.True);
+                Assert.That(command.ConfirmDevelopmentBioMarker(point), Is.True);
+                var placed = command.DevelopmentBioMarkers.Single();
+                var id = placed.Id;
+                Assert.That(placed.MaximumMana, Is.Zero);
+                Assert.That(placed.Mana, Is.Zero);
+
+                var store = new DevelopmentTrainingStore(folder);
+                string file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                command.EndDevelopmentTraining();
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+                Assert.That(command.DevelopmentTrainingActive, Is.True);
+                var restored = command.DevelopmentBioMarkers.Single();
+                Assert.That(restored.Id, Is.EqualTo(id));
+                Assert.That(restored.MaximumMana, Is.Zero);
+                Assert.That(restored.Mana, Is.Zero);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Time.timeScale = previousScale;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TrainingSupportCooldownUsesTheStrongerAuraAndRestoresTheSpentBSlot()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

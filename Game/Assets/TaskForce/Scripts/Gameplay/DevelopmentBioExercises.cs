@@ -232,7 +232,7 @@ namespace TaskForce.Rts
                 Health = row.Health, ActionLockRemaining = row.ActionLockRemaining, StormTicksLeft = row.StormTicksLeft,
                 nextStormTick = row.StormTick, stormHealthLoss = row.StormHealthLoss
             };
-            if (!marker.mana.Restore(marker.ManaProfile != null, row.Mana) ||
+            if (!marker.mana.Restore(marker.MaximumMana > 0, row.Mana) ||
                 !CheckpointNumber.Time(marker.Health) || marker.Health > marker.MaximumHealth || !marker.ValidStatus())
                 return null;
             if (row.Burn == null) return row.BurnTick == 0 ? marker : null;
