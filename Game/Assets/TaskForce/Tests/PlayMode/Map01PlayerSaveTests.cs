@@ -12699,6 +12699,70 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ResonanceTileDistinguishesInsufficientMpFromOff()
+        {
+            Map01Layout tuning = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                tuning = Object.Instantiate(command.MinimapLayout);
+                var recovery = NaturalRecoveryPolicy.Read(tuning);
+                recovery.energyPerSecond = 0;
+                tuning.naturalRecovery = recovery;
+                typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(command, tuning);
+
+                Click("Map01 Test Add " + MatchCoreRules.EnergySpecialistId);
+                Click("Map01 Test Add rifleman");
+                Click("Leader 2");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                unit.Progression.AwardExperience(450);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest W");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+
+                var tile = GameObject.Find("Skill W").GetComponentInChildren<Text>();
+                StringAssert.Contains(UiText.Get("SkillRadarOff"), tile.text);
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.Zero);
+                Assert.That(actor.TrySpendEnergy(actor.Energy), Is.True);
+                yield return new WaitForSecondsRealtime(.2f);
+                var skill = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Energy));
+                StringAssert.Contains(UiText.Get("SkillEnergy"), tile.text);
+
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest Q");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.25f);
+                Assert.That(actor.Energy, Is.Positive);
+                StringAssert.Contains(UiText.Get("SkillRadarOff"), tile.text);
+                StringAssert.DoesNotContain(UiText.Get("SkillEnergy"), tile.text);
+            }
+            finally
+            {
+                if (tuning != null) Object.Destroy(tuning);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01PyroShieldHoverSeparatesActiveProtectionFromNextRank()
         {
             UnitCommand.SelectMap01RosterTest(false);

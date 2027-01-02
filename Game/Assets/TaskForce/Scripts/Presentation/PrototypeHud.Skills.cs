@@ -994,8 +994,9 @@ namespace TaskForce.Rts
                 }
                 else if (definition.Id == ClassSkills.ResonanceId)
                 {
-                    string state = UiText.Get(actor.ResonanceEnabled ? "SkillRadarOn" : "SkillRadarOff");
-                    skillSlots[i].text = $"{key} {label}\n{state} \u00b7 {UiText.Get("SkillRadarRate", SkillCatalog.Resonance.upkeep)}";
+                    string state = entry.Status == SkillResult.Energy ? "SkillEnergy" :
+                        actor.ResonanceEnabled ? "SkillRadarOn" : "SkillRadarOff";
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get(state)} \u00b7 {UiText.Get("SkillRadarRate", SkillCatalog.Resonance.upkeep)}";
                 }
                 else if (definition == ClassSkills.BioProtection)
                 {
