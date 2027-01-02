@@ -35,7 +35,7 @@ namespace TaskForce.Rts
         internal double EffectiveSkillCooldown(double seconds) =>
             HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, seconds - 10) : seconds;
         internal int EffectiveCharges(SkillDefinition skill, int charges) =>
-            (skill.IsHealing && HasTrait(CommonTrait.HealingCharges) ? Math.Max(2, charges) : charges) +
+            (traits?.SupportChargesFor(ClassRole, skill, charges) ?? charges) +
             ClassSkills.AdditionalTrainingCharges(skill, ClassRank(GrowthSkill.Training));
         internal double ItemRadarEnergyRate => ClassSkills.RadarEnergyPerSecond * (HasTrait(CommonTrait.EfficientRadar) ? .5 : 1);
     }

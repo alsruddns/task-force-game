@@ -124,7 +124,7 @@ namespace TaskForce.Rts
                 var skill = SkillCatalog.Assigned(row.role, charge?.id);
                 if (skill?.Implemented != true || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
                 var recharge = SkillRecharge.FromCheckpoint(charge, now);
-                int max = (traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges) +
+                int max = traitRun.SupportChargesFor(row.role, skill, rank.Charges) +
                     ClassSkills.AdditionalTrainingCharges(skill, progress.SkillRank(GrowthSkill.Training));
                 if (recharge == null || recharge.Maximum > max ||
                     (charge.useLockRemaining > 0 && (skill.UseLock == 0 || charge.useLockRemaining > skill.UseLock + 1e-9)) ||

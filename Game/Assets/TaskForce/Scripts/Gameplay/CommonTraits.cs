@@ -30,11 +30,28 @@ namespace TaskForce.Rts
         }
     }
 
+    internal readonly struct SupportChargeOverride
+    {
+        private readonly int minimum;
+        private readonly string skillId;
+
+        internal SupportChargeOverride(int minimum, string skillId = null)
+        {
+            this.minimum = minimum;
+            this.skillId = skillId;
+        }
+
+        internal int Apply(SkillDefinition skill, int charges) =>
+            minimum > 0 && skill?.IsHealing == true && (skillId == null || skill.Id == skillId)
+                ? Math.Max(charges, minimum) : charges;
+    }
+
     internal sealed class CommonTraitDefinition
     {
         internal readonly CommonTrait Trait;
         internal readonly string Id, LabelKey, RequiredRole;
         internal readonly bool RuntimeAvailable;
+        internal readonly SupportChargeOverride SupportCharges;
         internal bool RequiresHellClear => RequiredRole != null;
         internal bool Fits(string role) => RequiredRole == null || RequiredRole == role;
         internal readonly int UnlockExperience;
@@ -47,7 +64,7 @@ namespace TaskForce.Rts
         };
 
         internal CommonTraitDefinition(CommonTrait trait, string id, int experience = 0, double cooldown = 0,
-            string requiredRole = null, bool runtimeAvailable = true)
+            string requiredRole = null, bool runtimeAvailable = true, SupportChargeOverride supportCharges = default)
         {
             Trait = trait;
             Id = id;
@@ -56,6 +73,7 @@ namespace TaskForce.Rts
             this.cooldown = cooldown;
             RequiredRole = requiredRole;
             RuntimeAvailable = runtimeAvailable;
+            SupportCharges = supportCharges;
         }
     }
 
@@ -75,7 +93,8 @@ namespace TaskForce.Rts
                 new CommonTraitDefinition(CommonTrait.SurvivalInstinct, "survival-instinct", 200, 90),
                 new CommonTraitDefinition(CommonTrait.ResourceRecovery, "resource-recovery", 100),
                 new CommonTraitDefinition(CommonTrait.CombatInstinct, "rifle-combat-instinct", requiredRole: ClassSkills.Rifleman),
-                new CommonTraitDefinition(CommonTrait.HealingCharges, "medic-healing-charges", requiredRole: ClassSkills.Medic),
+                new CommonTraitDefinition(CommonTrait.HealingCharges, "medic-healing-charges", requiredRole: ClassSkills.Medic,
+                    supportCharges: new SupportChargeOverride(2)),
                 new CommonTraitDefinition(CommonTrait.Bandolier, "machine-bandolier", requiredRole: ClassSkills.MachineGunner),
                 new CommonTraitDefinition(CommonTrait.RiotStun, "riot-stun", requiredRole: ClassSkills.Riot),
                 new CommonTraitDefinition(CommonTrait.JavelinEfficiency, "javelin-efficiency", requiredRole: "javelin"),
@@ -111,6 +130,21 @@ namespace TaskForce.Rts
 
         internal static CommonTraitDefinition Find(CommonTrait trait) => FindLegacy(trait) ??
             (trait != CommonTrait.None && DevelopmentCatalog.Value.TryGetValue(trait, out var definition) ? definition : null);
+
+        internal static int CopyTraitPage(System.Collections.Generic.IReadOnlyList<CommonTraitDefinition> definitions,
+            string role, int page, CommonTraitDefinition[] rows)
+        {
+            Array.Clear(rows, 0, rows.Length);
+            int count = 0;
+            int start = page * rows.Length;
+            foreach (var definition in definitions)
+            {
+                if (!definition.Fits(role)) continue;
+                int row = count++ - start;
+                if ((uint)row < rows.Length) rows[row] = definition;
+            }
+            return Math.Max(1, (count + rows.Length - 1) / rows.Length);
+        }
 
         internal static bool ValidLoadout(string role, CommonTrait first, CommonTrait second, bool development = false)
         {
@@ -434,6 +468,18 @@ namespace TaskForce.Rts
         internal float StaminaCapacityBonus => EquippedBalanceValue(CommonTrait.LongMarch, 0);
         internal int SupplyStackBonus => (int)EquippedBalanceValue(CommonTrait.SupplyManagement, 0);
         internal double SupportCooldownMultiplier => 1 - EquippedBalanceValue(CommonTrait.CoolJudgment, 0) / 100d;
+
+        internal int SupportChargesFor(string role, SkillDefinition skill, int charges)
+        {
+            if (skill?.IsHealing != true) return charges;
+            for (int slot = 0; slot < CommonTraits.Slots; slot++)
+            {
+                var definition = CommonTraits.Find(At(slot));
+                if (definition?.RuntimeAvailable == true && definition.Fits(role))
+                    charges = definition.SupportCharges.Apply(skill, charges);
+            }
+            return charges;
+        }
 
         internal TraitRun(CommonTrait first, CommonTrait second)
         {

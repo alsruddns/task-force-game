@@ -16,6 +16,74 @@ namespace TaskForce.Rts.Tests
         private UnitCommand command;
 
         [UnityTest]
+        public IEnumerator Map01LegacyMedicSupportTraitAndCommonSlotRestoreTheActiveChargeState()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-RoleTraitContinue-" + System.Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile(250);
+                Assert.That(profile.RecordRoleClear(new TraitClearResult(ClassSkills.Medic, TraitClearDifficulty.Hell, true)), Is.True);
+                Assert.That(profile.TryPurchase(CommonTrait.LastStand), Is.True);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Legacy support traits";
+                Press("Add Medic (2 max)");
+                Press("Leader 1");
+                Press("Formation Traits 1");
+                Assert.That(GameObject.Find("Next traits"), Is.Null);
+                Press("Equip medic-healing-charges");
+                Press("Equip last-stand");
+                Press("Close Traits");
+                Press("Start combat");
+                yield return null;
+                yield return null;
+
+                var member = command.SquadMembers[0];
+                var medic = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(1000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                medic.ReceiveDirectHealthDamage(80);
+                Assert.That(command.UseSkill(member, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
+                var status = member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble);
+                Assert.That(status.Charges, Is.EqualTo(1));
+                Assert.That(status.Maximum, Is.EqualTo(2));
+
+                Press("Pause Match");
+                Press("Save and End Match Session");
+                Press("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Press("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Press("Open Manual Saves");
+                Press("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[0];
+                Assert.That(member.DeploymentMember.TraitAt(0), Is.EqualTo(CommonTrait.HealingCharges));
+                Assert.That(member.DeploymentMember.TraitAt(1), Is.EqualTo(CommonTrait.LastStand));
+                status = member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble);
+                Assert.That(status.Charges, Is.EqualTo(1));
+                Assert.That(status.Maximum, Is.EqualTo(2));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator KillAndStunUseTheExistingBasicAttackEvents()
         {
             yield return Deploy(ClassSkills.Rifleman, RifleLabel, CommonTrait.CombatInstinct);

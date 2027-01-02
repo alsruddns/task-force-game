@@ -6,6 +6,38 @@ namespace TaskForce.Rts.Tests
     public sealed class RoleTraitTests
     {
         [Test]
+        public void ExtraRoleDefinitionsPageByOwnerWithoutChangingPublishedTraits()
+        {
+            var extra = new[]
+            {
+                new CommonTraitDefinition(CommonTrait.None, "fixture-support-two", requiredRole: ClassSkills.Medic),
+                new CommonTraitDefinition(CommonTrait.None, "fixture-support-three", requiredRole: ClassSkills.Medic)
+            };
+            var catalog = CommonTraits.Definitions.Concat(extra).ToArray();
+            var rows = new CommonTraitDefinition[CommonTraits.PanelRows];
+            Assert.That(CommonTraits.CopyTraitPage(catalog, ClassSkills.Medic, 0, rows), Is.EqualTo(2));
+            Assert.That(rows.Last().Id, Is.EqualTo("medic-healing-charges"));
+            Assert.That(CommonTraits.CopyTraitPage(catalog, ClassSkills.Medic, 1, rows), Is.EqualTo(2));
+            Assert.That(rows.Where(row => row != null).Select(row => row.Id), Is.EqualTo(extra.Select(row => row.Id)));
+            Assert.That(CommonTraits.CopyTraitPage(catalog, ClassSkills.Rifleman, 1, rows), Is.EqualTo(1));
+            Assert.That(rows.All(row => row == null), Is.True);
+            Assert.That(CommonTraits.TryParse(extra[0].Id, out _), Is.False);
+        }
+
+        [Test]
+        public void SupportChargeReferenceUsesTheStableSkillId()
+        {
+            var scoped = new SupportChargeOverride(3, ClassSkills.FirstAid.Id);
+            Assert.That(scoped.Apply(ClassSkills.FirstAid, 1), Is.EqualTo(3));
+            Assert.That(scoped.Apply(ClassSkills.FirstAid, 4), Is.EqualTo(4));
+            Assert.That(scoped.Apply(ClassSkills.InfectionTreatment, 1), Is.EqualTo(1));
+            var state = new TraitRun(CommonTrait.HealingCharges, CommonTrait.LastStand);
+            Assert.That(state.SupportChargesFor(ClassSkills.Medic, ClassSkills.FirstAid, 1), Is.EqualTo(2));
+            Assert.That(state.SupportChargesFor(ClassSkills.Rifleman, ClassSkills.FirstAid, 1), Is.EqualTo(1));
+            Assert.That(TraitRun.FromCheckpoint(state.CaptureTraits(0), ClassSkills.Rifleman, 0), Is.Null);
+        }
+
+        [Test]
         public void OnlyMatchingCompletedHellRunUnlocksAndSharedSlotsRejectIncompatibleTraits()
         {
             var account = new TraitProfile(250);
