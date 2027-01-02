@@ -57,7 +57,6 @@ namespace TaskForce.Rts.Editor
 
             if (hasScene) Physics.SyncTransforms();
             var navigation = hasScene ? new MapSupplyPlacement(layout) : null;
-            var regions = layout.regions ?? Array.Empty<Map01Layout.Region>();
             var authoredPositions = new Dictionary<(int Floor, Vector3 Position), string>();
             var resolvedPositions = new Dictionary<(int Floor, Vector3 Position), string>();
             long generators = 0;
@@ -100,12 +99,12 @@ namespace TaskForce.Rts.Editor
                     return;
                 }
                 string chosen = inferRegion && string.IsNullOrEmpty(regionId) ? InferredRegion(layout, point) : regionId;
-                var region = regions.FirstOrDefault(candidate => !string.IsNullOrEmpty(chosen) && candidate.id == chosen);
-                if (string.IsNullOrEmpty(region.id))
-                    Error($"{label}: region '{chosen ?? "(none)"}' is missing or invalid.");
+                bool validRegion = layout.TryGetRegion(chosen, out var region);
+                if (!validRegion)
+                    Error($"{label}: region '{chosen ?? "(none)"}' is missing, ambiguous, or invalid.");
                 else if (!InRegion(layout, region, point))
                     Error($"{label}: position {point} is outside region '{region.id}'.");
-                if (floor < 1 || (!string.IsNullOrEmpty(region.id) && floor > region.floors))
+                if (floor < 1 || (validRegion && floor > region.floors))
                     Error($"{label}: floor {floor} is not available in region '{region.id}'.");
 
                 CheckOverlap(authoredPositions, "authored", label, floor, point);

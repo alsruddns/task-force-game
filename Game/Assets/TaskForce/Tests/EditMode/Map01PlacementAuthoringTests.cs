@@ -62,6 +62,41 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void PlacementDraftRejectsRegionReferencesThatTheLiveObjectiveReaderCannotResolve()
+        {
+            var copy = Object.Instantiate(layout);
+            var copySettings = Object.Instantiate(settings);
+            var draft = ScriptableObject.CreateInstance<Map01PlacementDraft>();
+            try
+            {
+                var rescue = copy.objectivePoints.Single(point => point.id == SurvivalObjectiveRules.Rescue);
+                var region = copy.regions.Single(row => row.id == rescue.region);
+                copy.regions = copy.regions.Append(region).ToArray();
+                string original = Map01PlacementData.Load(copy, copySettings.supplies).Encode();
+                draft.Reload(copy, copySettings);
+                int index = Array.FindIndex(draft.placements.objectivePoints, point => point.id == rescue.id);
+                draft.placements.objectivePoints[index].position += Vector3.right;
+
+                var live = SurvivalObjectives.FromMap(copy, seed: 42);
+                Assert.That(live.Sites.Any(site => site.Id == rescue.id), Is.False);
+                Assert.That(live.Sites.Any(site => site.Id == SurvivalObjectiveRules.Research), Is.True);
+
+                Assert.That(draft.Apply(copy, copySettings, hasScene: true, out var issues), Is.False);
+                Assert.That(issues.Any(issue => issue.Error && issue.Message.Contains(rescue.id) &&
+                    issue.Message.Contains(rescue.region)), Is.True);
+                Assert.That(issues.Any(issue => issue.Error && issue.Message.StartsWith("Fixed supply") &&
+                    issue.Message.Contains(rescue.region)), Is.True);
+                Assert.That(Map01PlacementData.Load(copy, copySettings.supplies).Encode(), Is.EqualTo(original));
+            }
+            finally
+            {
+                Object.DestroyImmediate(draft);
+                Object.DestroyImmediate(copySettings);
+                Object.DestroyImmediate(copy);
+            }
+        }
+
+        [Test]
         public void ValidationExplainsInvalidCatalogQuantityRegionFloorAndDuplicateMissionId()
         {
             var data = Map01PlacementData.Load(layout, settings.supplies).Copy();
