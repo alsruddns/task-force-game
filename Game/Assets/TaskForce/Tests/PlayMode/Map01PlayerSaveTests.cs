@@ -10627,6 +10627,78 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01OpenLockerRefreshesTheSupplySpecialistsLiveBagStackLimit()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Locker stack training";
+                Click("Map01 Test Add logistics-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var kit = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(member.Inventory.TryStore(kit), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.PlaceInventoryFlare(member, 0, kit, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + kit.Definition.Duration + .1, .01f);
+                var locker = encounter.Installations.Single();
+
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 1), Is.EqualTo(InvestmentResult.Applied));
+                var energy = InventoryCatalog.FindPickup("energy");
+                int baseLimit = energy.StackLimit;
+                for (int count = 0; count < baseLimit; count++)
+                    Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+                var stored = new ItemInstance(energy);
+                Assert.That(locker.Storage.TryStore(stored), Is.True);
+                var firstInBag = member.Inventory.At(0);
+                command.GetComponent<RtsInputController>().SelectInstallation(locker);
+                yield return null;
+
+                Click("Operate installation");
+                var deposit = GameObject.Find("Supply storage deposit 0").GetComponentInChildren<Text>();
+                var withdraw = GameObject.Find("Supply storage withdraw 0").GetComponentInChildren<Text>();
+                Assert.That(deposit.text, Does.Contain(StackLabel(baseLimit, baseLimit)));
+                Assert.That(withdraw.text, Does.Contain(StackLabel(1, baseLimit)));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 2), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+
+                Assert.That(member.Inventory.At(0), Is.SameAs(firstInBag));
+                Assert.That(member.Inventory.Quantity(0), Is.EqualTo(baseLimit));
+                Assert.That(deposit.text, Does.Contain(StackLabel(baseLimit, baseLimit + 1)));
+                Assert.That(withdraw.text, Does.Contain(StackLabel(1, baseLimit)));
+                Click("Supply storage withdraw 0");
+                Assert.That(member.Inventory.Quantity(0), Is.EqualTo(baseLimit + 1));
+                Assert.That(member.Inventory.ItemsAt(0).Last(), Is.SameAs(stored));
+                Assert.That(stored.Owner, Is.SameAs(member.Inventory));
+                Assert.That(locker.Storage.StorageEmpty, Is.True);
+
+                string StackLabel(int count, int limit) => UiText.Get("InventoryCappedStack", UiText.ItemName(energy), count, limit);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CompactWeatherDistinguishesClearFromAnExpiredWeatherEventInBothLanguages()
         {
             string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;

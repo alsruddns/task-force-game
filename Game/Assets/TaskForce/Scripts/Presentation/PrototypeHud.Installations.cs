@@ -72,8 +72,8 @@ namespace TaskForce.Rts
         private (int Occupied, int Capacity, bool Korean)? storageOccupancy;
         private readonly Button[] storageButtons = new Button[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
         private readonly Text[] storageLabels = new Text[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
-        private readonly (ItemDefinition Definition, int Count, bool Korean, System.Guid? ItemId, int Cooldown)[] storageRows =
-            new (ItemDefinition, int, bool, System.Guid?, int)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
+        private readonly (ItemDefinition Definition, int Count, bool Korean, System.Guid? ItemId, int Cooldown, int? StackLimit)[] storageRows =
+            new (ItemDefinition, int, bool, System.Guid?, int, int?)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
 
         private void CreateInstallationPanel(Transform canvas)
         {
@@ -507,7 +507,10 @@ namespace TaskForce.Rts
                 var definition = item?.Definition;
                 int cooldown = definition?.Reusable == true
                     ? (int)System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, now)) : 0;
-                var row = (definition, inventory.Quantity(slot), UiText.IsKorean, item?.InstanceId, cooldown);
+                int? stackLimit = definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
+                    definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility)
+                    ? inventory.GeneralStackLimit(definition) : null;
+                var row = (definition, inventory.Quantity(slot), UiText.IsKorean, item?.InstanceId, cooldown, stackLimit);
                 if (!deposit && definition != null) occupied++;
                 bool canMove = inventory.CanTransferStorageItem(target, slot);
                 storageButtons[index].interactable = !choosingQuantity && canMove;
@@ -516,10 +519,9 @@ namespace TaskForce.Rts
                 storageRows[index] = row;
                 string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.ItemName(definition);
                 if (cooldown > 0) text = UiText.Get("InventorySupportCooldown", text, cooldown);
-                if (definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
-                    definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility))
+                if (stackLimit is int limit)
                 {
-                    string stack = UiText.Get("InventoryCappedStack", text, row.Item2, inventory.GeneralStackLimit(definition));
+                    string stack = UiText.Get("InventoryCappedStack", text, row.Item2, limit);
                     storageLabels[index].text = UiText.Get(deposit ? "StorageDepositStack" : "StorageWithdrawStack", slot + 1, stack);
                 }
                 else
