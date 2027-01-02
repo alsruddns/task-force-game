@@ -167,8 +167,11 @@ namespace TaskForce.Rts
                     UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
                     floorRules.CycleFloor();
                 });
-                var markerButton = CreateHudButton(objectivePanel, "Placement Test Button", 40, out markerLabel, 170, 154);
-                markerButton.onClick.AddListener(input.ToggleMarkerPlacement);
+                if (floorRules.HasPlacementMarker)
+                {
+                    var markerButton = CreateHudButton(objectivePanel, "Placement Test Button", 40, out markerLabel, 170, 154);
+                    markerButton.onClick.AddListener(input.ToggleMarkerPlacement);
+                }
             }
 
             waveButton = CreateHudButton(objectivePanel, "Wave Demo Button", 42, out waveText);
@@ -1177,7 +1180,8 @@ namespace TaskForce.Rts
                 if (mapControls != displayedMapControls)
                 {
                     floorLabel.text = UiText.Get(mapControls.Automatic ? "MapAutoFloor" : "MapFloor", mapControls.Floor);
-                    markerLabel.text = UiText.Get(mapControls.Placing ? "MapAimPlacement" : "MapTestPlacement");
+                    if (markerLabel != null)
+                        markerLabel.text = UiText.Get(mapControls.Placing ? "MapAimPlacement" : "MapTestPlacement");
                     displayedMapControls = mapControls;
                 }
             }

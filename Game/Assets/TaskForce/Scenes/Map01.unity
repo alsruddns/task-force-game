@@ -3660,7 +3660,8 @@ GameObject:
   - component: {fileID: 636527074}
   - component: {fileID: 636527073}
   - component: {fileID: 636527072}
-  m_Layer: 7
+  - component: {fileID: 636527075}
+  m_Layer: 6
   m_Name: Forward base | Floor 1 massing
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3760,6 +3761,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 636527070}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &636527075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 636527070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d22efff745edba64095431062474402a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.MapFloorSurface
+  floor: 2
+  transition: 0
+  transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 2
 --- !u!1 &646387248
 GameObject:
   m_ObjectHideFlags: 0
@@ -5972,6 +5989,7 @@ GameObject:
   - component: {fileID: 910654992}
   - component: {fileID: 910654994}
   - component: {fileID: 910654996}
+  - component: {fileID: 910654997}
   m_Layer: 0
   m_Name: RTS Systems
   m_TagString: Untagged
@@ -6067,6 +6085,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.Map01Probe
   layout: {fileID: 11400000, guid: 1a21bf987f9cfd74ab25619e9802a0d8, type: 2}
+--- !u!114 &910654997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910654991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf6868b6c0a99a444b16a4109ad8393b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.MapFloorRules
+  layout: {fileID: 11400000, guid: 1a21bf987f9cfd74ab25619e9802a0d8, type: 2}
+  selection: {fileID: 910654993}
+  placementMarker: {fileID: 0}
+  generalJumpLinks: []
 --- !u!1 &911815266
 GameObject:
   m_ObjectHideFlags: 0
@@ -9874,7 +9908,8 @@ GameObject:
   - component: {fileID: 1419819024}
   - component: {fileID: 1419819023}
   - component: {fileID: 1419819022}
-  m_Layer: 7
+  - component: {fileID: 1419819025}
+  m_Layer: 6
   m_Name: Forward base | Floor 2 massing
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -9974,6 +10009,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1419819020}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1419819025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1419819020}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d22efff745edba64095431062474402a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.MapFloorSurface
+  floor: 3
+  transition: 0
+  transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 2
 --- !u!1 &1428739757
 GameObject:
   m_ObjectHideFlags: 0
@@ -11461,6 +11512,7 @@ GameObject:
   - component: {fileID: 1689581484}
   - component: {fileID: 1689581483}
   - component: {fileID: 1689581482}
+  - component: {fileID: 1689581485}
   m_Layer: 7
   m_Name: Forward base | Floor 3 massing
   m_TagString: Untagged
@@ -11561,6 +11613,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1689581480}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1689581485
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1689581480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d22efff745edba64095431062474402a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.MapFloorSurface
+  floor: 4
+  transition: 0
+  transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 3
 --- !u!1 &1701513833
 GameObject:
   m_ObjectHideFlags: 0

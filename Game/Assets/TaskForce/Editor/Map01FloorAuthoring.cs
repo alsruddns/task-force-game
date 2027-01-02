@@ -124,7 +124,7 @@ namespace TaskForce.Rts.Editor
                 new Vector3(layout.previewPlacementWidth, .9f, layout.previewPlacementWidth), Material("Map01 Gate Marking"), -1);
             var prefab = PrefabUtility.SaveAsPrefabAsset(marker, MarkerPath);
             Object.DestroyImmediate(marker);
-            var rules = command.gameObject.AddComponent<MapFloorRules>();
+            var rules = command.GetComponent<MapFloorRules>() ?? command.gameObject.AddComponent<MapFloorRules>();
             Set(rules, "layout", layout);
             Set(rules, "selection", roster);
             Set(rules, "placementMarker", prefab);

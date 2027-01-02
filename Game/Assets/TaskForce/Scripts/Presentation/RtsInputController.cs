@@ -133,7 +133,7 @@ namespace TaskForce.Rts
 
         internal void ToggleMarkerPlacement()
         {
-            if (!command.AcceptsWorldInput || command.FloorRules == null) return;
+            if (!command.AcceptsWorldInput || command.FloorRules?.HasPlacementMarker != true) return;
             bool begin = !placingMarker;
             CancelGesture();
             if (!begin) return;

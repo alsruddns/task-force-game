@@ -30,6 +30,7 @@ namespace TaskForce.Rts
         private int displayedFloor;
         private int manualFloor;
 
+        internal bool HasPlacementMarker => placementMarker != null;
         internal bool AutomaticDisplay => manualFloor == 0;
         internal int DisplayedFloor => displayedFloor;
 

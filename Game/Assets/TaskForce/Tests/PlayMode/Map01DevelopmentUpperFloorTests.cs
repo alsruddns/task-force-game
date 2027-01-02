@@ -10,6 +10,106 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentUpperFloorTests
     {
         [UnityTest]
+        public IEnumerator Map01ForwardBaseLedgesResolveFloorsWithoutInventingWalkConnections()
+        {
+            string key = "taskforce.forward-base-surfaces." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                var floors = command.FloorRules;
+                Assert.That(floors, Is.Not.Null);
+                Assert.That(GameObject.Find("Placement Test Button"), Is.Null);
+                var second = NorthLedge(1);
+                var third = NorthLedge(2);
+                Assert.That(floors.FloorAt(second), Is.EqualTo(2));
+                Assert.That(floors.FloorAt(third), Is.EqualTo(3));
+                Assert.That(floors.TryDisplayedTerrainSurface(MapRoute.Flat(second), out _, out int displayed), Is.True);
+                Assert.That(displayed, Is.EqualTo(1));
+                Click("Floor View Button");
+                Click("Floor View Button");
+                Assert.That(floors.TryDisplayedTerrainSurface(MapRoute.Flat(second), out var picked, out displayed), Is.True);
+                Assert.That(displayed, Is.EqualTo(2));
+                Assert.That(picked.y, Is.EqualTo(second.y).Within(.01f));
+                Click("Floor View Button");
+                Assert.That(floors.TryDisplayedTerrainSurface(MapRoute.Flat(third), out picked, out displayed), Is.True);
+                Assert.That(displayed, Is.EqualTo(3));
+                Assert.That(picked.y, Is.EqualTo(third.y).Within(.01f));
+                Click("Floor View Button");
+
+                var baseBounds = GameObject.Find("Forward base | Floor 1 massing").GetComponent<BoxCollider>().bounds;
+                var start = new Vector3(baseBounds.max.x + 8, baseBounds.min.y, baseBounds.center.z);
+                Assert.That(member.Navigation.TrySpawnPosition(start, 1, out var ground), Is.True);
+                Assert.That(member.Navigation.Agent.Warp(ground), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                Assert.That(command.MoveSelected(second).MovedCount, Is.Zero);
+                var destination = ground + Vector3.back * 6;
+                Assert.That(command.MoveSelected(destination).Status, Is.EqualTo(MoveCommandStatus.Success));
+                float deadline = Time.realtimeSinceStartup + 8;
+                while (Vector3.Distance(member.transform.position, destination) > .7f && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(Vector3.Distance(member.transform.position, destination), Is.LessThanOrEqualTo(.7f));
+                Assert.That(floors.FloorAt(member.transform.position), Is.EqualTo(1));
+                string id = member.UnitId;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<UnityEngine.UI.Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+                member = command.SquadMembers[0];
+                Assert.That(member.UnitId, Is.EqualTo(id));
+                Assert.That(Vector3.Distance(member.transform.position, destination), Is.LessThanOrEqualTo(.7f));
+                Assert.That(command.FloorRules.FloorAt(member.transform.position), Is.EqualTo(1));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static Vector3 NorthLedge(int tier)
+            {
+                var lower = GameObject.Find($"Forward base | Floor {tier} massing").GetComponent<BoxCollider>().bounds;
+                var upper = GameObject.Find($"Forward base | Floor {tier + 1} massing").GetComponent<BoxCollider>().bounds;
+                return new Vector3(lower.center.x, lower.max.y, (lower.max.z + upper.max.z) * .5f);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<UnityEngine.UI.Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedResumeExplainsInvalidPaidMoveWithoutCancellingOtherMembers()
         {
             var profile = new TraitProfile();
