@@ -543,8 +543,6 @@ namespace TaskForce.Rts
                     expandedDetails = ClassSkills.IsSupplyDelivery(definition.Id);
                     details = FormatRoutineSupportTooltip(actor, definition, rank, now);
                 }
-                else if (definition == ClassSkills.Firepower)
-                    details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
 
                 if (details != null && rank.Range > 0 && (definition.Id is ClassSkills.FirstAidId or
                     ClassSkills.InfectionTreatmentId or ClassSkills.ResurrectionId))
@@ -654,7 +652,8 @@ namespace TaskForce.Rts
             Add("SkillTooltipCritical", rank.CriticalChanceBonus * 100d);
             Add("SkillTooltipCriticalAmount", rank.CriticalDamageBonus * 100d);
             Add("SkillTooltipPower", rank.PassiveEffectBonus * 100d);
-            if (definition.Passive) Add("SkillBasicAttackBonus", rank.AttackBonus * 100d);
+            if (definition.Passive || definition == ClassSkills.Firepower)
+                Add("SkillBasicAttackBonus", rank.AttackBonus * 100d);
             Add("SkillTooltipEvents", rank.AreaEventCount);
             Add("SkillTooltipGameHp", Math.Max(rank.DirectHealthLoss, Math.Max(rank.AreaHealthLoss, rank.ContactHealthLoss)));
             Add("SkillTooltipGameMp", rank.ManaReduction);

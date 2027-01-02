@@ -1262,7 +1262,6 @@ namespace TaskForce.Rts
             ["SkillRadioSupplyTooltip"] = ("{0} · Delivery after {1:0.##}s\nMP {2} · CD {3:0.##}s",
                 "{0} · {1:0.##}초 뒤 보급 도착\nMP {2} · 쿨타임 {3:0.##}초"),
             ["SkillRadioSupplyCountdown"] = ("Delivery in {0:0.0}s", "보급 도착까지 {0:0.0}초"),
-            ["SkillTimedBuffTooltip"] = ("{0} · {1}s\nBase {2} MP · Base CD {3}s", "{0} · {1}초\n기본 {2} MP · 기본 쿨타임 {3}초"),
             ["SkillTrainingBinoculars"] = ("Binoculars", "쌍안경"),
             ["MachineGunner"] = ("Machine Gunner", "기관총병"),
             ["Sniper"] = ("Sniper", "스나이퍼"),

@@ -20898,6 +20898,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FirepowerTooltipsAndActiveStateAgreeAfterContinue()
+        {
+            const string slot = "Firepower HUD and checkpoint";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = slot;
+            Click("Unlock machine-gunner");
+            Click("Add Machine Gunner (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return null;
+            Hover("Growth E", true);
+            yield return null;
+            string comparison = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+            foreach (int bonus in new[] { 10, 20, 30, 40 })
+                Assert.That(comparison, Does.Contain(UiText.Get("SkillBasicAttackBonus", bonus)));
+            Click("Invest E");
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(1));
+            if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+            var baseline = actor.BasicAttackStat;
+            yield return AssertCurrentSkillTooltip();
+            Click("Skill E");
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            yield return SaveGeneratorAndReturn(profile, slot);
+            var continued = ContinueGeneratorSave(profile, slot);
+            var effect = continued.Item2.squad.members.Single().effects.Single(saved => saved.id == "firepower");
+            Assert.That(effect.magnitude, Is.EqualTo(.1).Within(.0001));
+            Assert.That(effect.remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(10));
+            yield return null;
+
+            command = continued.Item1;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            double remaining = actor.FirepowerSeconds(Time.timeAsDouble);
+            Assert.That(remaining, Is.Positive.And.LessThanOrEqualTo(effect.remaining));
+            Assert.That(actor.BasicAttackStat.Minimum, Is.EqualTo(baseline.Minimum * 1.1).Within(.001));
+            Assert.That(actor.BasicAttackStat.Maximum, Is.EqualTo(baseline.Maximum * 1.1).Within(.001));
+            Assert.That(unit.SkillOrders.Read(ClassSkills.Firepower, Time.timeAsDouble).Seconds,
+                Is.GreaterThan(remaining).And.LessThanOrEqualTo(60));
+            yield return AssertCurrentSkillTooltip();
+
+            static void Hover(string name, bool entered)
+            {
+                var eventType = entered ? EventTriggerType.PointerEnter : EventTriggerType.PointerExit;
+                GameObject.Find(name).GetComponent<EventTrigger>().triggers
+                    .Single(entry => entry.eventID == eventType).callback.Invoke(null);
+            }
+
+            static IEnumerator AssertCurrentSkillTooltip()
+            {
+                yield return new WaitForSecondsRealtime(.15f);
+                Hover("Skill E", true);
+                yield return null;
+                string details = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(details, Does.Contain(UiText.Get("SkillBasicAttackBonus", 10)));
+                Assert.That(details, Does.Contain(UiText.Get("SkillTooltipMp", 40)));
+                Assert.That(details, Does.Contain(UiText.Get("SkillTooltipCd", 60)));
+                Hover("Skill E", false);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RadioSurveyDescribesTerrainAndSuppliesInBothSkillTooltips()
         {
             string language = UiText.PreferredLanguage;
