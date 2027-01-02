@@ -10627,6 +10627,73 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WireAimCannotSurviveSwitchingAwayAndBackThroughTheRoster()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add infiltration-specialist");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var input = command.GetComponent<RtsInputController>();
+                var owner = command.SquadMembers[0];
+                var medic = command.SquadMembers[1];
+                var actor = owner.GetComponent<Combatant>();
+                if (!command.Display.Shows(HudDisplay.Roster)) Click("Toggle squad roster");
+                Click("Select member 1");
+                owner.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                var direction = (layout.timingEnd - layout.timingStart).normalized;
+                Assert.That(Map01Probe.TryCalibrationGround(owner.Navigation, layout.timingStart, out var start), Is.True);
+                Assert.That(Map01Probe.TryCalibrationGround(owner.Navigation, layout.timingStart + direction * 20, out var wirePoint), Is.True);
+                Assert.That(Map01Probe.TryCalibrationGround(owner.Navigation, layout.timingStart + direction * 40, out var movePoint), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(start), Is.True);
+                Assert.That(command.MoveSelected(movePoint).Status, Is.EqualTo(MoveCommandStatus.Success));
+                var priorDestination = owner.Navigation.Destination;
+                yield return null;
+
+                Click("Skill E");
+                Assert.That(input.AimingSkill, Is.True);
+                double energy = actor.Energy;
+                Click("Select member 2");
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(medic));
+                Assert.That(input.AimingSkill, Is.False);
+                Click("Select member 1");
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(owner));
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(wirePoint)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(owner.SkillOrders.Read(ClassSkills.InfiltrationFloorMove, Time.timeAsDouble).Seconds, Is.Zero);
+                Assert.That(owner.Navigation.HasDestination, Is.True);
+                Assert.That(owner.Navigation.Destination, Is.EqualTo(priorDestination));
+
+                yield return null;
+                Click("Skill E");
+                energy = actor.Energy;
+                Assert.That(ClassSkills.InfiltrationFloorMove.TryGetRank(1, out var rank), Is.True);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(wirePoint)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(energy - rank.Energy).Within(.01));
+                Assert.That(owner.SkillOrders.Read(ClassSkills.InfiltrationFloorMove, Time.timeAsDouble).Seconds,
+                    Is.EqualTo(rank.Cooldown).Within(.02));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GeneralJumpRejectsProneAndReopensWhenStanding()
         {
             var background = InputSystem.settings.backgroundBehavior;

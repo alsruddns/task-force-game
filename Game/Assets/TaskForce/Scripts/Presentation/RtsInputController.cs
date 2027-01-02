@@ -184,7 +184,7 @@ namespace TaskForce.Rts
             selection.SelectionChanged += CancelJumpPreparation;
             selection.SelectionChanged += ClearGroupTap;
             selection.SelectionChanged += ClearRangePreview;
-            selection.SelectionChanged += CancelInventoryTargetOnSelection;
+            selection.SelectionChanged += CancelSelectionBoundAim;
             if (command != null)
             {
                 command.ItemAimRequested += BeginItemAim;
@@ -192,10 +192,12 @@ namespace TaskForce.Rts
             }
         }
 
-        private void CancelInventoryTargetOnSelection()
+        private void CancelSelectionBoundAim()
         {
             command.CancelManualAid();
-            if (UnitCommand.UsesManualAidTarget(aimedItem?.Definition)) CancelGesture();
+            if (UnitCommand.UsesManualAidTarget(aimedItem?.Definition) ||
+                (aimedSkill == ClassSkills.InfiltrationFloorMove && skillSource != command.ActiveSkillUnit))
+                CancelGesture();
         }
 
         private void BeginItemAim(SquadUnit source, int slot, ItemInstance item)
@@ -216,7 +218,7 @@ namespace TaskForce.Rts
                 selection.SelectionChanged -= CancelJumpPreparation;
                 selection.SelectionChanged -= ClearGroupTap;
                 selection.SelectionChanged -= ClearRangePreview;
-                selection.SelectionChanged -= CancelInventoryTargetOnSelection;
+                selection.SelectionChanged -= CancelSelectionBoundAim;
                 if (command != null) selection.SelectionChanged -= command.CancelResearchOutsideActiveSelection;
             }
             ClearGroupTap();
