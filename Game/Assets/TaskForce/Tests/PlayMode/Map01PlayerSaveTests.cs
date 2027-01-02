@@ -11679,6 +11679,57 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SavePreservesElapsedSupportRechargeBeforeTheNextUpdate()
+        {
+            const string saveName = "Due support recharge";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = saveName;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            member.Progression.AwardExperience(10000);
+            Assert.That(member.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            var support = ClassSkills.EngineerCompanion;
+            Assert.That(support.TryGetRank(1, out var rank), Is.True);
+            double now = Time.timeAsDouble;
+            double interval = member.SkillOrders.CooldownFor(support, rank, now);
+            double energy = actor.Energy;
+            double currentAge = .5;
+            var recharge = SkillRecharge.FromCheckpoint(new RechargeCheckpoint
+            {
+                id = support.Id, count = 0, maximum = 2, remaining = 0
+            }, now - currentAge);
+            // Save in the frame where one charge is due, before the order update catches it up.
+            member.SkillOrders.RestoreRecharges(new Dictionary<string, SkillRecharge> { [support.Id] = recharge });
+            yield return SaveGeneratorAndReturn(profile, saveName);
+
+            (UnitCommand resumedCommand, MapMatchCheckpoint saved) = ContinueGeneratorSave(profile, saveName);
+            var row = saved.squad.members.Single().skills.Single(entry => entry.id == support.Id);
+            Assert.That(row.count, Is.EqualTo(1));
+            Assert.That(row.remaining, Is.EqualTo(interval - currentAge).Within(.04));
+            Assert.That(saved.squad.members.Single().energy, Is.EqualTo(energy));
+            member = resumedCommand.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            var availability = member.SkillOrders.Read(support, Time.timeAsDouble);
+            Assert.That((availability.Charges, availability.Maximum), Is.EqualTo((1, 2)));
+            Assert.That(availability.Seconds, Is.EqualTo(row.remaining).Within(.04));
+            Assert.That(actor.Energy, Is.EqualTo(energy).Within(.04));
+        }
+
+        [UnityTest]
         public IEnumerator Map01InvestmentHoverTracksOrdinarySupportCooldownExpiry()
         {
             UnitCommand.SelectMap01RosterTest(false);

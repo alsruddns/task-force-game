@@ -149,6 +149,8 @@ namespace TaskForce.Rts
         internal RechargeCheckpoint[] CaptureRecharges(double now)
         {
             ApplyMortarRecoveryProgress(now);
+            // Checkpoints store time remaining, so settle due charges before that value is clamped to zero.
+            AdvanceExistingRecharges(now);
             var rows = new List<RechargeCheckpoint>();
             foreach (var pair in recharges) rows.Add(pair.Value.Capture(pair.Key.Id, now));
             rows.Sort((a, b) => StringComparer.Ordinal.Compare(a.id, b.id));
@@ -591,6 +593,11 @@ namespace TaskForce.Rts
             var selfAid = SkillCatalog.Resolve(unit.DeploymentMember?.RoleId, GrowthSkill.Q, true);
             if (selfAid != null && !recharges.ContainsKey(selfAid) && selfAid.TryRank(unit.Progression, out var initialRank))
                 Recharge(selfAid, initialRank, now);
+            AdvanceExistingRecharges(now);
+        }
+
+        private void AdvanceExistingRecharges(double now)
+        {
             foreach (var pair in recharges)
                 if (pair.Key.TryRank(unit.Progression, out var rank))
                     pair.Value.Update(now, actor.EffectiveCharges(pair.Key, rank.Charges), CooldownFor(pair.Key, rank, now));
