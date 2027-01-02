@@ -437,10 +437,18 @@ namespace TaskForce.Rts
                     details = UiText.Get("GrowthEnergyRecoveryBonus", MatchCoreRules.RolePassiveStats(actor.ClassRole,
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q), 0).EnergyRecovery);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
+                {
                     details = UiText.Get("SkillRadioNetworkTooltip", label, actor.FacilityWorkReach, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, SupportEnergy(), cooldown) + "\n" +
                         UiText.Get("SkillTooltipFacility", rank.InstallationHealth) + " · " +
                         UiText.Get("SkillTooltipPreparation", rank.Preparation);
+                    double remaining = command.ActiveEncounter.OwnedRadioNetworkRemaining(actor.InstallationOwner, now);
+                    if (remaining > 0)
+                    {
+                        expandedDetails = true;
+                        details += "\n" + UiText.Get("SkillOwnedRadioNetworkRemaining", Math.Ceiling(remaining));
+                    }
+                }
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, SupportEnergy(), cooldown);
                 else if (definition == ClassSkills.SniperModeSelector)

@@ -1261,6 +1261,7 @@ namespace TaskForce.Rts
             ["SkillRadioNetworkTooltip"] = ("{0}: work contact {1:0.#}m · allies in {2:0.#}m · {3:0.#}s · cooldown −{4:0.#}%\nMP {5} · CD {6:0.#}s",
                 "{0}: 작업 접촉 {1:0.#}m · 아군 반경 {2:0.#}m · {3:0.#}초 · 재사용 −{4:0.#}%\nMP {5} · 재사용 {6:0.#}초"),
             ["SkillRadioNetwork"] = ("Radio network", "통신망 구축"),
+            ["SkillOwnedRadioNetworkRemaining"] = ("Installed radio network: {0}s remaining", "설치한 통신망 남은 시간 {0}초"),
             ["SkillTrainingFlare"] = ("Flare", "조명탄"),
             ["SkillNetworkRemaining"] = ("Radio CD −{0:0.#}% ({1}s)", "통신망 쿨타임 −{0:0.#}% ({1}초)"),
             ["SkillMarksmanship"] = ("Marksmanship training", "사격술 훈련"),

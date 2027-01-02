@@ -10627,6 +10627,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RadioNetworkTooltipShowsOwnedLifetimeOutsideTheAura()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio network lifetime";
+                Click("Map01 Test Add radio-operator");
+                Click("Map01 Test Add radio-operator");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var owner = command.SquadMembers[0];
+                var ally = command.SquadMembers[1];
+                foreach (var radio in command.SquadMembers)
+                {
+                    selection.SelectSingle(radio, false);
+                    radio.Progression.AwardExperience(450);
+                    Assert.That(command.InvestSkill(radio, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, point, Vector3.back), Is.True);
+                selection.SelectSingle(owner, false);
+                yield return null;
+                Click("Skill W");
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(ClassSkills.RadioNetwork.TryGetRank(1, out var rank), Is.True);
+                owner.SkillOrders.Advance(Time.timeAsDouble + rank.Preparation + .01);
+                Assert.That(owner.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.left * (rank.AreaRadius + 10), out var outside), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(ally.Navigation.Agent.Warp(point + Vector3.back * 2), Is.True);
+                var ownerActor = owner.GetComponent<Combatant>();
+                Assert.That(ownerActor.RadioNetworkEffectAt(Time.timeAsDouble).Remaining, Is.Zero);
+                Assert.That(owner.SkillOrders.Read(ClassSkills.RadioNetwork, Time.timeAsDouble).Seconds, Is.GreaterThan(rank.Duration));
+                yield return ReadTooltip();
+                double now = Time.timeAsDouble;
+                double remaining = encounter.OwnedRadioNetworkRemaining(owner, now);
+                Assert.That(remaining, Is.Positive);
+                string ownedStatus = UiText.Get("SkillOwnedRadioNetworkRemaining", Math.Ceiling(remaining));
+                Assert.That(Tooltip().text, Does.Contain(ownedStatus));
+
+                selection.SelectSingle(ally, false);
+                yield return ReadTooltip();
+                Assert.That(ally.GetComponent<Combatant>().RadioNetworkEffectAt(Time.timeAsDouble).Remaining, Is.Positive);
+                Assert.That(Tooltip().text, Does.Not.Contain(ownedStatus));
+
+                encounter.AdvanceInstallations(now + remaining + .01, .01f);
+                selection.SelectSingle(owner, false);
+                yield return ReadTooltip();
+                Assert.That(encounter.OwnedRadioNetworkRemaining(owner, Time.timeAsDouble), Is.Zero);
+                Assert.That(Tooltip().text, Does.Not.Contain(ownedStatus));
+                Assert.That(owner.SkillOrders.Read(ClassSkills.RadioNetwork, Time.timeAsDouble).Seconds, Is.Positive);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static IEnumerator ReadTooltip()
+            {
+                yield return null;
+                var trigger = GameObject.Find("Skill W").GetComponent<EventTrigger>();
+                trigger.OnPointerEnter(null);
+                yield return null;
+            }
+
+            static Text Tooltip() => GameObject.Find("Training Tooltip").GetComponent<Text>();
+        }
+
+        [UnityTest]
         public IEnumerator Map01ItemRadarDoesNotInterceptVisibleSupplyInOverlappingMarkers()
         {
             UnitCommand.SelectMap01RosterTest(false);

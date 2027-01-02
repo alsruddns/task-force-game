@@ -162,10 +162,14 @@ namespace TaskForce.Rts
         internal bool CanPlaceRadioNetwork(Combatant actor, Vector3 point, double now)
         {
             if (actor.ClassRole != ClassSkills.Radio || !CanTargetInstallation(actor, point, null, 0, now)) return false;
-            string owner = actor.InstallationOwner.UnitId;
+            return OwnedRadioNetworkRemaining(actor.InstallationOwner, now) <= 0;
+        }
+
+        internal double OwnedRadioNetworkRemaining(SquadUnit owner, double now)
+        {
             foreach (var network in radioNetworks)
-                if (network.State.owner == owner && network.EndsAt > now) return false;
-            return true;
+                if (network.State.owner == owner.UnitId && network.EndsAt > now) return network.EndsAt - now;
+            return 0;
         }
 
         internal bool PlaceRadioNetwork(Combatant actor, Vector3 point, int rank, double now)
