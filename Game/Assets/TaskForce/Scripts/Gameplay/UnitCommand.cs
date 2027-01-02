@@ -132,7 +132,6 @@ namespace TaskForce.Rts
         }
 
         public string TeamName { get; private set; }
-        internal string RetryRoster { get; private set; }
         public bool AcceptsWorldInput => encounterStarted && Time.timeScale > 0 && Time.frameCount > deploymentFrame &&
             ActiveEncounter?.WaveDemo?.Status.Phase != WavePhase.Cleared && ActiveEncounter?.MatchEnded != true;
         private bool encounterStarted;
@@ -261,7 +260,6 @@ namespace TaskForce.Rts
         private void AssignDeployment(IReadOnlyList<SquadFormation.Member> members, SquadFormation.Member leader, string name)
         {
             TeamName = name;
-            if (HasMapSettlement) RetryRoster = SquadGrowthPreset.Encode(name, members, leader);
             for (int index = selection.Units.Count - 1; index >= 0; index--)
             {
                 var unit = selection.Units[index];

@@ -40,11 +40,10 @@ namespace TaskForce.Rts
         internal void PrepareRetry()
         {
             var encounter = command.ActiveEncounter;
-            if (retry.HasValue || encounter?.IsProductionSurvival != true || !encounter.MatchEnded ||
-                command.RetryRoster == null) return;
+            if (retry.HasValue || encounter?.IsProductionSurvival != true || !encounter.MatchEnded) return;
 
             retry = (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, command.Map01RosterTest,
-                command.RetryRoster, encounter.Difficulty, traitProfile);
+                encounter.ReadRetryRoster(command.TeamName), encounter.Difficulty, traitProfile);
             ReturnToFormation();
         }
 

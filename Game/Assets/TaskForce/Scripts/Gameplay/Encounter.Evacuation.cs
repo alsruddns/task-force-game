@@ -21,13 +21,15 @@ namespace TaskForce.Rts
         internal string ReadRetryRoster(string teamName)
         {
             var members = new List<SquadFormation.Member>(squad.Count);
+            var plans = new List<GrowthPlan>(squad.Count);
             SquadFormation.Member leader = null;
             foreach (var unit in squad)
             {
                 members.Add(unit.DeploymentMember);
+                plans.Add(unit.AutoGrowth?.Plan);
                 if (unit.IsLeader) leader = unit.DeploymentMember;
             }
-            return SquadGrowthPreset.Encode(teamName, members, leader);
+            return SquadGrowthPreset.Encode(teamName, members, leader, plans);
         }
 
         private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated, string restoredRunId = null)

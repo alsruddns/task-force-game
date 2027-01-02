@@ -17750,6 +17750,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RetryKeepsTheEditedGrowthPlanButStartsFreshProgression()
+        {
+            string key = "TaskForce-RetryGrowthPlan-" + Guid.NewGuid().ToString("N");
+            string folder = Path.Combine(Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var oldRun = command.ActiveEncounter;
+                var original = command.SquadMembers.Single();
+                long startingSp = original.Progression.SkillPoints;
+                command.GetComponent<UnitSelection>().SelectSingle(original, false);
+                yield return null;
+                Click("Unit Details Button");
+                Click("Growth Panel Button");
+                Click("Open Growth Plan");
+                Click("Growth Plan AP 1");
+                Click("Growth Plan Auto");
+                Click("Growth Plan Close");
+                Assert.That(original.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+
+                original.Progression.AwardExperience(original.Progression.NextLevelExperience + .25m);
+                Assert.That(original.Progression.Level, Is.EqualTo(2));
+                Assert.That(original.Progression.Experience, Is.EqualTo(.25m));
+                Assert.That(command.InvestAttribute(original, GrowthAttribute.Health, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var evacuation = oldRun.Evacuation;
+                evacuation.Advance(MapEvacuationSettings.DefaultArrivalSeconds - evacuation.Elapsed);
+                Assert.That(original.Navigation.Agent.Warp(evacuation.VisibleSite.Value), Is.True);
+                Assert.That(command.BoardSelectedRescue(false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(oldRun.MatchEnded, Is.True);
+                string oldRunId = oldRun.RunId;
+                yield return null;
+                Click("Retry Match");
+                yield return null;
+                yield return null;
+
+                Click("Formation Plan 1");
+                Assert.That(GameObject.Find("Growth Plan Auto").GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("PlanOn")));
+                Assert.That(GameObject.Find("Growth Plan AP 1").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get("PlanHealth")));
+                Click("Growth Plan Close");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ActiveEncounter.RunId, Is.Not.EqualTo(oldRunId));
+                var fresh = command.SquadMembers.Single();
+                Assert.That(fresh.Progression.Level, Is.EqualTo(1));
+                Assert.That(fresh.Progression.Experience, Is.Zero);
+                Assert.That(fresh.Progression.SkillPoints, Is.EqualTo(startingSp));
+                Assert.That(fresh.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(fresh.Progression.AttributePoints, Is.Zero);
+                Assert.That(fresh.AutoGrowth.Spent(false, 0), Is.True);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedResultRetryOpensEditableStartingRosterAndCreatesFreshMatch()
         {
             UnitCommand.SelectMap01RosterTest(false);

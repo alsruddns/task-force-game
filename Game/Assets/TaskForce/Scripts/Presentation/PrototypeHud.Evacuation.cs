@@ -111,7 +111,7 @@ namespace TaskForce.Rts
                 if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
                 if (retryMatch != null)
                 {
-                    retryMatch.gameObject.SetActive(encounter.IsProductionSurvival && command.RetryRoster != null);
+                    retryMatch.gameObject.SetActive(encounter.IsProductionSurvival);
                     retryMatchLabel.text = UiText.Get("SettlementRetry");
                 }
                 var rows = new StringBuilder();

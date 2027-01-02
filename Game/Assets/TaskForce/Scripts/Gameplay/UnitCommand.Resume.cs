@@ -73,7 +73,6 @@ namespace TaskForce.Rts
                 staged.CameraBookmarks.Restore(saved.cameraBookmarks);
                 staged.MapNotes.Restore(saved.mapNotes);
                 TeamName = saved.squad.teamName;
-                RetryRoster = staged.ReadRetryRoster(TeamName);
                 ActiveEncounter = staged;
                 staged.BindExplorationCamera(GetComponent<RtsInputController>()?.CameraController?.ViewCamera);
                 staged.AttachEncyclopedia(profile, settings.supplies);

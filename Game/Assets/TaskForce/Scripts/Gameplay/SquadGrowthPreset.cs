@@ -40,7 +40,8 @@ namespace TaskForce.Rts
 
         internal static string Encode(SquadFormation squad) => Encode(squad.TeamName, squad.Members, squad.Leader);
 
-        internal static string Encode(string teamName, IReadOnlyList<SquadFormation.Member> roster, SquadFormation.Member teamLeader)
+        internal static string Encode(string teamName, IReadOnlyList<SquadFormation.Member> roster,
+            SquadFormation.Member teamLeader, IReadOnlyList<GrowthPlan> livePlans = null)
         {
             var members = new Entry[roster.Count];
             int leader = -1;
@@ -49,7 +50,7 @@ namespace TaskForce.Rts
                 var member = roster[i];
                 members[i] = new Entry
                 {
-                    role = member.RoleId, name = member.Name, plan = member.Growth,
+                    role = member.RoleId, name = member.Name, plan = livePlans?[i] ?? member.Growth,
                     id = member.Id, recovery = member.RecoveryOptions,
                     traits = new[] { CommonTraits.Id(member.TraitAt(0)), CommonTraits.Id(member.TraitAt(1)) }
                 };
