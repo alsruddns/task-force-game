@@ -94,6 +94,7 @@ namespace TaskForce.Rts
             if (!result.IsPrimaryBasicHealthLoss) return;
             actor.ConsumeResonanceResult(result, creatureId, point);
             actor.ConsumePyroBurnResult(result, point);
+            actor.ConsumeMachineSecondaryHealthResult(result, creature);
         }
 
         internal HealthEffectResult PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,

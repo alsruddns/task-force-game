@@ -864,8 +864,17 @@ namespace TaskForce.Rts
             if (CanToggleMachineSecondaryHealth) machineSecondaryHealthEnabled = !machineSecondaryHealthEnabled;
         }
 
-        // Consumes one already finalized primary game-health result. The secondary changes do not publish another result.
-        internal int ApplyMachineSecondaryHealthResult(Combatant primary, double resolvedHealthLoss)
+        internal void ConsumeMachineSecondaryHealthResult(HealthEffectResult result, Combatant primary)
+        {
+            if (!result.IsPrimaryBasicHealthLoss || result.SourceEntityId != squadMember?.UnitId ||
+                primary == null || !Guid.TryParseExact(result.TargetEntityId, "N", out var primaryId) ||
+                primaryId != primary.WorldEntityId) return;
+
+            ApplyMachineSecondaryHealthResult(primary, -result.HealthDelta, result.EventId);
+        }
+
+        internal int ApplyMachineSecondaryHealthResult(Combatant primary, double resolvedHealthLoss,
+            Guid? primaryEventId = null)
         {
             if (!MachineSecondaryHealthActive || !double.IsFinite(resolvedHealthLoss) || resolvedHealthLoss <= 0 ||
                 primary == null || primary.encounter != encounter || !primary.Enemy || primary.Monster == null ||
@@ -882,7 +891,13 @@ namespace TaskForce.Rts
                 Vector3 position = creature.transform.position;
                 if ((MapRoute.Flat(position) - point).sqrMagnitude > radiusSquared ||
                     !encounter.SameSupportFloor(center, position)) continue;
+                double before = creature.Health;
+                Guid id = creature.WorldEntityId;
                 creature.ReceiveDirectHealthDamage(change, origin: MatchDamageOrigin.Status);
+                if (primaryEventId.HasValue)
+                    encounter.PublishHealthEffectResult(squadMember.UnitId, id.ToString("N"),
+                        ClassSkills.MachineIncendiary.Id, ClassSkills.MachineIncendiary.DamageClassification,
+                        creature.Health - before, primaryEventId: primaryEventId, activationId: primaryEventId);
                 affected++;
             }
             return affected;

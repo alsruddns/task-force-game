@@ -2529,6 +2529,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MachineWConsumesOnlyOwnedPrimaryHealthWhileToggled()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MachineWHealthResult-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Machine W result";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add " + ClassSkills.MachineGunner);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var other = command.SquadMembers[0];
+                var owner = command.SquadMembers[1];
+                var actor = owner.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var primary = Spawn(0);
+                var inside = Spawn(.8f);
+                var outside = Spawn(1.5f);
+                double original = inside.Health;
+                double outsideHp = outside.Health;
+                var results = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += results.Add;
+
+                encounter.PublishBasicCreatureHealthChange(primary, owner, -100, critical: false);
+                Assert.That(inside.Health, Is.EqualTo(original));
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.MachineSecondaryHealthActive, Is.True);
+
+                encounter.PublishBasicCreatureHealthChange(primary, other, -100, critical: false);
+                encounter.PublishBasicCreatureHealthChange(primary, owner, 0, critical: false, shieldDelta: -100);
+                Assert.That(inside.Health, Is.EqualTo(original));
+
+                results.Clear();
+                encounter.PublishBasicCreatureHealthChange(primary, owner, -100, critical: false);
+                Assert.That(inside.Health, Is.EqualTo(original - 50));
+                Assert.That(outside.Health, Is.EqualTo(outsideHp));
+                Assert.That(results.Count, Is.EqualTo(2));
+                Assert.That(results[1].PrimaryEventId, Is.EqualTo(results[0].EventId));
+                Assert.That(results[1].HealthDelta, Is.EqualTo(-50));
+                actor.ConsumeMachineSecondaryHealthResult(results[1], inside);
+                Assert.That(outside.Health, Is.EqualTo(outsideHp));
+                Assert.That(results.Count, Is.EqualTo(2));
+
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(actor.MachineSecondaryHealthActive, Is.False);
+                encounter.PublishBasicCreatureHealthChange(primary, owner, -100, critical: false);
+                Assert.That(inside.Health, Is.EqualTo(original - 50));
+
+                Combatant Spawn(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(new Vector2(-1050 + offset, -1160), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, "infected-standard");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RiotQUsesOwnedShieldOnlyPrimaryResults()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RiotShieldResult-" + Guid.NewGuid().ToString("N"));
