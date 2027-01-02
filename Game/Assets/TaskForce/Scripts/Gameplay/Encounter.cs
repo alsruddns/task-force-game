@@ -986,6 +986,7 @@ namespace TaskForce.Rts
                 id = creature.WorldEntityId.ToString("N"), definition = definition.Id, habitat = definition.Habitat,
                 anchor = anchor, heightOffset = offset
             }, supportMap.Bounds, definition);
+            if (creature.StealthDetectionRadius > 0) enemyDetectors.Add(creature);
             if (definition.IlluminationSuppressionRadius > 0) illuminationSuppressors.Add(creature);
             return creature;
         }

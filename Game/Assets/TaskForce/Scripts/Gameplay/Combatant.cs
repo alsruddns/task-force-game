@@ -337,7 +337,7 @@ namespace TaskForce.Rts
             Monster = Enemy ? monster : null;
             creatureHealthMaximum = Monster?.Health ?? 0;
             monsterMana = new MonsterMana(Monster?.ManaProfile ?? default);
-            StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
+            StealthDetectionRadius = Enemy ? Monster?.ConcealmentRevealRadius ?? stats.stealthDetectionRadius : 0;
             creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch

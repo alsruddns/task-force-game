@@ -4738,6 +4738,95 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CatalogObserverReadsScoutStealthAndSniperGhillie()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GhillieObserver-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Observer test";
+                ClickRosterTestButton("Map01 Test Add scout");
+                ClickRosterTestButton("Map01 Test Add sniper");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var scout = command.SquadMembers[0];
+                var sniper = command.SquadMembers[1];
+                var scoutActor = scout.GetComponent<Combatant>();
+                var sniperActor = sniper.GetComponent<Combatant>();
+                var origin = new Vector3(-1050, 0, -1200);
+                Assert.That(scout.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(sniper.Navigation.Agent.Warp(origin + Vector3.forward), Is.True);
+
+                selection.SelectSingle(scout, false);
+                Train(scout, 2);
+                var input = command.GetComponent<RtsInputController>();
+                input.ToggleSkillPanel();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                selection.SelectSingle(sniper, false);
+                Train(sniper, 3);
+                command.ToggleProneSelected();
+                scoutActor.ApplyOrder(Order.Stop, null, playerIssued: true);
+                sniperActor.ApplyOrder(Order.Stop, null, playerIssued: true);
+
+                var encounter = command.ActiveEncounter;
+                var far = origin + Vector3.right * 51;
+                var hound = encounter.SpawnMonster(far, "mutant-hound");
+                Assert.That(hound, Is.Not.Null);
+                hound.SetOrder(Order.Stop);
+                Assert.That(hound.StealthDetectionRadius, Is.EqualTo(50));
+                yield return null;
+                AssertVisibility(false);
+
+                var near = origin + Vector3.right * 49;
+                Assert.That(hound.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(near), Is.True);
+                yield return null;
+                AssertVisibility(true);
+
+                Assert.That(hound.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(far), Is.True);
+                yield return null;
+                AssertVisibility(false);
+                command.ToggleProneSelected();
+                Assert.That(sniperActor.IsVisibleToWaveObservers(Time.timeAsDouble), Is.True);
+                Assert.That(scoutActor.IsVisibleToWaveObservers(Time.timeAsDouble), Is.False);
+
+                void Train(SquadUnit unit, int ranks)
+                {
+                    unit.Progression.AwardExperience(100000);
+                    for (int rank = 0; rank < ranks; rank++)
+                        Assert.That(command.InvestSkill(unit, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+
+                void AssertVisibility(bool expected)
+                {
+                    double now = Time.timeAsDouble;
+                    Assert.That(scoutActor.IsConcealed(now), Is.True, "Scout toggle");
+                    Assert.That(sniperActor.GhillieSuitActive(now), Is.True, "Sniper ghillie state");
+                    Assert.That(scoutActor.IsVisibleToWaveObservers(now), Is.EqualTo(expected), "Scout observer result");
+                    Assert.That(sniperActor.IsVisibleToWaveObservers(now), Is.EqualTo(expected), "Sniper observer result");
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DisruptionCausesCreatureContactHealthLossUntilExpiry()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureContact-" + Guid.NewGuid().ToString("N"));

@@ -153,9 +153,11 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool IsWaveDestination(double now)
+        private bool IsWaveDestination(double now) =>
+            CanReceiveMatchEffects && InstallationOwner?.HasExtracted == false && IsVisibleToWaveObservers(now);
+
+        internal bool IsVisibleToWaveObservers(double now)
         {
-            if (!CanReceiveMatchEffects || InstallationOwner?.HasExtracted != false) return false;
             if (!IsConcealed(now)) return true;
             if (waveDetectionFrame != Time.frameCount)
             {
