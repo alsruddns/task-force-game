@@ -1505,6 +1505,86 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01SurveyFacilityMarkerTracksTheDisplayedSurfaceWhenCyclingSquad()
+        {
+            string key = "TaskForce-SurveyMarkerFloor-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            GameObject overheadDeck = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.ElectronicWarfareRoleId);
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var floors = command.FloorRules;
+                var owner = command.SquadMembers[0];
+                var observer = command.SquadMembers[1];
+                var input = command.GetComponent<RtsInputController>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                Assert.That(ClassSkills.SurveyFacility.TryGetRank(1, out var rank), Is.True);
+                Assert.That(encounter.PlaceSurveyFacility(owner.GetComponent<Combatant>(), pad, 0, rank), Is.True);
+                var facility = encounter.Installations.Single();
+                var graphic = Object.FindFirstObjectByType<SurveyFacilityMapGraphic>();
+                Assert.That(graphic, Is.Not.Null);
+
+                // Give the ground fixture an overhead surface without changing the authored map.
+                overheadDeck = new GameObject("Survey marker floor fixture") { layer = LayerMask.NameToLayer("Ground") };
+                overheadDeck.transform.position = facility.transform.position + Vector3.up * 4.9f;
+                overheadDeck.AddComponent<BoxCollider>().size = new Vector3(6, .2f, 6);
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", overheadDeck.AddComponent<MapFloorSurface>());
+                var lower = GameObject.Find("Forward base | Floor 1 massing").GetComponent<BoxCollider>().bounds;
+                var upper = GameObject.Find("Forward base | Floor 2 massing").GetComponent<BoxCollider>().bounds;
+                var ledge = new Vector3(lower.center.x, lower.max.y, (lower.max.z + upper.max.z) * .5f);
+                Assert.That(observer.Navigation.TrySpawnPosition(ledge, .75f, out var upperPosition), Is.True);
+                Assert.That(observer.Navigation.Agent.Warp(upperPosition), Is.True);
+                Physics.SyncTransforms();
+                yield return null;
+                Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+
+                input.CycleAndFocusSquadMember();
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(observer));
+                Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+                Assert.That(floors.IsExplorationFloorDisplayed(facility.transform.position), Is.False);
+                Assert.That(graphic.MarkerCount, Is.Zero);
+                Assert.That(facility.Active, Is.True);
+
+                input.CycleAndFocusSquadMember();
+                yield return null;
+                yield return null;
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(owner));
+                Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+                Assert.That(graphic.MarkerCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                if (overheadDeck != null) Object.Destroy(overheadDeck);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

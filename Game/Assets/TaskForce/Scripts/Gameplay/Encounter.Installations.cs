@@ -386,7 +386,7 @@ namespace TaskForce.Rts
             markers.Clear();
             foreach (var value in installations)
                 if (value.Kind == InstallationKind.SurveyFacility && value.Active && value.ExpiresAt > now &&
-                    supportFloors.FloorAt(value.transform.position) <= supportFloors.DisplayedFloor)
+                    MapSurfaceDisplayed(value.transform.position))
                     markers.Add(value.transform.position);
         }
 
