@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     {
         private RectTransform companionWorkPanel;
         private Button companionWorkToggle, companionPrevious, companionNext, companionRepair, companionStop, companionPickup;
-        private Text companionWorkToggleLabel, companionWorkTitle, companionWorkNotice;
+        private Text companionWorkToggleLabel, companionWorkTitle, companionWorkNotice, companionResourceFlow;
         private Text companionRepairLabel, companionStopLabel, companionPickupLabel;
         private readonly Button[] companionCargoSlots = new Button[UnitInventory.CargoSlots];
         private readonly Text[] companionCargoLabels = new Text[UnitInventory.CargoSlots];
@@ -48,6 +48,8 @@ namespace TaskForce.Rts
 
             companionWorkNotice = CreateLabel("Support Companion Feedback", companionWorkPanel, 10, 75, 428);
             companionWorkNotice.fontSize = 13;
+            companionResourceFlow = CreateLabel("Support Companion Resource Flow", companionWorkPanel, 10, 97, 428);
+            companionResourceFlow.fontSize = 13;
             companionWorkPanel.gameObject.SetActive(false);
         }
 
@@ -77,6 +79,15 @@ namespace TaskForce.Rts
                     repair.Energy, RepairCompanion.MaximumEnergy)
                 : UiText.Get("CompanionCargoStatus", owner, cargo.Health, CargoCompanion.MaximumHealth);
             companionWorkTitle.text = input.CompanionSelectionOrdinal + ". " + companionWorkTitle.text;
+
+            var flow = repair?.ResourceFlow ?? default;
+            bool showFlow = flow.Energy != 0;
+            companionResourceFlow.gameObject.SetActive(showFlow);
+            companionWorkPanel.sizeDelta = new Vector2(448, showFlow ? 124 : 102);
+            if (showFlow)
+                companionResourceFlow.text = flow.Health > 0
+                    ? UiText.Get("CompanionRepairFlow", flow.Health, -flow.Energy)
+                    : UiText.Get("CompanionRecoveryFlow", flow.Energy);
 
             companionRepair.gameObject.SetActive(repair != null);
             companionStop.gameObject.SetActive(repair != null);

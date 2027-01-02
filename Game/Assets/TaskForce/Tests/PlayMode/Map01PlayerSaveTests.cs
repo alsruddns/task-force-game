@@ -18279,6 +18279,76 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RepairCompanionHudShowsLiveEnergyFlowAcrossContinueAndStop()
+        {
+            const string name = "Repair companion energy flow";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = name;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var engineer = command.SquadMembers.Single();
+            var actor = engineer.GetComponent<Combatant>();
+            engineer.Progression.AwardExperience(100000);
+            Assert.That(engineer.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            var point = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, point, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+            Assert.That(engineer.Inventory.TryStore(item), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(actor, 0, item, point, 0, now), Is.True);
+            encounter.AdvanceInstallations(now + item.Definition.Duration + .02, .01f);
+            var facility = encounter.Installations.Single();
+            facility.Damage(100);
+
+            var companion = encounter.RegisterRepairCompanion(engineer, point, 100);
+            Assert.That(companion, Is.Not.Null);
+            var companionId = companion.Id;
+            command.GetComponent<UnitSelection>().SelectSingle(engineer, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Support Companion Work");
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(FlowText(), Is.EqualTo(UiText.Get("CompanionRecoveryFlow", 1.5)));
+
+            Assert.That(encounter.BeginCompanionRepair(companion, facility), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(FlowText(), Is.EqualTo(UiText.Get("CompanionRepairFlow", 30, 1)));
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            companion = encounter.RepairCompanions[companionId];
+            command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers.Single(), false);
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Support Companion Work");
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(FlowText(), Is.EqualTo(UiText.Get("CompanionRepairFlow", 30, 1)));
+
+            Click("Stop Companion Repair");
+            double before = companion.Energy;
+            companion.Advance(.5f);
+            Assert.That(companion.Energy - before, Is.EqualTo(.75).Within(.001));
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(FlowText(), Is.EqualTo(UiText.Get("CompanionRecoveryFlow", 1.5)));
+            Assert.That(GameObject.Find("Support Companion Feedback").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("CompanionRepairStopped")));
+
+            static string FlowText() => GameObject.Find("Support Companion Resource Flow")?.GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator RepairCompanionResumesWalkingReservationAndRepairsOnlyAtContact()
         {
             const string name = "Walking repair companion";

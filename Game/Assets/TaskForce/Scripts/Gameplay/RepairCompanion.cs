@@ -34,6 +34,10 @@ namespace TaskForce.Rts
         private int nextCorner;
         private Vector3 targetAtPlan;
         internal bool Approaching => path != null;
+        internal (double Health, double Energy) ResourceFlow =>
+            CanTargetRepair(Installation) && AtContact(Installation)
+                ? (HealthPerSecond, -EnergyPerSecond)
+                : (0, Energy < MaximumEnergy ? IdleEnergyPerSecond : 0);
 
         internal static bool ValidEnergy(double energy) => double.IsFinite(energy) && energy >= 0 && energy <= MaximumEnergy;
 
