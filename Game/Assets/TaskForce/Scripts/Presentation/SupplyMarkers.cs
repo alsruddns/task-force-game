@@ -77,23 +77,14 @@ namespace TaskForce.Rts
         {
             if (crate?.IsLooseSupply != true || crate.MarkerItem?.Definition is not ItemDefinition item || inventory == null)
                 return null;
-            string effect = item.Kind switch
+            string effect = UiText.DisplayRecoveryConsumable(item) ?? (item.Effect switch
             {
-                ItemKind.Treatment => UiText.Get("EncyclopediaTreatment", item.TreatmentHealing),
-                ItemKind.InfectionCure => UiText.Get("EncyclopediaCure"),
-                _ => item.Effect switch
-                {
-                    ItemEffect.Energy => UiText.Get("EncyclopediaEnergy", item.Magnitude),
-                    ItemEffect.Stamina => UiText.Get("EncyclopediaStamina", item.Magnitude),
-                    ItemEffect.HealthUp => UiText.Get("EncyclopediaHealthUp", item.Magnitude, item.Duration),
-                    ItemEffect.Mobility => UiText.Get("EncyclopediaMobility", item.Magnitude, item.Duration),
-                    ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
-                    ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
-                    ItemEffect.Backpack => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
-                    ItemEffect.Fuel => UiText.Get("EncyclopediaFuel"),
-                    _ => null
-                }
-            };
+                ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
+                ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
+                ItemEffect.Backpack => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
+                ItemEffect.Fuel => UiText.Get("EncyclopediaFuel"),
+                _ => null
+            });
             if (effect == null) return null;
 
             string counts = UiText.Get("SupplyPreviewCounts", crate.ItemCount, inventory.Count(item.Id), inventory.GeneralStackLimit(item));

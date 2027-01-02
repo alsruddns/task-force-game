@@ -251,8 +251,13 @@ namespace TaskForce.Rts
                     ? description + "\n" + FormationPanel.EquipmentReviewDetail(review, item == inventorySubject.DisplayEquipment)
                     : description;
             }
+            if (UiText.DisplayRecoveryConsumable(item?.Definition) is string recovery)
+                catalog = recovery + "\n" + UiText.Get("InventoryRecoveryStackLimit", inventorySubject.GeneralStackLimit(item.Definition));
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
-                catalog = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
+            {
+                string targeting = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
+                catalog = catalog == null ? targeting : catalog + "\n" + targeting;
+            }
             if (item?.Definition.Effect == ItemEffect.SmokeArea)
             {
                 var smoke = item.Definition;

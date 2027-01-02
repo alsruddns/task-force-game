@@ -309,8 +309,8 @@ namespace TaskForce.Rts
                         detail += "\n" + UiText.Get("EncyclopediaShockGuard", InventoryCatalog.ShockGuardRadius,
                             InventoryCatalog.ShockGuardDuration, item.Cooldown);
                 }
-                else if (item.Kind == ItemKind.Treatment)
-                    detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);
+                else if (UiText.DisplayRecoveryConsumable(item) is string recovery)
+                    detail += "\n\n" + recovery;
                 else if (item.Effect == ItemEffect.NightVision)
                     detail += "\n\n" + UiText.Get("NightVisionGuide", item.Magnitude, EquipmentContent.NightVisionCritical * 100);
                 else if (item.Installation.HasValue)
@@ -340,16 +340,10 @@ namespace TaskForce.Rts
                         .Where(role => item.Compatible(role.id)).Select(role => UiText.Role(role.id, role.label))));
                 else if (item.Kind == ItemKind.Part)
                     detail += "\n\n" + UiText.Get("EncyclopediaPartNote");
-                else if (item.Kind == ItemKind.InfectionCure)
-                    detail += "\n\n" + UiText.Get("EncyclopediaCure");
                 else
                 {
                     string effect = item.Effect switch
                     {
-                        ItemEffect.Energy => "EncyclopediaEnergy",
-                        ItemEffect.Stamina => "EncyclopediaStamina",
-                        ItemEffect.HealthUp => "EncyclopediaHealthUp",
-                        ItemEffect.Mobility => "EncyclopediaMobility",
                         ItemEffect.Guard => "EncyclopediaGuard",
                         ItemEffect.Fuel => "EncyclopediaFuel",
                         _ => null

@@ -10627,6 +10627,84 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RecoveryConsumableHoverUsesCatalogEffectsAndTheLiveStackLimit()
+        {
+            string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Recovery tooltips";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var energy = InventoryCatalog.FindPickup("energy");
+                var mobility = InventoryCatalog.FindPickup("mobility-up");
+                var stamina = InventoryCatalog.FindPickup("stamina");
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(mobility)), Is.True);
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(stamina)), Is.True);
+                int energySlot = SlotFor(energy);
+                int mobilitySlot = SlotFor(mobility);
+                int staminaSlot = SlotFor(stamina);
+                yield return null;
+
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                Hover(energySlot, EventTriggerType.PointerEnter);
+                string english = Tooltip();
+                Assert.That(english, Does.Contain(UiText.Get("EncyclopediaEnergy", energy.Magnitude)));
+                Assert.That(english, Does.Contain(UiText.Get("InventoryRecoveryStackLimit", unit.Inventory.GeneralStackLimit(energy))));
+
+                Assert.That(UiText.KoreanAvailable, Is.True);
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                yield return null;
+                Assert.That(Tooltip(), Does.Contain(UiText.Get("EncyclopediaEnergy", energy.Magnitude)).And.Not.EqualTo(english));
+                Hover(energySlot, EventTriggerType.PointerExit);
+                Hover(staminaSlot, EventTriggerType.PointerEnter);
+                Assert.That(Tooltip(), Does.Contain(UiText.Get("EncyclopediaStamina", stamina.Magnitude)));
+                Hover(staminaSlot, EventTriggerType.PointerExit);
+                Hover(mobilitySlot, EventTriggerType.PointerEnter);
+                Assert.That(Tooltip(), Does.Contain(UiText.Get("EncyclopediaMobility", mobility.Magnitude, mobility.Duration)));
+
+                var crate = SupplyCrate.CreateBundle(unit.transform.position, mobility, 1, 1, SupplySource.Dropped);
+                Assert.That(SupplyMarkers.DescribeSupportPickup(crate, unit.Inventory),
+                    Does.Contain(UiText.Get("EncyclopediaMobility", mobility.Magnitude, mobility.Duration)));
+                Click("Inventory F" + (mobilitySlot + 1));
+                Assert.That(unit.Inventory.At(mobilitySlot), Is.Null);
+                var effect = actor.ReadItemEffect(ItemEffect.Mobility, Time.timeAsDouble);
+                Assert.That(effect.Bonus, Is.EqualTo(mobility.Magnitude));
+                Assert.That(effect.Remaining, Is.EqualTo(mobility.Duration).Within(.001));
+
+                int SlotFor(ItemDefinition item) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(index => unit.Inventory.At(index)?.Definition == item);
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static void Hover(int slot, EventTriggerType eventType) =>
+                GameObject.Find("Inventory F" + (slot + 1)).GetComponent<EventTrigger>().triggers
+                    .Single(trigger => trigger.eventID == eventType).callback.Invoke(null);
+
+            static string Tooltip() => GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator Map01ContinueOrdersRecoverableSlotsByTheDisplayedCheckpointTime()
         {
             UnitCommand.SelectMap01RosterTest(false);

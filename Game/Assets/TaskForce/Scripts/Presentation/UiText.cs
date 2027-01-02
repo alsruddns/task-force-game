@@ -478,6 +478,7 @@ namespace TaskForce.Rts
                 "보급 1묶음 {0}개 · 사거리 {1:0.#}m · 반경 {2:0.#}m · {3:0.#}초 · 괴수 이동속도 −{4:0.#}% · 슬롯당 {5}개"),
             ["InventorySmokeMarker"] = ("Smoke {0:0}s", "연막 {0:0}초"),
             ["EncyclopediaInstantConsumableLimits"] = ("Instant use. Max per slot: {0}.", "즉시 사용 · 슬롯당 최대 {0}개."),
+            ["InventoryRecoveryStackLimit"] = ("Max per slot: {0}.", "슬롯당 최대 {0}개."),
             ["EncyclopediaLegacyGuard"] = ("Retained in earlier saves. No new loot.", "이전 저장에 있던 아이템입니다. 새 파밍에서는 나오지 않습니다."),
             ["SupplyPreviewCounts"] = ("On ground {0} · Carried {1} · Max per slot {2}", "바닥 {0}개 · 보유 {1}개 · 슬롯당 최대 {2}개"),
             ["SupplyPreviewFits"] = ("Fits in current inventory", "현재 인벤토리에 보관 가능"),
@@ -2129,6 +2130,21 @@ namespace TaskForce.Rts
 
         internal static string Get(string key, params object[] args) =>
             Format(key, IsKorean, args);
+
+        internal static string DisplayRecoveryConsumable(ItemDefinition item) => item?.Kind switch
+        {
+            ItemKind.Treatment => Get("EncyclopediaTreatment", item.TreatmentHealing),
+            ItemKind.InfectionCure => Get("EncyclopediaCure"),
+            ItemKind.Active => item.Effect switch
+            {
+                ItemEffect.Energy => Get("EncyclopediaEnergy", item.Magnitude),
+                ItemEffect.Stamina => Get("EncyclopediaStamina", item.Magnitude),
+                ItemEffect.HealthUp => Get("EncyclopediaHealthUp", item.Magnitude, item.Duration),
+                ItemEffect.Mobility => Get("EncyclopediaMobility", item.Magnitude, item.Duration),
+                _ => null
+            },
+            _ => null
+        };
 
         internal static string DisplayPartEffect(ItemDefinition item)
         {
