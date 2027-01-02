@@ -2,6 +2,8 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -502,6 +504,78 @@ namespace TaskForce.Rts.Tests
                 UnitCommand.Map01RosterTestDirectoryOverride = null;
                 PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01ShowsApprovedExtremeContaminationNameInBothLanguages()
+        {
+            string key = "TaskForce-TerrainTierLabel-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            string previousLanguage = UiText.PreferredLanguage;
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                var input = command.GetComponent<RtsInputController>();
+                var view = input.CameraController;
+                member.Navigation.Stop();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Vector3 point = member.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 2, out var inspectionPoint), Is.True);
+                view.FocusMapPoint(point);
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Click("Toggle Quick Display");
+                Click("Preview Terrain Contamination");
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = view.ViewCamera.WorldToScreenPoint(inspectionPoint) });
+                yield return null;
+                yield return null;
+                Assert.That(input.TryTerrainInspectionPoint(out _, out var hoveredPoint), Is.True);
+                for (int i = 0; i < 17; i++) encounter.RecordTerrainDefeat(member.transform.position, 4);
+                if (encounter.TerrainContaminationAt(hoveredPoint).Tier != 5)
+                    for (int i = 0; i < 17; i++) encounter.RecordTerrainDefeat(hoveredPoint, 4);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(encounter.TerrainContaminationAt(member.transform.position).Tier, Is.EqualTo(5));
+
+                var status = GameObject.Find("Skill Status").GetComponent<Text>();
+                var hover = GameObject.Find("Terrain Contamination Hover Text").GetComponent<Text>();
+                Assert.That(status.text, Does.Contain("EXTREME"));
+                Assert.That(hover.text, Does.Contain("EXTREME"));
+                Click("HUD Language Button");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(UiText.IsKorean, Is.True);
+                Assert.That(status.text, Does.Contain("초특급").And.Not.Contain("극심"));
+                Assert.That(hover.text, Does.Contain("초특급").And.Not.Contain("극심"));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                Time.timeScale = previousScale;
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(key);
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
         }

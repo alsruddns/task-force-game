@@ -1376,7 +1376,7 @@ namespace TaskForce.Rts
             ["TerrainContaminationTier2"] = ("MODERATE", "중"),
             ["TerrainContaminationTier3"] = ("HIGH", "상"),
             ["TerrainContaminationTier4"] = ("SEVERE", "특급"),
-            ["TerrainContaminationTier5"] = ("EXTREME", "극심"),
+            ["TerrainContaminationTier5"] = ("EXTREME", "초특급"),
             ["TerrainContaminationTier6"] = ("CRITICAL", "치명"),
             ["InventoryCatalogPassiveActive"] = ("active", "적용 중"),
             ["InventoryCatalogPassiveWhenEquipped"] = ("while equipped", "장착 시"),
