@@ -20,7 +20,7 @@ namespace TaskForce.Rts
         private VisibleCreatureMapGraphic mapCreatures;
         private SupportFacilityMapGraphic mapSupportFacilities;
         private StaticSupportMapGraphic mapStaticSupport;
-        private RectTransform mapStaticSupportSelection;
+        private StaticSupportSelectionGraphic mapStaticSupportSelection;
         private Text mapStaticSupportDetails, mapStaticSupportSpecialization;
         private System.Guid? selectedStaticSupport;
         private readonly List<(System.Guid Id, SquadUnit Owner, Vector3 Position, float Radius, double Remaining)> mapStaticSupportEntries = new();
@@ -128,9 +128,14 @@ namespace TaskForce.Rts
             mapStaticSupport.raycastTarget = false;
             mapStaticSupport.color = new Color(.74f, .63f, 1f);
             SetMapRect(mapStaticSupport.rectTransform, Vector2.zero, Vector2.one);
-            mapStaticSupportSelection = CreateBarPart("Minimap selected support marker", disasterMap, MapSelectedColor);
-            mapStaticSupportSelection.pivot = Vector2.one * .5f;
-            mapStaticSupportSelection.localRotation = SelectedDiamond;
+            var selectionMarker = new GameObject("Minimap selected support marker", typeof(RectTransform),
+                typeof(StaticSupportSelectionGraphic));
+            selectionMarker.transform.SetParent(disasterMap, false);
+            mapStaticSupportSelection = selectionMarker.GetComponent<StaticSupportSelectionGraphic>();
+            mapStaticSupportSelection.color = MapSelectedColor;
+            mapStaticSupportSelection.raycastTarget = false;
+            mapStaticSupportSelection.rectTransform.pivot = Vector2.one * .5f;
+            mapStaticSupportSelection.rectTransform.localRotation = SelectedDiamond;
             mapStaticSupportSelection.gameObject.SetActive(false);
             var supportDetails = CreatePanel("Minimap support details", disasterMap, Vector2.up,
                 new Vector2(-6, 0), new Vector2(274, 160));
@@ -339,7 +344,12 @@ namespace TaskForce.Rts
                 foreach (var entry in mapStaticSupportEntries)
                 {
                     if (entry.Id != id) continue;
-                    SetMapMarker(mapStaticSupportSelection, MapCoordinates(bounds, MapRoute.Flat(entry.Position)), 8);
+                    bool showFrame = command.Display.UsesColorVisionCues;
+                    var rect = mapStaticSupportSelection.rectTransform;
+                    var rotation = showFrame ? Quaternion.identity : SelectedDiamond;
+                    if (rect.localRotation != rotation) rect.localRotation = rotation;
+                    mapStaticSupportSelection.ShowFrame = showFrame;
+                    SetMapMarker(rect, MapCoordinates(bounds, MapRoute.Flat(entry.Position)), showFrame ? 10 : 8);
                     mapStaticSupportSelection.gameObject.SetActive(true);
                     mapStaticSupportDetails.text = UiText.Get("MinimapStaticSupportSelected",
                         entry.Owner.DeploymentMember?.Name ?? entry.Owner.name, entry.Radius,
@@ -740,6 +750,50 @@ namespace TaskForce.Rts
             mesh.AddVert(center + new Vector2(halfSize, -halfSize), tint, Vector2.zero);
             mesh.AddVert(center + new Vector2(-halfSize, -halfSize), tint, Vector2.zero);
             mesh.AddTriangle(index, index + 1, index + 2);
+        }
+    }
+
+    internal sealed class StaticSupportSelectionGraphic : Image
+    {
+        private bool showFrame;
+        internal bool ShowFrame
+        {
+            get => showFrame;
+            set
+            {
+                if (showFrame == value) return;
+                showFrame = value;
+                SetVerticesDirty();
+            }
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            if (!showFrame)
+            {
+                base.OnPopulateMesh(mesh);
+                return;
+            }
+
+            mesh.Clear();
+            Rect outer = rectTransform.rect;
+            var inner = Rect.MinMaxRect(outer.xMin + 1, outer.yMin + 1, outer.xMax - 1, outer.yMax - 1);
+            AddCorners(mesh, outer);
+            AddCorners(mesh, inner);
+            for (int edge = 0; edge < 4; edge++)
+            {
+                int next = (edge + 1) % 4;
+                mesh.AddTriangle(edge, next, next + 4);
+                mesh.AddTriangle(next + 4, edge + 4, edge);
+            }
+        }
+
+        private static void AddCorners(VertexHelper mesh, Rect rect)
+        {
+            mesh.AddVert(new Vector2(rect.xMin, rect.yMax), Color.white, Vector2.zero);
+            mesh.AddVert(rect.max, Color.white, Vector2.zero);
+            mesh.AddVert(new Vector2(rect.xMax, rect.yMin), Color.white, Vector2.zero);
+            mesh.AddVert(rect.min, Color.white, Vector2.zero);
         }
     }
 

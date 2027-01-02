@@ -509,6 +509,118 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SelectedFixedSupportOutlineLeavesTheFacilityMarkerUncovered()
+        {
+            string key = "TaskForce-FixedSupportSelectionOutline-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.SupplyScanRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                Assert.That(member.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3,
+                    .6f, out var launch), Is.True);
+                Assert.That(member.Navigation.Agent.Warp(launch), Is.True);
+                member.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
+                Assert.That(command.ActiveEncounter.PlaceStaticSupport(member, 300), Is.True);
+                yield return null;
+
+                var details = new System.Collections.Generic.List<(System.Guid Id, SquadUnit Owner, Vector3 Position,
+                    float Radius, double Remaining)>();
+                command.ActiveEncounter.ReadStaticSupportDetails(details, Time.timeAsDouble);
+                var minimap = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                var uv = PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, MapRoute.Flat(details.Single().Position));
+                var screen = RectTransformUtility.WorldToScreenPoint(null,
+                    minimap.TransformPoint(minimap.rect.min + Vector2.Scale(minimap.rect.size, uv)));
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.HandleMinimapClick(screen, null,
+                    UnityEngine.EventSystems.PointerEventData.InputButton.Left, focused: true), Is.True);
+                Canvas.ForceUpdateCanvases();
+
+                var selection = Object.FindFirstObjectByType<StaticSupportSelectionGraphic>();
+                var ordinary = selection.canvasRenderer.GetMesh();
+                var ordinaryVertices = ordinary.vertices;
+                var ordinaryTriangles = ordinary.triangles;
+                var ordinaryColors = ordinary.colors32;
+                var ordinaryRotation = selection.rectTransform.localRotation;
+                Assert.That(ordinaryVertices, Has.Length.EqualTo(4));
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                Assert.That(selection.ShowFrame, Is.True);
+                var frame = selection.canvasRenderer.GetMesh();
+                var vertices = frame.vertices;
+                var triangles = frame.triangles;
+                Assert.That(vertices, Has.Length.EqualTo(8));
+                Assert.That(triangles, Has.Length.EqualTo(24));
+
+                var marker = Object.FindFirstObjectByType<StaticSupportMapGraphic>();
+                var markerVertices = marker.canvasRenderer.GetMesh().vertices.Select(vertex =>
+                    selection.rectTransform.InverseTransformPoint(marker.rectTransform.TransformPoint(vertex))).ToArray();
+                Assert.That(markerVertices, Is.Not.Empty);
+                float left = markerVertices.Min(point => point.x);
+                float right = markerVertices.Max(point => point.x);
+                float bottom = markerVertices.Min(point => point.y);
+                float top = markerVertices.Max(point => point.y);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    var corners = new[] { vertices[triangles[i]], vertices[triangles[i + 1]], vertices[triangles[i + 2]] };
+                    Assert.That(corners.All(point => point.x < left) || corners.All(point => point.x > right) ||
+                        corners.All(point => point.y < bottom) || corners.All(point => point.y > top), Is.True,
+                        "Each selection triangle must lie outside the facility marker.");
+                }
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                Assert.That(command.Display.ColorVision, Is.EqualTo(ColorVisionMode.Off));
+                Assert.That(selection.ShowFrame, Is.False);
+                Assert.That(selection.rectTransform.localRotation, Is.EqualTo(ordinaryRotation));
+                var restored = selection.canvasRenderer.GetMesh();
+                CollectionAssert.AreEqual(ordinaryVertices, restored.vertices);
+                CollectionAssert.AreEqual(ordinaryTriangles, restored.triangles);
+                CollectionAssert.AreEqual(ordinaryColors, restored.colors32);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ColorVisionDrawsDistinctGeneralFacilityGlyphsAndRestoresOrdinaryMarkers()
         {
             string key = "TaskForce-FacilityGlyphs-" + System.Guid.NewGuid().ToString("N");
