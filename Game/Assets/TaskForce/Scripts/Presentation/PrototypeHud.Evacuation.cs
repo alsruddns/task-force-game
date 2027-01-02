@@ -103,7 +103,7 @@ namespace TaskForce.Rts
                 if (ReferenceEquals(shownEvacuationResult, result) && resultKorean == korean) return;
                 shownEvacuationResult = result;
                 resultKorean = korean;
-                evacuationResultTitle.text = UiText.Get("EvacuationResult" + result.Outcome);
+                evacuationResultTitle.text = SurvivalSettlementText.Outcome(result.Outcome, result.TemporaryRescue?.State);
                 returnDialogueLabel.text = returnLine == null ? "" : UiText.Get(returnLine);
                 returnDialogueLabel.font = UiText.DisplayFont;
                 settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);

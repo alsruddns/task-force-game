@@ -162,7 +162,7 @@ namespace TaskForce.Rts
 
         private StringBuilder DescribeHeading(MemberMatchStats row, MatchMemberRecord? member)
         {
-            var text = new StringBuilder(UiText.Get("EvacuationResult" + match.outcome)).AppendLine();
+            var text = new StringBuilder(SurvivalSettlementText.Outcome(match.outcome, match.RescueMember?.state)).AppendLine();
             text.AppendLine(UiText.Get("StatisticsMatchTime", UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000))));
             if (member is MatchMemberRecord identity)
             {

@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                 ? UiText.Get("ReturnCardLegacyId", member.id)
                 : UiText.Get("ReturnCardIdentity", member.unitId, member.id));
             text.AppendLine(UiText.Get("ReturnCardOutcome",
-                UiText.Get("EvacuationResult" + match.outcome), UiText.Get("EvacuationState" + member.state)));
+                SurvivalSettlementText.Outcome(match.outcome, match.RescueMember?.state), UiText.Get("EvacuationState" + member.state)));
             string note = showDialogue && member.state == EvacuationMemberState.Extracted ? MissionDialogue.ResultLine(match) : null;
             text.AppendLine().AppendLine(UiText.Get(note ?? NoteKey(match.outcome, member.state)));
 

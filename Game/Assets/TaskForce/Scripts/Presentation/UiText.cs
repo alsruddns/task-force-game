@@ -1890,6 +1890,7 @@ namespace TaskForce.Rts
             ["EvacuationBoardedCount"] = ("Boarded {0}", "탑승 {0}명"),
             ["EvacuationBoardedWithIds"] = ("Boarded {0} ({1})", "탑승 {0}명 ({1})"),
             ["EvacuationResultAll"] = ("All members extracted", "전원 탈출"),
+            ["EvacuationResultAllOriginal"] = ("All original squad members extracted", "최초 편성 대원 전원 탈출"),
             ["EvacuationResultPartial"] = ("Partial extraction", "부분 탈출"),
             ["EvacuationResultFailed"] = ("Extraction failed", "탈출 실패"),
             ["DifficultyEasy"] = ("Easy", "이지"),

@@ -60,6 +60,10 @@ namespace TaskForce.Rts
             string name, bool leader) => UiText.Get("SettlementMember", id,
                 MemberName(role, label, name) + (leader ? " ★" : ""), UiText.Get("EvacuationState" + state), level);
 
+        internal static string Outcome(EvacuationOutcome outcome, EvacuationMemberState? rescueState) =>
+            UiText.Get(outcome == EvacuationOutcome.All && rescueState is EvacuationMemberState.Missing or EvacuationMemberState.Dead
+                ? "EvacuationResultAllOriginal" : "EvacuationResult" + outcome);
+
         internal static string TemporaryRescue(EvacuationMemberState state) => UiText.Get("SettlementTemporaryRescue",
             UiText.Get("EvacuationState" + state), state == EvacuationMemberState.Extracted
                 ? UiText.Get("SettlementRescueBoarding", Xp(SurvivalRewards.RescueBoardingUnits)) : "");
@@ -147,7 +151,7 @@ namespace TaskForce.Rts
             matchHistoryStatistics.interactable = entry != null;
             matchHistoryTitle.text = entry == null ? UiText.Get("SettlementHistory") :
                 UiText.Get("SettlementHistoryEntry", matchHistoryIndex + 1, traitProfile.MatchHistoryCount,
-                    UiText.Get("EvacuationResult" + entry.match.outcome));
+                    SurvivalSettlementText.Outcome(entry.match.outcome, entry.match.RescueMember?.state));
             if (entry == null)
             {
                 matchHistoryText.text = UiText.Get("SettlementNoHistory");
