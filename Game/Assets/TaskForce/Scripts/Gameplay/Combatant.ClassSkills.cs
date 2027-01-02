@@ -208,7 +208,7 @@ namespace TaskForce.Rts
             supplyShare = default;
             marksmanFocus = marksmanAura = default;
             marksmanFocusWindow = marksmanAuraWindow = default;
-            gameActionLockUntil = 0;
+            gameActionLockUntil = closeContactReadyAt = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
             plasmaTuning = default;
             plasmaWindow = bioRecoveryWindow = default;
@@ -218,6 +218,10 @@ namespace TaskForce.Rts
             bool isolatedFixture)
         {
             if (!ValidMarksmanBonuses(saved, progress, isolatedFixture)) return false;
+            if (!CheckpointNumber.Time(saved.closeContactRemaining) || (saved.closeContactRemaining > 0 &&
+                (!isolatedFixture || saved.life != SquadLife.Active ||
+                 !HasCloseContactTraining(saved.role, progress.SkillRank(GrowthSkill.Training)) ||
+                 saved.closeContactRemaining > SkillCatalog.CloseContact.Cooldown + .000001))) return false;
             if (saved.mortarRecovery.Present && (!isolatedFixture || saved.life != SquadLife.Active ||
                 saved.role != ClassSkills.MortarRole || progress.SkillRank(GrowthSkill.E) == 0 || !saved.mortarRecovery.Valid)) return false;
             if (saved.resonance && (!isolatedFixture || saved.life != SquadLife.Active ||
@@ -881,8 +885,45 @@ namespace TaskForce.Rts
         internal bool DetectsItem(Vector3 point) => ItemRadarActive &&
             (transform.position - point).sqrMagnitude <= Mathf.Pow(ItemRadarRadius, 2);
 
+        private double closeContactReadyAt;
+
+        private static bool HasCloseContactTraining(string role, int rank) =>
+            rank >= 4 && role is ClassSkills.Rifleman or ClassSkills.MachineGunner or ClassSkills.Riot;
+
+        private void AdvanceCloseContact(double now)
+        {
+            if (encounter?.IsolatedRoleRoster != true || now < closeContactReadyAt || !CanUseSkill ||
+                !HasCloseContactTraining(ClassRole, ClassRank(GrowthSkill.Training)) ||
+                encounter.PlacementFloors is not MapFloorRules floors) return;
+
+            var rules = SkillCatalog.CloseContact;
+            Vector3 origin = transform.position;
+            int? floor = null;
+            Combatant closest = null;
+            float closestDistance = rules.Range * rules.Range;
+            foreach (var creature in encounter.Actors)
+            {
+                if (creature == null || !creature.CanReceiveMatchEffects ||
+                    creature.Monster is not { Habitat: MonsterHabitat.Ground, Grade: 1 or 2 }) continue;
+                var point = creature.transform.position;
+                float distance = (origin - point).sqrMagnitude;
+                if (distance > closestDistance || (closest != null && distance == closestDistance) ||
+                    floors.FloorAt(point) != (floor ??= floors.FloorAt(origin)) ||
+                    !encounter.HasNpcMovementSight(origin, point)) continue;
+                closest = creature;
+                closestDistance = distance;
+            }
+            if (closest == null) return;
+
+            Vector2 away = MapRoute.Flat(closest.transform.position) - MapRoute.Flat(origin);
+            if (away == Vector2.zero) away = MapRoute.Flat(transform.forward);
+            if (floors.TryPushAlongFloor(closest.agent, away.normalized, floor.GetValueOrDefault(), rules.Distance))
+                closeContactReadyAt = now + rules.Cooldown;
+        }
+
         internal void AdvanceClassSkills(double now, float delta)
         {
+            if (delta > 0) AdvanceCloseContact(now);
             if (stimulantWindow.ExpiresAt > 0 && (!EligibleForSupport || !stimulantWindow.IsActive(now)))
             {
                 ClearStimulant();

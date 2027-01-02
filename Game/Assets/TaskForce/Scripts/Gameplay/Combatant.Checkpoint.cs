@@ -51,6 +51,7 @@ namespace TaskForce.Rts
                 bioRecoveryDuration = bioRecoveryWindow.IsActive(now) ? bioRecoveryDuration : 0,
                 bioProtection = BioProtectionActive, bioProtectionTuning = ActiveBioProtection,
                 gameActionLockRemaining = CanReceiveMatchEffects ? GameActionLockRemaining(now) : 0,
+                closeContactRemaining = CanReceiveMatchEffects ? CheckpointNumber.Remaining(closeContactReadyAt, now) : 0,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 runStamina = navigation.CheckpointRunStamina,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
@@ -112,6 +113,7 @@ namespace TaskForce.Rts
             ActiveBioProtection = BioProtectionTuning.Restore(saved.bioProtection, saved.bioProtectionTuning, ClassRank(GrowthSkill.E));
             supplyShare = SupplyShareTimer.Restore(saved.supplyShare, now);
             gameActionLockUntil = CheckpointNumber.Deadline(saved.gameActionLockRemaining, now);
+            closeContactReadyAt = CheckpointNumber.Deadline(saved.closeContactRemaining, now);
             shield = restored.Shield;
             traits = restored.Traits;
             injuries = restored.Injuries;

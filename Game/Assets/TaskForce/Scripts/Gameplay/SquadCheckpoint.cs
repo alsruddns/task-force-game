@@ -128,7 +128,7 @@ namespace TaskForce.Rts
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining, bioRecoveryDuration;
         public ShieldSupportTuning plasmaTuning;
         public bool bioProtection;
-        public double gameActionLockRemaining;
+        public double gameActionLockRemaining, closeContactRemaining;
         public ProgressCheckpoint progress;
         public GrowthPlan plan;
         public bool[] spentAp, spentSp;

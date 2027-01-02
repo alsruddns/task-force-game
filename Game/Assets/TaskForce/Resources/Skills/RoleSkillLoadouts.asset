@@ -20,6 +20,9 @@ MonoBehaviour:
   mutationFrenzyTrainingCooldownReduction: 15
   marksmanTrainingRangeBonus: 50
   marksmanTrainingCriticalPoints: 5
+  closeContactRange: 1
+  closeContactDistance: 3
+  closeContactCooldown: 2
   resonance:
     jumps:
     - 1

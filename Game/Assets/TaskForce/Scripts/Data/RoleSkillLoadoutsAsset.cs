@@ -45,6 +45,15 @@ namespace TaskForce.Rts
             internal double FractionAt(int training) => training >= ClassSkills.ResonanceMasteryRank ? trainedFraction : baseFraction;
         }
 
+        [SerializeField, Min(0)] private float closeContactRange, closeContactDistance, closeContactCooldown;
+
+        internal (float Range, float Distance, double Cooldown) CloseContact =>
+            float.IsFinite(closeContactRange) && closeContactRange > 0 &&
+            float.IsFinite(closeContactDistance) && closeContactDistance > 0 &&
+            float.IsFinite(closeContactCooldown) && closeContactCooldown > 0
+                ? (closeContactRange, closeContactDistance, closeContactCooldown)
+                : throw new InvalidOperationException($"Skill loadouts '{name}' have invalid close contact rules.");
+
         [SerializeField] private ResonanceRules resonance;
         internal ResonanceRules Resonance => resonance?.Valid == true ? resonance :
             throw new InvalidOperationException($"Skill loadouts '{name}' have invalid resonance rules.");

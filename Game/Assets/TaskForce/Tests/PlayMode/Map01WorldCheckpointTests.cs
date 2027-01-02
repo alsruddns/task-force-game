@@ -4738,6 +4738,103 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01B4CloseContactSharesGroundCreatureDisplacementAcrossThreeRoles()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-B4CloseContact-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var roles = new[] { ClassSkills.Rifleman, ClassSkills.MachineGunner, ClassSkills.Riot };
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "B4 close contact";
+                foreach (string role in roles) ClickRosterTestButton("Map01 Test Add " + role);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var encounter = command.ActiveEncounter;
+                var origin = new Vector3(-1050, 0, -1200);
+                var monsters = new[] { "infected-standard", "infected-enhanced", "experiment-giant", "leviathan" }
+                    .Select((id, i) => encounter.SpawnMonster(origin + Vector3.right * (15 + i * 4), id)).ToArray();
+                for (int i = 0; i < monsters.Length; i++)
+                {
+                    Assert.That(monsters[i], Is.Not.Null);
+                    Assert.That(monsters[i].MonsterGrade, Is.EqualTo(i + 1));
+                    ConfigureStationaryFixture(monsters[i].GetComponent<UnityEngine.AI.NavMeshAgent>());
+                    monsters[i].SetOrder(Order.Stop);
+                }
+
+                for (int i = 0; i < roles.Length; i++)
+                {
+                    var member = command.SquadMembers[i];
+                    var actor = member.GetComponent<Combatant>();
+                    var point = origin + Vector3.forward * (i * 20);
+                    ConfigureStationaryFixture(member.Navigation.Agent);
+                    Assert.That(member.Navigation.Agent.Warp(point), Is.True);
+                    actor.ApplyOrder(Order.Stop, null, playerIssued: true);
+                    selection.SelectSingle(member, false);
+                    member.Progression.AwardExperience(100000);
+                    for (int rank = 0; rank < 3; rank++)
+                        Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                    Place(monsters[0], point + Vector3.right * .75f);
+                    yield return null;
+                    AssertDistance(monsters[0], .75f);
+                    Place(monsters[0], point + Vector3.right * 1.15f);
+                    Place(monsters[2], point + Vector3.forward * .75f);
+                    Place(monsters[3], point - Vector3.forward * .75f);
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                    yield return null;
+                    AssertDistance(monsters[0], 1.15f);
+                    AssertDistance(monsters[2], .75f);
+                    AssertDistance(monsters[3], .75f);
+
+                    Place(monsters[0], point + Vector3.right * .75f);
+                    yield return null;
+                    AssertDistance(monsters[0], 3.75f);
+                    Place(monsters[1], point - Vector3.right * .75f);
+                    yield return new WaitForSeconds(1.6f);
+                    AssertDistance(monsters[1], .75f);
+                    yield return new WaitForSeconds(.65f);
+                    AssertDistance(monsters[1], 3.75f);
+
+                    void AssertDistance(Combatant creature, float expected)
+                    {
+                        float distance = Vector2.Distance(MapRoute.Flat(creature.transform.position),
+                            MapRoute.Flat(actor.transform.position));
+                        Assert.That(distance, Is.EqualTo(expected).Within(.06f), roles[i] + " LV" + creature.MonsterGrade);
+                    }
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void ConfigureStationaryFixture(UnityEngine.AI.NavMeshAgent agent)
+            {
+                agent.radius = .1f;
+                agent.obstacleAvoidanceType = UnityEngine.AI.ObstacleAvoidanceType.NoObstacleAvoidance;
+            }
+
+            static void Place(Combatant creature, Vector3 point)
+            {
+                Assert.That(creature.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(point), Is.True);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SniperQInvestsAndRestoresIndependentEffectiveStats()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-SniperQStats-" + Guid.NewGuid().ToString("N"));

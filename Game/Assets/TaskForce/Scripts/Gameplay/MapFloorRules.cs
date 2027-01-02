@@ -212,7 +212,10 @@ namespace TaskForce.Rts
                 navigation.Agent.Warp(landing);
         }
 
-        internal bool TryPushRiotContact(NavMeshAgent agent, Vector2 direction, int floor)
+        internal bool TryPushRiotContact(NavMeshAgent agent, Vector2 direction, int floor) =>
+            TryPushAlongFloor(agent, direction, floor, ClassSkills.RiotBreakthroughPush);
+
+        internal bool TryPushAlongFloor(NavMeshAgent agent, Vector2 direction, int floor, float limit)
         {
             if (agent == null || !agent.isOnNavMesh) return false;
             Vector3 origin = agent.transform.position;
@@ -220,7 +223,6 @@ namespace TaskForce.Rts
 
             var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
             var vector = new Vector3(direction.x, 0, direction.y);
-            float limit = ClassSkills.RiotBreakthroughPush;
             int steps = Mathf.CeilToInt(limit / .5f);
             float clear = 0;
             Vector3 destination = origin;

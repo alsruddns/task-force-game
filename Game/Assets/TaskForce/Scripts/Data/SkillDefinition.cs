@@ -344,6 +344,7 @@ namespace TaskForce.Rts
         internal static RoleSkillLoadoutsAsset.DemolitionTrainingRules DemolitionTraining => Loadouts.Value.DemolitionTraining;
         internal static RoleSkillLoadoutsAsset.ResonanceRules Resonance => Loadouts.Value.Resonance;
         internal static SupplyShareRules SupplySharing => Loadouts.Value.SupplySharing;
+        internal static (float Range, float Distance, double Cooldown) CloseContact => Loadouts.Value.CloseContact;
         internal static LogisticsGearWeights LogisticsGearWeights => Loadouts.Value.LogisticsGearWeights;
         internal static float InfiltrationWireRangeBonus => Loadouts.Value.InfiltrationWireRangeBonus;
         internal static float OverchargeTrainingCooldownReduction => Loadouts.Value.OverchargeTrainingCooldownReduction;
