@@ -10,9 +10,9 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentUpperFloorTests
     {
         [UnityTest]
-        public IEnumerator Map01ForwardBaseLedgesResolveFloorsWithoutInventingWalkConnections()
+        public IEnumerator Map01ForwardBaseTerracesWalkBothWaysAcrossContinue()
         {
-            string key = "taskforce.forward-base-surfaces." + System.Guid.NewGuid().ToString("N");
+            string key = "taskforce.forward-base-walking." + System.Guid.NewGuid().ToString("N");
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
             UnitCommand.Map01RosterTestHudPreferenceOverride = key;
             UnitCommand.Map01RosterTestDirectoryOverride = folder;
@@ -52,20 +52,17 @@ namespace TaskForce.Rts.Tests
                 Assert.That(picked.y, Is.EqualTo(third.y).Within(.01f));
                 Click("Floor View Button");
 
-                var baseBounds = GameObject.Find("Forward base | Floor 1 massing").GetComponent<BoxCollider>().bounds;
-                var start = new Vector3(baseBounds.max.x + 8, baseBounds.min.y, baseBounds.center.z);
-                Assert.That(member.Navigation.TrySpawnPosition(start, 1, out var ground), Is.True);
+                var ramp = GameObject.Find("Forward base | Ground to terrace 2").GetComponent<MeshCollider>().bounds;
+                var start = new Vector3(ramp.center.x, ramp.min.y, ramp.min.z - 3);
+                Assert.That(member.Navigation.TrySpawnPosition(start, .75f, out var ground), Is.True);
                 Assert.That(member.Navigation.Agent.Warp(ground), Is.True);
                 command.GetComponent<UnitSelection>().SelectSingle(member, false);
                 yield return null;
-                Assert.That(command.MoveSelected(second).MovedCount, Is.Zero);
-                var destination = ground + Vector3.back * 6;
-                Assert.That(command.MoveSelected(destination).Status, Is.EqualTo(MoveCommandStatus.Success));
-                float deadline = Time.realtimeSinceStartup + 8;
-                while (Vector3.Distance(member.transform.position, destination) > .7f && Time.realtimeSinceStartup < deadline)
-                    yield return null;
-                Assert.That(Vector3.Distance(member.transform.position, destination), Is.LessThanOrEqualTo(.7f));
                 Assert.That(floors.FloorAt(member.transform.position), Is.EqualTo(1));
+                Vector3 turn = Deck("Forward base | Terrace 2 turn");
+                Vector3 landing = Deck("Forward base | Terrace 3 landing");
+                yield return Walk(turn, 2);
+                yield return Walk(landing, 3);
                 string id = member.UnitId;
                 Click("Pause Match");
                 Click("Save and End Match Session");
@@ -82,8 +79,30 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 member = command.SquadMembers[0];
                 Assert.That(member.UnitId, Is.EqualTo(id));
-                Assert.That(Vector3.Distance(member.transform.position, destination), Is.LessThanOrEqualTo(.7f));
-                Assert.That(command.FloorRules.FloorAt(member.transform.position), Is.EqualTo(1));
+                floors = command.FloorRules;
+                Assert.That(Vector3.Distance(member.transform.position, landing), Is.LessThanOrEqualTo(.7f));
+                Assert.That(floors.FloorAt(member.transform.position), Is.EqualTo(3));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                yield return Walk(turn, 2);
+                yield return Walk(ground, 1);
+
+                IEnumerator Walk(Vector3 target, int floor)
+                {
+                    Assert.That(command.MoveSelected(target).Status, Is.EqualTo(MoveCommandStatus.Success), $"Floor {floor}");
+                    float deadline = Time.realtimeSinceStartup + 20;
+                    while (Vector3.Distance(member.transform.position, target) > .7f && Time.realtimeSinceStartup < deadline)
+                    {
+                        Assert.That(member.Navigation.Agent.isOnOffMeshLink, Is.False);
+                        yield return null;
+                    }
+                    Assert.That(Vector3.Distance(member.transform.position, target), Is.LessThanOrEqualTo(.7f));
+                    yield return new WaitForSecondsRealtime(.15f);
+                    Assert.That(floors.FloorAt(member.transform.position), Is.EqualTo(floor));
+                    Assert.That(floors.DisplayedFloor, Is.EqualTo(floor));
+                    Assert.That(GameObject.Find("Selected").GetComponent<UnityEngine.UI.Text>().text,
+                        Is.EqualTo(UiText.Get("SelectionFloor", 1, 1, floor)));
+                }
             }
             finally
             {
@@ -92,6 +111,12 @@ namespace TaskForce.Rts.Tests
                 UnitCommand.Map01RosterTestHudPreferenceOverride = null;
                 PlayerPrefs.DeleteKey(key);
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static Vector3 Deck(string name)
+            {
+                var bounds = GameObject.Find(name).GetComponent<BoxCollider>().bounds;
+                return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
             }
 
             static Vector3 NorthLedge(int tier)
