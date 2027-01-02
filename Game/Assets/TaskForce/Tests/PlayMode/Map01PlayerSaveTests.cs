@@ -20721,6 +20721,70 @@ namespace TaskForce.Rts.Tests
                 .Single(entry => entry.eventID == EventTriggerType.PointerEnter).callback.Invoke(null);
         }
 
+        [UnityTest]
+        public IEnumerator Map01InjuryHudUsesSharedDamageTypesAfterContinue()
+        {
+            string language = UiText.PreferredLanguage;
+            const string slot = "Injury damage type metadata";
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                SkipRoamingFixture(command.ActiveEncounter);
+                yield return null;
+
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var actor = unit.GetComponent<Combatant>();
+                foreach (var injury in new[] { Injury.Infection, Injury.Bleeding, Injury.LegFracture })
+                    Assert.That(actor.TryApplyInjury(injury, Time.timeAsDouble), Is.True);
+
+                yield return SaveGeneratorAndReturn(profile, slot);
+                (command, _) = ContinueGeneratorSave(profile, slot);
+                unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+
+                var panel = GameObject.Find("Selected Unit Injuries");
+                Assert.That(panel, Is.Not.Null);
+                ExecuteEvents.Execute(panel, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+                AssertTypes();
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    AssertTypes();
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+            }
+
+            static void AssertTypes()
+            {
+                string[] rows = GameObject.Find("Injury Timers").GetComponent<Text>().text.Split('\n');
+                string details = GameObject.Find("Injury treatment guidance").GetComponent<Text>().text;
+                foreach (var injury in new[] { Injury.Infection, Injury.Bleeding, Injury.LegFracture })
+                {
+                    var type = InjuryRules.DamageClassification(injury).Type;
+                    string glyph = UiText.DamageGlyph(type);
+                    string title = UiText.Get("Injury" + injury);
+                    string row = rows.Single(line => line.StartsWith(title, StringComparison.Ordinal) ||
+                        glyph != null && line.StartsWith($"[{glyph}] {title}", StringComparison.Ordinal));
+                    Assert.That(row, Does.StartWith(glyph == null ? title : $"[{glyph}] {title}"));
+                    if (glyph != null) Assert.That(details, Does.Contain(UiText.DamageTooltip(type)));
+                }
+                string damageHeading = UiText.Get("DamageTypeTooltip", "");
+                Assert.That(details.Split('\n').Count(line => line.StartsWith(damageHeading, StringComparison.Ordinal)),
+                    Is.EqualTo(2), "Untyped injuries must not gain a damage-type line.");
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

@@ -990,9 +990,17 @@ namespace TaskForce.Rts
                     if (count++ > 0) injuryLines.AppendLine();
                     double seconds = System.Math.Ceiling(remaining);
                     if (command.Display.UsesColorVisionCues && injury == Injury.Critical) injuryLines.Append("! ");
+                    var damageType = InjuryRules.DamageClassification(injury).Type;
+                    if (UiText.DamageGlyph(damageType) is { } glyph)
+                        injuryLines.Append('[').Append(glyph).Append("] ");
                     injuryLines.Append(injury == Injury.Critical ? UiText.Get("InjuryCriticalTimer", seconds)
                         : UiText.Get("InjuryTimer", UiText.Get("Injury" + injury), seconds));
-                    if (hoveringInjuries) AppendInjuryTreatmentGuidance(injury);
+                    if (hoveringInjuries)
+                    {
+                        AppendInjuryTreatmentGuidance(injury);
+                        if (UiText.DamageTooltip(damageType) is { } damage)
+                            injuryTreatments.AppendLine().Append(damage);
+                    }
                 }
             }
             injuryPanel.gameObject.SetActive(count > 0);
