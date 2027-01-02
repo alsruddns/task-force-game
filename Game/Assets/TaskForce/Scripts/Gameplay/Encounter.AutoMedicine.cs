@@ -163,6 +163,9 @@ namespace TaskForce.Rts
                     else unit.Inventory.ResetRecoverySuppression(item);
                 }
 
+                if ((eligible & RecoveryItem.Hp) != 0 && command.HasReservedManualAid(unit, infectionCare: false))
+                    eligible &= ~RecoveryItem.Hp;
+
                 if (eligible == RecoveryItem.None || unit.Inventory.IsUsing || unit.SkillOrders.Pending != 0 ||
                     unit.SkillOrders.HandledManualOrderThisFrame || InstallationActionLabel(actor) != null ||
                     actor.CurrentMagazineAction != MagazineAction.None ||

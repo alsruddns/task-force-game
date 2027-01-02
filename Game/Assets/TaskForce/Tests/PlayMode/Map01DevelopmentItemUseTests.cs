@@ -106,6 +106,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AutomaticHpItemWaitsForTheManualAidReservation()
+        {
+            string key = "TaskForce-ManualAidPriority-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var giver = command.SquadMembers[0];
+                var patient = command.SquadMembers[1];
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var actor = patient.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(giver, pad, Vector3.back), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(patient, pad + Vector3.back * 12, Vector3.forward), Is.True);
+                selection.SelectSingle(giver, false);
+                yield return null;
+                var definition = ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment);
+                var manual = new ItemInstance(definition);
+                var automatic = new ItemInstance(definition);
+                Assert.That(giver.Inventory.TryStore(manual), Is.True);
+                Assert.That(patient.Inventory.TryStore(automatic), Is.True);
+                patient.AutomaticRecoveryItems = new AutomaticRecoveryItems { enabled = RecoveryItem.Hp, hp = RecoveryThreshold.Half };
+                actor.ReceiveDirectHealthDamage(actor.Maximum * .6);
+                double health = actor.CurrentHealth;
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(i => giver.Inventory.At(i) == manual);
+                Click($"Inventory F{slot + 1}");
+                Assert.That(input.AimingManualAid, Is.True);
+                input.ConfirmManualAidTarget(patient);
+                Assert.That(command.HasReservedManualAid(patient, infectionCare: false), Is.True);
+
+                double now = Time.timeAsDouble;
+                encounter.AdvanceAutomaticRecoveryItems(now + 1);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health));
+                Assert.That(patient.Inventory.At(0), Is.SameAs(automatic));
+                Assert.That(giver.Inventory.At(slot), Is.SameAs(manual));
+
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(command.HasReservedManualAid(patient, infectionCare: false), Is.False);
+                encounter.AdvanceAutomaticRecoveryItems(now + 2);
+                Assert.That(actor.CurrentHealth, Is.GreaterThan(health));
+                Assert.That(patient.Inventory.At(0), Is.Null);
+                Assert.That(giver.Inventory.At(slot), Is.SameAs(manual));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<UnityEngine.UI.Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ManualAidApproachesAnAllyAndPreservesTheSourceItemAcrossCancelAndResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
