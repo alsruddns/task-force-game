@@ -11679,6 +11679,70 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CameraShortcutsUseTheActiveMemberOfAMultiSelection()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var first = command.SquadMembers[0];
+            var active = command.SquadMembers[1];
+            var next = command.SquadMembers[2];
+            selection.SelectSquad();
+            Assert.That(command.ActiveSkillUnit, Is.SameAs(first));
+            command.CycleActiveSkillUnit();
+            Assert.That(command.ActiveSkillUnit, Is.SameAs(active));
+            Assert.That(selection.Selected[0], Is.SameAs(first));
+            Assert.That(selection.Selected.Count, Is.EqualTo(3));
+
+            input.enabled = false;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return null;
+                keyboard.MakeCurrent();
+                Press(Key.Insert);
+                Assert.That(camera.FollowedUnit, Is.SameAs(active));
+                Assert.That(selection.Selected.Count, Is.EqualTo(3));
+
+                yield return null;
+                Press(Key.Tab);
+                Assert.That(selection.Selected.Single(), Is.SameAs(next));
+                Assert.That(command.ActiveSkillUnit, Is.SameAs(next));
+                Assert.That(camera.FollowedUnit, Is.SameAs(next));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                input.enabled = true;
+            }
+
+            void Press(Key key)
+            {
+                InputState.Change(keyboard, new KeyboardState(key), InputUpdateType.Dynamic);
+                Assert.That(keyboard[key].wasPressedThisFrame, Is.True, key.ToString());
+                Assert.That(input.ReadCameraSelectionKeys(keyboard, available: true, focused: true), Is.True, key.ToString());
+                InputState.Change(keyboard, new KeyboardState(), InputUpdateType.Dynamic);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01FacilityCancelKeepsTheOtherSelectedMemberCharging()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -912,11 +912,15 @@ namespace TaskForce.Rts
             return keyboard != null && key != Key.None && keyboard[key].isPressed;
         }
 
+        private SquadUnit CameraSelectionMember =>
+            !command.DevelopmentMode && command.ActiveSkillUnit is { } active ? active :
+                selection.Selected.Count > 0 ? selection.Selected[0] : null;
+
         internal bool ReadCameraSelectionKeys(Keyboard keyboard, bool available, bool focused)
         {
             if (!available || !focused) return false;
             if (Pressed(keyboard, ShortcutAction.CameraFollow))
-                cameraController.ToggleFollow(selection.Selected.Count > 0 ? selection.Selected[0] : null);
+                cameraController.ToggleFollow(CameraSelectionMember);
             else if (Pressed(keyboard, ShortcutAction.CameraReset))
                 cameraController.ResetViewAngleAndZoom();
             else if (Pressed(keyboard, ShortcutAction.CycleAndFocus))
@@ -931,7 +935,7 @@ namespace TaskForce.Rts
         internal void CycleAndFocusSquadMember()
         {
             var roster = command.DevelopmentMode ? command.DevelopmentTrainingUnits : command.SquadMembers;
-            var active = selection.Selected.Count > 0 ? selection.Selected[0] : null;
+            var active = CameraSelectionMember;
             int start = -1;
             for (int i = 0; active != null && i < roster.Count; i++)
                 if (roster[i] == active) { start = i; break; }
