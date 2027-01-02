@@ -76,9 +76,13 @@ namespace TaskForce.Rts
             if (key != null) ShowStatus(key);
         }
 
-        private static string AlphaRescueCaption(string title, MapEvacuation evacuation)
+        private static string AlphaRescueCaption(string title, Encounter encounter)
         {
             string caption = title + "\n" + UiText.Get("ObjectiveAlphaContact");
+            if (encounter.TemporaryRescueMember is { HasExtracted: true })
+                return caption + "\n" + UiText.Get("Boarded");
+
+            var evacuation = encounter.Evacuation;
             if (evacuation?.VisibleSite == null) return caption;
 
             string phase = evacuation.CanBoard ? "ObjectiveAlphaBoarding" :
@@ -117,7 +121,7 @@ namespace TaskForce.Rts
                 if (site.Completed)
                 {
                     objectiveCaptions[index].text = site.Id == SurvivalObjectiveRules.Rescue
-                        ? AlphaRescueCaption(title, encounter.Evacuation)
+                        ? AlphaRescueCaption(title, encounter)
                         : title + "\n" + status;
                 }
                 else

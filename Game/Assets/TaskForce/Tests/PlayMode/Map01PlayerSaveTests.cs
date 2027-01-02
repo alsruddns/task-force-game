@@ -1237,6 +1237,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AlphaObjectiveShowsBoardedWhenTheRescuedMemberLeavesFirstAndContinues()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-AlphaObjectiveBoarded-" + Guid.NewGuid().ToString("N"));
+            string hudKey = "taskforce.alpha-objective-test-" + Guid.NewGuid().ToString("N");
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = hudKey;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var rescue = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
+                encounter.Evacuation.Advance(rescue.AvailableAt - encounter.StatisticsTime);
+                Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
+                yield return null;
+                Click("Side objective 1");
+                var recruit = encounter.TemporaryRescueMember;
+                Assert.That(recruit, Is.Not.Null);
+                string recruitId = recruit.UnitId;
+                var boat = encounter.Evacuation;
+                boat.Advance(boat.Snapshot.settings.arrivalSeconds - boat.Elapsed);
+                yield return null;
+                Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveAlphaBoarding")));
+
+                Assert.That(recruit.Navigation.Agent.Warp(boat.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(recruit, false);
+                Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(recruit.HasExtracted, Is.True);
+                Assert.That(encounter.MatchEnded, Is.False);
+                yield return new WaitForSecondsRealtime(.15f);
+                AssertBoardedCaption();
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter.TemporaryRescueMember.UnitId, Is.EqualTo(recruitId));
+                Assert.That(encounter.TemporaryRescueMember.HasExtracted, Is.True);
+                Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
+                Assert.That(encounter.Evacuation.CanBoard, Is.True);
+                Assert.That(encounter.MatchEnded, Is.False);
+                AssertBoardedCaption();
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(hudKey);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static string RescueCaption() => GameObject.Find("Side objective 1").GetComponentInChildren<Text>().text;
+
+            static void AssertBoardedCaption()
+            {
+                Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveAlphaContact"))
+                    .And.Contain(UiText.Get("Boarded")).And.Not.Contain(UiText.Get("ObjectiveAlphaBoarding")));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ContinuesWhileOnlyTheTemporaryRescueMemberWaitsAndSettlesOnce()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueOnly-" + Guid.NewGuid().ToString("N"));
