@@ -92,6 +92,11 @@ namespace TaskForce.Rts
             {
                 var skill = (GrowthSkill)i;
                 var row = skillRows[i] = CreateGrowthRow(skill.ToString(), i);
+                if (skill == GrowthSkill.Training)
+                {
+                    row.Description.resizeTextMinSize = 10;
+                    row.Description.resizeTextMaxSize = row.Description.fontSize;
+                }
                 row.Action.onClick.AddListener(() => InvestFromSkillPanel(skill));
                 row.Description.raycastTarget = true;
                 var hit = (RectTransform)row.Description.transform;
@@ -307,6 +312,8 @@ namespace TaskForce.Rts
                 }
 
                 var row = skillRows[i];
+                row.Description.resizeTextForBestFit = skill == GrowthSkill.Training &&
+                    subject.ClassRole == ClassSkills.Javelin && ClassSkills.HasEliteTraining(subject.ClassRole, rank);
                 RefreshDamageBadge(row.DamageBadge, definition?.DamageClassification.Type);
                 row.Description.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                     row.DamageBadge.gameObject.activeSelf ? 385 : 402);
@@ -391,7 +398,7 @@ namespace TaskForce.Rts
                     ClassSkills.SniperMasteryRecharge(focus.Cooldown));
 
             if (subject.ClassRole == ClassSkills.Javelin && rank == ClassSkills.HeavyEquipmentTrainingRank)
-                return UiText.Get("GrowthHeavyEquipmentTraining", ClassSkills.HeavyEquipmentEnergyReductionPercent);
+                return HeavyEquipmentTrainingValue();
 
             var stealth = SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.W, auxiliary: true);
             if (stealth == ClassSkills.ReconStealth && rank == stealth.RequiredRank)
@@ -586,6 +593,9 @@ namespace TaskForce.Rts
             {
                 string elite = UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",
                     ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+                if (role == ClassSkills.Javelin && rank >= eliteRank)
+                    return elite + " \u00b7 " + UiText.Get(rank >= ClassSkills.HeavyEquipmentTrainingRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", HeavyEquipmentTrainingValue());
                 if (role != DevelopmentRoleCatalog.MarksmanRoleId || rank < eliteRank) return elite;
                 var mastery = SkillCatalog.MarksmanTraining;
                 return elite + " \u00b7 " + UiText.Get(rank >= ClassSkills.MarksmanMasteryRank
@@ -604,6 +614,9 @@ namespace TaskForce.Rts
                     UiText.Get(label))
                 : fallback;
         }
+
+        private static string HeavyEquipmentTrainingValue() =>
+            UiText.Get("GrowthHeavyEquipmentTraining", ClassSkills.HeavyEquipmentEnergyReductionPercent);
 
         private void RefreshGrowthAttributeValue(GrowthAttribute attribute)
         {

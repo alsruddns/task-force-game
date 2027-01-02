@@ -12699,6 +12699,54 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01JavelinTrainingRowShowsHeavyEquipmentAsNextThenActive()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + ClassSkills.Javelin);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                unit.Progression.AwardExperience(3000);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                for (int rank = 0; rank < 3; rank++) Click("Invest Training");
+                AssertTrainingRow(3, "GrowthTrainingPassiveNext");
+
+                Click("Invest Training");
+                AssertTrainingRow(4, "GrowthTrainingPassiveActive");
+
+                void AssertTrainingRow(int rank, string state)
+                {
+                    Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(rank));
+                    string row = GameObject.Find("Growth Training").GetComponent<Text>().text;
+                    Assert.That(row, Does.Contain(UiText.Get("GrowthEliteActive", ClassSkills.EliteStaminaBonus,
+                        ClassSkills.EliteMoveBonus)));
+                    string discount = UiText.Get("GrowthHeavyEquipmentTraining", ClassSkills.HeavyEquipmentEnergyReductionPercent);
+                    Assert.That(row, Does.Contain(UiText.Get(state, discount)));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01EngineerFacilityTooltipsShowEffectivePlacementCosts()
         {
             UnitCommand.SelectMap01RosterTest(false);
