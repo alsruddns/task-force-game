@@ -18,6 +18,7 @@ namespace TaskForce.Rts
         private RectTransform growthPanel, growthSkillTooltipPanel;
         private Text growthSkillTooltip;
         private GrowthSkill? growthSkillHovered, growthSkillFocused;
+        private double growthSkillTooltipCooldownFactor;
         private GrowthPlanPanel growthPlanPanel;
         private Text growthPlanLabel;
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
@@ -322,6 +323,8 @@ namespace TaskForce.Rts
             bool show = SkillInvestmentOpen && !LiveGrowthPlanOpen && subject != null && slot.HasValue;
             growthSkillTooltipPanel.gameObject.SetActive(show);
             if (!show) return;
+            double now = Time.timeAsDouble;
+            growthSkillTooltipCooldownFactor = subject.SkillCooldownFactorAt(now);
             var progress = subject.InstallationOwner.Progression;
             var skill = slot.Value;
             int current = progress.SkillRank(skill);
@@ -340,7 +343,7 @@ namespace TaskForce.Rts
                     : UiText.Get("SkillTooltipRank", rank);
                 string summary = skill == GrowthSkill.Training ? FormatTrainingTooltip(subject, rank)
                     : definition != null && definition.TryGetRank(rank, out var data, trainingRank)
-                        ? FormatSkillRank(subject, definition, data, rank, Time.timeAsDouble)
+                        ? FormatSkillRank(subject, definition, data, rank, now)
                         : UiText.Get("SkillTooltipUnlinked");
                 if (rank == current + 1 && availability != InvestmentResult.Applied)
                     summary += " · " + SkillInvestmentAction(availability, progress.RequiredLevel(skill, current));

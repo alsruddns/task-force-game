@@ -815,6 +815,9 @@ namespace TaskForce.Rts
                 command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillTraining));
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();
+            if (unit == inspectedUnit && growthSkillTooltipPanel?.gameObject.activeInHierarchy == true &&
+                actor.SkillCooldownFactorAt(now) != growthSkillTooltipCooldownFactor)
+                RefreshGrowthSkillTooltip(actor);
             sniperModePicker.gameObject.SetActive(input.ChoosingSniperMode);
             if (input.ChoosingSniperMode)
             {

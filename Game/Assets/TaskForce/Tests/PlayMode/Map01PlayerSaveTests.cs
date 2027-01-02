@@ -11679,6 +11679,61 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01InvestmentHoverTracksOrdinarySupportCooldownExpiry()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support cooldown preview";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var actor = member.GetComponent<Combatant>();
+                var aid = ClassSkills.FirstAid;
+                Assert.That(aid.TryGetRank(1, out var firstAid), Is.True);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                var row = GameObject.Find("Growth Q").GetComponent<EventTrigger>();
+                row.triggers.Single(entry => entry.eventID == EventTriggerType.PointerEnter).callback.Invoke(null);
+                var tooltip = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>();
+                string original = tooltip.text;
+                double now = Time.timeAsDouble;
+                double baseCooldown = member.SkillOrders.CooldownFor(aid, firstAid, now);
+                Assert.That(original, Does.Contain(UiText.Get("SkillTooltipCd", baseCooldown)));
+
+                Assert.That(ClassSkills.RadioNetwork.TryGetRank(1, out var network), Is.True);
+                actor.ApplyRadioNetwork(network, now - network.Duration + .6);
+                double reduced = member.SkillOrders.CooldownFor(aid, firstAid, now);
+                Assert.That(reduced, Is.LessThan(baseCooldown));
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(tooltip.text, Does.Contain(UiText.Get("SkillTooltipCd", reduced)).And.Not.EqualTo(original));
+
+                yield return new WaitForSeconds(.65f);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(member.SkillOrders.CooldownFor(aid, firstAid, Time.timeAsDouble), Is.EqualTo(baseCooldown));
+                Assert.That(tooltip.text, Is.EqualTo(original));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01StableInventoryHoverKeepsLiveStackAndLanguage()
         {
             string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
