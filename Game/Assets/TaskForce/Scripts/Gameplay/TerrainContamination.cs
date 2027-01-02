@@ -92,6 +92,8 @@ namespace TaskForce.Rts
     internal sealed class TerrainContamination
     {
         private readonly Dictionary<(int X, int Z, int Floor), double> cells = new();
+        private readonly List<(Rect Area, int Floor, float Strength, int Tier)> displayCells = new();
+        private bool displayCellsDirty = true;
         private readonly TerrainContaminationRules rules;
         private readonly Rect bounds;
         private readonly int maximumFloor;
@@ -113,7 +115,11 @@ namespace TaskForce.Rts
             double amount = rules.defeatAmounts[grade - 1];
             if (amount <= 0) return;
             var key = Key(position, floor);
-            cells[key] = Math.Min(rules.maximum, cells.GetValueOrDefault(key) + amount);
+            double previous = cells.GetValueOrDefault(key);
+            double next = Math.Min(rules.maximum, previous + amount);
+            if (next == previous) return;
+            cells[key] = next;
+            displayCellsDirty = true;
         }
 
         internal (double Value, int Tier, double HealthLossPerSecond, float MovementSlow) At(Vector3 position, int floor)
@@ -146,7 +152,7 @@ namespace TaskForce.Rts
                 if (segment < untilDecay && decayPhase < rules.decayInterval) break;
 
                 decayPhase = 0;
-                decayed = true;
+                decayed = displayCellsDirty = true;
                 // Snapshot the occupied keys because zero-valued cells are removed on this tick.
                 foreach (var key in cells.Keys.ToArray())
                 {
@@ -159,17 +165,21 @@ namespace TaskForce.Rts
             return decayed;
         }
 
-        internal void ReadDisplayCells(List<(Rect Area, int Floor, float Strength, int Tier)> result)
+        internal IReadOnlyList<(Rect Area, int Floor, float Strength, int Tier)> ReadDisplayCells()
         {
-            result.Clear();
+            // These values depend only on the occupied grid and decay, not the current viewpoint.
+            if (!displayCellsDirty) return displayCells;
+            displayCells.Clear();
             foreach (var pair in cells)
             {
                 var area = Rect.MinMaxRect(Mathf.Max(pair.Key.X * rules.cellSize, bounds.xMin),
                     Mathf.Max(pair.Key.Z * rules.cellSize, bounds.yMin),
                     Mathf.Min((pair.Key.X + 1) * rules.cellSize, bounds.xMax),
                     Mathf.Min((pair.Key.Z + 1) * rules.cellSize, bounds.yMax));
-                result.Add((area, pair.Key.Floor, (float)(pair.Value / rules.maximum), TierAt(pair.Value)));
+                displayCells.Add((area, pair.Key.Floor, (float)(pair.Value / rules.maximum), TierAt(pair.Value)));
             }
+            displayCellsDirty = false;
+            return displayCells;
         }
 
         internal TerrainContaminationCheckpoint Capture() => new()
@@ -224,11 +234,8 @@ namespace TaskForce.Rts
         internal (double Value, int Tier, double HealthLossPerSecond, float MovementSlow) TerrainContaminationAt(Vector3 position) =>
             terrainContamination?.HasCells == true ? terrainContamination.At(position, CheckpointFloor(position)) : default;
 
-        internal void ReadTerrainDisplayCells(List<(Rect Area, int Floor, float Strength, int Tier)> result)
-        {
-            if (terrainContamination != null) terrainContamination.ReadDisplayCells(result);
-            else result.Clear();
-        }
+        internal IReadOnlyList<(Rect Area, int Floor, float Strength, int Tier)> ReadTerrainDisplayCells() =>
+            terrainContamination?.ReadDisplayCells() ?? Array.Empty<(Rect, int, float, int)>();
 
         internal bool TryVisibleTerrainSurface(Vector2 position, int floor, out Vector3 surface)
         {

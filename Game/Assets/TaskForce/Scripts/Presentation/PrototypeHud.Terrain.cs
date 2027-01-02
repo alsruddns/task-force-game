@@ -10,7 +10,6 @@ namespace TaskForce.Rts
         private const double TerrainPreviewSeconds = 10;
         private static readonly Color SafeTerrainTint = new(.28f, .65f, .39f);
         private static readonly Color CriticalTerrainTint = new(.92f, .29f, .20f);
-        private readonly List<(Rect Area, int Floor, float Strength, int Tier)> terrainDisplayCells = new();
         private readonly Plane[] terrainFrustum = new Plane[6];
         private readonly List<Vector3> terrainVertices = new();
         private readonly List<Color> terrainColors = new();
@@ -92,8 +91,9 @@ namespace TaskForce.Rts
 
         internal bool BuildTerrainDisplay(Encounter encounter, Camera camera)
         {
-            encounter.ReadTerrainDisplayCells(terrainDisplayCells);
-            if (terrainDisplayCells.Count == 0) return false;
+            var cells = encounter.ReadTerrainDisplayCells();
+            int cellCount = cells.Count;
+            if (cellCount == 0) return false;
             GeometryUtility.CalculateFrustumPlanes(camera, terrainFrustum);
             terrainVertices.Clear();
             terrainColors.Clear();
@@ -101,8 +101,9 @@ namespace TaskForce.Rts
             var layout = command.MinimapLayout;
             if (layout == null) return false;
             int displayedFloor = command.FloorRules?.DisplayedFloor ?? 1;
-            foreach (var cell in terrainDisplayCells)
+            for (int i = 0; i < cellCount; i++)
             {
+                var cell = cells[i];
                 var area = cell.Area;
                 var center = new Vector3(area.center.x, 0, area.center.y);
                 // Broad height bounds keep stacked and sloped surfaces eligible for the precise surface query.

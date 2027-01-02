@@ -13,6 +13,128 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01PerformanceTests
     {
         [UnityTest]
+        public IEnumerator Map01TerrainOverlayDenseCellsKeepTheSameVisibleMesh()
+        {
+            string key = "taskforce.terrain-overlay-perf." + Guid.NewGuid().ToString("N");
+            string folder = Path.Combine(Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+                Assert.That(MapRoute.TryGround(new Vector2(-1045, -1195), out var near), Is.True);
+                Assert.That(command.SquadMembers[0].Navigation.Agent.Warp(near), Is.True);
+                var view = command.GetComponent<RtsInputController>().CameraController;
+                view.FocusMapPoint(near);
+                yield return null;
+                Time.timeScale = 0;
+                var camera = view.ViewCamera;
+                var offset = new Vector3(0, 110, -70);
+                camera.transform.SetPositionAndRotation(near + offset, Quaternion.LookRotation(-offset));
+
+                const int side = 150;
+                for (int z = 0; z < side; z++)
+                    for (int x = 0; x < side; x++)
+                        encounter.RecordTerrainDefeat(new Vector3(-1485 + 20 * x, 0, -1495 + 20 * z), (x + z) % 4 + 1);
+                for (int i = 0; i < 7; i++) encounter.RecordTerrainDefeat(near, 4);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(near, out var before), Is.True);
+                Assert.That(before.Value, Is.EqualTo(36));
+                Assert.That(encounter.TryReadVisibleTerrainContamination(new Vector3(1005, 0, 1005), out _), Is.False);
+
+                var hud = UnityEngine.Object.FindFirstObjectByType<PrototypeHud>();
+                for (int i = 0; i < 8; i++) Assert.That(hud.BuildTerrainDisplay(encounter, camera), Is.True);
+                var mesh = (Mesh)typeof(PrototypeHud).GetField("terrainMesh",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud);
+                var initial = MeshSignature(mesh);
+
+                const int builds = 60;
+                var elapsed = new double[5];
+                var allocated = new long[elapsed.Length];
+                for (int trial = 0; trial < elapsed.Length; trial++)
+                {
+                    long startBytes = GC.GetAllocatedBytesForCurrentThread();
+                    long startTime = System.Diagnostics.Stopwatch.GetTimestamp();
+                    for (int frame = 0; frame < builds; frame++)
+                        hud.BuildTerrainDisplay(encounter, camera);
+                    elapsed[trial] = (System.Diagnostics.Stopwatch.GetTimestamp() - startTime) * 1000d /
+                        System.Diagnostics.Stopwatch.Frequency;
+                    allocated[trial] = GC.GetAllocatedBytesForCurrentThread() - startBytes;
+                }
+                Array.Sort(elapsed);
+                Array.Sort(allocated);
+                Assert.That(MeshSignature(mesh), Is.EqualTo(initial));
+                TestContext.WriteLine($"Terrain overlay {side * side} occupied cells, {builds} builds: " +
+                    $"median {elapsed[2]:0.00} ms, {allocated[2]} managed bytes, {initial}.");
+
+                command.Display.SetColorVision(ColorVisionMode.Deutan);
+                Assert.That(hud.BuildTerrainDisplay(encounter, camera), Is.True);
+                var adjusted = MeshSignature(mesh);
+                Assert.That(adjusted.Vertices, Is.EqualTo(initial.Vertices));
+                Assert.That(adjusted.Signature, Is.Not.EqualTo(initial.Signature));
+
+                encounter.AdvanceTerrainContamination(5);
+                Assert.That(encounter.TryReadVisibleTerrainContamination(near, out var after), Is.True);
+                Assert.That(after.Value, Is.EqualTo(before.Value - 1));
+                Assert.That(hud.BuildTerrainDisplay(encounter, camera), Is.True);
+                var decayed = MeshSignature(mesh);
+                Assert.That(decayed.Vertices, Is.LessThan(initial.Vertices));
+                TestContext.WriteLine($"Terrain overlay accessibility {adjusted}; after decay {decayed}.");
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<UnityEngine.UI.Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+
+            static (int Vertices, uint Signature) MeshSignature(Mesh mesh)
+            {
+                uint signature = 2166136261;
+                foreach (var point in mesh.vertices)
+                {
+                    Add(point.x);
+                    Add(point.y);
+                    Add(point.z);
+                }
+                foreach (var color in mesh.colors)
+                {
+                    Add(color.r);
+                    Add(color.g);
+                    Add(color.b);
+                    Add(color.a);
+                }
+                return (mesh.vertexCount, signature);
+
+                void Add(float value) => signature = unchecked((signature ^ (uint)BitConverter.SingleToInt32Bits(value)) * 16777619);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SquadMoveBatchesPreserveDistinctDestinationsAndReplaceQueuedMoves()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GroupRoutes-" + Guid.NewGuid().ToString("N"));
