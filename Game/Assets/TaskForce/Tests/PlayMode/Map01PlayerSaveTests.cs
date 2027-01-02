@@ -11679,6 +11679,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01StableInventoryHoverKeepsLiveStackAndLanguage()
+        {
+            string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Inventory hover";
+                Click("Map01 Test Add logistics-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 1), Is.EqualTo(InvestmentResult.Applied));
+                var energy = InventoryCatalog.FindPickup("energy");
+                Assert.That(member.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+                command.GetComponent<RtsInputController>().OpenDetailedInventory();
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return null;
+
+                var slot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(index => member.Inventory.At(index)?.Definition == energy);
+                var trigger = GameObject.Find("Inventory F" + (slot + 1)).GetComponent<EventTrigger>();
+                trigger.triggers.Single(entry => entry.eventID == EventTriggerType.PointerEnter).callback.Invoke(null);
+                var tooltip = GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>();
+                string original = tooltip.text;
+                Assert.That(original, Does.Contain(UiText.Get("InventoryRecoveryStackLimit", energy.StackLimit)));
+                var panel = (RectTransform)tooltip.transform.parent;
+                Vector2 panelSize = panel.sizeDelta, textSize = tooltip.rectTransform.sizeDelta;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                var refreshMethod = typeof(PrototypeHud).GetMethod("RefreshInventoryDamageTooltip",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var refresh = (Action)refreshMethod.CreateDelegate(typeof(Action), hud);
+                for (int i = 0; i < 200; i++) refresh();
+
+                const int refreshCount = 10000;
+                var timings = new double[3];
+                var bytes = new long[timings.Length];
+                for (int sample = 0; sample < timings.Length; sample++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                    for (int i = 0; i < refreshCount; i++) refresh();
+                    long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+                    bytes[sample] = GC.GetAllocatedBytesForCurrentThread() - before;
+                    timings[sample] = 1000.0 * elapsed / System.Diagnostics.Stopwatch.Frequency;
+                }
+                Array.Sort(timings);
+                Array.Sort(bytes);
+                Debug.Log($"Stable inventory hover x{refreshCount}: median {timings[1]:F3} ms, {bytes[1]} bytes");
+                Assert.That(tooltip.text, Is.EqualTo(original));
+                Assert.That(panel.sizeDelta, Is.EqualTo(panelSize));
+                Assert.That(tooltip.rectTransform.sizeDelta, Is.EqualTo(textSize));
+                Assert.That(panel.gameObject.activeInHierarchy, Is.True);
+
+                Assert.That(command.InvestSkill(member, GrowthSkill.Q, 2), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+                Assert.That(tooltip.text, Does.Contain(UiText.Get("InventoryRecoveryStackLimit", energy.StackLimit + 1)));
+                string improvedEnglish = tooltip.text;
+                Assert.That(UiText.KoreanAvailable, Is.True);
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                yield return null;
+                Assert.That(tooltip.text, Does.Contain(UiText.Get("InventoryRecoveryStackLimit", energy.StackLimit + 1))
+                    .And.Not.EqualTo(improvedEnglish));
+                trigger.triggers.Single(entry => entry.eventID == EventTriggerType.PointerExit).callback.Invoke(null);
+                Assert.That(panel.gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RecoveryConsumableHoverUsesCatalogEffectsAndTheLiveStackLimit()
         {
             string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;

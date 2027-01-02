@@ -70,6 +70,8 @@ namespace TaskForce.Rts
         private readonly Text[] inventoryDamageBadges = new Text[UnitInventory.SlotCount];
         private Text inventoryDamageTooltip;
         private int? hoveredDamageSlot;
+        private (ItemDefinition Definition, bool Mounted, string Role, int StackLimit, int TreatmentHealing, bool Korean)?
+            shownInventoryTooltip;
 
         private void CreateInventoryPanel(Transform canvas)
         {
@@ -243,22 +245,31 @@ namespace TaskForce.Rts
             var item = hoveredDamageSlot is int slot && inventoryButtons[slot].gameObject.activeInHierarchy &&
                 command.AcceptsWorldInput && pendingMove == null &&
                 inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.ItemForInventoryUi(slot) : null;
+            var definition = item?.Definition;
+            bool mounted = item != null && item == inventorySubject.DisplayEquipment;
+            string role = inspectedUnit?.DeploymentMember?.RoleId;
+            int stackLimit = definition?.Kind is ItemKind.Active or ItemKind.Treatment or ItemKind.InfectionCure
+                ? inventorySubject.GeneralStackLimit(definition) : 0;
+            // A held hover still reads live training and selection, but only reformats when the display inputs change.
+            var state = (definition, mounted, role, stackLimit, definition?.TreatmentHealing ?? 0, UiText.IsKorean);
+            if (shownInventoryTooltip == state) return;
+            shownInventoryTooltip = state;
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             if (item?.Definition.Kind == ItemKind.InventoryOnly)
             {
                 string descriptionKey = "InventoryOnlyDescription";
-                if (item == inventorySubject.DisplayEquipment) descriptionKey = "InventoryCatalogMounted";
+                if (mounted) descriptionKey = "InventoryCatalogMounted";
                 else if (item.Definition.CanMountInDisplaySlot)
-                    descriptionKey = item.Definition.CanMountCatalogFor(inspectedUnit?.DeploymentMember?.RoleId)
+                    descriptionKey = item.Definition.CanMountCatalogFor(role)
                         ? "InventoryCatalogSlotDescription" : "InventoryCatalogIncompatible";
                 string description = UiText.Get(descriptionKey);
                 catalog = item.Definition.CatalogReview is EquipmentReviewValues review
-                    ? description + "\n" + FormationPanel.EquipmentReviewDetail(review, item == inventorySubject.DisplayEquipment)
+                    ? description + "\n" + FormationPanel.EquipmentReviewDetail(review, mounted)
                     : description;
             }
             if (UiText.DisplayRecoveryConsumable(item?.Definition) is string recovery)
-                catalog = recovery + "\n" + UiText.Get("InventoryRecoveryStackLimit", inventorySubject.GeneralStackLimit(item.Definition));
+                catalog = recovery + "\n" + UiText.Get("InventoryRecoveryStackLimit", stackLimit);
             if (UnitCommand.UsesManualAidTarget(item?.Definition))
             {
                 string targeting = UiText.Get("InventoryInstantManualAidTooltip", UnitCommand.ManualAidRange);
