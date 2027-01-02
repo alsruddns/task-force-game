@@ -13,6 +13,60 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentFileCheckpointTests
     {
         [UnityTest]
+        public IEnumerator TrainingFileRestoresDroppedRecoveryStackWithBothSupplyBonuses()
+        {
+            float previousScale = Time.timeScale;
+            string folder = Path.Combine(Path.GetTempPath(), "tf-training-recovery-stack-" + System.Guid.NewGuid().ToString("N"));
+            var store = new DevelopmentTrainingStore(folder);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(member, 0, CommonTrait.SupplyManagement), Is.True);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                member.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(member.Invest(GrowthSkill.Q), Is.EqualTo(InvestmentResult.Applied));
+
+                var energy = InventoryCatalog.FindPickup("energy");
+                int stackLimit = member.Inventory.GeneralStackLimit(energy);
+                Assert.That(stackLimit, Is.EqualTo(energy.StackLimit + 3));
+                var stack = Enumerable.Range(0, stackLimit).Select(_ => new ItemInstance(energy)).ToArray();
+                Assert.That(member.Inventory.TryReceiveLoose(stack), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(index => member.Inventory.At(index)?.Definition.Id == energy.Id);
+                Assert.That(member.Inventory.Quantity(slot), Is.EqualTo(stackLimit));
+                Assert.That(command.DropDevelopmentItem(slot, stackLimit, member.Inventory.At(slot).InstanceId), Is.True);
+                var dropped = panel.Roster.DroppedGear.Single();
+                string file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+
+                var restored = panel.Roster.DroppedGear.Single();
+                Assert.That(restored.EntityId, Is.EqualTo(dropped.EntityId));
+                Assert.That(restored.ItemCount, Is.EqualTo(stackLimit));
+                member = panel.Roster.Selected;
+                Assert.That(restored.TakeLoose(member.Inventory, allowPartial: false), Is.EqualTo(SupplyActionResult.Collected));
+                var received = Enumerable.Range(0, UnitInventory.GeneralSlots).SelectMany(member.Inventory.ItemsAt);
+                Assert.That(received.Where(item => item.Definition.Id == energy.Id).Select(item => item.InstanceId),
+                    Is.EquivalentTo(stack.Select(item => item.InstanceId)));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = previousScale;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TrainingFileRestoresAnActiveWalkButNotAnArrivedWalk()
         {
             float previousScale = Time.timeScale;

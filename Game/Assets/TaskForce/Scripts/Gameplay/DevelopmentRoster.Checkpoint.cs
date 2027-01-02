@@ -255,8 +255,9 @@ namespace TaskForce.Rts
                         var definition = items[0].Definition;
                         bool armor = crate.storage == SupplyStorage.Equipment && UnitCommand.IsDevelopmentArmor(definition);
                         bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentStorageItem(definition) &&
-                            items.Length <= Math.Max(definition.CheckpointStackLimit, definition.StackLimit +
-                                SupplyTrainingRules.StackBonus(definition, GrowthInvestment.Limit));
+                            (items.Length <= Math.Max(definition.CheckpointStackLimit, definition.StackLimit +
+                                SupplyTrainingRules.StackBonus(definition, GrowthInvestment.Limit)) ||
+                            roster.states.Values.Any(state => items.Length <= state.Inventory.GeneralStackLimit(definition)));
                         if (!armor && !lockerContents) return false;
                     }
                     crates.Add(SupplyCrate.RestorePreview(crate, items));
