@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, int Waiting, int Approaching, bool Korean, string Site)? shownEvacuation;
+        private (int Seconds, bool Korean)? shownTemporaryRescueWait;
         private EvacuationResult shownEvacuationResult;
         private bool resultKorean;
 
@@ -125,7 +126,18 @@ namespace TaskForce.Rts
             if (!showBoarding) return;
             if (command.HasMapSettlement)
             {
-                evacuationRoster.gameObject.SetActive(false);
+                bool waitingForRescue = encounter.WaitingOnlyForTemporaryRescue;
+                evacuationRoster.gameObject.SetActive(waitingForRescue);
+                if (waitingForRescue)
+                {
+                    var wait = (Seconds: (int)Math.Ceiling(evacuation.TimeUntilClose), Korean: UiText.IsKorean);
+                    if (shownTemporaryRescueWait != wait)
+                    {
+                        shownTemporaryRescueWait = wait;
+                        evacuationRoster.text = UiText.Format("EvacuationWaitingForRescue", wait.Korean,
+                            UiText.MinutesSeconds(wait.Seconds));
+                    }
+                }
                 evacuationLocateButton.gameObject.SetActive(evacuation.VisibleSite.HasValue);
                 evacuationLocate.text = UiText.Get("EvacuationLocate");
                 evacuationTime.text = UiText.Get("EvacuationBoardPrompt");

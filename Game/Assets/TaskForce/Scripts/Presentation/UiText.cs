@@ -1916,6 +1916,7 @@ namespace TaskForce.Rts
             ["EvacuationNoRoute"] = ("No route to the rescue ship", "구조선으로 가는 경로가 없습니다"),
             ["EvacuationLivingUnboarded"] = ("Waiting {0} · Approaching {1}", "탑승 대기 {0}명 · 접근 중 {1}명"),
             ["EvacuationBoardPrompt"] = ("Right-click the rescue site to board.", "구조 지점을 우클릭해 탑승"),
+            ["EvacuationWaitingForRescue"] = ("Waiting for rescued member\nBoarding closes in {0}", "구조 대원 승선 대기\n승선 마감까지 {0}"),
             ["EvacuationLocate"] = ("Locate", "위치 보기"),
             ["EvacuationBoardedCount"] = ("Boarded {0}", "탑승 {0}명"),
             ["EvacuationBoardedWithIds"] = ("Boarded {0} ({1})", "탑승 {0}명 ({1})"),

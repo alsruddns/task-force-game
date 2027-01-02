@@ -1365,6 +1365,66 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01BoardingHudShowsCountdownWhenOnlyTheRescuedMemberIsWaiting()
+        {
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Rescue wait HUD";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Rescue);
+                encounter.Evacuation.Advance(site.AvailableAt - encounter.StatisticsTime);
+                Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+                yield return null;
+                Click("Side objective 1");
+                Assert.That(encounter.TemporaryRescueMember, Is.Not.Null);
+
+                var boat = encounter.Evacuation;
+                boat.Advance(boat.CloseSeconds - boat.Elapsed - 10);
+                yield return null;
+                Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
+
+                var original = command.SquadMembers[0];
+                Assert.That(original.Navigation.Agent.Warp(boat.VisibleSite.Value), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(original, false);
+                Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Applied));
+                Time.timeScale = 0;
+                yield return null;
+
+                var waiting = GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>();
+                int secondsLeft = (int)Math.Ceiling(boat.TimeUntilClose);
+                Assert.That(waiting.text, Is.EqualTo(ExpectedCountdown(secondsLeft)));
+                Assert.That(GameObject.Find("Evacuation Timing").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("EvacuationBoardPrompt")));
+
+                boat.Advance(2);
+                yield return null;
+                Assert.That(waiting.text, Is.EqualTo(ExpectedCountdown(secondsLeft - 2)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static string ExpectedCountdown(int seconds) =>
+                UiText.Get("EvacuationWaitingForRescue", UiText.MinutesSeconds(seconds));
+        }
+
+        [UnityTest]
         public IEnumerator Map01ContinuesWhileOnlyTheTemporaryRescueMemberWaitsAndSettlesOnce()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RescueOnly-" + Guid.NewGuid().ToString("N"));

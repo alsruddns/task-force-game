@@ -91,21 +91,23 @@ namespace TaskForce.Rts
             rescued.TryGetComponent<Combatant>(out var actor) && actor.Alive &&
             squad.Exists(unit => unit.HasExtracted);
 
+        internal bool WaitingOnlyForTemporaryRescue => WaitingForTemporaryRescue && !HasLivingUnboardedOriginal();
+
+        private bool HasLivingUnboardedOriginal()
+        {
+            for (int index = 0; index < squad.Count; index++)
+                if (squadCombatants[index].CurrentHealth > 0 && !squad[index].HasExtracted) return true;
+            return false;
+        }
+
         internal void ResolveMapEvacuation()
         {
             var evacuation = Evacuation;
             if (evacuation == null || MatchEnded) return;
-            bool hasLivingUnboarded = false;
-            for (int index = 0; index < squad.Count; index++)
-                if (squadCombatants[index].CurrentHealth > 0 && !squad[index].HasExtracted)
-                {
-                    hasLivingUnboarded = true;
-                    break;
-                }
+            // Keep the boarding window open for a living rescue member once an initial member has boarded.
+            bool hasLivingUnboarded = HasLivingUnboardedOriginal() || WaitingForTemporaryRescue;
             var rescued = TemporaryRescueMember;
             var rescueActor = rescued == null ? null : rescued.GetComponent<Combatant>();
-            // Keep the boarding window open for a living rescue member once an initial member has boarded.
-            hasLivingUnboarded |= WaitingForTemporaryRescue;
             if (hasLivingUnboarded && !evacuation.DeadlineReached) return;
 
             var roster = new List<EvacuationMemberResult>(squad.Count);
