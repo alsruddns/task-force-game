@@ -157,7 +157,8 @@ namespace TaskForce.Rts
         }
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
-        internal bool Shows(HudDisplay layer) => (settings.visible & layer) != 0;
+        internal HudDisplay VisibleLayers => settings.visible;
+        internal bool Shows(HudDisplay layer) => (VisibleLayers & layer) != 0;
 
         internal GameDisplayOptions(bool showRoster = true)
         {

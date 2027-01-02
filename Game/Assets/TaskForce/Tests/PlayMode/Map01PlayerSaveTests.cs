@@ -11679,6 +11679,68 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01QuickDisplayRespectsTheLiveGrowthPlanAndSharesPauseSettings()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            isolatedDisplayPreference = "TaskForce-QuickDisplayPlan-" + Guid.NewGuid().ToString("N");
+            command.Display = new GameDisplayOptions();
+            command.Display.UseIsolatedHudPreferences(isolatedDisplayPreference);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers.Single(), false);
+            Click("Toggle Quick Display");
+            var quickPanel = GameObject.Find("Quick Display Panel");
+            var tile = GameObject.Find("Quick Display Names").GetComponent<Button>();
+            var edge = GameObject.Find("Quick Display Edge").GetComponent<RectTransform>();
+            var point = RectTransformUtility.WorldToScreenPoint(null, edge.TransformPoint(edge.rect.center));
+            bool original = command.Display.Shows(HudDisplay.Names);
+            Assert.That(hud.PointerOverQuickDisplay(point), Is.True);
+
+            Click("Unit Details Button");
+            Click("Growth Panel Button");
+            Click("Open Growth Plan");
+            Assert.That(hud.LiveGrowthPlanOpen, Is.True);
+            Assert.That(hud.PointerOverQuickDisplay(point), Is.False);
+            tile.onClick.Invoke();
+            Assert.That(command.Display.Shows(HudDisplay.Names), Is.EqualTo(original));
+            yield return null;
+            Assert.That(quickPanel.activeInHierarchy, Is.False);
+
+            Click("Growth Plan Close");
+            yield return null;
+            Assert.That(quickPanel.activeInHierarchy, Is.True);
+            Click("Pause Match");
+            Click("Open Display Options");
+            Click("Display Names");
+            Assert.That(command.Display.Shows(HudDisplay.Names), Is.EqualTo(!original));
+            Click("Back from Display Options");
+            Click("Resume Match");
+            yield return null;
+            Assert.That(quickPanel.activeInHierarchy, Is.True);
+            Assert.That(tile.GetComponentInChildren<Text>().text, Is.EqualTo(Caption(!original)));
+
+            var reloaded = new GameDisplayOptions();
+            reloaded.UseIsolatedHudPreferences(isolatedDisplayPreference);
+            Assert.That(reloaded.Shows(HudDisplay.Names), Is.EqualTo(!original));
+            Click("Quick Display Names");
+            Click("Pause Match");
+            Click("Open Display Options");
+            Assert.That(GameObject.Find("Display Names").GetComponentInChildren<Text>().text, Is.EqualTo(Caption(original)));
+            Click("Back from Display Options");
+            Click("Resume Match");
+
+            string Caption(bool enabled) => UiText.Get("DisplayToggle", UiText.Get("DisplayNames"),
+                UiText.Get(enabled ? "DisplayOn" : "DisplayOff"));
+        }
+
+        [UnityTest]
         public IEnumerator Map01CameraShortcutsUseTheActiveMemberOfAMultiSelection()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

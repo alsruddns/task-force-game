@@ -107,6 +107,7 @@ namespace TaskForce.Rts
         private RectTransform quickDisplay, quickDisplayRows;
         private Text quickDisplayCaption;
         private Text[] quickDisplayLabels;
+        private HudDisplay shownQuickDisplayLayers;
 
         private DisplayCanvasScale hudScaling;
         internal Canvas GameplayCanvas => objectivePanel.GetComponentInParent<Canvas>();
@@ -308,6 +309,7 @@ namespace TaskForce.Rts
         private void RefreshQuickDisplayCaptions()
         {
             if (quickDisplay == null) return;
+            shownQuickDisplayLayers = command.Display.VisibleLayers;
             terrainPreviewLabel.text = UiText.Get("DisplayTerrainContaminationPreview");
             quickDisplayCaption.text = (quickDisplayRows.gameObject.activeSelf ? "› " : "☰ ") + UiText.Get("QuickDisplay");
             for (int i = 0; i < QuickDisplayRows.Length; i++)
@@ -318,7 +320,7 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool ShowsQuickDisplays => command.AcceptsWorldInput && !MapNotesOpen &&
+        private bool ShowsQuickDisplays => command.AcceptsWorldInput && !MapNotesOpen && !LiveGrowthPlanOpen &&
             command.GetComponent<FormationPanel>()?.SaveMenuOpen != true;
 
         internal bool PointerOverQuickDisplay(Vector2 position) =>
@@ -1242,6 +1244,8 @@ namespace TaskForce.Rts
                     quickDisplay.gameObject.SetActive(showsQuickDisplays);
                     if (showsQuickDisplays) RefreshQuickDisplayCaptions();
                 }
+                else if (showsQuickDisplays && shownQuickDisplayLayers != command.Display.VisibleLayers)
+                    RefreshQuickDisplayCaptions();
             }
             RefreshTerrainDisplay();
             RefreshInstallationPanel();
