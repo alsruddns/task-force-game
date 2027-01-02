@@ -816,6 +816,7 @@ namespace TaskForce.Rts
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
             double visibleShield = System.Math.Ceiling(Shield);
             double bioRecoveryDelta = 0, medicRecoveryDelta = 0, infirmaryRecoveryDelta = 0;
+            bool protectionExpired = false;
             if (roleStats.HasValue)
             {
                 double beforeHealth = health, beforeEnergy = Energy;
@@ -849,7 +850,7 @@ namespace TaskForce.Rts
                     double activeSeconds = upkeep.Active ? seconds : Energy > 0 ? Energy / (drain - energyRecovery) : 0;
                     energySpent = drain * activeSeconds;
                     Energy = upkeep.Energy;
-                    if (!upkeep.Active) SetBioProtection(default);
+                    protectionExpired = !upkeep.Active;
                 }
                 else Energy = System.Math.Min(MaximumEnergy, Energy + seconds * energyRecovery);
                 encounter.Statistics?.NaturalRecovery(squadMember,
@@ -857,7 +858,8 @@ namespace TaskForce.Rts
                     System.Math.Max(0, Energy - beforeEnergy + energySpent));
             }
             if (Shield < MaximumShield) shield.Recover(now, seconds);
-            if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
+            if (protectionExpired) SetBioProtection(default);
+            else if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
                 System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
             var recovery = GameDamageClassification.SustainedSkillRecovery;

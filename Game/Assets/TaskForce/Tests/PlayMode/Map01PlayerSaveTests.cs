@@ -10627,6 +10627,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01BioProtectionDepletionNotifiesHudOnce()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Protection depletion";
+                Click("Map01 Test Add bio-enhanced-operative");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers.Single();
+                var actor = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(1000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                yield return null;
+
+                const double visibleManaFraction = .25;
+                Assert.That(actor.TrySpendEnergy(actor.Energy - visibleManaFraction), Is.True);
+                float normalSpeed = member.Navigation.WalkSpeed;
+                int updates = 0;
+                void ObserveVitals() => updates++;
+                actor.HealthChanged += ObserveVitals;
+                try
+                {
+                    Click("Skill E");
+                    Assert.That(actor.BioProtectionActive, Is.True);
+                    float protectedSpeed = member.Navigation.WalkSpeed;
+                    Assert.That(protectedSpeed, Is.LessThan(normalSpeed));
+                    double drain = actor.ActiveBioProtection.upkeep;
+                    double recovery = actor.RecoveryRate(GrowthAttribute.Energy);
+                    Assert.That(recovery, Is.GreaterThan(0).And.LessThan(drain));
+                    double seconds = visibleManaFraction / (drain - recovery) + visibleManaFraction / recovery;
+                    int before = (int)Math.Ceiling(actor.Energy);
+                    updates = 0;
+
+                    actor.Recover((float)seconds);
+                    Assert.That(actor.BioProtectionActive, Is.False);
+                    Assert.That(actor.Energy, Is.EqualTo(visibleManaFraction).Within(.000001));
+                    Assert.That((int)Math.Ceiling(actor.Energy), Is.EqualTo(before));
+                    Assert.That(member.Navigation.WalkSpeed, Is.EqualTo(normalSpeed).Within(.001));
+                    Assert.That(updates, Is.EqualTo(1), "Auto-off must notify even when displayed HP, MP and shield are unchanged.");
+
+                    actor.Recover((float)(2 / recovery));
+                    const double startingMana = 1.25;
+                    Assert.That(actor.TrySpendEnergy(actor.Energy - startingMana), Is.True);
+                    Click("Skill E");
+                    Assert.That(actor.BioProtectionActive, Is.True);
+                    updates = 0;
+
+                    actor.Recover((float)(startingMana / (drain - recovery) + visibleManaFraction / recovery));
+                    Assert.That(actor.BioProtectionActive, Is.False);
+                    Assert.That(actor.Energy, Is.EqualTo(visibleManaFraction).Within(.000001));
+                    Assert.That(updates, Is.EqualTo(1), "Auto-off and the changed displayed MP must share one notification.");
+                }
+                finally { actor.HealthChanged -= ObserveVitals; }
+
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Skill E").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.SkillToggleState(false)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01OpenLockerRefreshesTheSupplySpecialistsLiveBagStackLimit()
         {
             UnitCommand.SelectMap01RosterTest(false);
