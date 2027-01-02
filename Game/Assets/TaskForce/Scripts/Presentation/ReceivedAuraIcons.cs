@@ -42,7 +42,7 @@ namespace TaskForce.Rts
             var leader = actor.ActiveLeaderAura;
             var state = Read(leader, actor.RadioNetworkEffectAt(now).Reduction,
                 healthArea, !actor.NaturalHealthRecoveryBlocked,
-                navigation != null && !navigation.IsSprinting && !navigation.Exhausted && actor.RestSiteRecovery > 0,
+                navigation is { IsSprinting: false, CanRestoreStamina: true } && actor.RestSiteRecovery > 0,
                 actor.ReceivesLeaderDefense(leader), silenced: actor.ActiveSkillSuppressed,
                 receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
             if (actor.NaturalEnergyRecoveryBlocked) state &= ~ReceivedAura.Energy;
@@ -140,7 +140,7 @@ namespace TaskForce.Rts
                 (roster.Environment?.Weather.ActiveKind == WeatherKind.Snow &&
                     roster.InstallationRecoveryAt(InstallationKind.Campfire, point) > 0);
             return Read(member.DevelopmentLeaderAura, member.RadioCooldownReduction, healthArea, true,
-                unit.Navigation != null && !unit.Navigation.IsSprinting &&
+                unit.Navigation is { IsSprinting: false, CanRestoreStamina: true } &&
                     roster.InstallationRecoveryAt(InstallationKind.RestSite, point) > 0,
                 silenced: member.NewSkillsSuppressed, receivingEnergy: roster.UavSupportRecoveryAt(member, roster.Clock) > 0);
         }

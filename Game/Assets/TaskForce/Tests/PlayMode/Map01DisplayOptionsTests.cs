@@ -13,6 +13,71 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DisplayOptionsTests
     {
         [UnityTest]
+        public IEnumerator Map01RestSiteBadgeAppearsOnlyWhileTheSelectedMemberCanRecoverStamina()
+        {
+            string key = "TaskForce-RestSiteAura-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                var actor = member.GetComponent<Combatant>();
+                var navigation = member.Navigation;
+                var encounter = command.ActiveEncounter;
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                var restSite = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+                Assert.That(member.Inventory.TryStore(restSite), Is.True);
+                Assert.That(command.PlaceInventoryFlare(member, 0, restSite, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + restSite.Definition.Duration + .01, .01f);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+
+                navigation.RestoreStamina(navigation.StaminaCapacity);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.RestSiteRecovery, Is.Positive);
+                Assert.That(navigation.CanRestoreStamina, Is.False);
+                Assert.That(GameObject.Find("ReceivedAuraStamina"), Is.Null);
+
+                navigation.RestoreStamina(-40);
+                float depleted = navigation.CheckpointStamina;
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(navigation.CheckpointStamina, Is.GreaterThan(depleted));
+                Assert.That(GameObject.Find("ReceivedAuraStamina"), Is.Not.Null);
+
+                navigation.RecoverStamina(100);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.RestSiteRecovery, Is.Positive);
+                Assert.That(navigation.CheckpointStamina, Is.EqualTo(navigation.StaminaCapacity));
+                Assert.That(GameObject.Find("ReceivedAuraStamina"), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RevivedMemberUsesTheCurrentTerrainAfterContaminationDecays()
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
