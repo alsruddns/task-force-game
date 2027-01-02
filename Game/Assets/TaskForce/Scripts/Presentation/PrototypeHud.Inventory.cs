@@ -383,9 +383,11 @@ namespace TaskForce.Rts
 
         private void RefreshSupportCooldowns()
         {
-            if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
+            if (inventoryPanel == null || healthSubject?.Alive != true) return;
+            bool showDetails = inventoryPanel.gameObject.activeInHierarchy;
+            if (!showDetails && matchInventoryDock?.gameObject.activeInHierarchy != true) return;
             double now = Time.timeAsDouble;
-            RefreshMedicalKitEffect(active: true, now);
+            if (showDetails) RefreshMedicalKitEffect(active: true, now);
             float nightVisionSight = healthSubject.NightVisionSightBonus;
             bool nightVisionChanged = shownNightVisionSight != nightVisionSight;
             shownNightVisionSight = nightVisionSight;

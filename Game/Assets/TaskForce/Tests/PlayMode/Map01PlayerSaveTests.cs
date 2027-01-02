@@ -10627,6 +10627,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CompactInventoryUpdatesReusableSupportUntilReady()
+        {
+            float captureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = .05f;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Compact support cooldown";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var input = command.GetComponent<RtsInputController>();
+                var member = command.SquadMembers.Single();
+                var actor = member.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var kit = new ItemInstance(EquipmentContent.Find("gear.medical"))
+                {
+                    ReuseReadyAt = Time.timeAsDouble + 1.25
+                };
+                Assert.That(member.Inventory.TryStore(kit), Is.True);
+                yield return null;
+
+                Assert.That(input.InventoryShown, Is.False);
+                var label = GameObject.Find("Inventory F1").GetComponentInChildren<Text>();
+                string name = UiText.ItemName(kit.Definition);
+                Assert.That(label.text, Does.Contain(UiText.Get("InventorySupportCooldown", name, 2)));
+                for (int frame = 0; frame < 12 && kit.ReuseReadyAt - Time.timeAsDouble > .9; frame++)
+                    yield return null;
+                Assert.That(label.text, Does.Contain(UiText.Get("InventorySupportCooldown", name, 1)));
+                for (int frame = 0; frame < 25 && Time.timeAsDouble <= kit.ReuseReadyAt; frame++)
+                    yield return null;
+
+                Assert.That(input.InventoryShown, Is.False);
+                Assert.That(actor.CanReuseContent(kit, Time.timeAsDouble), Is.True);
+                Assert.That(label.text, Does.Contain(UiText.Get("InventorySupportReady", name)));
+                Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            }
+            finally
+            {
+                Time.captureDeltaTime = captureDelta;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TemporaryRescueMemberRefreshesWalkSpeedWhenSnowStartsAndExpires()
         {
             float captureDelta = Time.captureDeltaTime;
