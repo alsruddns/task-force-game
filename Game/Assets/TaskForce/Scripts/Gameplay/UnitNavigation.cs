@@ -22,6 +22,9 @@ namespace TaskForce.Rts
         internal StaminaPolicy StaminaPolicy { get; private set; }
         private float walkSpeed;
         private readonly Vector3[] firstSegment = new Vector3[2];
+        private NavMeshPath ordinaryMovePath;
+        // Keep one planning buffer per actor so simultaneous formation candidates do not overwrite each other.
+        internal NavMeshPath OrdinaryMovePath => ordinaryMovePath ??= new NavMeshPath();
         private double nextGeneralJump;
         internal const double GeneralJumpCooldownSeconds = 2.5;
         internal bool GeneralJumpReady(double now) => now >= nextGeneralJump;

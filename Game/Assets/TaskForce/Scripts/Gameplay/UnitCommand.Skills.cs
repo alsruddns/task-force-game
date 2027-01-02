@@ -285,7 +285,7 @@ namespace TaskForce.Rts
         {
             if (!navigation.IsReady) return false;
             var agent = navigation.Agent;
-            var path = new NavMeshPath();
+            var path = ordinaryTravel ? navigation.OrdinaryMovePath : new NavMeshPath();
             var filters = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
             float snap = settings.MovementSettings.sampleRadius;
             movementFloors ??= FloorRules;

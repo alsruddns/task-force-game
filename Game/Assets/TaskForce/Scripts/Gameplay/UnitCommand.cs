@@ -628,7 +628,7 @@ namespace TaskForce.Rts
             var navigation = unit.Navigation;
             if (!navigation.IsReady || (queued && !DevelopmentTrainingActive && unit.SkillOrders == null)) return false;
 
-            NavMeshPath path = queued ? null : new NavMeshPath();
+            NavMeshPath path = queued ? null : navigation.OrdinaryMovePath;
             foreach (Vector3 candidate in candidates)
             {
                 if (!navigation.TrySpawnPosition(candidate, config.sampleRadius, out var slot) ||

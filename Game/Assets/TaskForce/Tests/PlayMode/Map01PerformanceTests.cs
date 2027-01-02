@@ -13,6 +13,108 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01PerformanceTests
     {
         [UnityTest]
+        public IEnumerator Map01SquadMoveBatchesPreserveDistinctDestinationsAndReplaceQueuedMoves()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GroupRoutes-" + Guid.NewGuid().ToString("N"));
+            float originalScale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                for (int i = 0; i < 4; i++) Click("Map01 Test Add rifleman");
+                for (int i = 0; i < 2; i++)
+                {
+                    Click("Map01 Test Add scout");
+                    Click("Map01 Test Add medic");
+                }
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var input = command.GetComponent<RtsInputController>();
+                command.ActiveEncounter.Roaming.Stop();
+                command.ActiveEncounter.SurvivalWaves.Stop();
+                command.GetComponent<UnitSelection>().SelectSquad();
+                var units = command.SquadMembers;
+                Assert.That(units.Count, Is.EqualTo(8));
+
+                var start = MapRoute.Flat(command.MinimapLayout.timingStart);
+                var first = start + Vector2.up * 18;
+                var second = start + Vector2.up * 43;
+                Assert.That(input.TryIssueMinimapMove(first, append: false), Is.True);
+                Assert.That(input.TryIssueMinimapMove(second, append: false), Is.True);
+
+                const int batches = 240;
+                var times = new double[3];
+                var allocations = new long[times.Length];
+                for (int trial = 0; trial < times.Length; trial++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                    int accepted = 0;
+                    for (int batch = 0; batch < batches; batch++)
+                    {
+                        if (input.TryIssueMinimapMove(batch % 2 == 0 ? first : second, append: false))
+                            accepted += command.LastResult.MovedCount;
+                    }
+                    times[trial] = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d /
+                        System.Diagnostics.Stopwatch.Frequency;
+                    allocations[trial] = GC.GetAllocatedBytesForCurrentThread() - before;
+                    Assert.That(accepted, Is.EqualTo(batches * units.Count));
+                }
+                Array.Sort(times);
+                Array.Sort(allocations);
+                TestContext.WriteLine($"Map01 group move: {batches} batches x {units.Count}, " +
+                    $"median {times[1]:0.00} ms, {allocations[1]} managed bytes");
+
+                var destinations = units.Select(unit => unit.Navigation.Destination).ToArray();
+                Assert.That(destinations.Distinct().Count(), Is.EqualTo(units.Count));
+                Assert.That(input.TryIssueMinimapMove(first, append: true), Is.True);
+                Assert.That(units.All(unit => unit.SkillOrders.Pending == 1), Is.True);
+                Assert.That(input.TryIssueMinimapMove(new Vector2(99999, 99999), append: false), Is.False);
+                Assert.That(units.Select(unit => unit.Navigation.Destination), Is.EqualTo(destinations));
+                Assert.That(units.All(unit => unit.SkillOrders.Pending == 1), Is.True);
+                Assert.That(input.TryIssueMinimapMove(first, append: false), Is.True);
+                Assert.That(units.All(unit => unit.SkillOrders.Pending == 0), Is.True);
+                Assert.That(units.Select(unit => unit.Navigation.Destination), Is.Not.EqualTo(destinations));
+                Assert.That(input.TryIssueMinimapMove(second, append: true), Is.True);
+                command.Issue(Order.Stop);
+                foreach (var unit in units)
+                {
+                    unit.SkillOrders.Advance(Time.timeAsDouble);
+                    Assert.That(unit.SkillOrders.Pending, Is.Zero);
+                    Assert.That(unit.Navigation.HasDestination, Is.False);
+                }
+
+                Assert.That(input.TryIssueMinimapMove(second, append: true), Is.True);
+                foreach (var unit in units) unit.SkillOrders.Advance(Time.timeAsDouble);
+                Assert.That(units.All(unit => unit.Navigation.HasDestination), Is.True);
+                Assert.That(units.Select(unit => unit.Navigation.Destination).Distinct().Count(), Is.EqualTo(units.Count));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<UnityEngine.UI.Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DenseCreaturePresentationMatchesLiveVisibilityAtEachPopulation()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
