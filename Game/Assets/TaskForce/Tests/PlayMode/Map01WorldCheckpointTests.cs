@@ -4738,6 +4738,94 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MarksmanCriticalStatAddsDistinctBonusesAndOneAura()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-MarksmanCritical-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Critical stat";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.MarksmanRoleId);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentRoleCatalog.MarksmanRoleId);
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 3");
+                ClickRosterTestButton("Formation Traits 1");
+                while (GameObject.Find("Test trait marksman") == null &&
+                    GameObject.Find("Next test traits").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Next test traits");
+                ClickRosterTestButton("Test trait marksman");
+                ClickRosterTestButton("Close Traits");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var receiver = command.SquadMembers[0];
+                var provider = command.SquadMembers[1];
+                var actor = receiver.GetComponent<Combatant>();
+                var strongerAura = provider.GetComponent<Combatant>();
+                Vector3 origin = new(-1050, 0, -1200);
+                Vector3 near = origin + Vector3.right * 20;
+                Vector3 far = origin + Vector3.right * 85;
+                Assert.That(receiver.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(provider.Navigation.Agent.Warp(near), Is.True);
+                Assert.That(actor.ActiveLeaderAura.CriticalChance, Is.Zero);
+                Assert.That(actor.LeaderCriticalChanceStatBonus, Is.Zero);
+                Assert.That(receiver.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.15).Within(.00001));
+
+                receiver.Progression.AwardExperience(100000);
+                selection.SelectSingle(receiver, false);
+                Train(receiver, GrowthSkill.Training, 4);
+                Train(receiver, GrowthSkill.R, 1);
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.20).Within(.00001));
+
+                provider.Progression.AwardExperience(100000);
+                selection.SelectSingle(provider, false);
+                Train(provider, GrowthSkill.R, 4);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                double strongStarted = Time.timeAsDouble;
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.45).Within(.00001));
+                yield return new WaitForSeconds(.45f);
+
+                selection.SelectSingle(receiver, false);
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.45).Within(.00001));
+                Assert.That(provider.Navigation.Agent.Warp(far), Is.True);
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.30).Within(.00001));
+                Assert.That(provider.Navigation.Agent.Warp(near), Is.True);
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(.45).Within(.00001));
+
+                double strongExpires = strongStarted + 15;
+                Assert.That(strongerAura.ReceivedMarksmanAuraAt(strongExpires + .1), Is.EqualTo(.10).Within(.00001));
+                Assert.That(actor.EffectiveCriticalChanceAt(strongExpires + .1), Is.EqualTo(.30).Within(.00001));
+                Assert.That(actor.EffectiveCriticalChanceAt(Time.timeAsDouble + 15.1), Is.EqualTo(.20).Within(.00001));
+
+                void Train(SquadUnit unit, GrowthSkill slot, int ranks)
+                {
+                    for (int rank = 0; rank < ranks; rank++)
+                        Assert.That(command.InvestSkill(unit, slot, rank), Is.EqualTo(InvestmentResult.Applied));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CatalogObserverReadsScoutStealthAndSniperGhillie()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GhillieObserver-" + Guid.NewGuid().ToString("N"));

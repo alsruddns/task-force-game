@@ -132,11 +132,17 @@ namespace TaskForce.Rts
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty +
                         (encounter.Weather?.Accuracy ?? 0),
-                    GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
-                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance + NightVisionCriticalBonus,
+                    EffectiveCriticalChanceAt(Time.timeAsDouble),
                     GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + aura.CriticalDamage);
             }
         }
+
+        internal double EffectiveCriticalChanceAt(double now) => System.Math.Clamp(
+            GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
+            (PrimaryItem?.PartBonuses.Critical ?? 0) + MarksmanshipBonuses.Critical +
+            ActiveLeaderAura.CriticalChance + NightVisionCriticalBonus + MarksmanMastery.Critical +
+            (traits?.EquippedBalanceValue(CommonTrait.Marksman, 0) ?? 0) / 100d +
+            ReceivedMarksmanAuraAt(now), 0, 1);
 
         internal double BasicAttackStatBonus
         {

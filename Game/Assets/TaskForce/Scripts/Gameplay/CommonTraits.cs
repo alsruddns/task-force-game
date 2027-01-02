@@ -164,7 +164,7 @@ namespace TaskForce.Rts
             CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine or
             CommonTrait.CoolJudgment or CommonTrait.InitialSupplies or CommonTrait.FieldMedic or CommonTrait.AirborneTraining or
             CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle or CommonTrait.ExplosiveAffinity or
-            CommonTrait.GiantSlayer or CommonTrait.LuckyDraw or CommonTrait.CartridgeCapacity;
+            CommonTrait.GiantSlayer or CommonTrait.LuckyDraw or CommonTrait.CartridgeCapacity or CommonTrait.Marksman;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
