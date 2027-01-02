@@ -110,6 +110,88 @@ namespace TaskForce.Rts.Tests
             Assert.That(current.squad.members.All(member => member.balanceRevision == SquadMemberCheckpoint.CurrentBalanceRevision), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator Map01QaRoleCatalogBaselineSurvivesCatalogRetuningOnContinue()
+        {
+            const string roleId = MatchCoreRules.EnergySpecialistId;
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-QaRoleBaseline-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Press("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "QA role baseline";
+                Press("Map01 Test Add " + roleId);
+                Press("Leader 1");
+                Press("Start combat");
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var actor = command.SquadMembers.Single().GetComponent<Combatant>();
+                var approved = DevelopmentRoleCatalog.Find(roleId).ApprovedBaseStats.Value;
+                Assert.That(MatchCoreRules.HasRole(roleId), Is.False);
+                Assert.That((actor.ClassRole, actor.Maximum, actor.MaximumEnergy), Is.EqualTo((roleId, approved.Health, approved.Energy)));
+                float initialWalkSpeed = actor.WalkSpeed;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var row = checkpoint.squad.members.Single();
+                Assert.That((row.baseRoleHealth, row.baseRoleEnergy, row.baseRoleMove),
+                    Is.EqualTo((approved.Health, approved.Energy, approved.MoveStat)));
+                int revision = row.balanceRevision;
+                row.balanceRevision = SquadMemberCheckpoint.CatalogPassiveBalanceRevision;
+                row.baseRoleHealth = row.baseRoleEnergy = 0;
+                row.baseRoleMove = 0;
+                Assert.That(command.ActiveEncounter.PreviewCheckpoint(checkpoint, out _), Is.EqualTo(CheckpointStatus.Ok),
+                    "A revision 4 save without baseline fields still resolves the role catalog.");
+
+                Press("Pause Match");
+                Press("Save and End Match Session");
+                Press("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"), isolatedRoster: true, MatchSaveType.Manual);
+                Assert.That(store.List(out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                var slot = slots.Single();
+                Assert.That(store.Read(slot.Id, out checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+                row = checkpoint.squad.members.Single();
+                Assert.That(row.balanceRevision, Is.EqualTo(revision));
+                // Emulate a save made with a prior catalog without modifying any shipped balance data.
+                row.baseRoleHealth += 20;
+                row.baseRoleEnergy += 30;
+                row.baseRoleMove += .2f;
+                row.maximumHealth += 20;
+                row.maximumEnergy += 30;
+                Assert.That(store.Write(slot.Id, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Press("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Press("Open Manual Saves");
+                Press("Continue Slot 0");
+                yield return null;
+
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                actor = command.SquadMembers.Single().GetComponent<Combatant>();
+                Assert.That(actor.ClassRole, Is.EqualTo(roleId));
+                Assert.That((actor.Maximum, actor.MaximumEnergy), Is.EqualTo((approved.Health + 20, approved.Energy + 30)));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(initialWalkSpeed + .2f * actor.MovementStatConversion).Within(.001));
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var continued, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(continued.squad.members.Single().memberId, Is.EqualTo(row.memberId));
+                Assert.That(continued.squad.members.Single().baseRoleMove, Is.EqualTo(row.baseRoleMove));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
         private static (int Hp, int Mp) Vitals(Encounter encounter, int index)
         {
             var actor = encounter.SquadCombatants[index];

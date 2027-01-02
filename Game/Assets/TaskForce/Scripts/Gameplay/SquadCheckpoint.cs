@@ -88,8 +88,19 @@ namespace TaskForce.Rts
     {
         private const int FirstIsolatedRosterBalanceRevision = 3;
         internal const int CatalogPassiveBalanceRevision = 4;
-        internal const int CurrentBalanceRevision = CatalogPassiveBalanceRevision;
+        private const int RoleBaselineBalanceRevision = 5;
+        internal const int CurrentBalanceRevision = RoleBaselineBalanceRevision;
         public int balanceRevision;
+        public int baseRoleHealth, baseRoleEnergy;
+        public float baseRoleMove;
+
+        // Earlier files resolve the catalog baseline, including the legacy production migrations.
+        private bool HasRoleBaseline => balanceRevision >= RoleBaselineBalanceRevision &&
+            !MatchCoreRules.HasRole(role) && role != SurvivalObjectiveRules.RescueRoleId;
+
+        internal MatchCoreRules.RoleStats ReadRoleBaseline(bool isolatedFixture) => HasRoleBaseline
+            ? new MatchCoreRules.RoleStats(baseRoleHealth, baseRoleEnergy, baseRoleMove)
+            : MatchCoreRules.ForRuntimeRole(role, isolatedFixture);
         public int memberId, generation, floor;
         public string unitId, role, label, name;
         public Rank rank;
@@ -148,6 +159,7 @@ namespace TaskForce.Rts
             (temporaryRescue ? role == SurvivalObjectiveRules.RescueRoleId && !leader :
                 MatchCoreRules.HasRole(role) || (isolatedFixture && balanceRevision >= FirstIsolatedRosterBalanceRevision &&
                     MatchCoreRules.FindPreReleaseRole(role)?.ApprovedBaseStats.HasValue == true)) &&
+            (!HasRoleBaseline || (baseRoleHealth > 0 && baseRoleEnergy >= 0 && float.IsFinite(baseRoleMove) && baseRoleMove > 0)) &&
             !string.IsNullOrWhiteSpace(label) &&
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&
             (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid && automaticPickup.Valid &&
@@ -294,6 +306,7 @@ namespace TaskForce.Rts
     internal sealed class RestoredSquadMember
     {
         internal readonly SquadMemberCheckpoint State;
+        internal readonly MatchCoreRules.RoleStats? RoleBaseline;
         internal readonly UnitInventory Inventory;
         internal readonly UnitProgression Progress;
         internal readonly TraitRun Traits;
@@ -303,9 +316,11 @@ namespace TaskForce.Rts
         internal readonly IReadOnlyDictionary<string, SkillRecharge> Skills;
 
         internal RestoredSquadMember(SquadMemberCheckpoint state, UnitInventory inventory, UnitProgression progress,
-            TraitRun traits, CombatShield shield, InjuryState injuries, InfectionState infection, Dictionary<string, SkillRecharge> skills)
+            TraitRun traits, CombatShield shield, InjuryState injuries, InfectionState infection,
+            Dictionary<string, SkillRecharge> skills, MatchCoreRules.RoleStats? roleBaseline = null)
         {
             State = state;
+            RoleBaseline = roleBaseline;
             Inventory = inventory;
             Progress = progress;
             Traits = traits;

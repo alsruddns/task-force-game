@@ -13,6 +13,9 @@ namespace TaskForce.Rts
             var state = new SquadMemberCheckpoint
             {
                 balanceRevision = SquadMemberCheckpoint.CurrentBalanceRevision,
+                baseRoleHealth = roleStats.GetValueOrDefault().Health,
+                baseRoleEnergy = roleStats.GetValueOrDefault().Energy,
+                baseRoleMove = roleStats.GetValueOrDefault().MoveStat,
                 memberId = member?.Id ?? fallbackId, unitId = squadMember.UnitId,
                 role = ClassRole, name = squadMember.name, label = member?.RoleLabel ?? squadMember.name,
                 rank = member?.BaseRank ?? Rank.Unspecified, leader = squadMember.IsLeader,
@@ -78,6 +81,7 @@ namespace TaskForce.Rts
             }
             else gameObject.SetActive(false);
             transform.SetPositionAndRotation(position, Quaternion.Euler(saved.facing));
+            if (restored.RoleBaseline is { } baseline) roleStats = baseline;
             squadMember.SetSightFloor(saved.floor);
             squadMember.HasExtracted = saved.life == SquadLife.Extracted;
             squadMember.AutoMedicalSkills = saved.autoMedicalSkills;

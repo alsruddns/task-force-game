@@ -130,7 +130,7 @@ namespace TaskForce.Rts
                     (charge.useLockRemaining > 0 && (skill.UseLock == 0 || charge.useLockRemaining > skill.UseLock + 1e-9)) ||
                     !recharges.TryAdd(skill.Id, recharge)) return false;
             }
-            var stats = MatchCoreRules.ForRuntimeRole(row.role, isolatedFixture);
+            var stats = row.ReadRoleBaseline(isolatedFixture);
             // Validate 08C saves against the original baseline before applying the current caps.
             var previous = row.balanceRevision == 0 ? row.role switch
             {
@@ -157,7 +157,7 @@ namespace TaskForce.Rts
                 row.maximumShield != shield) return false;
 
             member = new RestoredSquadMember(row, inventory, progress, traitRun, CombatShield.FromCheckpoint(row, now),
-                injuries, InfectionState.FromCheckpoint(row, now), recharges);
+                injuries, InfectionState.FromCheckpoint(row, now), recharges, stats);
             return true;
         }
 
