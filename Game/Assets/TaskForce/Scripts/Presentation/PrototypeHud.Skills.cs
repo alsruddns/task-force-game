@@ -568,7 +568,8 @@ namespace TaskForce.Rts
                     if (!definition.Passive && definition != SkillCatalog.SelfAid)
                     {
                         var runtime = orders.Read(definition, now);
-                        details += "\n" + (statusOverride ?? FormatSkillStatus(runtime.Status, runtime.Seconds));
+                        SkillResult status = SkillDisplayStatus(actor, definition, runtime.Status);
+                        details += "\n" + (statusOverride ?? FormatSkillStatus(status, runtime.Seconds));
                     }
                     int currentRank = definition == ClassSkills.RescueAid ? SurvivalObjectiveRules.RescueAidLevel
                         : progress.SkillRank(definition.Investment);
@@ -591,6 +592,10 @@ namespace TaskForce.Rts
             trainingTooltipPanel.sizeDelta = new Vector2(448, height + 10);
             trainingTooltip.rectTransform.sizeDelta = new Vector2(426, height);
         }
+
+        private static SkillResult SkillDisplayStatus(Combatant actor, SkillDefinition definition, SkillResult status) =>
+            status == SkillResult.None && definition.Id == ClassSkills.BioRegenerationId && actor.CurrentHealth >= actor.Maximum
+                ? SkillResult.NoBenefit : status;
 
         private static string FormatSkillStatus(SkillResult status, double seconds)
         {
@@ -976,6 +981,8 @@ namespace TaskForce.Rts
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillSilenced")}";
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
+                else if (SkillDisplayStatus(actor, definition, entry.Status) == SkillResult.NoBenefit)
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillNoBenefit")}";
                 else if (definition == ClassSkills.LogisticsSupplyShare)
                     skillSlots[i].text = $"{key} {label}\n{UiText.SkillToggleState(actor.SupplyShareEnabled)}";
                 else if (definition == ClassSkills.SniperModeSelector)

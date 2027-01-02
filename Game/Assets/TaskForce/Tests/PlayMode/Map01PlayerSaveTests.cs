@@ -12699,6 +12699,57 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01BioRegenerationHudDistinguishesFullHealthFromReady()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + MatchCoreRules.BioEnhancedOperativeId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest W");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+
+                var button = GameObject.Find("Skill W");
+                var tile = button.GetComponentInChildren<Text>();
+                button.GetComponent<EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                string noBenefit = UiText.Get("SkillNoBenefit");
+                Assert.That(tile.text, Does.Contain(noBenefit));
+                Assert.That(tooltip.text, Does.Contain(noBenefit));
+
+                actor.SetExternalVitalModifiers(25, 0);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(actor.CurrentHealth, Is.LessThan(actor.Maximum));
+                Assert.That(tile.text, Does.Not.Contain(noBenefit));
+                Assert.That(tooltip.text, Does.Contain(UiText.Get("SkillNone")).And.Not.Contain(noBenefit));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ResonanceTileDistinguishesInsufficientMpFromOff()
         {
             Map01Layout tuning = null;
