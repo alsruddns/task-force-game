@@ -41,6 +41,9 @@ namespace TaskForce.Rts
         internal MatchMemberRecord? RescueMember => temporaryRescue is { Length: 1 } ? temporaryRescue[0] : null;
         internal bool RescueExtracted => RescueMember?.state == EvacuationMemberState.Extracted;
 
+        internal static bool OnlyOriginalSquadExtracted(EvacuationOutcome outcome, EvacuationMemberState? rescueState) =>
+            outcome == EvacuationOutcome.All && rescueState is EvacuationMemberState.Missing or EvacuationMemberState.Dead;
+
         private bool ValidRescue => temporaryRescue is null or { Length: 0 } ||
             (RescueMember is { } rescue && rescue.Valid && !rescue.leader &&
                 rescue.role == SurvivalObjectiveRules.RescueRoleId &&

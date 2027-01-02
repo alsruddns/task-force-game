@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 MemberName(role, label, name) + (leader ? " ★" : ""), UiText.Get("EvacuationState" + state), level);
 
         internal static string Outcome(EvacuationOutcome outcome, EvacuationMemberState? rescueState) =>
-            UiText.Get(outcome == EvacuationOutcome.All && rescueState is EvacuationMemberState.Missing or EvacuationMemberState.Dead
+            UiText.Get(SurvivalMatchRecord.OnlyOriginalSquadExtracted(outcome, rescueState)
                 ? "EvacuationResultAllOriginal" : "EvacuationResult" + outcome);
 
         internal static string TemporaryRescue(EvacuationMemberState state) => UiText.Get("SettlementTemporaryRescue",

@@ -31,6 +31,8 @@ namespace TaskForce.Rts
                 return null;
             return match.outcome switch
             {
+                EvacuationOutcome.All when SurvivalMatchRecord.OnlyOriginalSquadExtracted(match.outcome, match.RescueMember?.state)
+                    => "DialogueOriginalSquadReturned",
                 EvacuationOutcome.All => Line(Leader, MissionDialogueEvent.AllReturned),
                 EvacuationOutcome.Partial => Line(Leader, MissionDialogueEvent.PartialReturn),
                 _ => null

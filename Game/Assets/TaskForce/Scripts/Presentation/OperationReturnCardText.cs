@@ -17,8 +17,11 @@ namespace TaskForce.Rts
         private static bool IsUnreturned(MatchMemberRecord member) =>
             member.state is EvacuationMemberState.Missing or EvacuationMemberState.Dead;
 
-        internal static string NoteKey(EvacuationOutcome outcome, EvacuationMemberState state) => state switch
+        internal static string NoteKey(EvacuationOutcome outcome, EvacuationMemberState state,
+            EvacuationMemberState? rescueState = null) => state switch
         {
+            EvacuationMemberState.Extracted when SurvivalMatchRecord.OnlyOriginalSquadExtracted(outcome, rescueState)
+                => "ReturnCardAllOriginal",
             EvacuationMemberState.Extracted when outcome == EvacuationOutcome.All => "ReturnCardAll",
             EvacuationMemberState.Extracted => "ReturnCardExtracted",
             EvacuationMemberState.Dead => "ReturnCardDead",
@@ -43,7 +46,7 @@ namespace TaskForce.Rts
             text.AppendLine(UiText.Get("ReturnCardOutcome",
                 SurvivalSettlementText.Outcome(match.outcome, match.RescueMember?.state), UiText.Get("EvacuationState" + member.state)));
             string note = showDialogue && member.state == EvacuationMemberState.Extracted ? MissionDialogue.ResultLine(match) : null;
-            text.AppendLine().AppendLine(UiText.Get(note ?? NoteKey(match.outcome, member.state)));
+            text.AppendLine().AppendLine(UiText.Get(note ?? NoteKey(match.outcome, member.state, match.RescueMember?.state)));
 
             text.AppendLine().Append(UiText.Get("ReturnCardLevel", member.level));
             if (!HasSurvivalTime(match, member, stats)) return text.ToString();

@@ -19280,6 +19280,107 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01AccountHistoryDistinguishesMissingTemporaryRescueAndStaysOutsideQaRoster()
+        {
+            string key = "taskforce.test.rescue-history." + Guid.NewGuid().ToString("N");
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                var scratch = TraitProfile.Load(key);
+                Assert.That(scratch.IsRegularProfile, Is.False);
+                Assert.That(scratch.Settle(Record("Complete roster", EvacuationMemberState.Extracted)), Is.Not.Null);
+                Assert.That(scratch.Settle(Record("Original roster", EvacuationMemberState.Missing)), Is.Not.Null);
+                string persisted = PlayerPrefs.GetString(key);
+                Assert.That(persisted, Is.Not.Empty);
+                var reloaded = TraitProfile.Load(key);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.GetComponent<FormationPanel>().UseTraitProfile(reloaded);
+                if (!command.Display.Shows(HudDisplay.ImportantDialogue))
+                    command.Display.Toggle(HudDisplay.ImportantDialogue);
+                Click("Formation Account Profile");
+                Click("Profile Match History");
+                Assert.That(HistoryTitle(), Has.Some.Contains(UiText.Get("EvacuationResultAllOriginal")));
+                Assert.That(HistoryTitle(), Has.Some.Contains(SurvivalSettlementText.TemporaryRescue(EvacuationMemberState.Missing)));
+
+                Click("Open History Statistics");
+                Click("Statistics Next");
+                Click("Toggle Operation Return Card");
+                Assert.That(Map01Probe.ReturnRecordBody,
+                    Does.Contain(UiText.Get("ReturnCardOutcome", UiText.Get("EvacuationResultAllOriginal"),
+                        UiText.Get("EvacuationStateExtracted")))
+                    .And.Contain(UiText.Get("DialogueOriginalSquadReturned"))
+                    .And.Not.Contain(UiText.Get("DialogueAllReturned")));
+                command.Display.Toggle(HudDisplay.ImportantDialogue);
+                Click("Toggle Operation Return Card");
+                Click("Toggle Operation Return Card");
+                Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("ReturnCardAllOriginal"))
+                    .And.Not.Contain(UiText.Get("ReturnCardAll")));
+                Click("Statistics Close");
+
+                Click("Older Result");
+                Assert.That(HistoryTitle(), Has.Some.Contains(SurvivalSettlementText.TemporaryRescue(EvacuationMemberState.Extracted)));
+                Click("Open History Statistics");
+                Click("Statistics Next");
+                Click("Toggle Operation Return Card");
+                Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("ReturnCardAll"))
+                    .And.Not.Contain(UiText.Get("ReturnCardAllOriginal")));
+                Click("Statistics Close");
+                Click("Close Match History");
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(persisted));
+
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                Assert.That(GameObject.Find("Formation Account Profile"), Is.Null);
+                Assert.That(GameObject.Find("Open Match History"), Is.Null);
+                Assert.That(GameObject.Find("Match Save Browser"), Is.Not.Null);
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(persisted));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                PlayerPrefs.DeleteKey(key);
+            }
+
+            static string[] HistoryTitle() => GameObject.Find("Match History Card").GetComponentsInChildren<Text>()
+                .Select(text => text.text).ToArray();
+
+            static SurvivalMatchRecord Record(string name, EvacuationMemberState rescueState)
+            {
+                string run = Guid.NewGuid().ToString("N");
+                return new SurvivalMatchRecord
+                {
+                    runId = run, endedUtcTicks = DateTime.UtcNow.Ticks, elapsedMilliseconds = 3100000,
+                    outcome = EvacuationOutcome.All, difficulty = WeatherDifficulty.Normal, gameVersion = Application.version,
+                    completedObjectives = new[] { SurvivalObjectiveRules.Rescue },
+                    members = new[]
+                    {
+                        new MatchMemberRecord
+                        {
+                            id = 1, name = name, role = "medic", label = "Medic", level = 1,
+                            unitId = Guid.NewGuid().ToString("N"), leader = true, state = EvacuationMemberState.Extracted
+                        }
+                    },
+                    temporaryRescue = new[]
+                    {
+                        new MatchMemberRecord
+                        {
+                            id = 2, role = SurvivalObjectiveRules.RescueRoleId, level = 1, state = rescueState,
+                            unitId = SurvivalObjectiveRules.RescueMemberId(run)
+                        }
+                    }
+                };
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MatchHistoryComparesTwoPersistedNoncombatResultsWithoutChangingAccount()
         {
             var profile = new TraitProfile();
