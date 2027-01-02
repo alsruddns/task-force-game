@@ -10,6 +10,69 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01WorldClockTests
     {
         [UnityTest]
+        public IEnumerator Map01ClockShowsExactDawnWithRestoredNonDefaultDayLength()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layout = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.worldDaySeconds = 880;
+                layout.SetValue(command, map);
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                var time = encounter.WorldTime.Snapshot;
+                time.cycleSeconds = 219.75;
+                Assert.That(encounter.WorldTime.TryRestore(time), Is.True);
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+
+                map.worldDaySeconds = 900;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layout.SetValue(command, map);
+                var restored = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                Assert.That(command.ResumeIsolatedRoleRoster(restored, profile), Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 0;
+                yield return null;
+                yield return null;
+
+                var clock = command.ActiveEncounter.WorldTime;
+                var label = GameObject.Find("World Clock").GetComponent<Text>();
+                Assert.That(clock.DayLengthSeconds, Is.EqualTo(880));
+                Assert.That(label.text, Does.Contain("05:59").And.Contain(UiText.Get("WorldNight")));
+
+                Assert.That(clock.Snapshot.cycleSeconds, Is.EqualTo(219.75));
+                var almostDawn = clock.Snapshot;
+                almostDawn.cycleSeconds = NextDoubleDown(220);
+                Assert.That(clock.TryRestore(almostDawn), Is.True);
+                yield return null;
+                Assert.That(label.text, Does.Contain("05:59").And.Contain(UiText.Get("WorldNight")));
+
+                clock.Advance(220 - clock.Snapshot.cycleSeconds);
+                yield return null;
+                Assert.That(label.text, Does.Contain("06:00").And.Contain(UiText.Get("WorldDay")));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                if (map != null) Object.Destroy(map);
+            }
+
+            static double NextDoubleDown(double number) =>
+                System.BitConverter.Int64BitsToDouble(System.BitConverter.DoubleToInt64Bits(number) - 1);
+        }
+
+        [UnityTest]
         public IEnumerator Map01ExplorationVisionUsesSavedRangesWhenLayoutChanges()
         {
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TaskForce-SavedVision-" + System.Guid.NewGuid().ToString("N"));

@@ -83,8 +83,22 @@ namespace TaskForce.Rts
         internal double SecondsAtHour(double hour) => hour * (DayLengthSeconds / 24d);
         internal WorldClock PreviewCopy() => (WorldClock)MemberwiseClone();
         internal WorldTimeState Snapshot => state;
-        internal int MinuteOfDay => Math.Min(MinutesPerDay - 1, (int)(state.cycleSeconds / (DayLengthSeconds / (double)MinutesPerDay)));
-        internal bool IsNight => state.permanentNight || state.cycleSeconds < SecondsAtHour(6) || state.cycleSeconds >= SecondsAtHour(18);
+        internal int MinuteOfDay
+        {
+            get
+            {
+                int minute = (int)(state.cycleSeconds * MinutesPerDay / DayLengthSeconds);
+                // Verify the minute against the actual boundary after floating-point rounding.
+                if (state.cycleSeconds < SecondsAtMinute(minute)) return minute - 1;
+                if (minute < MinutesPerDay - 1 && state.cycleSeconds >= SecondsAtMinute(minute + 1)) return minute + 1;
+                return minute;
+            }
+        }
+
+        internal bool IsNight => state.permanentNight ||
+            state.cycleSeconds < SecondsAtMinute(6 * 60) || state.cycleSeconds >= SecondsAtMinute(18 * 60);
+
+        private double SecondsAtMinute(int minute) => (double)DayLengthSeconds * minute / MinutesPerDay;
 
         internal float Daylight
         {
