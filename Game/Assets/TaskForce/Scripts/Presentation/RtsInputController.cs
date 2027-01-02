@@ -464,9 +464,13 @@ namespace TaskForce.Rts
             bool overUi = IsOverUi(position);
             if (ReadCameraSelectionKeys(keys, command.HasMapSettlement && !overUi && focus == null &&
                 cameraHud?.SkillInvestmentOpen != true && cameraHud?.LiveGrowthPlanOpen != true, Application.isFocused)) return;
+            // A HUD button can keep focus when the pointer returns to the map during a support preview.
+            bool supportPlacement = aimedItem?.Definition.Installation is { } kind &&
+                (InstalledStructure.SupportsRecoveryPlanning(kind) || kind == InstallationKind.Campfire);
+            bool supportItemFocus = focus is Button && (AimingManualAid || supportPlacement);
+            if (!overUi && (focus == null || supportItemFocus)) ReadCameraZoom(keys);
             if (!overUi && focus == null)
             {
-                ReadCameraZoom(keys);
                 if (Pressed(keys, ShortcutAction.Prone)) command.ToggleProneSelected();
                 else if (Pressed(keys, ShortcutAction.Sprint)) command.ToggleSprintSelected();
             }

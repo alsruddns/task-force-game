@@ -10627,6 +10627,105 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SupportItemButtonFocusAllowsWorldZoomButNotPauseMenuZoom()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Support camera";
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var input = command.GetComponent<RtsInputController>();
+                var camera = input.CameraController;
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var light = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                var treatment = new ItemInstance(ItemDefinition.ForSupply(new TreatmentDefinition { id = "treatment" }));
+                Assert.That(member.Inventory.TryStore(light), Is.True);
+                Assert.That(member.Inventory.TryStore(treatment), Is.True);
+                yield return null;
+
+                var viewport = camera.ViewCamera.pixelRect;
+                var worldPointer = new Vector2(viewport.center.x, viewport.yMin + viewport.height * .6f);
+                Assert.That(input.AllowsSupplyPreview(worldPointer), Is.True);
+                float initialZoom = camera.ZoomSize;
+                Click("Inventory F1");
+                yield return LeaveHudButtonFocused(worldPointer);
+                yield return Scroll(worldPointer, -120);
+                camera.StepPose(1);
+                Assert.That(camera.ZoomSize, Is.GreaterThan(initialZoom));
+                Assert.That(member.Inventory.At(0), Is.SameAs(light));
+
+                Click("Inventory F2");
+                Assert.That(input.AimingManualAid, Is.True);
+                yield return LeaveHudButtonFocused(worldPointer);
+                float placementZoom = camera.ZoomSize;
+                yield return Scroll(worldPointer, 120);
+                camera.StepPose(1);
+                Assert.That(camera.ZoomSize, Is.LessThan(placementZoom));
+                Assert.That(input.AimingManualAid, Is.True);
+
+                Click("Pause Match");
+                float pausedZoom = camera.ZoomSize;
+                yield return Scroll(worldPointer, -120);
+                camera.StepPose(1);
+                Assert.That(camera.ZoomSize, Is.EqualTo(pausedZoom));
+                Assert.That(input.AimingManualAid, Is.False);
+                Click("Resume Match");
+                Assert.That(camera.ZoomSize, Is.EqualTo(pausedZoom));
+                Assert.That(member.Inventory.At(1), Is.SameAs(treatment));
+                Assert.That(command.ActiveEncounter.Installations, Is.Empty);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            IEnumerator LeaveHudButtonFocused(Vector2 worldPoint)
+            {
+                var button = GameObject.Find("Toggle Quick Display");
+                var rect = button.GetComponent<RectTransform>();
+                Canvas.ForceUpdateCanvases();
+                var hudPoint = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = hudPoint });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = hudPoint }.WithButton(MouseButton.Left));
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = worldPoint });
+                yield return null;
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(button));
+            }
+
+            IEnumerator Scroll(Vector2 position, float amount)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = position, scroll = new Vector2(0, amount) });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CompactInventoryUpdatesReusableSupportUntilReady()
         {
             float captureDelta = Time.captureDeltaTime;
