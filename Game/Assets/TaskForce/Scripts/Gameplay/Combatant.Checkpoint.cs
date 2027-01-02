@@ -10,6 +10,9 @@ namespace TaskForce.Rts
         {
             var member = squadMember.DeploymentMember;
             int savedMaximumHealth = MaximumWithHealthEnhancement(ReadItemEffect(ItemEffect.HealthUp, now).Bonus);
+            // Ordinary travel can keep its destination after the agent settles at the endpoint.
+            bool arrived = OrdinaryTravelInProgress && squadMember.SkillOrders.Pending == 0 &&
+                navigation.PathFinished(out bool reached) && reached && navigation.Agent.velocity.sqrMagnitude == 0;
             var state = new SquadMemberCheckpoint
             {
                 balanceRevision = SquadMemberCheckpoint.CurrentBalanceRevision,
@@ -25,9 +28,10 @@ namespace TaskForce.Rts
                 automaticFacilityRepair = squadMember.AutomaticFacilityRepair,
                 life = squadMember.HasExtracted ? SquadLife.Extracted : health > 0 ? SquadLife.Active : SquadLife.Dead,
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
-                order = Current, explicitlyStopped = explicitlyStopped,
-                hasDestination = navigation.HasDestination, destination = navigation.Destination,
-                automaticPickupTravel = navigation.AutomaticPickupTravel,
+                order = arrived ? Order.Stop : Current, explicitlyStopped = explicitlyStopped,
+                hasDestination = !arrived && navigation.HasDestination,
+                destination = arrived ? default : navigation.Destination,
+                automaticPickupTravel = !arrived && navigation.AutomaticPickupTravel,
                 targetUnit = Target?.squadMember?.UnitId, targetGeneration = Target != null ? targetGeneration : 0,
                 worldTargetId = Target?.Enemy == true ? Target.WorldEntityId.ToString("N") : null,
                 worldTarget = Target != null && Target.squadMember == null, targetPoint = Target != null ? Target.transform.position : default,

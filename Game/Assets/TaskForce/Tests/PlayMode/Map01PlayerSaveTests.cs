@@ -10627,6 +10627,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01SaveResumesAnActiveWalkWithoutRestoringTheCompletedWalk()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            var input = command.GetComponent<RtsInputController>();
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+            var heading = (layout.timingEnd - layout.timingStart).normalized;
+            Assert.That(Map01Probe.TryCalibrationGround(first.Navigation, layout.timingStart, out var origin), Is.True);
+            Assert.That(first.Navigation.Agent.Warp(origin), Is.True);
+            selection.SelectSingle(first, false);
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(origin + heading * 8), append: false), Is.True);
+            float deadline = Time.time + 4;
+            while ((!first.Navigation.PathFinished(out bool arrived) || !arrived ||
+                first.Navigation.Agent.velocity.sqrMagnitude > 0) && Time.time < deadline)
+                yield return null;
+            Assert.That(first.Navigation.PathFinished(out bool reached) && reached, Is.True);
+            Assert.That(first.Navigation.Agent.velocity.sqrMagnitude, Is.Zero);
+            Assert.That(first.Navigation.HasDestination, Is.True, "The live agent has already reached its retained destination.");
+            var settledPosition = first.transform.position;
+
+            Assert.That(second.Navigation.Agent.Warp(origin + heading * 12), Is.True);
+            selection.SelectSingle(second, false);
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(origin + heading * 45), append: false), Is.True);
+            var activeDestination = second.Navigation.Destination;
+            Assert.That(second.Navigation.PathFinished(out _), Is.False);
+
+            const string slot = "One walk completed and one active";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            var (resumed, saved) = ContinueGeneratorSave(profile, slot);
+            var finishedRow = saved.squad.members[0];
+            var activeRow = saved.squad.members[1];
+            Assert.That(finishedRow.order, Is.EqualTo(Order.Stop));
+            Assert.That(finishedRow.hasDestination, Is.False);
+            Assert.That(finishedRow.automaticPickupTravel, Is.False);
+            Assert.That(activeRow.order, Is.EqualTo(Order.Move));
+            Assert.That(activeRow.hasDestination, Is.True);
+            Assert.That(activeRow.destination, Is.EqualTo(activeDestination));
+            yield return null;
+            var finishedMember = resumed.SquadMembers[0];
+            var activeMember = resumed.SquadMembers[1];
+            Assert.That(finishedMember.Navigation.HasDestination, Is.False);
+            Assert.That(Vector3.Distance(finishedMember.transform.position, settledPosition), Is.LessThan(.2f));
+            Assert.That(activeMember.Navigation.HasDestination, Is.True);
+            Assert.That(activeMember.Navigation.Destination, Is.EqualTo(activeDestination));
+        }
+
+        [UnityTest]
         public IEnumerator Map01WireAimCannotSurviveSwitchingAwayAndBackThroughTheRoster()
         {
             UnitCommand.SelectMap01RosterTest(false);
