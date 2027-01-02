@@ -34,6 +34,7 @@ namespace TaskForce.Rts
         private MapFloorRules GeneralJumpFloors => command.FloorRules ?? command.ActiveEncounter?.PlacementFloors;
         internal bool CanAimGeneralJump => selection.Selected.Count == 1 && GeneralJumpFloors != null &&
             MapFloorRules.CanPrepareGeneralJump(selection.Selected[0], out _);
+        internal bool HasLinkedGeneralJumpLandings => GeneralJumpFloors?.HasGeneralJumpLinks == true;
         internal event System.Action JumpPreparationChanged;
         internal event System.Action<SkillResult> RescueOrderIssued;
         private bool placingTestFlare;

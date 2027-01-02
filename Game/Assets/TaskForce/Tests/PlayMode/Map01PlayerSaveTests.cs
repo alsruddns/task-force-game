@@ -10627,6 +10627,101 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GeneralJumpRejectsProneAndReopensWhenStanding()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            Mouse mouse = null;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                var direction = (layout.timingEnd - layout.timingStart).normalized;
+                Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart, out var start), Is.True);
+                Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart + direction * 5, out var landing), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                Assert.That(command.FloorRules.HasGeneralJumpLinks, Is.False);
+                Assert.That(command.FloorRules.TryResolveGeneralJump(unit.Navigation, landing, out _, out _, out _), Is.True);
+                var camera = input.CameraController;
+                camera.FocusMapPoint(landing);
+                camera.ViewCamera.transform.SetPositionAndRotation(landing + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                EventSystem.current?.SetSelectedGameObject(null);
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                mouse = InputSystem.AddDevice<Mouse>();
+                mouse.MakeCurrent();
+                Vector2 pointer = camera.ViewCamera.WorldToScreenPoint(landing);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                yield return null;
+
+                yield return Tap(ShortcutAction.Prone);
+                Assert.That(actor.IsProne, Is.True);
+                yield return Tap(ShortcutAction.Jump);
+                var status = GameObject.Find("Status").GetComponent<Text>();
+                Assert.That(input.PreparingJump, Is.True);
+                Assert.That(status.text, Is.EqualTo(UiText.Get("JumpPreparationUnavailable")));
+                yield return ClickLanding();
+                Assert.That(input.PreparingJump, Is.False);
+                Assert.That(Vector3.Distance(unit.transform.position, start), Is.LessThan(.2f));
+                Assert.That(unit.Navigation.GeneralJumpRemaining(Time.timeAsDouble), Is.Zero);
+
+                yield return Tap(ShortcutAction.Prone);
+                Assert.That(actor.IsProne, Is.False);
+                yield return Tap(ShortcutAction.Jump);
+                Assert.That(status.text, Is.EqualTo(UiText.Get("JumpPreparation")));
+                Assert.That(status.text, Is.Not.EqualTo(UiText.Get("JumpPreparationLinked")));
+                yield return ClickLanding();
+                Assert.That(Vector3.Distance(unit.transform.position, landing), Is.LessThan(.2f));
+                Assert.That(unit.Navigation.GeneralJumpRemaining(Time.timeAsDouble), Is.Positive);
+
+                IEnumerator Tap(ShortcutAction action)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(command.Display.Shortcuts[action]));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return null;
+                }
+
+                IEnumerator ClickLanding()
+                {
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01TerraceJumpPromptUpdatesWhenTheSelectedMemberFracturesALeg()
         {
             var background = InputSystem.settings.backgroundBehavior;

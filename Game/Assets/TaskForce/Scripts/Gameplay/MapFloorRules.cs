@@ -182,7 +182,7 @@ namespace TaskForce.Rts
         {
             member = null;
             return unit != null && !unit.HasExtracted && unit.Navigation.IsReady &&
-                unit.TryGetComponent(out member) && member.CanReceiveMatchEffects && member.CanSprintOrJump;
+                unit.TryGetComponent(out member) && member.CanReceiveMatchEffects && !member.IsProne && member.CanSprintOrJump;
         }
 
         internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
