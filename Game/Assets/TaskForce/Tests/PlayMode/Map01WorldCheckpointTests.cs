@@ -4738,6 +4738,80 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01DisruptionCausesCreatureContactHealthLossUntilExpiry()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureContact-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.Map01RosterTest, Is.True);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Creature contact";
+                ClickRosterTestButton("Map01 Test Add electronic-warfare-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(10000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                Vector3 point = member.transform.position + Vector3.back * 35;
+                var first = Spawn(point, "infected-standard");
+                var second = Spawn(point + Vector3.right * .45f, "infected-enhanced");
+                Assert.That(Vector3.Distance(first.transform.position, second.transform.position),
+                    Is.LessThan(Mathf.Min(first.AttackRange, second.AttackRange)));
+                double firstHp = first.Health, secondHp = second.Health;
+                yield return null;
+                Assert.That(first.Health, Is.EqualTo(firstHp));
+                Assert.That(second.Health, Is.EqualTo(secondHp));
+
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.R, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                double now = Time.timeAsDouble;
+                Assert.That(first.CreatureDisruptionAt(now).SpeedBonus, Is.EqualTo(.2).Within(.001));
+                yield return new WaitForSeconds(1.75f);
+                Assert.That(first.Health, Is.LessThan(firstHp));
+                Assert.That(second.Health, Is.LessThan(secondHp));
+                Assert.That(first.CreatureDisruptionAt(Time.timeAsDouble).Remaining, Is.Positive);
+
+                yield return new WaitForSeconds(1.4f);
+                Assert.That(first.Alive && second.Alive, Is.True);
+                Assert.That(first.HasDisruptedCreatureRival(second, Time.timeAsDouble), Is.False);
+                firstHp = first.Health;
+                secondHp = second.Health;
+                yield return new WaitForSeconds(1.4f);
+                Assert.That(first.Health, Is.EqualTo(firstHp));
+                Assert.That(second.Health, Is.EqualTo(secondHp));
+
+                Combatant Spawn(Vector3 position, string definition)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(position), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, definition);
+                    Assert.That(creature, Is.Not.Null, definition);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DisruptionLinksDifferentCreatureGradesUntilEitherEffectEnds()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureRivalry-" + Guid.NewGuid().ToString("N"));

@@ -287,6 +287,37 @@ namespace TaskForce.Rts
             WorldEntityId != other.WorldEntityId && Enemy && other.Enemy && Monster != null && other.Monster != null &&
             CreatureDisruptionAt(now).Remaining > 0 && other.CreatureDisruptionAt(now).Remaining > 0;
 
+        private bool AdvanceDisruptedCreatureContact(double now)
+        {
+            var disruption = CreatureDisruptionAt(now);
+            if (disruption.Remaining <= 0 || Monster?.Attack is not AttackProfile profile ||
+                ActionBlocked || IsStunned(now) || IsBuriedAbyssWorm)
+                return false;
+
+            Combatant rival = null;
+            float closest = float.PositiveInfinity;
+            foreach (var other in encounter.Actors)
+            {
+                if (!HasDisruptedCreatureRival(other, now) || other.CreatureConcealed ||
+                    !InRange(other) || !encounter.SameSupportFloor(transform.position, other.transform.position))
+                    continue;
+
+                float distance = (other.transform.position - transform.position).sqrMagnitude;
+                if (distance >= closest || !HasEnemyAttackLine(other)) continue;
+                rival = other;
+                closest = distance;
+            }
+            if (rival == null) return false;
+
+            if (agent != null && (agent.hasPath || agent.pathPending)) Halt();
+            if (now >= nextHit)
+            {
+                nextHit = (float)(now + System.Math.Max(.1, Monster.AttackInterval / (1 + disruption.SpeedBonus)));
+                rival.ReceiveAttack(profile, 1, Random.value, Random.value, Random.value, 1);
+            }
+            return true;
+        }
+
         internal bool CanReceiveCreatureDisruption(double speedBonus, double now) =>
             CanReceiveMatchEffects && Enemy && Monster != null && MonsterGrade is >= 1 and <= GrowthInvestment.Limit &&
             (!disruptionWindow.IsActive(now) || speedBonus >= disruptionSpeedBonus);

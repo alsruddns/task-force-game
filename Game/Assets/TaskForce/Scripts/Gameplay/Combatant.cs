@@ -942,6 +942,8 @@ namespace TaskForce.Rts
                 }
             }
             if (Monster?.CanSpawnSpecialEvent == true || Monster?.CanSpawnFixedTree == true) return;
+            if (Enemy && Time.deltaTime > 0 && encounter?.WaveDemo?.Status.Phase != WavePhase.Cleared &&
+                AdvanceDisruptedCreatureContact(Time.timeAsDouble)) return;
             if (UsesDirectCreatureMovement)
             {
                 if (!ActionBlocked && !IsStunned(Time.timeAsDouble))
