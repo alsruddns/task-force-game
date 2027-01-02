@@ -456,7 +456,7 @@ namespace TaskForce.Rts
                 float y = 108 + index * 76;
                 var status = Saves.Read(saveTab, slot.Id, false, traitProfile, out var match);
                 bool backup = false;
-                if (status is CheckpointStatus.Corrupt or CheckpointStatus.Missing or CheckpointStatus.Incompatible)
+                if (MatchCheckpointStore.CanOfferBackup(status))
                 {
                     var backupStatus = Saves.Read(saveTab, slot.Id, true, traitProfile, out var previous);
                     backup = backupStatus == CheckpointStatus.Ok;

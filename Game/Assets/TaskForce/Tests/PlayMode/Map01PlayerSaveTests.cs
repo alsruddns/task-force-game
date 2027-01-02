@@ -10627,6 +10627,85 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ContinueOrdersRecoverableSlotsByTheDisplayedCheckpointTime()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Checkpoint order";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers.Single();
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                string root = Path.Combine(folder, "Manual");
+                var store = new MatchCheckpointStore(root, isolatedRoster: true, playerSlotType: MatchSaveType.Manual);
+                string older = Guid.NewGuid().ToString("N");
+                string recoverable = Guid.NewGuid().ToString("N");
+                string newest = Guid.NewGuid().ToString("N");
+                var timestamp = DateTime.UtcNow.AddMinutes(-5);
+                Write(older, "Older valid save", timestamp.AddMinutes(-10));
+                unit.Progression.AwardExperience(12.5m);
+                Assert.That(encounter.CaptureCheckpoint(out saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Write(recoverable, "Middle backup", timestamp);
+                unit.Progression.AwardExperience(5);
+                Assert.That(encounter.CaptureCheckpoint(out saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Write(recoverable, "Damaged primary", timestamp.AddMinutes(1));
+                Write(newest, "Newest valid save", timestamp.AddMinutes(2));
+
+                string original = Path.Combine(root, recoverable + ".checkpoint");
+                File.WriteAllText(original, "damaged");
+                byte[] primaryBytes = File.ReadAllBytes(original);
+                byte[] backupBytes = File.ReadAllBytes(original + ".bak");
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+
+                Assert.That(Summary(0), Does.Contain("Newest valid save"));
+                Assert.That(Summary(1), Does.Contain("Middle backup").And.Contain(UiText.Get("SaveStatusCorrupt")));
+                Assert.That(Summary(2), Does.Contain("Older valid save"));
+                Assert.That(GameObject.Find("Continue Slot 1").GetComponentInChildren<Text>().text,
+                    Is.EqualTo(UiText.Get("SaveLoadBackup")));
+                Click("Continue Slot 1");
+                yield return null;
+                Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(saved.runId));
+                Assert.That(command.SquadMembers.Single().Progression.Experience, Is.EqualTo(12.5m));
+                Assert.That(File.ReadAllBytes(original), Is.EqualTo(primaryBytes));
+                Assert.That(File.ReadAllBytes(original + ".bak"), Is.EqualTo(backupBytes));
+
+                void Write(string id, string name, DateTime when)
+                {
+                    saved.slotName = name;
+                    saved.savedUtcTicks = when.Ticks;
+                    Assert.That(store.Write(id, saved), Is.EqualTo(CheckpointStatus.Ok));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static string Summary(int index) => GameObject.Find("Save Slot " + index + " Summary").GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator BackupOnlyRosterRecoveryShowsItsDetailsAndBlocksAClosedRun()
         {
             float scale = Time.timeScale;

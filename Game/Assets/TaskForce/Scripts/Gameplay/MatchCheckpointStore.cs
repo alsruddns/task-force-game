@@ -126,13 +126,16 @@ namespace TaskForce.Rts
             catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
         }
 
+        internal static bool CanOfferBackup(CheckpointStatus status) =>
+            status is CheckpointStatus.Corrupt or CheckpointStatus.Missing or CheckpointStatus.Incompatible;
+
         internal CheckpointStatus List(out IReadOnlyList<CheckpointSlot> slots)
         {
             slots = Array.Empty<CheckpointSlot>();
             try
             {
                 if (!Directory.Exists(directory)) return CheckpointStatus.Ok;
-                var found = new List<CheckpointSlot>();
+                var found = new List<(CheckpointSlot Slot, long DisplayedTicks)>();
                 var ids = Directory.EnumerateFiles(directory, "*" + Extension + "*", SearchOption.TopDirectoryOnly)
                     .Select(Path.GetFileName)
                     .Select(name => name.EndsWith(Extension, StringComparison.Ordinal) ? name[..^Extension.Length] :
@@ -142,10 +145,15 @@ namespace TaskForce.Rts
                 {
                     if (!TryPath(id, out var path)) continue;
                     var status = ReadFile(id, path, out var checkpoint);
-                    found.Add(new CheckpointSlot(id, status, checkpoint, isolatedRoster));
+                    var slot = new CheckpointSlot(id, status, checkpoint, isolatedRoster);
+                    long displayedTicks = slot.SavedUtcTicks;
+                    if (playerSlotType.HasValue && CanOfferBackup(status) &&
+                        ReadFile(id, path + ".bak", out var backup) == CheckpointStatus.Ok)
+                        displayedTicks = backup.savedUtcTicks;
+                    found.Add((slot, displayedTicks));
                 }
-                slots = found.OrderByDescending(slot => slot.SavedUtcTicks)
-                    .ThenBy(slot => slot.Id, StringComparer.Ordinal).ToArray();
+                slots = found.OrderByDescending(entry => entry.DisplayedTicks)
+                    .ThenBy(entry => entry.Slot.Id, StringComparer.Ordinal).Select(entry => entry.Slot).ToArray();
                 return CheckpointStatus.Ok;
             }
             catch (IOException) { return CheckpointStatus.IoFailure; }
