@@ -65,6 +65,45 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MedicStimulantCanBeReplacedAtItsExactExpiry()
+        {
+            yield return Deploy();
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var unit = command.SquadMembers[0];
+            var actor = unit.GetComponent<Combatant>();
+            unit.Progression.AwardExperience(450);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+
+            var skill = command.ActiveDefinition(GrowthSkill.E);
+            Assert.That(skill.Id, Is.EqualTo(ClassSkills.MedicStimulantId));
+            Assert.That(skill.TryGetRank(1, out var weak), Is.True);
+            Assert.That(skill.TryGetRank(4, out var strong), Is.True);
+            Assert.That(strong.MovementBonus, Is.GreaterThan(weak.MovementBonus));
+            float walkSpeed = actor.WalkSpeed;
+            double mp = actor.Energy;
+            double now = Time.timeAsDouble;
+            Assert.That(actor.ApplyStimulant(strong, now), Is.True);
+            Click("Skill E");
+            Click("Skill E");
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(actor.StimulantMovementAt(now).Bonus, Is.EqualTo(strong.MovementBonus));
+
+            // Place the stronger boost exactly at expiry before any frame cleanup can run.
+            Assert.That(actor.ApplyStimulant(strong, now - strong.Duration), Is.True);
+            Assert.That(actor.StimulantMovementAt(now).Remaining, Is.Zero);
+            Click("Skill E");
+            Click("Skill E");
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(mp - weak.Energy));
+            var applied = actor.StimulantMovementAt(now);
+            Assert.That(applied.Bonus, Is.EqualTo(weak.MovementBonus));
+            Assert.That(applied.Remaining, Is.EqualTo(weak.Duration).Within(.0001));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walkSpeed + weak.MovementBonus * actor.MovementStatConversion).Within(.001));
+        }
+
+        [UnityTest]
         public IEnumerator Map01MedicRecoveryCreditsOnlyTheActivePartOfEachSource()
         {
             yield return Deploy(secondMedic: true);

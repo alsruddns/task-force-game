@@ -757,7 +757,7 @@ namespace TaskForce.Rts
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 
-        internal bool StimulantActive => stimulantWindow.ExpiresAt > 0;
+        internal bool StimulantActive => stimulantWindow.IsActive(Time.timeAsDouble);
 
         internal (float Bonus, double Remaining) StimulantMovementAt(double now) =>
             EligibleForSupport && stimulantWindow.IsActive(now) ? (stimulant.MovementBonus, stimulantWindow.Remaining(now)) : default;
@@ -794,12 +794,13 @@ namespace TaskForce.Rts
             return recipient.TreatInjuries(treatment, this) || changed;
         }
 
-        internal bool CanApplyStimulant(SkillRankData rank) => EligibleForSupport &&
-            (!StimulantActive || (rank.MovementBonus >= stimulant.MovementBonus && rank.IntervalReduction >= stimulant.IntervalReduction));
+        internal bool CanApplyStimulant(SkillRankData rank, double? at = null) => EligibleForSupport &&
+            (!stimulantWindow.IsActive(at ?? Time.timeAsDouble) ||
+                (rank.MovementBonus >= stimulant.MovementBonus && rank.IntervalReduction >= stimulant.IntervalReduction));
 
         internal bool ApplyStimulant(SkillRankData rank, double now)
         {
-            if (!CanApplyStimulant(rank)) return false;
+            if (!CanApplyStimulant(rank, now)) return false;
             stimulant = rank;
             stimulantWindow = SupportEffectWindow.Start(now, rank.Duration);
             RefreshInventoryWalkSpeed();
@@ -862,7 +863,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceClassSkills(double now, float delta)
         {
-            if (StimulantActive && (!EligibleForSupport || !stimulantWindow.IsActive(now)))
+            if (stimulantWindow.ExpiresAt > 0 && (!EligibleForSupport || !stimulantWindow.IsActive(now)))
             {
                 ClearStimulant();
                 RefreshInventoryWalkSpeed();
