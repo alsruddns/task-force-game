@@ -72,6 +72,8 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
                 return SkillResult.Blocked;
             if (source.SkillOrders.BlocksNewSkill(skill)) return SkillResult.Silenced;
+            if (skill == ClassSkills.MarkerRecovery && source.TryGetComponent<Combatant>(out var caster) &&
+                !ActiveEncounter.TrySelectDemolitionMarker(caster, target.Point, out target)) return SkillResult.InvalidTarget;
             if (ClassSkills.IsLogisticsSupply(skill?.Id))
             {
                 if (!skill.TryRank(source.Progression, out var rank)) return SkillResult.Locked;

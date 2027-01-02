@@ -2382,6 +2382,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01BothSupportRolesRecoverInactiveMarkersWithBagSpace()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01MarkerRecovery-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Inactive marker recovery";
+                ClickRosterTestButton("Map01 Test Add " + ClassSkills.Engineer);
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var engineer = command.SquadMembers[0];
+                var specialist = command.SquadMembers[1];
+                var rifleman = command.SquadMembers[2];
+                var specialistActor = specialist.GetComponent<Combatant>();
+                var first = Map01Probe.CampfirePad;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(first + Vector3.right * 7), out var second), Is.True);
+                selection.SelectSingle(specialist, false);
+                specialist.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(specialist, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(specialist, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                PlaceFixture(ClassSkills.DemolitionPlacementWId, first);
+                PlaceFixture(ClassSkills.DemolitionPlacementEId, second);
+                Assert.That(encounter.CaptureCheckpoint(out var start, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var markers = start.entities.demolitionPlacements;
+
+                input.ToggleSkillPanel();
+                selection.SelectSingle(rifleman, false);
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.Not.SameAs(ClassSkills.MarkerRecovery));
+                Assert.That(command.UseSkill(rifleman, ClassSkills.MarkerRecovery, new SkillTarget(first), false),
+                    Is.EqualTo(SkillResult.InvalidTarget));
+
+                selection.SelectSingle(engineer, false);
+                Assert.That(engineer.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+                Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.MarkerRecovery));
+                Warp(engineer, first + Vector3.back * 8);
+                while (engineer.Inventory.TryStore(new ItemInstance(ItemDefinition.RecoveredPlacementE))) { }
+                double engineerMp = engineer.GetComponent<Combatant>().Energy;
+                Assert.That(Recover(first), Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(encounter.CaptureCheckpoint(out var full, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(full.entities.demolitionPlacements.Select(row => row.id), Is.EqualTo(markers.Select(row => row.id)));
+
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .First(index => engineer.Inventory.At(index)?.Definition == ItemDefinition.RecoveredPlacementE);
+                Assert.That(engineer.Inventory.Drop(slot, 1), Is.Not.Null);
+                Assert.That(Recover(first), Is.EqualTo(SkillResult.Moving));
+                Assert.That(engineer.Inventory.At(slot), Is.Null);
+                Assert.That(engineer.Navigation.Agent.Warp(engineer.Navigation.Destination), Is.True);
+                Physics.SyncTransforms();
+                engineer.SkillOrders.Advance(Time.timeAsDouble);
+                Assert.That(engineer.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(engineer.Inventory.At(slot).InstanceId.ToString("N"), Is.EqualTo(markers[0].id));
+                Assert.That(engineer.Inventory.At(slot).Definition, Is.SameAs(ItemDefinition.RecoveredPlacementW));
+                Assert.That(engineer.GetComponent<Combatant>().Energy, Is.EqualTo(engineerMp));
+                Assert.That(Recover(first), Is.EqualTo(SkillResult.InvalidTarget));
+
+                selection.SelectSingle(specialist, false);
+                Assert.That(specialist.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+                Warp(specialist, second + Vector3.back * .6f);
+                double specialistMp = specialistActor.Energy;
+                specialist.SkillOrders.BeginSupportCooldown(ClassSkills.DemolitionPlacementE.Value, Time.timeAsDouble);
+                var charges = specialist.SkillOrders.Read(ClassSkills.DemolitionPlacementE.Value, Time.timeAsDouble).Charges;
+                Assert.That(charges, Is.EqualTo(1));
+                Assert.That(Recover(second), Is.EqualTo(SkillResult.Applied));
+                Assert.That(Enumerable.Range(0, UnitInventory.GeneralSlots).Select(specialist.Inventory.At)
+                    .Any(item => item?.InstanceId.ToString("N") == markers[1].id &&
+                        item.Definition == ItemDefinition.RecoveredPlacementE), Is.True);
+                Assert.That(specialistActor.Energy, Is.EqualTo(specialistMp));
+                Assert.That(specialist.SkillOrders.Read(ClassSkills.DemolitionPlacementE.Value, Time.timeAsDouble).Charges,
+                    Is.EqualTo(charges));
+                Assert.That(encounter.CaptureCheckpoint(out var end, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(encounter.PreviewCheckpoint(end, out _), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(end.entities.demolitionPlacements, Is.Null.Or.Empty);
+
+                SkillResult Recover(Vector3 point)
+                {
+                    input.PressSkill(GrowthSkill.E, false);
+                    return input.SubmitAimedSkill(new SkillTarget(point));
+                }
+
+                void Warp(SquadUnit unit, Vector3 point)
+                {
+                    Assert.That(unit.Navigation.TrySpawnPosition(point, .3f, out var sample), Is.True);
+                    Assert.That(unit.Navigation.Agent.Warp(sample), Is.True);
+                    Physics.SyncTransforms();
+                }
+
+                void PlaceFixture(string id, Vector3 point)
+                {
+                    Warp(specialist, point + Vector3.back * 8);
+                    Assert.That(command.TryInstallationApproach(specialist, point, null, 0), Is.True);
+                    Assert.That(specialist.Navigation.Agent.Warp(specialist.Navigation.Destination), Is.True);
+                    Physics.SyncTransforms();
+                    Assert.That(specialistActor.TryPlaceDemolitionMarker(id, point, 0), Is.True);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DemolitionMarkersUsePlacementChargesAndResume()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionMarkers-" + Guid.NewGuid().ToString("N"));

@@ -290,7 +290,55 @@ namespace TaskForce.Rts
             CanPlaceEngineerFacility(actor, kind, point, rank) && CanWorkAtInstallation(actor.transform.position, point, kind, yaw) &&
             CreateInstallation(actor, kind, point, yaw, rank.InstallationHealth);
 
-        private readonly List<DemolitionPlacementCheckpoint> demolitionPlacements = new();
+        private readonly Dictionary<string, (DemolitionPlacementCheckpoint State, GameObject Root, MapFloorRules.Footprint Footprint)>
+            demolitionPlacements = new(System.StringComparer.Ordinal);
+
+        internal bool TrySelectDemolitionMarker(Combatant actor, Vector3 point, out SkillTarget target)
+        {
+            target = default;
+            if (!IsolatedRoleRoster || MatchEnded || actor == null || !ClassSkills.HasMarkerRecovery(actor.ClassRole) ||
+                supportFloors?.TryResolveAreaFloor(point, out int floor) != true) return false;
+
+            float radius = supportFloors.PlacementWidth * .5f;
+            float nearest = radius * radius;
+            foreach (var marker in demolitionPlacements.Values)
+            {
+                if (marker.State.floor != floor) continue;
+                float distance = (MapRoute.Flat(marker.State.position) - MapRoute.Flat(point)).sqrMagnitude;
+                if (distance > nearest) continue;
+                nearest = distance;
+                target = new SkillTarget(marker.State.position, placementMarkerId: marker.State.id);
+            }
+            return target.PlacementMarkerId != null;
+        }
+
+        private static ItemDefinition RecoveredPlacementItem(DemolitionPlacementCheckpoint marker) =>
+            marker.skill == ClassSkills.DemolitionPlacementWId
+                ? ItemDefinition.RecoveredPlacementW : ItemDefinition.RecoveredPlacementE;
+
+        internal bool CanRecoverDemolitionMarker(Combatant actor, SkillTarget target) =>
+            !MatchEnded && target.PlacementMarkerId != null &&
+            demolitionPlacements.TryGetValue(target.PlacementMarkerId, out var marker) &&
+            marker.State.position == target.Point && SameSupportFloor(actor.transform.position, target.Point) &&
+            actor.InstallationOwner.Inventory.CanStoreOne(RecoveredPlacementItem(marker.State));
+
+        internal bool TryRecoverDemolitionMarker(Combatant actor, SkillTarget target)
+        {
+            float reach = ClassSkills.MarkerRecoveryReach;
+            if ((actor.transform.position - target.Point).sqrMagnitude > reach * reach ||
+                !demolitionPlacements.Remove(target.PlacementMarkerId, out var marker)) return false;
+
+            var item = new ItemInstance(RecoveredPlacementItem(marker.State), restoredId: Guid.ParseExact(marker.State.id, "N"));
+            if (!actor.InstallationOwner.Inventory.TryStore(item))
+            {
+                demolitionPlacements.Add(marker.State.id, marker);
+                return false;
+            }
+            supportFloors.ReleasePlacement(marker.Footprint);
+            marker.Root.SetActive(false);
+            Destroy(marker.Root);
+            return true;
+        }
 
         internal bool TryPlaceDemolitionMarker(Combatant actor, string skillId, Vector3 point, float yaw)
         {
@@ -308,13 +356,14 @@ namespace TaskForce.Rts
 
         private bool CreateDemolitionMarker(DemolitionPlacementCheckpoint row, double now, bool restoring = false)
         {
-            if (supportFloors?.ReservePlacement(row.position, now, double.PositiveInfinity, out _,
-                yaw: row.yaw, restoring: restoring) != MapPlacementResult.Placed) return false;
+            if (demolitionPlacements.ContainsKey(row.id) ||
+                supportFloors?.ReservePlacement(row.position, now, double.PositiveInfinity, out var footprint,
+                    yaw: row.yaw, restoring: restoring) != MapPlacementResult.Placed) return false;
 
             var shape = row.skill == ClassSkills.DemolitionPlacementWId ? PrimitiveType.Sphere : PrimitiveType.Cube;
             var root = CreateSupportCompanionRoot(row.skill, row.position, shape);
             root.transform.rotation = Quaternion.Euler(0, row.yaw, 0);
-            demolitionPlacements.Add(row);
+            demolitionPlacements.Add(row.id, (row, root, footprint));
             return true;
         }
 

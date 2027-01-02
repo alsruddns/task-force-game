@@ -122,6 +122,7 @@ namespace TaskForce.Rts
         internal readonly LogisticsSupplyBundle[] SupplyBundles;
         internal readonly SupplyBundleQuantities.Entry[] SupplyQuantities;
         internal readonly InstalledStructure Structure;
+        internal readonly string PlacementMarkerId;
         internal readonly EngineerCompanionRole CompanionRole;
         internal readonly SniperSpecialMode SpecialMode;
         private readonly int lifeGeneration;
@@ -130,7 +131,8 @@ namespace TaskForce.Rts
         internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null,
             Combatant monster = null, EngineerCompanionRole companionRole = EngineerCompanionRole.None,
             SniperSpecialMode specialMode = SniperSpecialMode.Off, Vector3 supplyRequestedPoint = default,
-            LogisticsSupplyBundle[] supplyBundles = null, SupplyBundleQuantities.Entry[] supplyQuantities = null)
+            LogisticsSupplyBundle[] supplyBundles = null, SupplyBundleQuantities.Entry[] supplyQuantities = null,
+            string placementMarkerId = null)
         {
             Point = point;
             CompanionRole = companionRole;
@@ -141,6 +143,7 @@ namespace TaskForce.Rts
             SupplyBundles = supplyBundles;
             SupplyQuantities = supplyQuantities;
             Structure = structure;
+            PlacementMarkerId = placementMarkerId;
             Monster = monster;
             lifeGeneration = monster != null ? monster.LifeGeneration : ally != null ? ally.LifeGeneration : 0;
         }
@@ -183,7 +186,7 @@ namespace TaskForce.Rts
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit, ApplyPresentedSupport;
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse ||
-            Id == SurvivalObjectiveRules.RescueAidSkillId;
+            Id is SurvivalObjectiveRules.RescueAidSkillId or ClassSkills.MarkerRecoveryId;
         internal readonly bool Passive, IsMarksmanship, Implemented, StopsOnMovement;
         internal bool IsHealing { get; }
         internal bool DetailsOnlyPreview { get; }
@@ -299,8 +302,12 @@ namespace TaskForce.Rts
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {
-            int rank = Id == SurvivalObjectiveRules.RescueAidSkillId
-                ? SurvivalObjectiveRules.RescueAidLevel : progress?.SkillRank(Investment) ?? 0;
+            int rank = Id switch
+            {
+                SurvivalObjectiveRules.RescueAidSkillId => SurvivalObjectiveRules.RescueAidLevel,
+                ClassSkills.MarkerRecoveryId => 1,
+                _ => progress?.SkillRank(Investment) ?? 0
+            };
             if (Investment == GrowthSkill.R && rank >= RequiredRank &&
                 progress.Level < progress.RequiredLevel(GrowthSkill.R, rank - 1))
             {
@@ -381,6 +388,7 @@ namespace TaskForce.Rts
         internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary)
         {
             if (!auxiliary) return ClassSkills.IsolatedSupportSkill(role, slot) ?? Catalog.Value.Resolve(role, slot, false);
+            if (slot == GrowthSkill.E && ClassSkills.HasMarkerRecovery(role)) return ClassSkills.MarkerRecovery;
             if (role == DevelopmentRoleCatalog.LogisticsRoleId && slot == GrowthSkill.W) return ClassSkills.LogisticsSupplyShare;
             if (role == MatchCoreRules.InfiltrationSpecialistId && slot == GrowthSkill.W) return ClassSkills.ReconStealth;
             if (role == DevelopmentRoleCatalog.MarksmanRoleId && slot == GrowthSkill.E) return ClassSkills.TrainingBinoculars;

@@ -663,6 +663,14 @@ namespace TaskForce.Rts
         internal static SkillDefinition DemolitionAreaPreview => DemolitionAreaDefinition.Value;
 
         internal const string DemolitionPlacementWId = "demolition-placement-w", DemolitionPlacementEId = "demolition-placement-e";
+        internal const string MarkerRecoveryId = "placement-marker-recovery";
+        internal const float MarkerRecoveryReach = 1;
+        internal static bool HasMarkerRecovery(string role) => role is Engineer or DevelopmentDemolition.RoleId;
+        internal static readonly SkillDefinition MarkerRecovery = new(MarkerRecoveryId, GrowthSkill.Training, 1,
+            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(0, 0, range: MarkerRecoveryReach) },
+            null, (actor, target, _) => actor.CanRecoverDemolitionMarker(target), labelKey: "SkillMarkerRecovery",
+            tryCommit: (actor, target, _) => actor.TryRecoverDemolitionMarker(target));
+
         internal static bool IsDemolitionPlacement(string id) => id is DemolitionPlacementWId or DemolitionPlacementEId;
         internal static GrowthSkill DemolitionPlacementSlot(string id) =>
             id == DemolitionPlacementWId ? GrowthSkill.W : GrowthSkill.E;

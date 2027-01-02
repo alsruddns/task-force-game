@@ -49,7 +49,7 @@ namespace TaskForce.Rts
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 staticSupport = CaptureStaticSupport(now),
                 manaPractice = CaptureManaPractice(),
-                demolitionPlacements = demolitionPlacements.Count == 0 ? null : demolitionPlacements.ToArray(),
+                demolitionPlacements = demolitionPlacements.Count == 0 ? null : demolitionPlacements.Values.Select(marker => marker.State).ToArray(),
                 supplyScans = supplyScans.Areas.Count == 0 ? null : supplyScans.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),

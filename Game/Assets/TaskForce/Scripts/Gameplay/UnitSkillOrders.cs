@@ -187,7 +187,7 @@ namespace TaskForce.Rts
             skill = request.Skill?.Id, supportActionId = request.SupportActionId, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
             targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N") ??
-                request.Target.Monster?.WorldEntityId.ToString("N"),
+                request.Target.Monster?.WorldEntityId.ToString("N") ?? request.Target.PlacementMarkerId,
             targetRevision = request.SupplyRevision,
             targetObjective = request.ObjectiveId,
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
@@ -318,7 +318,7 @@ namespace TaskForce.Rts
             }
 
             if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection ||
-                skill == ClassSkills.InfiltrationFloorMove || skill == ClassSkills.RifleFocus ||
+                skill == ClassSkills.InfiltrationFloorMove || skill == ClassSkills.RifleFocus || skill == ClassSkills.MarkerRecovery ||
                 skill?.Id is ClassSkills.InfiltrationPhaseId or ClassSkills.OverchargeId or ClassSkills.PyroReleaseId or
                     ClassSkills.MutationFrenzyId or ClassSkills.MarksmanFocusId or ClassSkills.MarksmanAuraId or ClassSkills.GrenadierAccelerationId or ClassSkills.ResonanceId or ClassSkills.MortarPulseId or ClassSkills.MortarRecoveryId or ClassSkills.GrenadierSequenceId ||
                 ClassSkills.TimedCreatureAreaRole(skill?.Id) != null ||
@@ -497,7 +497,7 @@ namespace TaskForce.Rts
             {
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster,
                     supplyRequestedPoint: saved.supplyRequestedPoint, supplyBundles: supplyBundles,
-                    supplyQuantities: supplyQuantities),
+                    supplyQuantities: supplyQuantities, placementMarkerId: skill == ClassSkills.MarkerRecovery ? saved.targetWorld : null),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
                 ClearsGroundSupply = saved.kind == "clear-supply",
@@ -510,6 +510,7 @@ namespace TaskForce.Rts
                     (saved.kind == "clear-supply" && crate.Position != saved.point))) ||
                 (saved.kind is "boarding" or "objective" && pointContact == null) ||
                 (saved.kind == "recovery" && !request.Target.Resolve(SkillTargetKind.Corpse, actor, out _)) ||
+                (skill == ClassSkills.MarkerRecovery && !actor.CanRecoverDemolitionMarker(request.Target)) ||
                 (skill != null && !request.Target.Resolve(skill.Target, actor, out _)))
             {
                 Fail(SkillResult.InvalidTarget);

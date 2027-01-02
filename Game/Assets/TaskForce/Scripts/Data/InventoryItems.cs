@@ -108,6 +108,11 @@ namespace TaskForce.Rts
             this.supply = supply;
         }
 
+        internal static readonly ItemDefinition RecoveredPlacementW =
+            new("gear.recovered-placement-w", "SkillDemolitionPlacementW", ItemKind.InventoryOnly);
+        internal static readonly ItemDefinition RecoveredPlacementE =
+            new("gear.recovered-placement-e", "SkillDemolitionPlacementE", ItemKind.InventoryOnly);
+
         internal static ItemDefinition ForTrainingStarter(EquipmentCatalogEntry entry) =>
             new(entry.Id, "DevelopmentStartingItemRecord", ItemKind.InventoryOnly, level: entry.Tier);
 
@@ -251,6 +256,8 @@ namespace TaskForce.Rts
         {
             "ammo.common" => ItemDefinition.Magazine,
             "ammo.box" => ItemDefinition.MagazineBox,
+            "gear.recovered-placement-w" => ItemDefinition.RecoveredPlacementW,
+            "gear.recovered-placement-e" => ItemDefinition.RecoveredPlacementE,
             "armor.heavy" => HeavyArmor,
             ShockGuardId => ShockGuard,
             _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id) ??
