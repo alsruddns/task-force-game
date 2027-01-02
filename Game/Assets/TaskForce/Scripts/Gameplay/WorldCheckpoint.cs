@@ -10,6 +10,18 @@ namespace TaskForce.Rts
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]
+    internal sealed class DemolitionPlacementCheckpoint
+    {
+        public string id, owner, skill;
+        public Vector3 position;
+        public float yaw;
+        public int floor;
+
+        internal bool Valid => ClassSkills.IsDemolitionPlacement(skill) && floor > 0 &&
+            CheckpointNumber.Vector(position) && float.IsFinite(yaw);
+    }
+
+    [Serializable]
     internal sealed class WorldCheckpoint
     {
         internal const int LegacyVersion = 1, NeutralArrayVersion = 2, CurrentVersion = 3, DirectWaveVersion = 4;
@@ -19,6 +31,7 @@ namespace TaskForce.Rts
         internal bool SupportedVersion => version is LegacyVersion or NeutralArrayVersion or CurrentVersion or DirectWaveVersion;
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
+        public DemolitionPlacementCheckpoint[] demolitionPlacements;
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
@@ -108,6 +121,11 @@ namespace TaskForce.Rts
                 foreach (var field in infiltrationFields)
                     if (field?.Valid != true || (!field.InventorySmoke && match.kind != MapMatchCheckpoint.IsolatedRosterKind) ||
                         !units.Contains(field.owner) || !WorldIdentity.Add(field.id, ids)) return false;
+
+            if (demolitionPlacements != null)
+                foreach (var marker in demolitionPlacements)
+                    if (match.kind != MapMatchCheckpoint.IsolatedRosterKind || marker?.Valid != true ||
+                        !units.Contains(marker.owner) || !WorldIdentity.Add(marker.id, ids)) return false;
 
             foreach (var row in supplies)
             {

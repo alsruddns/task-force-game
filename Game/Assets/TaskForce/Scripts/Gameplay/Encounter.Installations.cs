@@ -290,6 +290,34 @@ namespace TaskForce.Rts
             CanPlaceEngineerFacility(actor, kind, point, rank) && CanWorkAtInstallation(actor.transform.position, point, kind, yaw) &&
             CreateInstallation(actor, kind, point, yaw, rank.InstallationHealth);
 
+        private readonly List<DemolitionPlacementCheckpoint> demolitionPlacements = new();
+
+        internal bool TryPlaceDemolitionMarker(Combatant actor, string skillId, Vector3 point, float yaw)
+        {
+            double now = Time.timeAsDouble;
+            if (MatchEnded || !ClassSkills.IsDemolitionPlacement(skillId) ||
+                !CanTargetInstallation(actor, point, null, yaw, now) ||
+                !CanWorkAtInstallation(actor.transform.position, point, null, yaw)) return false;
+
+            return CreateDemolitionMarker(new DemolitionPlacementCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), owner = actor.InstallationOwner.UnitId, skill = skillId,
+                position = point, yaw = yaw, floor = CheckpointFloor(point)
+            }, now);
+        }
+
+        private bool CreateDemolitionMarker(DemolitionPlacementCheckpoint row, double now, bool restoring = false)
+        {
+            if (supportFloors?.ReservePlacement(row.position, now, double.PositiveInfinity, out _,
+                yaw: row.yaw, restoring: restoring) != MapPlacementResult.Placed) return false;
+
+            var shape = row.skill == ClassSkills.DemolitionPlacementWId ? PrimitiveType.Sphere : PrimitiveType.Cube;
+            var root = CreateSupportCompanionRoot(row.skill, row.position, shape);
+            root.transform.rotation = Quaternion.Euler(0, row.yaw, 0);
+            demolitionPlacements.Add(row);
+            return true;
+        }
+
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point, float yaw = 0) =>
             CanTargetInstallation(actor, point, InstallationKind.Barricade, yaw, Time.timeAsDouble) &&
             SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;

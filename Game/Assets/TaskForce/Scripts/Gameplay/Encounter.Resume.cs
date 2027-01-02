@@ -147,6 +147,11 @@ namespace TaskForce.Rts
                     if (!CreateRadioNetwork(network, now))
                         return ResumeGeometryError("radio network marker", network.id, network.position);
 
+            if (saved.entities.demolitionPlacements != null)
+                foreach (var marker in saved.entities.demolitionPlacements)
+                    if (!CreateDemolitionMarker(marker, now, restoring: true))
+                        return ResumeGeometryError("placement marker", marker.id, marker.position);
+
             var monsters = new Dictionary<string, Combatant>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Monsters.Values)
             {

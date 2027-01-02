@@ -501,6 +501,12 @@ namespace TaskForce.Rts
                         rank.InstallationHealth, preview.ResourceCeiling, actor.FacilityWorkReach, rank.Preparation, SupportEnergy(),
                         cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
+                else if (ClassSkills.IsDemolitionPlacement(definition.Id))
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillDemolitionPlacementTooltip", label, rank.Energy,
+                        actor.EffectiveCharges(definition, rank.Charges), cooldown);
+                }
                 else if (definition == ClassSkills.RadioAreaSequence)
                 {
                     expandedDetails = true;

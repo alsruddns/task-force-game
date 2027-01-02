@@ -192,6 +192,8 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.E) => ManaPractice,
             (DevelopmentRoleCatalog.ElectronicWarfareRoleId, GrowthSkill.R) => CreatureDisruption,
             (DevelopmentDemolition.RoleId, GrowthSkill.Q) => DemolitionAreaPreview,
+            (DevelopmentDemolition.RoleId, GrowthSkill.W) => DemolitionPlacementW.Value,
+            (DevelopmentDemolition.RoleId, GrowthSkill.E) => DemolitionPlacementE.Value,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.Q) => TankSupportProtection,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.W) => TankSupportSummon,
             (DevelopmentRoleCatalog.TankSupportRoleId, GrowthSkill.E) => TankSupportRepair,
@@ -659,6 +661,24 @@ namespace TaskForce.Rts
             passive: true, labelKey: "SkillDemolitionAreaTraining", implemented: false,
             passiveEffectCategory: GameEffectCategory.Burst));
         internal static SkillDefinition DemolitionAreaPreview => DemolitionAreaDefinition.Value;
+
+        internal const string DemolitionPlacementWId = "demolition-placement-w", DemolitionPlacementEId = "demolition-placement-e";
+        internal static bool IsDemolitionPlacement(string id) => id is DemolitionPlacementWId or DemolitionPlacementEId;
+        internal static GrowthSkill DemolitionPlacementSlot(string id) =>
+            id == DemolitionPlacementWId ? GrowthSkill.W : GrowthSkill.E;
+        internal static readonly System.Lazy<SkillDefinition> DemolitionPlacementW =
+            new(() => CreateDemolitionPlacement(DemolitionPlacementWId, "SkillDemolitionPlacementW"));
+        internal static readonly System.Lazy<SkillDefinition> DemolitionPlacementE =
+            new(() => CreateDemolitionPlacement(DemolitionPlacementEId, "SkillDemolitionPlacementE"));
+
+        private static SkillDefinition CreateDemolitionPlacement(string id, string label)
+        {
+            var ranks = new SkillRankData[GrowthInvestment.Limit];
+            System.Array.Fill(ranks, new SkillRankData(40, SkillCatalog.DemolitionTraining.RechargeAt(0), charges: 2));
+            return new SkillDefinition(id, DemolitionPlacementSlot(id), 1, SkillDelivery.Instant, SkillTargetKind.Placement,
+                ranks, null, labelKey: label, tryCommit: (actor, target, _) =>
+                    actor.TryPlaceDemolitionMarker(id, target.Point, target.Yaw));
+        }
 
         internal const string TankSupportSummonId = "tank-support-summon", TankSupportRepairId = "tank-support-repair";
         internal static DevelopmentTankSupportRules TankSupportRules =>

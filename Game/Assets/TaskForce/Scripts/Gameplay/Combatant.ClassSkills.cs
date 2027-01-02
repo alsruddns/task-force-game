@@ -812,6 +812,10 @@ namespace TaskForce.Rts
         internal bool PlaceEngineerFacility(InstallationKind kind, Vector3 point, float yaw, SkillRankData rank) =>
             encounter.PlaceEngineerFacility(this, kind, point, yaw, rank);
 
+        internal bool TryPlaceDemolitionMarker(string skillId, Vector3 point, float yaw) =>
+            CanUseIsolatedVitalSkill(DevelopmentDemolition.RoleId) &&
+            encounter.TryPlaceDemolitionMarker(this, skillId, point, yaw);
+
         internal bool CanPlaceSkillBarricade(Vector3 point, float yaw) => encounter.CanPlaceSkillBarricade(this, point, yaw);
         internal bool PlaceSkillBarricade(Vector3 point, float yaw, int life) => encounter.PlaceSkillBarricade(this, point, yaw, life);
         internal bool PlaceRadioSurvey(Vector3 point, SkillRankData rank) =>

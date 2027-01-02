@@ -857,6 +857,7 @@ namespace TaskForce.Rts
             {
                 ClassSkills.SurveyFacilityId => ClassSkills.SurveyFacilityRules.CooldownAtTrainingRank(training),
                 ClassSkills.StaticSupportId => ClassSkills.StaticSupportRules.CooldownAtTrainingRank(training),
+                ClassSkills.DemolitionPlacementWId or ClassSkills.DemolitionPlacementEId => SkillCatalog.DemolitionTraining.RechargeAt(training),
                 ClassSkills.OverchargeId when training >= ClassSkills.OverchargeTrainingRank =>
                     Math.Max(1, rank.Cooldown - SkillCatalog.OverchargeTrainingCooldownReduction),
                 ClassSkills.MutationFrenzyId when training >= ClassSkills.MutationMasteryRank =>

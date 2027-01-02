@@ -2382,6 +2382,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01DemolitionMarkersUsePlacementChargesAndResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionMarkers-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Inactive placement markers";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                unit.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var w = command.ActiveDefinition(GrowthSkill.W);
+                var e = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(w.Id, Is.EqualTo(ClassSkills.DemolitionPlacementWId));
+                Assert.That(e.Id, Is.EqualTo(ClassSkills.DemolitionPlacementEId));
+                double now = Time.timeAsDouble;
+                foreach (var skill in new[] { w, e })
+                {
+                    Assert.That(skill.TryRank(unit.Progression, out var rank), Is.True);
+                    var ready = unit.SkillOrders.Read(skill, now);
+                    Assert.That((ready.Charges, ready.Maximum, ready.Energy), Is.EqualTo((2, 2, 40)));
+                    Assert.That(unit.SkillOrders.CooldownFor(skill, rank, now), Is.EqualTo(60));
+                }
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pad + Vector3.right * 7), out var second), Is.True);
+                double mp = actor.Energy;
+                Place(GrowthSkill.W, pad);
+                Place(GrowthSkill.E, second);
+                Assert.That(actor.Energy, Is.EqualTo(mp - 80));
+                now = Time.timeAsDouble;
+                foreach (var skill in new[] { w, e })
+                {
+                    var spent = unit.SkillOrders.Read(skill, now);
+                    Assert.That((spent.Charges, spent.Maximum), Is.EqualTo((1, 2)));
+                    Assert.That(spent.Seconds, Is.EqualTo(45).Within(.1));
+                }
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var placements = saved.entities.demolitionPlacements;
+                Assert.That(placements.Select(row => row.skill), Is.EqualTo(new[] { w.Id, e.Id }));
+                Assert.That(placements.All(row => row.owner == unit.UnitId), Is.True);
+                Assert.That(placements.Select(row => row.id).Distinct().Count(), Is.EqualTo(2));
+                Assert.That(encounter.Installations.Any(site => placements.Any(row => row.id == site.EntityId.ToString("N"))),
+                    Is.False);
+
+                ClickRosterTestButton("Pause Match");
+                ClickRosterTestButton("Save and End Match Session");
+                ClickRosterTestButton("Confirm Match Save");
+                yield return null;
+                yield return null;
+                ClickRosterTestButton("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    ClickRosterTestButton("Open Manual Saves");
+                ClickRosterTestButton("Continue Slot 0");
+                yield return null;
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers.Single();
+                Assert.That(encounter.CaptureCheckpoint(out var resumed, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(resumed.entities.demolitionPlacements.Select(row => (row.id, row.owner, row.position)),
+                    Is.EqualTo(placements.Select(row => (row.id, row.owner, row.position))));
+                Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(mp - 80).Within(.5));
+                now = Time.timeAsDouble;
+                foreach (var skill in new[] { w, e })
+                {
+                    var restored = unit.SkillOrders.Read(skill, now);
+                    Assert.That(restored.Charges, Is.EqualTo(1));
+                    Assert.That(restored.Seconds, Is.EqualTo(45).Within(.5));
+                    Assert.That(unit.SkillOrders.Read(skill, now + restored.Seconds + .01).Charges, Is.EqualTo(2));
+                }
+
+                void Place(GrowthSkill slot, Vector3 point)
+                {
+                    Assert.That(unit.Navigation.TrySpawnPosition(point + Vector3.back * 8, .6f, out var start), Is.True);
+                    Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                    Physics.SyncTransforms();
+                    double before = actor.Energy;
+                    input.PressSkill(slot, false);
+                    Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Moving));
+                    Assert.That(actor.Energy, Is.EqualTo(before));
+                    Assert.That(unit.Navigation.Agent.Warp(unit.Navigation.Destination), Is.True);
+                    Physics.SyncTransforms();
+                    unit.SkillOrders.Advance(Time.timeAsDouble);
+                    Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                    Assert.That(actor.Energy, Is.EqualTo(before - 40));
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RifleFocusSpendsReserveAndScalesOneCreatureHealthResult()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01RifleFocus-" + Guid.NewGuid().ToString("N"));

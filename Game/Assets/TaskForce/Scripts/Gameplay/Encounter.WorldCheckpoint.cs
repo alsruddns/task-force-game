@@ -49,6 +49,7 @@ namespace TaskForce.Rts
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 staticSupport = CaptureStaticSupport(now),
                 manaPractice = CaptureManaPractice(),
+                demolitionPlacements = demolitionPlacements.Count == 0 ? null : demolitionPlacements.ToArray(),
                 supplyScans = supplyScans.Areas.Count == 0 ? null : supplyScans.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
@@ -270,6 +271,13 @@ namespace TaskForce.Rts
                         (!(result.Monsters.TryGetValue(burn.target, out var target) &&
                             target.State.source != MonsterSpawnSource.IndependentDirect) && saved.treeVariants?.Any(tree =>
                             tree.id == burn.target && tree.variant == TreeVariant.Infected && !tree.removed) != true))
+                        return false;
+
+            if (saved.demolitionPlacements != null)
+                foreach (var marker in saved.demolitionPlacements)
+                    if (!owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentDemolition.RoleId ||
+                        owner.Progress.SkillRank(ClassSkills.DemolitionPlacementSlot(marker.skill)) == 0 ||
+                        supportFloors?.TryResolveAreaFloor(marker.position, out int floor) != true || floor != marker.floor)
                         return false;
 
             if (saved.infiltrationFields != null)
