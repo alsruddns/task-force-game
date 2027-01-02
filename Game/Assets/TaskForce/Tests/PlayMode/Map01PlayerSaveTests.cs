@@ -12768,6 +12768,48 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TankRecoveryHoverExplainsWhenThereIsNoOwnedSupport()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.TankSupportRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest E");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                Assert.That(command.ActiveEncounter.TankSupportFor(unit), Is.Null);
+                yield return new WaitForSecondsRealtime(.15f);
+                GameObject.Find("Skill E").GetComponent<EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                string tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(tooltip, Does.Contain(UiText.Get("SkillTankSupportRepairMissing"))
+                    .And.Not.Contain(UiText.Get("SkillNone")));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SupplyScanInvestmentComparisonShowsTrainedItemScanDuration()
         {
             UnitCommand.SelectMap01RosterTest(false);

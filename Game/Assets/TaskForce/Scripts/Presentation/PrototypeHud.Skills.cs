@@ -446,9 +446,12 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillTankSupportSummonTooltip", ClassSkills.TankSupportRules.health,
                         ClassSkills.TankSupportRules.mana, actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
                 else if (definition.Id == ClassSkills.TankSupportRepairId)
+                {
                     details = UiText.Get("SkillTankSupportRepairTooltip", ClassSkills.TankSupportRules.repair[
-                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E) - 1], rank.Duration,
-                        actor.InstallationOwner.SkillOrders.EnergyCost(definition, rank, now), cooldown);
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E) - 1], rank.Duration, SupportEnergy(), cooldown);
+                    if (!actor.HasTankSupport && orders.Read(definition, now).Status == SkillResult.None)
+                        statusOverride = UiText.Get("SkillTankSupportRepairMissing");
+                }
                 else if (definition == ClassSkills.TankSupportProtection)
                     details = UiText.Get("SkillTankSupportProtectionTooltip", 100 * ClassSkills.TankSupportRules.ProtectionAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)));

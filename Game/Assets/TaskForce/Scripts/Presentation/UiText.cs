@@ -784,6 +784,7 @@ namespace TaskForce.Rts
                 "지원 오브젝트의 받는 HP 손실 {0:0}% 감소"),
             ["SkillTankSupportSummonTooltip"] = ("One support object · HP {0} · MP {1}\nCost {2} MP · CD {3:0}s after removal",
                 "지원 오브젝트 최대 1개 · HP {0} · MP {1}\n비용 MP {2} · 소멸 후 재사용 {3:0}초"),
+            ["SkillTankSupportRepairMissing"] = ("No owned support to restore", "회복할 소유 지원 동료 없음"),
             ["SkillTankSupportRepairTooltip"] = ("Restore up to {0} HP over {1:0}s\nMP {2} · CD {3:0}s",
                 "{1:0}초 동안 최대 HP {0} 회복\nMP {2} · 재사용 {3:0}초"),
             ["InstallationTrainingTankSupport"] = ("Neutral support object", "중립 지원 오브젝트"),
