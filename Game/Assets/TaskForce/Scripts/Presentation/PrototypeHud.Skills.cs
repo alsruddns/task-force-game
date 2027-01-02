@@ -243,6 +243,7 @@ namespace TaskForce.Rts
             var slot = auraDetails != null ? null : input.DetailsPreviewSkill?.Investment ?? tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = auraDetails;
+            string statusOverride = null;
             bool expandedDetails = false;
             var progress = actor.InstallationOwner.Progression;
             if (slot == GrowthSkill.Training && !command.AuxiliarySkills && !SkillInvestmentOpen)
@@ -374,6 +375,7 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
+                    if (active >= Encounter.ReconRadarLimit) statusOverride = UiText.Get("SkillReconRadarCapacity");
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, actor.FacilityWorkReach,
                         rank.AreaRadius, rank.Duration, SupportEnergy(), cooldown) + "\n" +
                         UiText.Get("SkillTooltipPreparation", rank.Preparation) + " · " +
@@ -558,7 +560,7 @@ namespace TaskForce.Rts
                     if (!definition.Passive && definition != SkillCatalog.SelfAid)
                     {
                         var runtime = orders.Read(definition, now);
-                        details += "\n" + FormatSkillStatus(runtime.Status, runtime.Seconds);
+                        details += "\n" + (statusOverride ?? FormatSkillStatus(runtime.Status, runtime.Seconds));
                     }
                     int currentRank = definition == ClassSkills.RescueAid ? SurvivalObjectiveRules.RescueAidLevel
                         : progress.SkillRank(definition.Investment);

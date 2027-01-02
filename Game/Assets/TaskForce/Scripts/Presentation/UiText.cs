@@ -1243,6 +1243,7 @@ namespace TaskForce.Rts
             ["InstallationCharging"] = ("Charging…", "충전 중…"),
             ["InstallationCancel"] = ("Cancel action", "작업 취소"),
             ["InstallationRotate"] = ("R  Rotate placement", "R  설치 방향 회전"),
+            ["SkillReconRadarCapacity"] = ("Installation limit reached", "설치 한도 도달"),
             ["SkillReconRadarActive"] = ("Active installations {0}/{1}", "활성 설치물 {0}/{1}"),
             ["SkillReconRadarNextExpiry"] = ("Next expiry in {0}s", "가장 먼저 {0}초 후 종료"),
             ["SkillReconRadarTooltip"] = ("{0} · HP {1} · Work contact {2:0.#}m\nReveal {3}m for {4}s · Base {5} MP / {6}s CD", "{0} · HP {1} · 작업 접촉 {2:0.#}m\n공개 {3}m / {4}초 · 기본 {5} MP / 쿨타임 {6}초"),

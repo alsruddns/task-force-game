@@ -20897,6 +20897,62 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01ScoutRadarTooltipDistinguishesCapacityFromReadiness()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Radar capacity HUD";
+            Click("Add Scout (4 max)");
+            Click("Add Scout (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var owner = command.SquadMembers[0];
+            var other = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            foreach (var scout in new[] { owner, other })
+            {
+                scout.Progression.AwardExperience(1000);
+                Assert.That(scout.GetComponent<Combatant>().InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            }
+
+            Assert.That(ClassSkills.ReconRadar.TryRank(owner.Progression, out var rank), Is.True);
+            foreach (var point in new[] { Map01Probe.CampfirePad, Map01Probe.CampfirePad + Vector3.forward * 6 })
+            {
+                Assert.That(Map01Probe.TryCalibrationGround(owner.Navigation, point + Vector3.right * .65f, out var stand), Is.True);
+                Assert.That(owner.Navigation.Agent.Warp(stand), Is.True);
+                Assert.That(encounter.PlaceReconRadar(owner.GetComponent<Combatant>(), point, 0, rank), Is.True);
+            }
+
+            yield return ReadHover(owner, "SkillReconRadarCapacity");
+            yield return ReadHover(other, "SkillNone");
+
+            double firstExpiry = encounter.Installations.Min(site => site.ExpiresAt);
+            encounter.AdvanceInstallations(firstExpiry, .01f);
+            yield return ReadHover(owner, "SkillNone");
+
+            IEnumerator ReadHover(SquadUnit scout, string state)
+            {
+                selection.SelectSingle(scout, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                var button = GameObject.Find("Skill W").GetComponent<EventTrigger>();
+                button.OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                var lines = GameObject.Find("Training Tooltip").GetComponent<Text>().text.Split('\n');
+                Assert.That(lines, Does.Contain(UiText.Get(state)));
+                if (state != "SkillNone") Assert.That(lines, Does.Not.Contain(UiText.Get("SkillNone")));
+                button.OnPointerExit(null);
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");
