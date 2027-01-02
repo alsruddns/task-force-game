@@ -615,10 +615,13 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanBeginCharging(Combatant actor, InstalledStructure value) =>
+            value?.Kind == InstallationKind.Generator && CanUseInstallation(actor, value) &&
+            value.Energy > 0 && actor.Energy < actor.MaximumEnergy && !value.Charging.Contains(actor);
+
         internal bool BeginCharging(Combatant actor, InstalledStructure value)
         {
-            if (!CanUseInstallation(actor, value) || value.Kind != InstallationKind.Generator ||
-                value.Energy <= 0 || actor.Energy >= actor.MaximumEnergy) return false;
+            if (!CanBeginCharging(actor, value)) return false;
             actor.SetOrder(Order.Stop);
             value.Charging.Add(actor);
             return true;
@@ -771,12 +774,28 @@ namespace TaskForce.Rts
         private void AdvanceCharging(InstalledStructure value, float seconds)
         {
             value.Charging.RemoveAll(actor => !CanContinueCharging(actor, value));
-            if (value.Charging.Count == 0) return;
-            double share = value.GeneratorChargeShare(seconds, value.Charging.Count);
-            foreach (var actor in value.Charging)
-                actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)), value.Owner);
+            double remaining = value.GeneratorChargeShare(seconds, 1);
+            while (remaining > 0 && value.Charging.Count > 0)
+            {
+                int recipients = value.Charging.Count;
+                double share = remaining / recipients;
+                for (int index = recipients - 1; index >= 0; index--)
+                {
+                    var actor = value.Charging[index];
+                    double missing = actor.MaximumEnergy - actor.Energy;
+                    if (missing > share) continue;
+                    double delivered = value.TransferEnergy(missing);
+                    actor.ReceiveInstallationEnergy(delivered, value.Owner);
+                    remaining -= delivered;
+                    value.Charging.RemoveAt(index);
+                }
+                if (value.Charging.Count != recipients) continue;
+
+                foreach (var actor in value.Charging)
+                    actor.ReceiveInstallationEnergy(value.TransferEnergy(share), value.Owner);
+                break;
+            }
             if (value.Energy <= 0) value.Charging.Clear();
-            else value.Charging.RemoveAll(actor => actor.Energy >= actor.MaximumEnergy);
         }
 
         private static bool CompleteRecovery(Combatant actor, InstalledStructure value) =>

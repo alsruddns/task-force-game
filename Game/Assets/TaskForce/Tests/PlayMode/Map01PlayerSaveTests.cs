@@ -16553,6 +16553,87 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GeneratorReallocatesChargeWhenOneRecipientFillsAndDisablesUnavailableAction()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GeneratorChargeShare-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Generator charge share";
+                Click("Map01 Test Add engineer");
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var first = command.SquadMembers[0];
+                var second = command.SquadMembers[1];
+                var firstActor = first.GetComponent<Combatant>();
+                var secondActor = second.GetComponent<Combatant>();
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, point, Vector3.back), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(second, point, Vector3.forward), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                selection.SelectSingle(first, false);
+
+                var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+                Assert.That(first.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(point);
+                encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+                var generator = encounter.Installations.Single();
+                encounter.enabled = false;
+                input.SelectInstallation(generator);
+                yield return null;
+
+                var operate = GameObject.Find("Operate installation").GetComponent<Button>();
+                Assert.That(operate.interactable, Is.False, "A full recipient cannot start charging.");
+                Assert.That(firstActor.TrySpendEnergy(1), Is.True);
+                yield return null;
+                Click("Operate installation");
+                Assert.That(operate.interactable, Is.False, "A recipient already charging cannot start a second charge.");
+                Assert.That(generator.Charging, Is.EqualTo(new[] { firstActor }));
+
+                selection.SelectSingle(second, false);
+                input.SelectInstallation(generator);
+                Assert.That(secondActor.TrySpendEnergy(30), Is.True);
+                yield return null;
+                Click("Operate installation");
+                double missingFromFirst = firstActor.MaximumEnergy - firstActor.Energy;
+                double secondBefore = secondActor.Energy;
+                double generatorBefore = generator.Energy;
+
+                encounter.AdvanceInstallations(Time.timeAsDouble + 1, 1);
+                Assert.That(firstActor.Energy, Is.EqualTo(firstActor.MaximumEnergy));
+                Assert.That(secondActor.Energy, Is.EqualTo(secondBefore + 10 - missingFromFirst).Within(.000001));
+                Assert.That(generator.Energy, Is.EqualTo(generatorBefore - 8.5).Within(.000001));
+                Assert.That(generator.Charging, Is.EqualTo(new[] { secondActor }));
+
+                Assert.That(encounter.CancelInstallationOrder(secondActor), Is.True);
+                generator.TransferEnergy(generator.Energy);
+                yield return null;
+                Assert.That(operate.interactable, Is.False, "An empty generator cannot start charging.");
+                Assert.That(generator.Charging, Is.Empty);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LightStartsRechargingWithinItsDepletionFrameAtThreeTimesSpeed()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-LightDepletion-" + Guid.NewGuid().ToString("N"));

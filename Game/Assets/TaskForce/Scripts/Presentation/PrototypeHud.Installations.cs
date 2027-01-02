@@ -111,7 +111,11 @@ namespace TaskForce.Rts
                     value.ToggleLight();
                     RefreshInstallationPanel();
                 }
-                else if (value.Kind == InstallationKind.Generator) encounter.BeginCharging(actor, value);
+                else if (value.Kind == InstallationKind.Generator)
+                {
+                    encounter.BeginCharging(actor, value);
+                    RefreshInstallationPanel();
+                }
                 else if (value.Kind is InstallationKind.OccupiedStation or InstallationKind.TrainingTankSupport)
                 {
                     encounter.ToggleStationSeat(actor, value);
@@ -270,9 +274,14 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanInteractWithInstallation(actor, value);
             bool seated = hasSeat && actor != null && value.Occupant == actor;
-            installationToggle.interactable = hasSeat
-                ? seated || encounter.CanBoardStation(actor, value)
-                : actor != null && (value.Kind == InstallationKind.Light ? value.CanToggleLight : available);
+            installationToggle.interactable = value.Kind switch
+            {
+                InstallationKind.Light => actor != null && value.CanToggleLight,
+                InstallationKind.Generator => encounter.CanBeginCharging(actor, value),
+                InstallationKind.OccupiedStation or InstallationKind.TrainingTankSupport =>
+                    seated || encounter.CanBoardStation(actor, value),
+                _ => available
+            };
             if (station)
             {
                 stationResource.interactable = seated && (value.StationRunning || value.Energy > 0);
