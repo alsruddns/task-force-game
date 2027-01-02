@@ -850,7 +850,7 @@ namespace TaskForce.Rts
         {
             double traitFactor = UsesOrdinarySupportCooldown(skill.Id) || ClassSkills.IsLogisticsSupply(skill.Id)
                 ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
-            if (ClassSkills.IsLogisticsSupply(skill.Id) && unit.Progression.SkillRank(GrowthSkill.Training) >= 4)
+            if (ClassSkills.IsLogisticsSupply(skill.Id) && unit.Progression.SkillRank(GrowthSkill.Training) >= ClassSkills.LogisticsCooldownTrainingRank)
                 traitFactor *= ClassSkills.LogisticsTrainedCooldownFactor;
             int training = unit.Progression.SkillRank(GrowthSkill.Training);
             double cooldown = skill.Id switch

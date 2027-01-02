@@ -12699,6 +12699,55 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01LogisticsTrainingShowsSupplyCooldownInRankPreviewAndCurrentRow()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.LogisticsRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                unit.Progression.AwardExperience(3000);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                for (int rank = 0; rank < SupplyShareRules.VeteranRank; rank++) Click("Invest Training");
+
+                var row = GameObject.Find("Growth Training").GetComponent<Text>();
+                string discount = UiText.Get("GrowthLogisticsCooldownTraining", 15);
+                Assert.That(row.text, Does.Contain(UiText.Get("GrowthTrainingPassiveNext", discount)));
+                row.GetComponent<EventTrigger>().OnPointerEnter(null);
+                yield return null;
+                string preview = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                string nextRank = UiText.Get("SkillTooltipNext", ClassSkills.LogisticsCooldownTrainingRank);
+                Assert.That(preview.Split('\n').Any(line => line.Contains(nextRank) && line.Contains(discount)), Is.True);
+
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(ClassSkills.LogisticsCooldownTrainingRank));
+                Assert.That(row.text, Does.Contain(UiText.Get("GrowthTrainingPassiveActive", discount)));
+                var rules = SkillCatalog.SupplySharing;
+                Assert.That(row.text, Does.Contain(UiText.Get("GrowthEliteActive", rules.veteranStamina, rules.veteranMove)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01RiotTrainingShowsGuardCapacityInRankPreviewAndCurrentRow()
         {
             UnitCommand.SelectMap01RosterTest(false);

@@ -1107,6 +1107,7 @@ namespace TaskForce.Rts
             ["RangePreviewWidth"] = ("Effect width {0:0.##} m", "효과 폭 {0:0.##}m"),
             ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun, up to {7}m outward",  "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절, 바깥쪽 최대 {7}m 이동"),
             ["SkillSniperFocusedStatus"] = ("Focused shot", "집중사격"),
+            ["GrowthLogisticsCooldownTraining"] = ("W/E/R supply cooldown −{0:0.#}%", "W/E/R 보급 재사용 −{0:0.#}%"),
             ["GrowthRiotGuardTraining"] = ("Guard training · Max shield +{0:0}", "방호훈련 · 최대 보호막 +{0:0}"),
             ["GrowthHeavyEquipmentTraining"] = ("Heavy equipment training · Skill MP −{0}%", "중장비 숙련 · 스킬 MP −{0}%"),
             ["GrowthSniperGhillie"] = ("Ghillie Suit · Active while prone. Taking damage delays reactivation for {0:0.##}s.",

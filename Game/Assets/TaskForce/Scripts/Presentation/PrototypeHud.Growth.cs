@@ -314,7 +314,8 @@ namespace TaskForce.Rts
                 var row = skillRows[i];
                 row.Description.resizeTextForBestFit = skill == GrowthSkill.Training &&
                     (subject.ClassRole == ClassSkills.Riot && rank >= ClassSkills.RiotGuardTrainingRank ||
-                     subject.ClassRole == ClassSkills.Javelin && ClassSkills.HasEliteTraining(subject.ClassRole, rank));
+                     subject.ClassRole == ClassSkills.Javelin && ClassSkills.HasEliteTraining(subject.ClassRole, rank) ||
+                     subject.ClassRole == DevelopmentRoleCatalog.LogisticsRoleId && rank >= SupplyShareRules.VeteranRank);
                 RefreshDamageBadge(row.DamageBadge, definition?.DamageClassification.Type);
                 row.Description.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                     row.DamageBadge.gameObject.activeSelf ? 385 : 402);
@@ -383,6 +384,9 @@ namespace TaskForce.Rts
             if (rank == 1 && SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.Q, auxiliary: true) == SkillCatalog.SelfAid &&
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
                 return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
+
+            if (subject.ClassRole == DevelopmentRoleCatalog.LogisticsRoleId && rank == ClassSkills.LogisticsCooldownTrainingRank)
+                return LogisticsCooldownTrainingValue();
 
             if (subject.ClassRole == ClassSkills.Riot && rank == ClassSkills.RiotGuardTrainingRank)
                 return RiotGuardTrainingValue();
@@ -588,8 +592,11 @@ namespace TaskForce.Rts
                 var rules = SkillCatalog.SupplySharing;
                 if (rank < SupplyShareRules.RequiredRank)
                     return UiText.Get("GrowthTrainingPassiveNext", UiText.Get("SkillLogisticsShare"));
-                return UiText.Get(rank >= SupplyShareRules.VeteranRank ? "GrowthEliteActive" : "GrowthEliteNext",
-                    rules.veteranStamina, rules.veteranMove);
+                if (rank < SupplyShareRules.VeteranRank)
+                    return UiText.Get("GrowthEliteNext", rules.veteranStamina, rules.veteranMove);
+                return UiText.Get("GrowthEliteActive", rules.veteranStamina, rules.veteranMove) + " \u00b7 " +
+                    UiText.Get(rank >= ClassSkills.LogisticsCooldownTrainingRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", LogisticsCooldownTrainingValue());
             }
 
             int eliteRank = ClassSkills.EliteTrainingRank(role);
@@ -627,6 +634,9 @@ namespace TaskForce.Rts
                     UiText.Get(label))
                 : fallback;
         }
+
+        private static string LogisticsCooldownTrainingValue() =>
+            UiText.Get("GrowthLogisticsCooldownTraining", (1 - ClassSkills.LogisticsTrainedCooldownFactor) * 100);
 
         private static string RiotGuardTrainingValue() =>
             UiText.Get("GrowthRiotGuardTraining", ClassSkills.GuardShieldBonus);

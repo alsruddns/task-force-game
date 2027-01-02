@@ -721,6 +721,7 @@ namespace TaskForce.Rts
         internal const string LogisticsBasicSupplyId = "logistics-basic-supply", LogisticsSpecialSupplyId = "logistics-special-supply",
             LogisticsGearSupplyId = "logistics-gear-supply";
         internal const double LogisticsSupplyDelay = 5, LogisticsTrainedCooldownFactor = .85;
+        internal const int LogisticsCooldownTrainingRank = 4;
         internal const float LogisticsSupplyRange = 300;
 
         internal static readonly SkillDefinition LogisticsBasicSupply = LogisticsSupply(LogisticsBasicSupplyId,

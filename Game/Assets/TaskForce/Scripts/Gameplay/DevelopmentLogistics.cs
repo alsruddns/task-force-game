@@ -75,7 +75,8 @@ namespace TaskForce.Rts
         {
             int rank = Progression.SkillRank(slot);
             if (!IsSupplySkill(slot) || rank is not (> 0 and <= 4)) return null;
-            double factor = Progression.SkillRank(GrowthSkill.Training) >= 4 ? ClassSkills.LogisticsTrainedCooldownFactor : 1;
+            double factor = Progression.SkillRank(GrowthSkill.Training) >= ClassSkills.LogisticsCooldownTrainingRank
+                ? ClassSkills.LogisticsTrainedCooldownFactor : 1;
             if (slot == GrowthSkill.R)
                 return new SkillRankData(SupplyCost(slot), (300 - (rank - 1) * 20) * factor, range: SupplyRange, delay: SupplyDelay);
             var skill = slot == GrowthSkill.W ? ClassSkills.LogisticsBasicSupply : ClassSkills.LogisticsSpecialSupply;
