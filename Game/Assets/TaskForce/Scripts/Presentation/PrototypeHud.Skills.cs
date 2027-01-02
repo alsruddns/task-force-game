@@ -332,8 +332,17 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillGrenadierSlowAreaTooltip", rank.Range, rank.AreaRadius,
                         rank.SlowFraction * 100, rank.Duration, SupportEnergy(), cooldown);
                 else if (definition.Id == ClassSkills.GrenadierAccelerationId)
+                {
                     details = UiText.Get("SkillGrenadierAccelerationTooltip", rank.ActionSpeedBonus * 100,
                         rank.Duration, SupportEnergy(), cooldown);
+                    var active = actor.GrenadierAccelerationAt(now);
+                    if (active.Present)
+                    {
+                        expandedDetails = true;
+                        details = UiText.Get("GrenadierAccelerationStatus", active.fraction * 100, Math.Ceiling(active.remaining)) +
+                            "\n" + UiText.Get("SkillNextUse", details);
+                    }
+                }
                 else if (definition.Id == ClassSkills.PlasmaStormId)
                     details = UiText.Get("SkillPlasmaStormTooltip", rank.Range, rank.AreaRadius,
                         rank.AreaHealthLoss, rank.Tick, rank.Duration, SupportEnergy(), cooldown);

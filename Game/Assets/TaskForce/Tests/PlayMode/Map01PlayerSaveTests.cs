@@ -12699,6 +12699,66 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01GrenadierAccelerationHoverSeparatesActiveAndNextRank()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + ClassSkills.GrenadierRole);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                unit.Progression.AwardExperience(3000);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest E");
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Click("Skill E");
+                Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest E");
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                GameObject.Find("Skill E").GetComponent<EventTrigger>().OnPointerEnter(null);
+                yield return null;
+
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(skill.TryGetRank(1, out var first), Is.True);
+                Assert.That(skill.TryRank(unit.Progression, out var next), Is.True);
+                Assert.That(next.ActionSpeedBonus, Is.GreaterThan(first.ActionSpeedBonus));
+                double now = Time.timeAsDouble;
+                var active = actor.GrenadierAccelerationAt(now);
+                string tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>().text;
+                Assert.That(tooltip, Does.Contain(UiText.Get("GrenadierAccelerationStatus",
+                    first.ActionSpeedBonus * 100, Math.Ceiling(active.remaining))));
+                string nextUse = UiText.Get("SkillGrenadierAccelerationTooltip", next.ActionSpeedBonus * 100,
+                    next.Duration, unit.SkillOrders.EnergyCost(skill, next, now),
+                    unit.SkillOrders.CooldownFor(skill, next, now));
+                Assert.That(tooltip, Does.Contain(UiText.Get("SkillNextUse", nextUse)));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01BioRegenerationHudDistinguishesFullHealthFromReady()
         {
             UnitCommand.SelectMap01RosterTest(false);
