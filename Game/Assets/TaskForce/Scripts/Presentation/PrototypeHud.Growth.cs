@@ -313,7 +313,8 @@ namespace TaskForce.Rts
 
                 var row = skillRows[i];
                 row.Description.resizeTextForBestFit = skill == GrowthSkill.Training &&
-                    subject.ClassRole == ClassSkills.Javelin && ClassSkills.HasEliteTraining(subject.ClassRole, rank);
+                    (subject.ClassRole == ClassSkills.Riot && rank >= ClassSkills.RiotGuardTrainingRank ||
+                     subject.ClassRole == ClassSkills.Javelin && ClassSkills.HasEliteTraining(subject.ClassRole, rank));
                 RefreshDamageBadge(row.DamageBadge, definition?.DamageClassification.Type);
                 row.Description.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                     row.DamageBadge.gameObject.activeSelf ? 385 : 402);
@@ -382,6 +383,9 @@ namespace TaskForce.Rts
             if (rank == 1 && SkillCatalog.Resolve(subject.ClassRole, GrowthSkill.Q, auxiliary: true) == SkillCatalog.SelfAid &&
                 SkillCatalog.SelfAid.TryGetRank(rank, out var aid))
                 return FormatSkillRank(subject, SkillCatalog.SelfAid, aid, rank, Time.timeAsDouble);
+
+            if (subject.ClassRole == ClassSkills.Riot && rank == ClassSkills.RiotGuardTrainingRank)
+                return RiotGuardTrainingValue();
 
             if (subject.ClassRole == ClassSkills.Engineer && rank == ClassSkills.InstallationRepair.RequiredRank)
                 return FormatInstallationRepair(subject);
@@ -589,6 +593,15 @@ namespace TaskForce.Rts
             }
 
             int eliteRank = ClassSkills.EliteTrainingRank(role);
+            if (role == ClassSkills.Riot && rank >= 1)
+            {
+                if (rank < ClassSkills.RiotGuardTrainingRank)
+                    return UiText.Get("GrowthTrainingPassiveNext", RiotGuardTrainingValue());
+                return UiText.Get("GrowthTrainingPassiveActive", RiotGuardTrainingValue()) + " \u00b7 " +
+                    UiText.Get(rank >= eliteRank ? "GrowthEliteActive" : "GrowthEliteNext",
+                        ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+            }
+
             if (eliteRank > 0 && rank >= eliteRank - 1)
             {
                 string elite = UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",
@@ -614,6 +627,9 @@ namespace TaskForce.Rts
                     UiText.Get(label))
                 : fallback;
         }
+
+        private static string RiotGuardTrainingValue() =>
+            UiText.Get("GrowthRiotGuardTraining", ClassSkills.GuardShieldBonus);
 
         private static string HeavyEquipmentTrainingValue() =>
             UiText.Get("GrowthHeavyEquipmentTraining", ClassSkills.HeavyEquipmentEnergyReductionPercent);

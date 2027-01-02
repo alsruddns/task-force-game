@@ -287,6 +287,7 @@ namespace TaskForce.Rts
 
         internal const double SuppressionSeconds = 2;
         internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;
+        internal const int RiotGuardTrainingRank = 2;
         internal const float VeteranReloadReduction = .3f;
 
         internal static float SuppressionFraction(string role, int rank) => role switch

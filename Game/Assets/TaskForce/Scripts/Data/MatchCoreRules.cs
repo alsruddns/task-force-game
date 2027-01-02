@@ -89,7 +89,8 @@ namespace TaskForce.Rts
             roleId == EnergySpecialistId && trainingRank >= 2 ? 50 : 0;
 
         internal static float RuntimeShieldCapacity(string roleId, int trainingRank, float armorShield) =>
-            armorShield + (roleId == ClassSkills.Riot && trainingRank >= 2 ? ClassSkills.GuardShieldBonus : 0) +
+            armorShield + (roleId == ClassSkills.Riot && trainingRank >= ClassSkills.RiotGuardTrainingRank
+                ? ClassSkills.GuardShieldBonus : 0) +
                 EnergyShieldTrainingBonus(roleId, trainingRank);
 
         internal static int RuntimeTrainingEnergyCapacity(string roleId, int qRank, int trainingRank) =>
