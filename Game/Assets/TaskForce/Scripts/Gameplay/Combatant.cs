@@ -52,7 +52,7 @@ namespace TaskForce.Rts
             double bio = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0;
             return NaturalHealthRecoveryBlocked ? bio :
                 bio + RecoveryRateWithoutMedicalKit(attribute, through) + MedicRecoveryAt(now).Rate + MedicalKitRecoveryAt(now) +
-                (traits?.LastStandRecoveryRate(now) ?? 0);
+                (encounter?.CampfireRecoveryAt(transform.position, now) ?? 0) + (traits?.LastStandRecoveryRate(now) ?? 0);
         }
 
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute, double? through = null, float? infirmaryRate = null) =>
@@ -66,7 +66,6 @@ namespace TaskForce.Rts
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + RolePassives.HealthRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +
-                    (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (infirmaryRate ?? encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
 
         internal float RestSiteRecovery => CanReceiveMatchEffects
@@ -847,7 +846,8 @@ namespace TaskForce.Rts
                 {
                     var infirmary = encounter.InstallationRecoverySourceAt(InstallationKind.FieldInfirmary,
                         transform.position, Time.timeAsDouble);
-                    double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health, infirmaryRate: 0);
+                    double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health, infirmaryRate: 0) +
+                        encounter.CampfireRecoveryDuring(transform.position, now - seconds, now);
                     double kit = MedicalKitRecoveryDuring(now - seconds, now);
                     double lastStand = traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0;
                     health = System.Math.Min(Maximum, health + ordinary + kit + lastStand);

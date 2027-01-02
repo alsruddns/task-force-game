@@ -30,6 +30,8 @@ namespace TaskForce.Rts
         }
 
         private readonly List<InstalledStructure> installations = new();
+        private readonly List<(Vector3 Point, float Radius, float Rate, double ExpiresAt)> campfiresExpiredThisFrame = new();
+        private int campfireExpiryFrame = -1;
         private readonly Dictionary<Combatant, InstallationOrder> installationOrders = new();
         private readonly List<Combatant> installationActors = new();
         private readonly HashSet<string> excludedNpcDestinationTypes = new(StringComparer.OrdinalIgnoreCase);
@@ -702,7 +704,21 @@ namespace TaskForce.Rts
             for (int index = installations.Count - 1; index >= 0; index--)
             {
                 var value = installations[index];
-                if (value.Timed && value.ExpiresAt <= now) value.Remove();
+                if (value.Timed && value.ExpiresAt <= now)
+                {
+                    if (value.Kind == InstallationKind.Campfire && value.Active)
+                    {
+                        // Recovery updates may run after the installation has been removed this frame.
+                        if (campfireExpiryFrame != Time.frameCount)
+                        {
+                            campfiresExpiredThisFrame.Clear();
+                            campfireExpiryFrame = Time.frameCount;
+                        }
+                        var (radius, rate) = value.RecoveryArea;
+                        campfiresExpiredThisFrame.Add((value.transform.position, radius, rate, value.ExpiresAt));
+                    }
+                    value.Remove();
+                }
                 else if (value.Kind == InstallationKind.TrainingTankSupport)
                     value.AdvanceTrainingTankSupport(now - seconds, seconds, value.Owner.Progression.SkillRank(GrowthSkill.Training));
                 else value.ClampHealthToCurrentMaximum();
@@ -823,6 +839,41 @@ namespace TaskForce.Rts
 
         internal double CampfireRecoveryAt(Vector3 point, double now) =>
             InstallationRecoveryAt(InstallationKind.Campfire, point, now);
+
+        internal double CampfireRecoveryDuring(Vector3 point, double start, double end)
+        {
+            if (!FacilityRecoveryEnabled(InstallationKind.Campfire)) return 0;
+
+            double recovered = 0;
+            while (start < end)
+            {
+                float strongest = 0;
+                double expiresAt = start;
+                foreach (var campfire in installations)
+                {
+                    float rate = campfire.RecoveryRateAt(InstallationKind.Campfire, point, start);
+                    Consider(campfire.transform.position, rate, campfire.ExpiresAt);
+                }
+                if (campfireExpiryFrame == Time.frameCount)
+                    foreach (var fire in campfiresExpiredThisFrame)
+                        if ((fire.Point - point).sqrMagnitude <= fire.Radius * fire.Radius)
+                            Consider(fire.Point, fire.Rate, fire.ExpiresAt);
+                if (strongest <= 0) break;
+
+                double until = Math.Min(end, expiresAt);
+                recovered += strongest * (until - start);
+                start = until;
+
+                void Consider(Vector3 source, float rate, double expiry)
+                {
+                    if (rate <= 0 || expiry <= start || rate < strongest ||
+                        (rate == strongest && expiry <= expiresAt) || !SameSupportFloor(source, point)) return;
+                    strongest = rate;
+                    expiresAt = expiry;
+                }
+            }
+            return recovered;
+        }
 
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now) =>
             InstallationRecoverySourceAt(kind, point, now).Rate;

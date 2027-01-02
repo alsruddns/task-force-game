@@ -15,6 +15,50 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EnvironmentKitTests
     {
         [UnityTest]
+        public IEnumerator CampfireRecoveryKeepsOnlyTheActivePortionOfTheExpiryFrame()
+        {
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Snow), Is.True);
+                var pad = Map01Probe.CampfirePad;
+                var first = Map01Probe.PlaceCampfireFixture(command, pad);
+                var second = Map01Probe.PlaceCampfireFixture(command, pad + Vector3.forward * 6);
+                Assert.That(first, Is.Not.Null);
+                Assert.That(second, Is.Not.Null);
+                var actor = command.SquadMembers[0].GetComponent<Combatant>();
+                actor.SetExternalVitalModifiers(-30, 0);
+                actor.SetExternalVitalModifiers(0, 0);
+
+                Time.timeScale = 0;
+                double start = Time.timeAsDouble;
+                first.SetExpiry(start + .25);
+                second.SetExpiry(start + .75);
+                double before = actor.CurrentHealth;
+                encounter.AdvanceInstallations(start + 1, 1);
+                Assert.That(encounter.Installations, Is.Empty);
+                actor.AdvanceRecoveryFrame(start + 1, 1);
+
+                double baseRecovery = encounter.MatchNaturalRecovery.PerSecond(GrowthAttribute.Health);
+                Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseRecovery + 1.5 * .75).Within(.001));
+
+                before = actor.CurrentHealth;
+                actor.AdvanceRecoveryFrame(start + 2, 1);
+                Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseRecovery).Within(.001));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CampfireChecksTerrainRangeWeatherOverlapUpperInfectionAndExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
