@@ -20367,6 +20367,45 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01ContinueKeepsSavedSupplyIntervalAfterMapTuningChanges()
+        {
+            const string slot = "Supply interval before tuning";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var policy = Resources.FindObjectsOfTypeAll<Map01Layout>().Single(asset => asset.name == "Map01Layout").farming;
+            int originalInterval = policy.intervalSeconds;
+            int next = encounter.Farming.NextLootRoundSeconds;
+            int rounds = encounter.Farming.Cycles;
+            Assert.That(rounds, Is.GreaterThan(0));
+            Assert.That(next, Is.EqualTo(rounds * originalInterval));
+            yield return SaveGeneratorAndReturn(profile, slot);
+
+            try
+            {
+                policy.intervalSeconds = originalInterval - 30;
+                (command, _) = ContinueGeneratorSave(profile, slot);
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null, "Continue should use the supply interval from the saved match.");
+                Assert.That(encounter.Farming.NextLootRoundSeconds, Is.EqualTo(next));
+                Assert.That(encounter.Farming.LastLootRoundSeconds, Is.EqualTo(next - originalInterval));
+                encounter.AdvanceFarm(next - .01);
+                Assert.That(encounter.Farming.Cycles, Is.EqualTo(rounds));
+            }
+            finally
+            {
+                policy.intervalSeconds = originalInterval;
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

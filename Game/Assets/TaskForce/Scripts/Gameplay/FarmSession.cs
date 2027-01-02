@@ -48,6 +48,7 @@ namespace TaskForce.Rts
 
         private readonly FarmPolicy policy;
         private SupplyBundleQuantities bundleQuantities;
+        private int intervalSeconds;
         internal FarmPolicy.Entry[] BasicSupplies { get; private set; }
         private readonly int regions;
         private CheckpointRandom random;
@@ -126,7 +127,7 @@ namespace TaskForce.Rts
             if (!(approvedBasicSupply && HasApprovedInstallations && HasApprovedOtherGear && specialSupplyVersion != FarmSpecialSupplyVersion.Legacy &&
                 HasApprovedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
             if (seconds < TierPolicy.levelThreeAt) return "approved_115";
-            return seconds - policy.intervalSeconds < TierPolicy.levelThreeAt
+            return seconds - intervalSeconds < TierPolicy.levelThreeAt
                 ? "approved_125_first" : "approved_125";
         }
 
@@ -147,7 +148,7 @@ namespace TaskForce.Rts
 
         internal FarmLootLedger LootLedgerSnapshot() => lootLedger?.Snapshot();
         internal int NextLootRoundSeconds => next;
-        internal int LastLootRoundSeconds => Math.Max(0, next - policy.intervalSeconds);
+        internal int LastLootRoundSeconds => Math.Max(0, next - intervalSeconds);
 
         internal void BeginLootLedger(bool fixedKnown, int fixedPiles, long fixedUnits) => lootLedger = new FarmLootLedger
         {
@@ -187,6 +188,7 @@ namespace TaskForce.Rts
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
+            intervalSeconds = policy.intervalSeconds;
             bundleQuantities = DefaultBundleQuantities(specialSupplyVersion, policy.basicSupplies);
             BasicSupplies = BuildBasicSupplies(policy.basicSupplies.Select(entry => entry.weight).ToArray());
             TierPolicy = policy.TierPolicy;
@@ -241,6 +243,10 @@ namespace TaskForce.Rts
             if (saved?.Valid != true || !saved.tierPolicy.TryRestore(out var tiers)) return null;
             var restored = (FarmSession)MemberwiseClone();
             restored.TierPolicy = tiers;
+            // Completed rounds already encode their original interval, including in older saves.
+            if (saved.cycles > 0) restored.intervalSeconds = saved.next / saved.cycles;
+            if (restored.intervalSeconds <= 0 || saved.next != (long)saved.cycles * restored.intervalSeconds)
+                return null;
             bool expandedCatalog = saved.equipmentVersion == (int)FarmEquipmentVersion.IsolatedCatalogRecords;
             if (expandedCatalog ? CatalogWeights == null || !saved.catalogWeights.Valid :
                 !saved.catalogWeights.Equals(default(FarmCatalogWeights))) return null;
@@ -265,7 +271,6 @@ namespace TaskForce.Rts
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
                     (saved.specialSupplyVersion > 0 ? (long)saved.cycles * SlotCount(LootGroup.Special, 0) : 0) ||
                 saved.basicSupplyVersion is < 0 or > 1 ||
-                saved.next != (long)saved.cycles * policy.intervalSeconds ||
                 saved.guaranteed != (saved.basicSupplyVersion == 1
                     ? (long)saved.cycles * SlotCount(LootGroup.Basic, 0)
                     : saved.cycles == 0 ? 0 : policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
@@ -414,8 +419,8 @@ namespace TaskForce.Rts
                 (saved.partsReservationVersion > 0 ? PlannedTieredAttempts(LootGroup.Parts, saved.cycles) : 0))
                 return false;
 
-            int earlyCycles = (TierPolicy.levelTwoAt - 1) / policy.intervalSeconds + 1;
-            int preTierThreeCycles = (TierPolicy.levelThreeAt - 1) / policy.intervalSeconds + 1;
+            int earlyCycles = (TierPolicy.levelTwoAt - 1) / intervalSeconds + 1;
+            int preTierThreeCycles = (TierPolicy.levelThreeAt - 1) / intervalSeconds + 1;
             bool approved = saved.partsReservationVersion >= (int)FarmPartsVersion.Approved;
             return (approved || saved.partsTierOneReserved >= (long)Math.Min(saved.cycles, earlyCycles) *
                     (saved.partsReservationVersion > 0 ? SlotCount(LootGroup.Parts, 0) : 0)) &&
@@ -427,7 +432,7 @@ namespace TaskForce.Rts
 
         private long PlannedTieredAttempts(LootGroup group, int cycles)
         {
-            int earlyCycles = (TierPolicy.levelThreeAt - 1) / policy.intervalSeconds + 1;
+            int earlyCycles = (TierPolicy.levelThreeAt - 1) / intervalSeconds + 1;
             int early = Math.Min(cycles, earlyCycles);
             return (long)early * SlotCount(group, 0) +
                 (long)(cycles - early) * SlotCount(group, TierPolicy.levelThreeAt);
@@ -447,7 +452,7 @@ namespace TaskForce.Rts
                     Cycles == 0 ? policy.startingRolls : policy.repeatRolls;
                 var supplies = approvedBasicSupply ? BasicSupplies : policy.consumables;
                 Cycles++;
-                next += policy.intervalSeconds;
+                next += intervalSeconds;
                 int level = seconds >= TierPolicy.levelThreeAt ? 3 : seconds >= TierPolicy.levelTwoAt ? 2 : 1;
                 GuaranteedRolls += guaranteed;
                 int regional = regions * policy.minimumPerRegion;
