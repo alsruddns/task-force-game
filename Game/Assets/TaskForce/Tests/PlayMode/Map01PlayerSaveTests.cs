@@ -14101,6 +14101,121 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FacilityHudShowsSavedCampfireEffectAndOccupiedStorageSlots()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            Map01Layout map = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var layout = typeof(UnitCommand).GetField("mapPreview",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                map = Object.Instantiate(command.MinimapLayout);
+                map.facilityRecovery = new FacilityRecoverySettings { campfire = new FacilityRecoverySettings.Rule(65, 2.5f) };
+                layout.SetValue(command, map);
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Facility effect details";
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers.Single();
+                var pad = Map01Probe.CampfirePad;
+                var campfire = Map01Probe.PlaceCampfireFixture(command, pad + Vector3.forward * 6);
+                Assert.That(campfire, Is.Not.Null);
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+                Assert.That(unit.Inventory.TryStore(lockerItem), Is.True);
+                int placementSlot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(slot => unit.Inventory.At(slot) == lockerItem);
+                Assert.That(command.PlaceInventoryFlare(unit, placementSlot, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + lockerItem.Definition.Duration + .01, .01f);
+                var locker = encounter.Installations.Single(item => item.Kind == InstallationKind.SupplyStorage);
+                var supplies = InventoryCatalog.FindPickup("energy");
+                var first = new ItemInstance(supplies);
+                Assert.That(unit.Inventory.TryStore(first), Is.True);
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(supplies)), Is.True);
+                int supplySlot = Enumerable.Range(0, UnitInventory.GeneralSlots)
+                    .Single(slot => unit.Inventory.ItemsAt(slot).Any(item => item == first));
+
+                var input = command.GetComponent<RtsInputController>();
+                input.SelectInstallation(locker);
+                yield return null;
+                Assert.That(FacilityStatus(), Does.Contain(StorageUsage(locker, 0)));
+                Click("Operate installation");
+                Click("Supply storage deposit " + supplySlot);
+                Click("Supply storage deposit " + supplySlot);
+                yield return null;
+                Assert.That(locker.Storage.Quantity(0), Is.EqualTo(2));
+                Assert.That(FacilityStatus(), Does.Contain(StorageUsage(locker, 1)).And.Not.Contain("MP 0/0"));
+
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Snow), Is.True);
+                input.SelectInstallation(campfire);
+                yield return null;
+                string effect = UiText.Get("FieldInfirmaryGuide", 65, 2.5f);
+                Assert.That(FacilityStatus(), Does.Contain(UiText.Get("CampfireWarming")).And.Contain(effect));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                map.facilityRecovery = new FacilityRecoverySettings();
+                layout.SetValue(command, map);
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                input = command.GetComponent<RtsInputController>();
+                encounter = command.ActiveEncounter;
+                var restoredFire = encounter.Installations.Single(item => item.EntityId == campfire.EntityId);
+                var restoredLocker = encounter.Installations.Single(item => item.EntityId == locker.EntityId);
+                input.SelectInstallation(restoredFire);
+                yield return null;
+                Assert.That(restoredFire.RecoveryArea, Is.EqualTo((65f, 2.5f)));
+                Assert.That(encounter.CampfireRecoveryAt(restoredFire.transform.position, Time.timeAsDouble), Is.EqualTo(2.5f));
+                Assert.That(FacilityStatus(), Does.Contain(effect));
+
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+                yield return null;
+                Assert.That(FacilityStatus(), Does.Contain(UiText.Get("CampfireWaiting")).And.Not.Contain(effect));
+                Assert.That(encounter.CampfireRecoveryAt(restoredFire.transform.position, Time.timeAsDouble), Is.Zero);
+                input.SelectInstallation(restoredLocker);
+                yield return null;
+                Assert.That(FacilityStatus(), Does.Contain(StorageUsage(restoredLocker, 1)));
+                Assert.That(restoredLocker.Storage.At(0).InstanceId, Is.EqualTo(first.InstanceId));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (map != null) Object.Destroy(map);
+            }
+
+            static string FacilityStatus() => GameObject.Find("Installation status").GetComponent<Text>().text;
+
+            static string StorageUsage(InstalledStructure locker, int used)
+            {
+                var owner = locker.Owner.DeploymentMember;
+                return UiText.Get("InstallationStorageStatus", UiText.Get("InstallationSupplyStorage"),
+                    UiText.Role(owner.RoleId, owner.RoleLabel), Mathf.CeilToInt((float)locker.Health),
+                    locker.MaximumHealth, used, UnitInventory.StorageSlots);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RecoverySitesAndCampfireUseMapHudAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

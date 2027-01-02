@@ -1191,6 +1191,7 @@ namespace TaskForce.Rts
             ["GrowthEngineerConstruction"] = ("B3 Installation max HP +{0:P0}", "B3 설치물 최대 HP +{0:P0}"),
             ["GrowthEngineerDefense"] = ("B4 Facility defense {0:0}m / −{1:P0}", "B4 시설 방어 {0:0}m / −{1:P0}"),
             ["InstallationStatus"] = ("{0} · {1}\nHP {2}/{3} · MP {4}/{5}", "{0} · {1}\nHP {2}/{3} · MP {4}/{5}"),
+            ["InstallationStorageStatus"] = ("{0} · {1}\nHP {2}/{3} · Slots {4}/{5}", "{0} · {1}\nHP {2}/{3} · 슬롯 {4}/{5}"),
             ["InstallationLightRunning"] = ("On", "켜짐"),
             ["InstallationLightRecharging"] = ("Off, charging", "꺼짐, 충전 중"),
             ["InstallationLightIdle"] = ("Off", "꺼짐"),

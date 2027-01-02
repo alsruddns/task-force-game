@@ -788,9 +788,16 @@ namespace TaskForce.Rts
         internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now) =>
             InstallationRecoverySourceAt(kind, point, now).Rate;
 
+        internal bool CampfireWarming(InstalledStructure campfire, double now) =>
+            FacilityRecoveryEnabled(InstallationKind.Campfire) &&
+            campfire.RecoveryRateAt(InstallationKind.Campfire, campfire.transform.position, now) > 0;
+
+        private bool FacilityRecoveryEnabled(InstallationKind kind) =>
+            !MatchEnded && (kind != InstallationKind.Campfire || Weather?.ActiveKind == WeatherKind.Snow);
+
         internal (float Rate, SquadUnit Owner) InstallationRecoverySourceAt(InstallationKind kind, Vector3 point, double now)
         {
-            if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return default;
+            if (!FacilityRecoveryEnabled(kind)) return default;
             (float Rate, SquadUnit Owner) strongest = default;
             foreach (var value in installations)
             {

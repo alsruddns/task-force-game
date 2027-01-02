@@ -183,17 +183,26 @@ namespace TaskForce.Rts
             }
             installationToggle.gameObject.SetActive(selected &&
                 (hasSeat || value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage));
+            bool campfire = selected && value.Kind == InstallationKind.Campfire;
+            installationStatus.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, campfire ? 85 : 56);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
                 return;
             }
 
-            if (value.Kind == InstallationKind.Campfire)
+            if (campfire)
             {
-                installationStatus.text = UiText.Get("CampfireHud", System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)),
-                    UiText.Get(encounter.Weather?.ActiveKind == WeatherKind.Snow ? "CampfireWarming" : "CampfireWaiting"),
-                    Mathf.CeilToInt((float)value.Health), value.MaximumHealth);
+                double now = Time.timeAsDouble;
+                bool warming = encounter.CampfireWarming(value, now);
+                string state = UiText.Get(warming ? "CampfireWarming" : "CampfireWaiting");
+                if (warming)
+                {
+                    var (radius, rate) = value.RecoveryArea;
+                    state += "\n" + UiText.Get("FieldInfirmaryGuide", radius, rate);
+                }
+                installationStatus.text = UiText.Get("CampfireHud", System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - now)),
+                    state, Mathf.CeilToInt((float)value.Health), value.MaximumHealth);
                 return;
             }
 
@@ -202,9 +211,20 @@ namespace TaskForce.Rts
             if (value.Kind == InstallationKind.Light && value.Energy < value.MaximumEnergy &&
                 displayedEnergy == value.MaximumEnergy)
                 displayedEnergy--;
-            installationStatus.text = UiText.Get("InstallationStatus", UiText.Get("Installation" + value.Kind),
-                UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
-                displayedEnergy, value.MaximumEnergy);
+            string facilityName = UiText.Get("Installation" + value.Kind);
+            string ownerRole = UiText.Role(owner?.RoleId, owner?.RoleLabel ?? "");
+            int displayedHealth = Mathf.CeilToInt((float)value.Health);
+            if (value.Storage is { } storage)
+            {
+                int occupied = 0;
+                for (int slot = 0; slot < storage.Capacity; slot++)
+                    if (storage.Quantity(slot) > 0) occupied++;
+                installationStatus.text = UiText.Get("InstallationStorageStatus", facilityName, ownerRole,
+                    displayedHealth, value.MaximumHealth, occupied, storage.Capacity);
+            }
+            else
+                installationStatus.text = UiText.Get("InstallationStatus", facilityName, ownerRole,
+                    displayedHealth, value.MaximumHealth, displayedEnergy, value.MaximumEnergy);
             if (value.Kind == InstallationKind.Light)
             {
                 string state = value.LightOn ? "InstallationLightRunning" :
