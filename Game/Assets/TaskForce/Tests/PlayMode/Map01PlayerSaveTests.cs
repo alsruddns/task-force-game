@@ -12699,6 +12699,61 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01MarksmanAuraHoverShowsStrongestBonusAndClearsOnExpiry()
+        {
+            float timeScale = Time.timeScale;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.MarksmanRoleId);
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.MarksmanRoleId);
+                Click("Map01 Test Add rifleman");
+                Click("Leader 3");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var recipient = command.SquadMembers[2];
+                var weak = command.SquadMembers[0].GetComponent<Combatant>();
+                var strong = command.SquadMembers[1].GetComponent<Combatant>();
+                var skill = SkillCatalog.Find(ClassSkills.MarksmanAuraId);
+                Assert.That(skill.TryGetRank(1, out var weakRank), Is.True);
+                Assert.That(skill.TryGetRank(4, out var strongRank), Is.True);
+                Assert.That(weak.TryApplyMarksmanBonus(weakRank, focus: false), Is.True);
+                Assert.That(strong.TryApplyMarksmanBonus(strongRank, focus: false), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+                yield return new WaitForSecondsRealtime(.2f);
+
+                var badge = GameObject.Find("ReceivedAuraMarksman");
+                Assert.That(badge, Is.Not.Null);
+                badge.GetComponent<EventTrigger>().OnPointerEnter(null);
+                yield return null;
+                Text tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                Assert.That(tooltip.text, Does.Contain(UiText.Get("ReceivedAuraMarksmanStrongest",
+                    strongRank.CriticalChanceBonus * 100, Math.Ceiling(strongRank.Duration))));
+
+                Time.timeScale = 15;
+                yield return new WaitForSeconds((float)Math.Max(weakRank.Duration, strongRank.Duration) + .25f);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(badge.activeInHierarchy, Is.False);
+                Assert.That(tooltip.gameObject.activeInHierarchy, Is.False);
+            }
+            finally
+            {
+                Time.timeScale = timeScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01LogisticsTrainingShowsSupplyCooldownInRankPreviewAndCurrentRow()
         {
             UnitCommand.SelectMap01RosterTest(false);

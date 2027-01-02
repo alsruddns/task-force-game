@@ -60,19 +60,23 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal double ReceivedMarksmanAuraAt(double now)
+        internal double ReceivedMarksmanAuraAt(double now) => ReceivedMarksmanAuraStateAt(now).fraction;
+
+        internal MarksmanTimedBonus ReceivedMarksmanAuraStateAt(double now)
         {
-            if (encounter?.IsolatedRoleRoster != true || !CanReceiveMatchEffects) return 0;
+            if (encounter?.IsolatedRoleRoster != true || !CanReceiveMatchEffects) return default;
             var point = MapRoute.Flat(transform.position);
-            double strongest = 0;
+            MarksmanTimedBonus strongest = default;
             foreach (var source in encounter.SquadCombatants)
             {
-                if (source == null || !source.isActiveAndEnabled || !source.CanReceiveMatchEffects ||
-                    !source.marksmanAuraWindow.IsActive(now)) continue;
+                if (source == null || !source.isActiveAndEnabled || !source.CanReceiveMatchEffects) continue;
                 var aura = source.marksmanAura;
-                if (aura.fraction > strongest &&
-                    (MapRoute.Flat(source.transform.position) - point).sqrMagnitude <= aura.range * aura.range)
-                    strongest = aura.fraction;
+                if (aura.fraction < strongest.fraction ||
+                    (MapRoute.Flat(source.transform.position) - point).sqrMagnitude > aura.range * aura.range)
+                    continue;
+                var active = aura.Capture(source.marksmanAuraWindow, now);
+                if (active.Present && (active.fraction > strongest.fraction || active.remaining > strongest.remaining))
+                    strongest = active;
             }
             return strongest;
         }

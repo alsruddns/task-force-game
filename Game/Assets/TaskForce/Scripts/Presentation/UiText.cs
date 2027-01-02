@@ -1425,6 +1425,8 @@ namespace TaskForce.Rts
             ["ReceivedAuraFire"] = ("Receiving Fire-type leader aura", "Fire \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["ReceivedAuraExplosive"] = ("Receiving Explosive-type leader aura", "Explosive \ud0c0\uc785 \ub300\uc7a5 \uc624\ub77c \uc218\uc2e0 \uc911"),
             ["ReceivedAuraMarksman"] = ("Receiving squad critical aura", "\ubd84\ub300 \uce58\uba85\ud0c0 \uc624\ub77c \uc218\uc2e0 \uc911"),
+            ["ReceivedAuraMarksmanStrongest"] = ("Strongest aura only: +{0:0.#}pp · {1:0}s remaining",
+                "가장 강한 오라만 적용: +{0:0.#}%p · {1:0}초 남음"),
             ["MarksmanStatusStats"] = ("Range +{0:0.#}m | Speed +{1:0.#}% | Crit +{2:0.#}pp | Aura +{3:0.#}pp",
                 "\uc0ac\uac70\ub9ac +{0:0.#}m | \uacf5\uc18d +{1:0.#}% | \uce58\uba85\ud0c0 +{2:0.#}%p | \uc624\ub77c +{3:0.#}%p"),
             ["MortarEquipmentTrainingStatus"] = ("Equipment training | Reload wait stat -{0:0.##}s",

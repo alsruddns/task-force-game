@@ -104,6 +104,12 @@ namespace TaskForce.Rts
                 case ReceivedAura.Defense:
                     AddLeader("AuraDefenseValue", leader.Defense);
                     break;
+                case ReceivedAura.MarksmanCritical:
+                    var marksman = actor.ReceivedMarksmanAuraStateAt(now);
+                    if (marksman.Present)
+                        details += "\n" + UiText.Get("ReceivedAuraMarksmanStrongest", marksman.fraction * 100,
+                            Math.Ceiling(marksman.remaining));
+                    break;
                 case ReceivedAura.LeaderMagazineStat:
                     AddLeader("LeaderAuraEffect.MagazineCapacity", leader.MagazineCapacityStatBonus);
                     break;
