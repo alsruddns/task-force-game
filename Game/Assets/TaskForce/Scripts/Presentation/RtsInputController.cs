@@ -232,7 +232,7 @@ namespace TaskForce.Rts
             if (!focused)
             {
                 SetCursorConfinement(false);
-                cameraHud?.CancelInventoryDrag();
+                cameraHud?.CancelInventoryPointerInteraction();
                 ClearGroupTap();
                 CancelGesture();
             }

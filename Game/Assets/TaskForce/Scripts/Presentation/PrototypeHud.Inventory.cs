@@ -33,6 +33,12 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal void CancelInventoryPointerInteraction()
+        {
+            CancelInventoryDrag();
+            if (pendingMove != null) CancelInventoryQuantity();
+        }
+
         private void CancelInventoryQuantity()
         {
             pendingMove = null;

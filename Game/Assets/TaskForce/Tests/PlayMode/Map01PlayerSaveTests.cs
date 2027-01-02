@@ -18227,6 +18227,78 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FocusLossCancelsUnconfirmedInventorySplitWithoutPausing()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                command.ActiveEncounter.Roaming.Stop();
+                yield return null;
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var input = command.GetComponent<RtsInputController>();
+                input.OpenDetailedInventory();
+                var energy = InventoryCatalog.FindPickup("energy");
+                var first = new ItemInstance(energy);
+                var second = new ItemInstance(energy);
+                Assert.That(member.Inventory.TryReceiveLoose(new[] { first, second }), Is.True);
+                Click("Pause Match");
+                Click("Match Speed 20");
+                Click("Resume Match");
+                Assert.That(Time.timeScale, Is.EqualTo(2));
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                DragInventoryStack("Inventory F1", "Inventory F3");
+                var quantity = GameObject.Find("Inventory Quantity");
+                Assert.That(quantity, Is.Not.Null);
+                var confirm = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
+                double before = command.ActiveEncounter.StatisticsTime;
+
+                input.SendMessage("OnApplicationFocus", false);
+                Assert.That(quantity.activeInHierarchy, Is.False);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.Not.SameAs(quantity));
+                confirm.onClick.Invoke();
+                Assert.That(member.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second }));
+                Assert.That(member.Inventory.At(2), Is.Null);
+                Assert.That(Time.timeScale, Is.EqualTo(2));
+                yield return null;
+                Assert.That(command.ActiveEncounter.StatisticsTime, Is.GreaterThan(before));
+
+                input.SendMessage("OnApplicationFocus", true);
+                DragInventoryStack("Inventory F1", "Inventory F3");
+                Assert.That(quantity.activeInHierarchy, Is.True);
+                Click("Inventory Apply Quantity");
+                Assert.That(member.Inventory.At(2), Is.SameAs(first));
+                Assert.That(member.Inventory.At(0), Is.SameAs(second));
+
+                Click("Pause Match");
+                input.SendMessage("OnApplicationFocus", false);
+                input.SendMessage("OnApplicationFocus", true);
+                Assert.That(Time.timeScale, Is.Zero);
+                Assert.That(command.Display.MatchSpeedTenths, Is.EqualTo(20));
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RecoverySortKeepsPendingSplitAndPreservesInstancesAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
