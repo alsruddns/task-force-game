@@ -202,7 +202,7 @@ namespace TaskForce.Rts
         private void ClearIsolatedVitalEffects()
         {
             ActiveBioProtection = default;
-            resonanceRequested = false;
+            resonanceRequested = marksmanRearEffectRequested = false;
             grenadierAcceleration = mortarRecovery = default;
             grenadierAccelerationWindow = mortarRecoveryWindow = default;
             supplyShare = default;
@@ -218,6 +218,9 @@ namespace TaskForce.Rts
             bool isolatedFixture)
         {
             if (!ValidMarksmanBonuses(saved, progress, isolatedFixture)) return false;
+            if (saved.marksmanRearEffect && (!isolatedFixture || saved.life != SquadLife.Active ||
+                saved.role != DevelopmentRoleCatalog.MarksmanRoleId || progress.SkillRank(GrowthSkill.W) <= 0 ||
+                saved.energy <= 0)) return false;
             if (!CheckpointNumber.Time(saved.closeContactRemaining) || (saved.closeContactRemaining > 0 &&
                 (!isolatedFixture || saved.life != SquadLife.Active ||
                  !HasCloseContactTraining(saved.role, progress.SkillRank(GrowthSkill.Training)) ||
@@ -968,11 +971,14 @@ namespace TaskForce.Rts
             if (!ItemRadarActive) itemRadarEnabled = false;
             if (!StealthEnabled) stealthRequested = false;
             if (!MachineSecondaryHealthActive) machineSecondaryHealthEnabled = false;
+            if (!MarksmanRearEffectActive) marksmanRearEffectRequested = false;
             if (!ResonanceEnabled) resonanceRequested = false;
-            if (delta <= 0 || (!itemRadarEnabled && !stealthRequested && !machineSecondaryHealthEnabled && !resonanceRequested)) return;
+            if (delta <= 0 || (!itemRadarEnabled && !stealthRequested && !machineSecondaryHealthEnabled &&
+                !marksmanRearEffectRequested && !resonanceRequested)) return;
             double drain = (itemRadarEnabled ? ItemRadarEnergyRate : 0) +
                 (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0) +
                 (machineSecondaryHealthEnabled ? ClassSkills.MachineSecondaryHealthEnergyPerSecond : 0) +
+                (marksmanRearEffectRequested ? ClassSkills.MarksmanRearEffectEnergyPerSecond : 0) +
                 (resonanceRequested ? SkillCatalog.Resonance.upkeep : 0);
             double visibleEnergy = Math.Ceiling(Energy);
             // Match recovery is already applied in AdvanceRecoveryFrame.
@@ -984,7 +990,7 @@ namespace TaskForce.Rts
 
         private void StopEnergyUpkeep()
         {
-            itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = resonanceRequested = false;
+            itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = marksmanRearEffectRequested = resonanceRequested = false;
             SetBioProtection(default);
         }
 

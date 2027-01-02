@@ -56,7 +56,8 @@ namespace TaskForce.Rts
                 runStamina = navigation.CheckpointRunStamina,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 ghillieRecovery = Math.Min(ClassSkills.SniperGhillieRecoverySeconds, GhillieRecoveryRemaining(now)),
-                machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
+                machineSecondaryHealth = MachineSecondaryHealthActive, marksmanRearEffect = MarksmanRearEffectActive,
+                sniperMode = SniperMode,
                 generalJumpRemaining = navigation.GeneralJumpRemaining(now),
                 stealthRecovery = CheckpointNumber.Remaining(lastReconAttack + ClassSkills.ReconStealthRecoverySeconds, now),
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now),
@@ -128,6 +129,7 @@ namespace TaskForce.Rts
             itemRadarEnabled = saved.itemRadar;
             stealthRequested = saved.stealth;
             machineSecondaryHealthEnabled = saved.machineSecondaryHealth && CanEnableMachineSecondaryHealth;
+            marksmanRearEffectRequested = saved.marksmanRearEffect && CanEnableMarksmanRearEffect;
             SniperMode = saved.sniperMode;
             lastReconAttack = now + saved.stealthRecovery - ClassSkills.ReconStealthRecoverySeconds;
             nextHit = (float)(now + saved.attackRemaining);

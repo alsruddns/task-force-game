@@ -522,6 +522,12 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,
                         rank.Duration, rank.Energy, rank.Cooldown, rank.Range);
+                else if (definition == ClassSkills.MarksmanRearEffect)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillMarksmanRearEffectTooltip", label, rank.SecondaryHealthFraction * 100,
+                        rank.AreaWidth, rank.Range, ClassSkills.MarksmanRearEffectEnergyPerSecond);
+                }
                 else if (definition == ClassSkills.MachineIncendiary)
                 {
                     expandedDetails = true;
@@ -1019,6 +1025,11 @@ namespace TaskForce.Rts
                         !actor.IsConcealed(now) ? "SkillReconStealthRecovering" :
                         actor.ClassRole == ClassSkills.Scout && actor.IsStealthDetected(now) ? "SkillReconStealthDetected" : "SkillReconStealthOn";
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get(state)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
+                }
+                else if (definition == ClassSkills.MarksmanRearEffect)
+                {
+                    string state = UiText.SkillToggleState(actor.MarksmanRearEffectActive);
+                    skillSlots[i].text = $"{key} {label}\n{state} \u00b7 {UiText.Get("SkillRadarRate", ClassSkills.MarksmanRearEffectEnergyPerSecond)}";
                 }
                 else if (definition == ClassSkills.MachineIncendiary)
                 {

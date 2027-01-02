@@ -95,6 +95,7 @@ namespace TaskForce.Rts
             actor.ConsumeResonanceResult(result, creatureId, point);
             actor.ConsumePyroBurnResult(result, point);
             actor.ConsumeMachineSecondaryHealthResult(result, creature);
+            actor.ConsumeMarksmanRearEffect(result, creatureId, point);
         }
 
         internal HealthEffectResult PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,

@@ -171,6 +171,7 @@ namespace TaskForce.Rts
             (GrenadierRole, GrowthSkill.E) => GrenadierAcceleration.Value,
             (GrenadierRole, GrowthSkill.R) => SkillCatalog.Find(GrenadierSequenceId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.Q) => SkillCatalog.Find("rifle-marksmanship"),
+            (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.W) => MarksmanRearEffect,
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.E) => SkillCatalog.Find(MarksmanFocusId),
             (DevelopmentRoleCatalog.MarksmanRoleId, GrowthSkill.R) => SkillCatalog.Find(MarksmanAuraId),
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.Q) => InfiltrationMovement,
@@ -328,6 +329,18 @@ namespace TaskForce.Rts
         private static SkillDefinition CombatPassive(string id, GrowthSkill slot, string label) =>
             new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
                 new[] { new SkillRankData(0, 0) }, null, passive: true, labelKey: label);
+
+        internal const double MarksmanRearEffectEnergyPerSecond = 1;
+        internal static readonly SkillDefinition MarksmanRearEffect = new("marksman-rear-effect", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            {
+                new(0, 0, range: 3, areaWidth: 1, secondaryHealthFraction: .50),
+                new(0, 0, range: 3, areaWidth: 1, secondaryHealthFraction: .60),
+                new(0, 0, range: 3, areaWidth: 1, secondaryHealthFraction: .70),
+                new(0, 0, range: 3, areaWidth: 1, secondaryHealthFraction: .80)
+            }, (actor, _, _) => actor.ToggleMarksmanRearEffect(),
+            (actor, _, _) => actor.CanToggleMarksmanRearEffect, labelKey: "SkillMarksmanRearEffect",
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill, shape: GameDamageShape.Area));
 
         internal const double MachineSecondaryHealthEnergyPerSecond = 1;
         internal static readonly SkillDefinition MachineIncendiary = new("machine-incendiary", GrowthSkill.W, 1,

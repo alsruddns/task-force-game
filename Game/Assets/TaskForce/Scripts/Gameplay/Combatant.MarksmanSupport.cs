@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using UnityEngine;
 
 namespace TaskForce.Rts
 {
@@ -31,6 +33,52 @@ namespace TaskForce.Rts
 
     public sealed partial class Combatant
     {
+        private bool marksmanRearEffectRequested;
+
+        internal bool MarksmanRearEffectActive => marksmanRearEffectRequested && CanEnableMarksmanRearEffect;
+        private bool CanEnableMarksmanRearEffect => CanUseIsolatedVitalSkill(DevelopmentRoleCatalog.MarksmanRoleId) &&
+            ClassRank(GrowthSkill.W) > 0 && Energy > 0;
+        internal bool CanToggleMarksmanRearEffect => marksmanRearEffectRequested || CanEnableMarksmanRearEffect;
+
+        internal void ToggleMarksmanRearEffect()
+        {
+            if (CanToggleMarksmanRearEffect) marksmanRearEffectRequested = !marksmanRearEffectRequested;
+        }
+
+        internal void ConsumeMarksmanRearEffect(HealthEffectResult result, Guid primaryId, Vector3 point)
+        {
+            if (!MarksmanRearEffectActive || !result.IsPrimaryBasicHealthLoss ||
+                result.SourceEntityId != squadMember.UnitId ||
+                !ClassSkills.MarksmanRearEffect.TryRank(progression, out var rank) ||
+                !MapRoute.TryAreaCorridor(point, point + (point - transform.position),
+                    rank.Range, rank.AreaWidth, out var end, out var side)) return;
+
+            Vector2 origin = MapRoute.Flat(point);
+            Vector2 segment = MapRoute.Flat(end) - origin;
+            float lengthSquared = segment.sqrMagnitude;
+            float halfWidthSquared = side.sqrMagnitude;
+            double amount = -result.HealthDelta * rank.SecondaryHealthFraction;
+            var skill = ClassSkills.MarksmanRearEffect;
+            foreach (var creature in encounter.Actors.ToArray())
+            {
+                if (!IsValidMonsterStatusTarget(creature) || creature.WorldEntityId == primaryId) continue;
+
+                Vector3 position = creature.transform.position;
+                Vector2 offset = MapRoute.Flat(position) - origin;
+                float along = Vector2.Dot(offset, segment) / lengthSquared;
+                if (along <= 0 || along > 1 || (offset - along * segment).sqrMagnitude > halfWidthSquared ||
+                    !encounter.SameSupportFloor(point, position)) continue;
+
+                Guid targetId = creature.WorldEntityId;
+                double before = creature.Health;
+                creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status,
+                    classification: skill.DamageClassification);
+                encounter.PublishHealthEffectResult(squadMember.UnitId, targetId.ToString("N"), skill.Id,
+                    skill.DamageClassification, creature.Health - before, primaryEventId: result.EventId,
+                    activationId: result.EventId);
+            }
+        }
+
         private MarksmanTimedBonus marksmanFocus, marksmanAura;
         private SupportEffectWindow marksmanFocusWindow, marksmanAuraWindow;
 

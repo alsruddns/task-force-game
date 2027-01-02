@@ -113,7 +113,7 @@ namespace TaskForce.Rts
         public SquadLife life;
         public Vector3 position, facing, destination;
         public bool hasDestination, prone, sprint, itemRadar, stealth, automaticPickupTravel;
-        public bool machineSecondaryHealth;
+        public bool machineSecondaryHealth, marksmanRearEffect;
         public SniperSpecialMode sniperMode;
         public Order order;
         public bool explicitlyStopped;
