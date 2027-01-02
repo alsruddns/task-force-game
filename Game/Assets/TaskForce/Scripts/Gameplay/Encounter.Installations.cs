@@ -660,6 +660,18 @@ namespace TaskForce.Rts
                 actor.InstallationOwner?.ReportInstallationWork(result);
         }
 
+        internal void CancelFacilityUse(InstalledStructure facility)
+        {
+            // Removal can occur while AdvanceInstallations is iterating its own actor list.
+            List<Combatant> affected = null;
+            foreach (var (actor, order) in installationOrders)
+                if (order.Target == facility) (affected ??= new List<Combatant>()).Add(actor);
+            if (affected != null)
+                foreach (var actor in affected) CancelInstallationOrder(actor);
+
+            foreach (var member in squad) member.SkillOrders.CancelFacilityRepair(facility);
+        }
+
         internal bool CancelInstallationOrder(Combatant actor, bool stopApproach = true)
         {
             bool cancelled = installationOrders.Remove(actor, out var order);

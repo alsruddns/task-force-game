@@ -240,6 +240,7 @@ namespace TaskForce.Rts
             Active = false;
             SetLightState(false);
             Charging.Clear();
+            encounter?.CancelFacilityUse(this);
             remove(this);
             gameObject.SetActive(false);
             Destroy(gameObject);

@@ -16553,6 +16553,91 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RemovedFacilityClearsTargetedOrdersBeforeTheNextCheckpoint()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RemovedFacility-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Removed facility";
+                Click("Map01 Test Add engineer");
+                Click("Map01 Test Add engineer");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                var retriever = command.SquadMembers[0];
+                var engineer = command.SquadMembers[1];
+                var retrieverActor = retriever.GetComponent<Combatant>();
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(retriever, point, Vector3.back), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                selection.SelectSingle(retriever, false);
+                var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                Assert.That(retriever.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(point);
+                encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+                var facility = encounter.Installations.Single();
+                input.SelectInstallation(facility);
+                yield return null;
+
+                Assert.That(encounter.CanInteractWithInstallation(retrieverActor, facility), Is.True);
+                Assert.That(facility.Recoverable, Is.True,
+                    $"Facility condition {facility.Health}/{facility.MaximumHealth} before recovery.");
+                Assert.That(facility.HasSupportRecoverySpace(retriever.Inventory), Is.True);
+                Click("Recover installation");
+                Assert.That(encounter.InstallationActionLabel(retrieverActor), Is.EqualTo("InstallationRecovering"));
+                facility.Damage(1);
+                Assert.That(engineer.Navigation.TrySpawnPosition(point + Vector3.right * 5, .6f, out var approachStart), Is.True);
+                Assert.That(engineer.Navigation.Agent.Warp(approachStart), Is.True);
+                selection.SelectSingle(engineer, false);
+                engineer.Progression.AwardExperience(450);
+                Assert.That(engineer.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(engineer.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.UseSkill(engineer, ClassSkills.InstallationRepair,
+                    new SkillTarget(default, structure: facility), false), Is.EqualTo(SkillResult.Moving));
+                Assert.That(engineer.Navigation.HasDestination, Is.True);
+                var laterDestination = approachStart + Vector3.right * 2;
+                engineer.SkillOrders.QueueMove(laterDestination, (_, _) => true);
+                Assert.That(engineer.SkillOrders.Pending, Is.EqualTo(2));
+
+                facility.Remove();
+                Assert.That(encounter.InstallationActionLabel(retrieverActor), Is.Null);
+                Assert.That(encounter.SupportInstallationProgress(retrieverActor, Time.timeAsDouble), Is.Null);
+                Assert.That(engineer.Navigation.HasDestination, Is.False);
+                Assert.That(engineer.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(saved.entities.installations, Is.Empty);
+                Assert.That(saved.installationOrders, Is.Null);
+                var engineerRow = saved.squad.members.Single(member => member.unitId == engineer.UnitId);
+                Assert.That(engineerRow.hasDestination, Is.False);
+                Assert.That(engineerRow.deferred.Single().kind, Is.EqualTo("move"));
+                Assert.That(engineerRow.deferred.Single().point, Is.EqualTo(laterDestination));
+                Assert.That(retriever.Inventory.Count(item.Definition.Id), Is.Zero);
+
+                yield return null;
+                Assert.That(GameObject.Find("Installation panel"), Is.Null);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01GeneratorReallocatesChargeWhenOneRecipientFillsAndDisablesUnavailableAction()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-GeneratorChargeShare-" + Guid.NewGuid().ToString("N"));

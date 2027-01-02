@@ -391,12 +391,33 @@ namespace TaskForce.Rts
 
         internal bool HasReservedFacilityRepair(InstalledStructure facility)
         {
-            if (IsRepair(current)) return true;
+            if (IsFacilityRepair(current, facility)) return true;
             foreach (var request in pending)
-                if (IsRepair(request)) return true;
+                if (IsFacilityRepair(request, facility)) return true;
             return false;
+        }
 
-            bool IsRepair(Request request) => request?.Skill == ClassSkills.InstallationRepair && request.Target.Structure == facility;
+        private static bool IsFacilityRepair(Request request, InstalledStructure facility) =>
+            request?.Skill == ClassSkills.InstallationRepair && request.Target.Structure == facility;
+
+        internal void CancelFacilityRepair(InstalledStructure facility)
+        {
+            bool interrupted = IsFacilityRepair(current, facility);
+            if (interrupted)
+            {
+                if (walking) actor.ApplyOrder(Order.Stop, null);
+                InterruptCurrent();
+            }
+
+            bool removed = interrupted;
+            for (int remaining = pending.Count; remaining > 0; remaining--)
+            {
+                var request = pending.Dequeue();
+                if (IsFacilityRepair(request, facility)) removed = true;
+                else pending.Enqueue(request);
+            }
+
+            if (removed && (interrupted || Pending == 0)) Result = SkillResult.Cancelled;
         }
 
         internal bool CanReachSkillNow(SkillDefinition skill, SkillTarget target, SkillRankData rank) =>
