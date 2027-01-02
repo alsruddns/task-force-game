@@ -10627,6 +10627,63 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01CompactWeatherDistinguishesClearFromAnExpiredWeatherEventInBothLanguages()
+        {
+            string language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            float captureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = .025f;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Compact weather";
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var weather = command.ActiveEncounter.Weather;
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                Map01WeatherTests.SetWeather(command.ActiveEncounter, WeatherKind.Clear, 0);
+                yield return null;
+                var label = GameObject.Find("Weather Status").GetComponent<Text>();
+                Assert.That(label.text, Is.EqualTo("Clear"));
+                Assert.That(weather.Sight, Is.GreaterThan(0));
+                Assert.That(label.transform.parent.parent.name, Is.EqualTo("Map01 Minimap"));
+
+                var duration = weather.Active.Effect.durationSeconds;
+                Map01WeatherTests.SetWeather(command.ActiveEncounter, WeatherKind.Clear, duration - .05);
+                for (int frame = 0; frame < 6 && weather.ActiveKind != WeatherKind.None; frame++)
+                    yield return null;
+                Assert.That(weather.ActiveKind, Is.EqualTo(WeatherKind.None));
+                Assert.That(weather.Sight, Is.Zero);
+                yield return null;
+                Assert.That(label.text, Is.EqualTo("No active weather"));
+
+                Assert.That(UiText.KoreanAvailable, Is.True);
+                Click("HUD Language Button");
+                Assert.That(label.text, Is.EqualTo("기상 효과 없음"));
+                Click("HUD Language Button");
+                Assert.That(label.text, Is.EqualTo("No active weather"));
+                Assert.That(GameObject.Find("Wind Update Timing"), Is.Null);
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                Time.captureDeltaTime = captureDelta;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SupportItemButtonFocusAllowsWorldZoomButNotPauseMenuZoom()
         {
             var background = InputSystem.settings.backgroundBehavior;

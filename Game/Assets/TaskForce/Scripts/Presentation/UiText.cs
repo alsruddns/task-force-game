@@ -1310,6 +1310,7 @@ namespace TaskForce.Rts
             ["Monster.mentalis"] = ("Mentalis", "멘탈리스"),
             ["Monster.abyss-worm"] = ("Abyss Worm", "어비스 웜"),
             ["Monster.storm-wyvern"] = ("Storm Wyvern", "폭풍 와이번"),
+            ["WeatherNone"] = ("No active weather", "기상 효과 없음"),
             ["WeatherClear"] = ("Clear", "맑음"),
             ["WeatherFog"] = ("Fog", "안개"),
             ["WeatherSnow"] = ("Snow", "눈"),

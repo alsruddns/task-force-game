@@ -1037,7 +1037,7 @@ namespace TaskForce.Rts
         internal static string FormatMatchElapsed(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
 
         internal static string CompactWeatherName(WeatherCycle.WeatherEvent active, bool korean) =>
-            UiText.Format(active.Kind == WeatherKind.None ? "WeatherClear" : "Weather" + active.Kind, korean);
+            UiText.Format("Weather" + active.Kind, korean);
 
         internal static string CompactWindStatus(WindState wind, bool korean) => UiText.Format("CompactWindStatus", korean,
             UiText.Format("Wind" + wind.direction, korean), wind.speed, UiText.Format("Wind" + wind.Tier, korean));
