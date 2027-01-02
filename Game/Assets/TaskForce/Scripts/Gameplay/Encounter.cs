@@ -78,6 +78,7 @@ namespace TaskForce.Rts
                     AdvanceCreatureLinks(now);
                     AdvanceTimedCreatureAreas(now);
                     AdvancePyroBurns(now);
+                    AdvancePlacementMarkerOverlaps();
                     AdvanceSupplySharing(now);
                     AdvanceManaPractice(step);
                     AdvanceTerrainContamination(step);

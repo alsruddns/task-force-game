@@ -104,7 +104,16 @@ namespace TaskForce.Rts
                 var value = input.SelectedInstallation;
                 var unit = command.ActiveSkillUnit;
                 var encounter = command.ActiveEncounter;
-                if (value == null || unit == null || !command.AcceptsWorldInput || Time.timeScale <= 0) return;
+                if (unit == null || !command.AcceptsWorldInput || Time.timeScale <= 0) return;
+                if (value == null)
+                {
+                    if (encounter.TryUsePlacementMarker(unit, input.SelectedPlacementMarker))
+                    {
+                        input.SelectInstallation(null);
+                        RefreshInstallationPanel();
+                    }
+                    return;
+                }
                 var actor = unit.GetComponent<Combatant>();
                 if (value.Kind == InstallationKind.Light)
                 {
@@ -169,6 +178,24 @@ namespace TaskForce.Rts
             var actor = unit != null ? unit.GetComponent<Combatant>() : null;
             var encounter = command.ActiveEncounter;
             RefreshAlliedSuppliesPanel(encounter);
+            if (!selected && encounter?.IsUsablePlacementMarker(input.SelectedPlacementMarker) == true)
+            {
+                installationPanel.gameObject.SetActive(command.AcceptsWorldInput);
+                installationPanel.sizeDelta = new Vector2(300, 100);
+                installationStatus.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 56);
+                installationStatus.text = UiText.Get("SkillDemolitionPlacementE");
+                installationToggle.gameObject.SetActive(true);
+                installationToggleLabel.text = UiText.Get("UsePlacementMarker");
+                installationToggle.interactable = encounter.CanUsePlacementMarker(unit, input.SelectedPlacementMarker);
+                installationRecover.gameObject.SetActive(false);
+                installationCancel.gameObject.SetActive(false);
+                stationResource.gameObject.SetActive(false);
+                planInstallationRecovery.gameObject.SetActive(false);
+                tankSpecializationStatus.gameObject.SetActive(false);
+                RefreshStoragePanel();
+                return;
+            }
+            installationCancel.gameObject.SetActive(true);
             bool canPlan = selected && encounter?.CanPlanRecovery(value) == true;
             planInstallationRecovery.gameObject.SetActive(canPlan);
             bool tankSeat = selected && value.Kind == InstallationKind.TrainingTankSupport;

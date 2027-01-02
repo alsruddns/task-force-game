@@ -334,10 +334,15 @@ namespace TaskForce.Rts
                 demolitionPlacements.Add(marker.State.id, marker);
                 return false;
             }
-            supportFloors.ReleasePlacement(marker.Footprint);
-            marker.Root.SetActive(false);
-            Destroy(marker.Root);
+            ClearPlacementMarker(marker.Root, marker.Footprint);
             return true;
+        }
+
+        private void ClearPlacementMarker(GameObject root, MapFloorRules.Footprint footprint)
+        {
+            supportFloors.ReleasePlacement(footprint);
+            root.SetActive(false);
+            Destroy(root);
         }
 
         internal bool TryPlaceDemolitionMarker(Combatant actor, string skillId, Vector3 point, float yaw)
@@ -350,7 +355,8 @@ namespace TaskForce.Rts
             return CreateDemolitionMarker(new DemolitionPlacementCheckpoint
             {
                 id = Guid.NewGuid().ToString("N"), owner = actor.InstallationOwner.UnitId, skill = skillId,
-                position = point, yaw = yaw, floor = CheckpointFloor(point)
+                position = point, yaw = yaw, floor = CheckpointFloor(point),
+                rank = actor.InstallationOwner.Progression.SkillRank(ClassSkills.DemolitionPlacementSlot(skillId))
             }, now);
         }
 
@@ -364,6 +370,89 @@ namespace TaskForce.Rts
             var root = CreateSupportCompanionRoot(row.skill, row.position, shape);
             root.transform.rotation = Quaternion.Euler(0, row.yaw, 0);
             demolitionPlacements.Add(row.id, (row, root, footprint));
+            return true;
+        }
+
+        private readonly List<string> overlapMarkerIds = new();
+        private readonly Queue<string> pendingAreaMarkerIds = new();
+        private bool resolvingAreaMarkers;
+
+        internal bool IsUsablePlacementMarker(string id) => id != null &&
+            demolitionPlacements.TryGetValue(id, out var marker) &&
+            marker.State is { skill: ClassSkills.DemolitionPlacementEId, rank: > 0 } &&
+            MapSurfaceDisplayed(marker.State.position);
+
+        internal bool CanUsePlacementMarker(SquadUnit unit, string id) =>
+            IsUsablePlacementMarker(id) && unit != null && unit.UnitId == demolitionPlacements[id].State.owner &&
+            unit.TryGetComponent<Combatant>(out var actor) && actor.CanUseSkill && !MatchEnded;
+
+        internal bool TryUsePlacementMarker(SquadUnit unit, string id) =>
+            CanUsePlacementMarker(unit, id) && ResolvePlacementMarker(id);
+
+        internal void AdvancePlacementMarkerOverlaps()
+        {
+            if (!IsolatedRoleRoster || MatchEnded || demolitionPlacements.Count == 0) return;
+            overlapMarkerIds.Clear();
+            foreach (var marker in demolitionPlacements.Values)
+                if (marker.State is { skill: ClassSkills.DemolitionPlacementWId, rank: > 0 })
+                    overlapMarkerIds.Add(marker.State.id);
+
+            foreach (string id in overlapMarkerIds)
+            {
+                if (!demolitionPlacements.TryGetValue(id, out var marker)) continue;
+                var bounds = marker.Root.GetComponentInChildren<Renderer>().bounds;
+                bool overlaps = false;
+                foreach (var creature in Actors)
+                {
+                    if (creature == null || !creature.Enemy || !creature.Alive || creature.MonsterGrade < 3 ||
+                        CheckpointFloor(creature.transform.position) != marker.State.floor) continue;
+                    var body = creature.GetComponentInChildren<Collider>();
+                    if (body == null || !bounds.Intersects(body.bounds)) continue;
+                    overlaps = true;
+                    break;
+                }
+                if (overlaps) ResolvePlacementMarker(id);
+            }
+        }
+
+        internal void PublishAreaHealthOutcome(Vector3 center, float radius, int floor, GameDamageType? type)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || type != GameDamageType.Explosive || demolitionPlacements.Count == 0) return;
+
+            Vector2 origin = MapRoute.Flat(center);
+            float squaredRadius = radius * radius;
+            foreach (var marker in demolitionPlacements.Values)
+                if (marker.State is { skill: ClassSkills.DemolitionPlacementEId, rank: > 0 } &&
+                    marker.State.floor == floor &&
+                    (MapRoute.Flat(marker.State.position) - origin).sqrMagnitude <= squaredRadius)
+                    pendingAreaMarkerIds.Enqueue(marker.State.id);
+
+            if (resolvingAreaMarkers) return;
+            resolvingAreaMarkers = true;
+            try
+            {
+                while (pendingAreaMarkerIds.TryDequeue(out string id)) ResolvePlacementMarker(id);
+            }
+            finally
+            {
+                pendingAreaMarkerIds.Clear();
+                resolvingAreaMarkers = false;
+            }
+        }
+
+        private bool ResolvePlacementMarker(string id)
+        {
+            if (MatchEnded || !demolitionPlacements.TryGetValue(id, out var marker) || marker.State.rank == 0) return false;
+            var definition = SkillCatalog.Find(marker.State.skill);
+            if (definition == null || !definition.TryGetRank(marker.State.rank, out var rank)) return false;
+            var owner = squadCombatants.Find(actor => actor != null && actor.InstallationOwner.UnitId == marker.State.owner);
+            if (owner == null) return false;
+
+            demolitionPlacements.Remove(id);
+            ClearPlacementMarker(marker.Root, marker.Footprint);
+            owner.ApplyMonsterAreaHealthStatus(marker.State.position, marker.State.floor, rank.AreaRadius,
+                owner.PlacementMarkerBaseHp(rank), definition.DamageClassification, resultEffectId: definition.Id,
+                typedBonus: owner.CreatureLinkAreaHpBonus());
             return true;
         }
 

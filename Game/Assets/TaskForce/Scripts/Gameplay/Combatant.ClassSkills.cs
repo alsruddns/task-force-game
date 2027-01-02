@@ -151,6 +151,9 @@ namespace TaskForce.Rts
             return TypedSkillHpBonus(ClassSkills.CreatureLink.DamageClassification) + training;
         }
 
+        internal int PlacementMarkerBaseHp(SkillRankData rank) => rank.AreaHealthLoss +
+            SkillCatalog.DemolitionTraining.InstallationBonusAt(ClassRank(GrowthSkill.Training));
+
         internal CreatureGradeHpTuning GiantSlayerTuning()
         {
             if (encounter?.IsolatedRoleRoster != true) return default;
@@ -728,6 +731,7 @@ namespace TaskForce.Rts
                 if (actionLockSeconds > 0 && creature.Alive)
                     creature.ApplyGameStun(Time.timeAsDouble, actionLockSeconds);
             }
+            if (amount > 0) encounter.PublishAreaHealthOutcome(center, radius, floor, classification.Type);
         }
 
         internal static bool IncludesMonsterAreaStatus(MonsterDefinition monster, MonsterHabitat? habitat,

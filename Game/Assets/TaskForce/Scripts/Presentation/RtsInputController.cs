@@ -59,7 +59,25 @@ namespace TaskForce.Rts
             ? shift?.IsPressed() == true : Held(Keyboard.current, ShortcutAction.QueueModifier);
 
         internal InstalledStructure SelectedInstallation { get; private set; }
-        internal void SelectInstallation(InstalledStructure value) => SelectedInstallation = value;
+        internal string SelectedPlacementMarker { get; private set; }
+
+        internal void SelectInstallation(InstalledStructure value)
+        {
+            SelectedInstallation = value;
+            SelectedPlacementMarker = null;
+        }
+
+        internal bool SelectPlacementMarker(Vector3 point)
+        {
+            SelectedPlacementMarker = null;
+            var encounter = command.ActiveEncounter;
+            var actor = command.ActiveSkillUnit?.GetComponent<Combatant>();
+            if (encounter?.TrySelectDemolitionMarker(actor, point, out var target) != true ||
+                !encounter.IsUsablePlacementMarker(target.PlacementMarkerId)) return false;
+            SelectedInstallation = null;
+            SelectedPlacementMarker = target.PlacementMarkerId;
+            return true;
+        }
         private bool AimingInstallation => aimedSkill?.Target == SkillTargetKind.Placement ||
             aimedItem?.Definition.Installation.HasValue == true;
 
@@ -613,8 +631,8 @@ namespace TaskForce.Rts
                 selecting = !IsOverUi(position);
                 if (selecting)
                 {
-                    SelectedInstallation = PickInstallation(position);
-                    if (SelectedInstallation != null)
+                    SelectInstallation(PickInstallation(position));
+                    if (SelectedInstallation != null || (TryPickGround(position, out var markerPoint) && SelectPlacementMarker(markerPoint)))
                     {
                         selecting = false;
                         return;

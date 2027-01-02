@@ -517,7 +517,9 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillDemolitionPlacementTooltip", label, rank.Energy,
-                        actor.EffectiveCharges(definition, rank.Charges), cooldown);
+                        actor.EffectiveCharges(definition, rank.Charges), cooldown,
+                        Encounter.SkillHealthAmount(actor.PlacementMarkerBaseHp(rank), actor.CreatureLinkAreaHpBonus(), 0),
+                        rank.AreaRadius);
                 }
                 else if (definition == ClassSkills.RadioAreaSequence)
                 {

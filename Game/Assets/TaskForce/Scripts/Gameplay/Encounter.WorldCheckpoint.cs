@@ -284,7 +284,7 @@ namespace TaskForce.Rts
             if (saved.demolitionPlacements != null)
                 foreach (var marker in saved.demolitionPlacements)
                     if (!owners.TryGetValue(marker.owner, out var owner) || owner.State.role != DevelopmentDemolition.RoleId ||
-                        owner.Progress.SkillRank(ClassSkills.DemolitionPlacementSlot(marker.skill)) == 0 ||
+                        owner.Progress.SkillRank(ClassSkills.DemolitionPlacementSlot(marker.skill)) < Math.Max(1, marker.rank) ||
                         supportFloors?.TryResolveAreaFloor(marker.position, out int floor) != true || floor != marker.floor)
                         return false;
 

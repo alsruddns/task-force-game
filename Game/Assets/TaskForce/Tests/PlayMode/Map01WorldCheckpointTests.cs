@@ -2382,6 +2382,118 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01PlacementMarkersApplyOnceThroughOverlapButtonAndArea()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01PlacementEffects-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Placed RPG areas";
+                ClickRosterTestButton("Map01 Test Add " + DevelopmentDemolition.RoleId);
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var member = command.SquadMembers.Single();
+                var actor = member.GetComponent<Combatant>();
+                var input = command.GetComponent<RtsInputController>();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                Vector3 pad = Map01Probe.CampfirePad;
+                var w = ClassSkills.DemolitionPlacementW.Value;
+                var e = ClassSkills.DemolitionPlacementE.Value;
+                Place(w, pad);
+
+                var small = Spawn(pad, "infected-standard");
+                double smallHp = small.CurrentHealth;
+                encounter.AdvancePlacementMarkerOverlaps();
+                Assert.That(small.CurrentHealth, Is.EqualTo(smallHp));
+                var large = Spawn(pad, "titan");
+                var outsideW = Spawn(pad + Vector3.right * 21, "titan");
+                double largeHp = large.CurrentHealth, outsideHp = outsideW.CurrentHealth;
+                encounter.AdvancePlacementMarkerOverlaps();
+                Assert.That(large.CurrentHealth, Is.EqualTo(largeHp - 3000).Within(.01));
+                Assert.That(outsideW.CurrentHealth, Is.EqualTo(outsideHp));
+                encounter.AdvancePlacementMarkerOverlaps();
+                Assert.That(large.CurrentHealth, Is.EqualTo(largeHp - 3000).Within(.01));
+
+                Place(e, pad);
+                Assert.That(input.SelectPlacementMarker(pad), Is.True);
+                yield return null;
+                largeHp = large.CurrentHealth;
+                outsideHp = outsideW.CurrentHealth;
+                double mp = actor.Energy;
+                var before = member.SkillOrders.Read(e, Time.timeAsDouble).Charges;
+                ClickRosterTestButton("Operate installation");
+                Assert.That(large.CurrentHealth, Is.EqualTo(largeHp - 2400).Within(.01));
+                Assert.That(outsideW.CurrentHealth, Is.EqualTo(outsideHp - 2400).Within(.01));
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(member.SkillOrders.Read(e, Time.timeAsDouble).Charges, Is.EqualTo(before));
+                Assert.That(input.SelectPlacementMarker(pad), Is.False);
+
+                Place(e, pad);
+                Vector3 neighbor = Ground(pad + Vector3.right * 7);
+                Place(e, neighbor);
+                outsideHp = outsideW.CurrentHealth;
+                var effect = new GameDamageClassification(GameDamageType.Explosive, GameDamageSource.Skill,
+                    shape: GameDamageShape.Area);
+                actor.ApplyMonsterAreaHealthStatus(pad, encounter.PlacementFloors.FloorAt(pad), 1, 100, effect);
+                Assert.That(outsideW.CurrentHealth, Is.EqualTo(outsideHp - 4800).Within(.01));
+                Assert.That(input.SelectPlacementMarker(pad), Is.False);
+                Assert.That(input.SelectPlacementMarker(neighbor), Is.False);
+                Assert.That(encounter.CaptureCheckpoint(out var final, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(final.entities.demolitionPlacements, Is.Null.Or.Empty);
+
+                Vector3 Ground(Vector3 point)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var grounded), Is.True);
+                    return grounded;
+                }
+
+                Combatant Spawn(Vector3 point, string kind)
+                {
+                    var creature = encounter.SpawnMonster(Ground(point), kind);
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+
+                void Place(SkillDefinition skill, Vector3 point)
+                {
+                    Assert.That(member.Navigation.TrySpawnPosition(point + Vector3.back * 8, .6f, out var start), Is.True);
+                    Assert.That(member.Navigation.Agent.Warp(start), Is.True);
+                    Physics.SyncTransforms();
+                    Assert.That(command.TryInstallationApproach(member, point, null, 0), Is.True);
+                    Assert.That(member.Navigation.Agent.Warp(member.Navigation.Destination), Is.True);
+                    Physics.SyncTransforms();
+                    Assert.That(actor.TryPlaceDemolitionMarker(skill.Id, point, 0), Is.True);
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01DemolitionTrainingAddsToLeaderAuraOnCreatureLink()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01DemolitionAreaTraining-" + Guid.NewGuid().ToString("N"));

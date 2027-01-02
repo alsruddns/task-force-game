@@ -694,11 +694,14 @@ namespace TaskForce.Rts
 
         private static SkillDefinition CreateDemolitionPlacement(string id, string label)
         {
-            var ranks = new SkillRankData[GrowthInvestment.Limit];
-            System.Array.Fill(ranks, new SkillRankData(40, SkillCatalog.DemolitionTraining.RechargeAt(0), charges: 2));
+            bool overlap = id == DemolitionPlacementWId;
+            float radius = overlap ? 20 : 25;
+            int[] health = overlap ? new[] { 2000, 2500, 3000, 3500 } : new[] { 1500, 2000, 2500, 3000 };
+            var ranks = System.Array.ConvertAll(health, amount => new SkillRankData(40,
+                SkillCatalog.DemolitionTraining.RechargeAt(0), charges: 2, areaRadius: radius, areaHealthLoss: amount));
             return new SkillDefinition(id, DemolitionPlacementSlot(id), 1, SkillDelivery.Instant, SkillTargetKind.Placement,
                 ranks, null, labelKey: label, tryCommit: (actor, target, _) =>
-                    actor.TryPlaceDemolitionMarker(id, target.Point, target.Yaw));
+                    actor.TryPlaceDemolitionMarker(id, target.Point, target.Yaw), damageClassification: ExplosiveAreaClassification);
         }
 
         internal const string TankSupportSummonId = "tank-support-summon", TankSupportRepairId = "tank-support-repair";

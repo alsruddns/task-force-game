@@ -25,9 +25,11 @@ namespace TaskForce.Rts
         public string id, owner, skill;
         public Vector3 position;
         public float yaw;
-        public int floor;
+        // Older saves only contained recoverable, inactive markers.
+        public int floor, rank;
 
         internal bool Valid => ClassSkills.IsDemolitionPlacement(skill) && floor > 0 &&
+            rank is >= 0 and <= GrowthInvestment.Limit &&
             CheckpointNumber.Vector(position) && float.IsFinite(yaw);
     }
 
