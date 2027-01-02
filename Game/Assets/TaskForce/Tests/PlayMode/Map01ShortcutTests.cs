@@ -231,6 +231,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01TrainingToggleHudFollowsTheReboundTrainingKey()
+        {
+            string key = "taskforce.training-shortcut-test." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            float scale = Time.timeScale;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestShortcutPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var menu = command.GetComponent<FormationPanel>();
+                var router = command.GetComponent<RtsInputController>();
+                router.enabled = false;
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers.Single(), false);
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return new WaitForSecondsRealtime(.15f);
+                var label = GameObject.Find("Toggle Skills").GetComponentInChildren<Text>();
+                Assert.That(label.text, Does.StartWith("B · "));
+
+                yield return Tap(keyboard, RouteControl, Key.F10);
+                Assert.That(Time.timeScale, Is.Zero);
+                Click("Open Display Options");
+                Click("Open Keyboard Shortcuts");
+                for (int page = 0; page < (int)ShortcutAction.SkillTraining / 8; page++) Click("Shortcut Next");
+                Click("Bind SkillTraining");
+                yield return Tap(keyboard, RouteControl, Key.J);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.SkillTraining], Is.EqualTo(Key.J));
+                var restored = new ShortcutBindings(JsonUtility.FromJson<ShortcutSaveData>(PlayerPrefs.GetString(key)));
+                Assert.That(restored[ShortcutAction.SkillTraining], Is.EqualTo(Key.J));
+                Click("Back from Shortcuts");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return new WaitForSecondsRealtime(.15f);
+
+                string trainingKey = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillTraining);
+                Assert.That(label.text, Does.StartWith(trainingKey + " · "));
+                Assert.That(label.text, Is.EqualTo(UiText.Get("SkillMain", trainingKey)));
+                yield return Tap(keyboard, RouteControl, Key.P);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.AttributeInvestmentOpen, Is.True);
+                yield return Tap(keyboard, RouteControl, Key.B);
+                Assert.That(hud.AttributeInvestmentOpen, Is.True);
+                Assert.That(command.AuxiliarySkills, Is.False);
+                yield return Tap(keyboard, RouteControl, Key.J);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(hud.AttributeInvestmentOpen, Is.False);
+                Assert.That(command.AuxiliarySkills, Is.True);
+                Assert.That(label.text, Is.EqualTo(UiText.Get("SkillAux", trainingKey)));
+
+                void RouteControl() => router.ReadControlShortcuts(menu, keyboard, focused: true);
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = scale;
+                PlayerPrefs.DeleteKey(key);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestShortcutPreferenceOverride = null;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01CameraShortcutsRebindAndPersistInAnIsolatedRoster()
         {
             string key = "taskforce.camera-shortcuts-test." + System.Guid.NewGuid().ToString("N");

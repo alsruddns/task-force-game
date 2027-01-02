@@ -803,7 +803,8 @@ namespace TaskForce.Rts
             previousSkillStatusUnit = unit;
             nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
             RefreshCompanionWorkPanel();
-            skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
+            skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain",
+                command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillTraining));
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();
             sniperModePicker.gameObject.SetActive(input.ChoosingSniperMode);
