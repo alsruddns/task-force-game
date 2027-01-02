@@ -509,6 +509,112 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ColorVisionDrawsDistinctGeneralFacilityGlyphsAndRestoresOrdinaryMarkers()
+        {
+            string key = "TaskForce-FacilityGlyphs-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var graphic = Object.FindFirstObjectByType<SupportFacilityMapGraphic>();
+                var mapCenter = command.MinimapLayout.Bounds.center;
+                var point = new Vector3(mapCenter.x, 0, mapCenter.y);
+                var kinds = new[]
+                {
+                    InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.SupplyStorage,
+                    InstallationKind.Light, InstallationKind.Generator, InstallationKind.Campfire,
+                    InstallationKind.ReconRadar, InstallationKind.TrainingTankSupport
+                };
+
+                // Feed only presentation records to the live HUD graphic. No facility behavior is invoked.
+                (Vector3[] Vertices, Color32[] Colors) RenderMarker(InstallationKind kind)
+                {
+                    var markers = (System.Collections.Generic.List<Encounter.SupportFacilityMarker>)graphic.Markers;
+                    markers.Clear();
+                    markers.Add(new Encounter.SupportFacilityMarker(System.Guid.NewGuid(), kind, point));
+                    graphic.SetVerticesDirty();
+                    Canvas.ForceUpdateCanvases();
+                    var mesh = graphic.canvasRenderer.GetMesh();
+                    return (mesh.vertices, mesh.colors32);
+                }
+
+                var ordinary = kinds.Select(RenderMarker).ToArray();
+                Assert.That(ordinary.All(marker => marker.Vertices.Length == 4), Is.True);
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+
+                Assert.That(command.Display.UsesColorVisionCues, Is.True);
+                var outline = (Color32)ColorVisionPalette.Outline;
+                var glyphs = new System.Collections.Generic.HashSet<int>();
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    var marker = RenderMarker(kinds[i]);
+                    Assert.That(marker.Vertices.Length, Is.GreaterThan(8), kinds[i].ToString());
+                    Assert.That(marker.Colors.Take(4), Is.All.EqualTo(outline));
+                    CollectionAssert.AreEqual(ordinary[i].Vertices, marker.Vertices.Skip(4).Take(4));
+                    var center = (ordinary[i].Vertices[0] + ordinary[i].Vertices[2]) / 2;
+                    int mask = 0;
+                    for (int j = 8; j < marker.Vertices.Length; j += 4)
+                    {
+                        var offset = (marker.Vertices[j] + marker.Vertices[j + 2]) / 2 - center;
+                        int column = Mathf.RoundToInt(offset.x / 1.15f) + 1;
+                        int row = 1 - Mathf.RoundToInt(offset.y / 1.15f);
+                        Assert.That(column, Is.InRange(0, 2));
+                        Assert.That(row, Is.InRange(0, 2));
+                        mask |= 1 << (row * 3 + column);
+                    }
+                    Assert.That(glyphs.Add(mask), Is.True, $"{kinds[i]} shared a glyph.");
+                }
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+
+                Assert.That(command.Display.ColorVision, Is.EqualTo(ColorVisionMode.Off));
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    var marker = RenderMarker(kinds[i]);
+                    CollectionAssert.AreEqual(ordinary[i].Vertices, marker.Vertices);
+                    CollectionAssert.AreEqual(ordinary[i].Colors, marker.Colors);
+                }
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ColorVisionDistinguishesSupplyAndFixedSupportMinimapMeshes()
         {
             string key = "TaskForce-MinimapResourceShapes-" + System.Guid.NewGuid().ToString("N");

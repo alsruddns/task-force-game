@@ -486,6 +486,7 @@ namespace TaskForce.Rts
             bool colorCues = command.Display.UsesColorVisionCues;
             mapSupplyScan.OutlineMarker = colorCues;
             mapStaticSupport.OutlineMarker = colorCues;
+            mapSupportFacilities.ShowKindGlyphs = colorCues;
             if (showSupplies) mapSupplyScan.Show(bounds, encounter, now);
             if (showSurveyAreas) mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(now));
             if (showFacilities)
@@ -720,8 +721,8 @@ namespace TaskForce.Rts
             }
         }
 
-        private static void AddMarkerQuad(VertexHelper mesh, Vector2 center, Vector2 top, Vector2 right,
-            float halfSize, Color tint)
+        internal static void AddMarkerQuad(VertexHelper mesh, Vector2 center, Vector2 top, Vector2 right,
+            float halfSize, Color32 tint)
         {
             int index = mesh.currentVertCount;
             mesh.AddVert(center + top * halfSize, tint, Vector2.zero);
@@ -744,9 +745,22 @@ namespace TaskForce.Rts
 
     internal sealed class SupportFacilityMapGraphic : MaskableGraphic
     {
+        private static readonly Vector2 UpperLeft = new(-1, 1), UpperRight = Vector2.one;
         private List<Encounter.SupportFacilityMarker> markers = new(), buffer = new();
         private Rect bounds;
+        private bool showKindGlyphs;
         internal IReadOnlyList<Encounter.SupportFacilityMarker> Markers => markers;
+
+        internal bool ShowKindGlyphs
+        {
+            get => showKindGlyphs;
+            set
+            {
+                if (showKindGlyphs == value) return;
+                showKindGlyphs = value;
+                SetVerticesDirty();
+            }
+        }
 
         internal void Show(Rect mapBounds, Encounter encounter, double now)
         {
@@ -784,13 +798,36 @@ namespace TaskForce.Rts
                     InstallationKind.ReconRadar => new Color(.57f, .85f, 1f),
                     _ => new Color(.74f, .81f, 1f)
                 };
-                int index = mesh.currentVertCount;
-                mesh.AddVert(center + new Vector2(-halfSize, halfSize), tint, Vector2.zero);
-                mesh.AddVert(center + new Vector2(halfSize, halfSize), tint, Vector2.zero);
-                mesh.AddVert(center + new Vector2(halfSize, -halfSize), tint, Vector2.zero);
-                mesh.AddVert(center + new Vector2(-halfSize, -halfSize), tint, Vector2.zero);
-                mesh.AddTriangle(index, index + 1, index + 2);
-                mesh.AddTriangle(index + 2, index + 3, index);
+                if (ShowKindGlyphs)
+                    MinimapPointGraphic.AddMarkerQuad(mesh, center, UpperLeft, UpperRight, halfSize + 1,
+                        ColorVisionPalette.Outline);
+                MinimapPointGraphic.AddMarkerQuad(mesh, center, UpperLeft, UpperRight, halfSize, tint);
+                if (ShowKindGlyphs) AddKindGlyph(mesh, center, marker.Kind);
+            }
+        }
+
+        private static void AddKindGlyph(VertexHelper mesh, Vector2 center, InstallationKind kind)
+        {
+            // Each group of three bits is one row of the symbol, from top to bottom.
+            int glyph = kind switch
+            {
+                InstallationKind.RestSite => 0b101_101_000,
+                InstallationKind.FieldInfirmary => 0b010_111_010,
+                InstallationKind.SupplyStorage => 0b111_101_111,
+                InstallationKind.Light => 0b111_101_010,
+                InstallationKind.Generator => 0b011_010_110,
+                InstallationKind.Campfire => 0b010_110_111,
+                InstallationKind.ReconRadar => 0b100_010_001,
+                InstallationKind.TrainingTankSupport => 0b111_010_010,
+                _ => 0
+            };
+            const float cellSize = 1.15f;
+            for (int index = 0; index < 9; index++)
+            {
+                if ((glyph & (1 << (8 - index))) == 0) continue;
+                var offset = new Vector2(index % 3 - 1, 1 - index / 3) * cellSize;
+                MinimapPointGraphic.AddMarkerQuad(mesh, center + offset, UpperLeft, UpperRight, cellSize / 2,
+                    ColorVisionPalette.Outline);
             }
         }
     }
