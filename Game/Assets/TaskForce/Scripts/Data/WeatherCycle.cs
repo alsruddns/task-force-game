@@ -202,7 +202,17 @@ namespace TaskForce.Rts
         private WeatherEffectTuning EffectFor(WeatherKind kind) => kind == WeatherKind.None ? default : effects[(int)kind - 1];
         private double End => IntervalStart + EffectFor(selected.kind).durationSeconds;
         private double NextStart => IntervalStart + interval;
+        internal double Elapsed => state.elapsed;
         internal double ToNextRoll => NextStart - state.elapsed;
+
+        internal (double Until, double NextInterval) SnowWindow(double elapsed)
+        {
+            int index = (int)(elapsed / interval);
+            double start = (double)index * interval;
+            var plan = index == intervalIndex ? selected : index == intervalIndex + 1 ? next : Choose(index);
+            double until = !state.ended && plan.kind == WeatherKind.Snow ? start + EffectFor(plan.kind).durationSeconds : start;
+            return (until, start + interval);
+        }
         internal WeatherKind ActiveKind => state.elapsed < End ? selected.kind : WeatherKind.None;
         internal WeatherEvent Active => ActiveKind == WeatherKind.None ? default :
             new(selected.kind, selected.level, selected.regionId, End - state.elapsed, state.elapsed - IntervalStart,

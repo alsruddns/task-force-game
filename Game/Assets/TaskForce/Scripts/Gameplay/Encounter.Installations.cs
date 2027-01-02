@@ -840,10 +840,31 @@ namespace TaskForce.Rts
         internal double CampfireRecoveryAt(Vector3 point, double now) =>
             InstallationRecoveryAt(InstallationKind.Campfire, point, now);
 
-        internal double CampfireRecoveryDuring(Vector3 point, double start, double end)
+        internal double CampfireRecoveryDuring(Vector3 point, double start, double end, bool frameTimed)
         {
-            if (!FacilityRecoveryEnabled(InstallationKind.Campfire)) return 0;
+            if (MatchEnded || Weather == null ||
+                (installations.Count == 0 && campfireExpiryFrame != Time.frameCount)) return 0;
+            if (!frameTimed)
+                return Weather.ActiveKind == WeatherKind.Snow ? CampfireRecoveryWhileSnowing(point, start, end) : 0;
 
+            // Translate the recovery frame into the weather timeline, even if weather has not updated yet.
+            double offset = Weather.Elapsed - weatherClockAnchor;
+            double weatherStart = Math.Max(0, start + offset);
+            double weatherEnd = end + offset;
+            double recovered = 0;
+            while (weatherStart < weatherEnd)
+            {
+                var (until, nextInterval) = Weather.SnowWindow(weatherStart);
+                double activeEnd = Math.Min(until, weatherEnd);
+                if (activeEnd > weatherStart)
+                    recovered += CampfireRecoveryWhileSnowing(point, weatherStart - offset, activeEnd - offset);
+                weatherStart = nextInterval;
+            }
+            return recovered;
+        }
+
+        private double CampfireRecoveryWhileSnowing(Vector3 point, double start, double end)
+        {
             double recovered = 0;
             while (start < end)
             {

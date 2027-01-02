@@ -123,12 +123,15 @@ namespace TaskForce.Rts
             RegionalWeather?.Sample(default, 0);
         }
 
+        private double weatherClockAnchor;
+
         private void AdvanceWeather(double delta)
         {
             if (Weather == null) return;
             var previous = Weather.ActiveKind;
             float previousMovement = Weather.Movement;
             var exposure = Weather.Advance(delta, applyRegionalDamage);
+            weatherClockAnchor = Time.timeAsDouble - System.Math.Max(0, Time.deltaTime - delta);
             SyncRegionalWeather();
             RefreshWeather(previous, previousMovement);
             if (exposure.HealthLoss <= 0 && exposure.EnergyLoss <= 0) return;
@@ -144,6 +147,7 @@ namespace TaskForce.Rts
             float previousMovement = Weather.Movement;
             float previousSight = Weather.Sight;
             if (!Weather.TryRestore(snapshot)) return false;
+            weatherClockAnchor = Time.timeAsDouble;
             SyncRegionalWeather();
             if (previousSight != Weather.Sight) InvalidateCarriedSight();
             RefreshWeather(previous, previousMovement);
@@ -627,6 +631,7 @@ namespace TaskForce.Rts
                     savedWeather: restoring?.weather, daylightSchedule: restoring?.world.daylightSchedule ?? map?.daylightSchedule ?? default,
                     explorationVision: restoring?.world.explorationVision.WithDefault()
                         ?? map?.ExplorationVision ?? ExplorationVisionTuning.Default);
+                weatherClockAnchor = Time.timeAsDouble;
                 SyncRegionalWeather();
             }
             supportFloors = floors;

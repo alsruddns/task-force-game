@@ -848,7 +848,7 @@ namespace TaskForce.Rts
                     var infirmary = encounter.InstallationRecoverySourceAt(InstallationKind.FieldInfirmary,
                         transform.position, Time.timeAsDouble);
                     double ordinary = seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health, infirmaryRate: 0) +
-                        encounter.CampfireRecoveryDuring(transform.position, now - seconds, now);
+                        encounter.CampfireRecoveryDuring(transform.position, now - seconds, now, frameTimed: through.HasValue);
                     double kit = MedicalKitRecoveryDuring(now - seconds, now);
                     double lastStand = traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0;
                     health = System.Math.Min(Maximum, health + ordinary + kit + lastStand);

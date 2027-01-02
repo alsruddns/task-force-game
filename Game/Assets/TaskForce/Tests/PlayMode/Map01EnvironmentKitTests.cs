@@ -15,6 +15,50 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EnvironmentKitTests
     {
         [UnityTest]
+        public IEnumerator CampfireRecoveryStopsAtTheSnowBoundaryWhileTheFireStaysLit()
+        {
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var campfire = Map01Probe.PlaceCampfireFixture(command, Map01Probe.CampfirePad);
+                Assert.That(campfire, Is.Not.Null);
+                var actor = command.SquadMembers[0].GetComponent<Combatant>();
+                actor.SetExternalVitalModifiers(-30, 0);
+                actor.SetExternalVitalModifiers(0, 0);
+
+                Time.timeScale = 0;
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Snow, elapsed: 0);
+                double duration = encounter.Weather.Active.Remaining;
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Snow, elapsed: duration - .25);
+                Assert.That(encounter.CampfireRecoveryAt(actor.transform.position, Time.timeAsDouble), Is.EqualTo(1.5));
+                var advance = typeof(Encounter).GetMethod("AdvanceWeather", BindingFlags.Instance | BindingFlags.NonPublic);
+                advance.Invoke(encounter, new object[] { 1d });
+                Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.None));
+                Assert.That(campfire.Active, Is.True);
+                Assert.That(campfire.ExpiresAt, Is.GreaterThan(Time.timeAsDouble + 1));
+
+                double before = actor.CurrentHealth;
+                actor.AdvanceRecoveryFrame(Time.timeAsDouble, 1);
+                double baseRecovery = encounter.MatchNaturalRecovery.PerSecond(GrowthAttribute.Health);
+                Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseRecovery + 1.5 * .25).Within(.001));
+
+                before = actor.CurrentHealth;
+                actor.AdvanceRecoveryFrame(Time.timeAsDouble + 1, 1);
+                Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseRecovery).Within(.001));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CampfireRecoveryKeepsOnlyTheActivePortionOfTheExpiryFrame()
         {
             float previousScale = Time.timeScale;
