@@ -20406,6 +20406,87 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01InfiltrationSelfAidUsesCommonTrainingAndSurvivesContinue()
+        {
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                Click("Map01 Test Add infiltration-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var unit = command.SquadMembers.Single();
+                var actor = unit.GetComponent<Combatant>();
+                var selfAid = SkillCatalog.SelfAid;
+                SkipRoamingFixture(command.ActiveEncounter);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(unit.SkillOrders.Read(selfAid, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Locked));
+
+                unit.Progression.AwardExperience(150);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                yield return new WaitForSecondsRealtime(.15f);
+                Click("Toggle Skills");
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(command.AuxiliarySkills, Is.True);
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(selfAid));
+                Assert.That(GameObject.Find("Skill Q").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get(selfAid.LabelKey)));
+                actor.ReceiveDirectHealthDamage(60, origin: MatchDamageOrigin.Environment);
+                Assert.That(actor.TryApplyInjury(Injury.Bleeding, Time.timeAsDouble), Is.True);
+                Assert.That(actor.TryApplyInjury(Injury.ArmFracture, Time.timeAsDouble), Is.True);
+                double health = actor.CurrentHealth;
+                double energy = actor.Energy;
+                Click("Skill Q");
+                Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health + 25));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+                Assert.That(actor.HasInjury(Injury.Bleeding), Is.False);
+                Assert.That(actor.HasInjury(Injury.ArmFracture), Is.True);
+                Assert.That(unit.SkillOrders.Read(selfAid, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.01));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                    Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                unit = command.SquadMembers.Single();
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health + 25).Within(1));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 20).Within(1));
+                Assert.That(actor.HasInjury(Injury.Bleeding), Is.False);
+                Assert.That(actor.HasInjury(Injury.ArmFracture), Is.True);
+                Assert.That(unit.SkillOrders.Read(selfAid, Time.timeAsDouble).Seconds, Is.InRange(28d, 30d));
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");
