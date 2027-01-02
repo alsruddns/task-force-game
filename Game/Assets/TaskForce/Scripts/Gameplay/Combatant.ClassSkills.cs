@@ -789,7 +789,7 @@ namespace TaskForce.Rts
             (CanTreat(treatment) || (treatment != InjuryTreatment.InfectionCure && CurrentHealth < Maximum));
 
         private (InjuryTreatment Treatment, int? Healing) SelfAidEffect =>
-            ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true);
+            ApprovedCommonTraits.SelfAid(traits);
 
         internal InjuryTreatment SelfAidTreatment => SelfAidEffect.Treatment;
         internal int? SelfAidHealingOverride => SelfAidEffect.Healing;

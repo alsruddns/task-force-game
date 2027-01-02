@@ -67,8 +67,8 @@ namespace TaskForce.Rts
             return SkillResult.Applied;
         }
 
-        private InjuryTreatment SelfAidTreatment => ApprovedCommonTraits.SelfAid(HasDevelopmentTrait(CommonTrait.FieldMedic)).Treatment;
-        internal int? SelfAidHealingOverride => ApprovedCommonTraits.SelfAid(HasDevelopmentTrait(CommonTrait.FieldMedic)).Healing;
+        private InjuryTreatment SelfAidTreatment => ApprovedCommonTraits.SelfAid(developmentTraits).Treatment;
+        internal int? SelfAidHealingOverride => ApprovedCommonTraits.SelfAid(developmentTraits).Healing;
         private bool NeedsLegacySelfAid => Health < MaximumHealth || developmentInjuries.CanTreat(SelfAidTreatment);
 
         private bool UseLegacySelfAid()

@@ -2091,6 +2091,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FieldMedicKeepsSavedHealingAndDefaultsForOlderTraitRows()
+        {
+            var fieldMedic = ApprovedCommonTraits.Find(CommonTrait.FieldMedic);
+            var originalValues = fieldMedic.values;
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                fieldMedic.values = new[] { 25f, 65f, 20f, 30f };
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var loadouts = new[]
+                {
+                    (CommonTrait.FieldMedic, CommonTrait.SteelHeart),
+                    (CommonTrait.FieldMedic, CommonTrait.SteelHeart)
+                };
+                Assert.That(command.DeployIsolatedRoleRoster(
+                    new[] { "mortar-specialist", "mortar-specialist" }, 0, profile, loadouts), Is.True);
+                yield return null;
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                command.ToggleAuxiliarySkills();
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                var legacy = decoded.squad.members[1].traits;
+                legacy.passiveValues = legacy.passiveValues
+                    .Where(row => row.id != CommonTraits.Id(CommonTrait.FieldMedic)).ToArray();
+
+                fieldMedic.values = new[] { 25f, 80f, 20f, 30f };
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 1;
+                unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                var legacyActor = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(legacyActor.SelfAidHealingOverride, Is.EqualTo(50));
+                Assert.That(legacyActor.RunTraits.HealthCapacityBonus, Is.EqualTo(30));
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                command.ToggleAuxiliarySkills();
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
+
+                actor.SetExternalVitalModifiers(-100, 0);
+                actor.SetExternalVitalModifiers(0, 0);
+                yield return new WaitForSecondsRealtime(.15f);
+                var q = GameObject.Find("Skill Q");
+                q.GetComponent<UnityEngine.EventSystems.EventTrigger>().triggers
+                    .Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter).callback.Invoke(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<UnityEngine.UI.Text>().text,
+                    Does.Contain(UiText.Get("FieldMedicSelfAidTooltip", UiText.Get(SkillCatalog.SelfAid.LabelKey), 65, 20, 30)));
+                double beforeHealth = actor.CurrentHealth;
+                q.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Assert.That(command.GetComponent<RtsInputController>().SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(beforeHealth + 65));
+            }
+            finally
+            {
+                fieldMedic.values = originalValues;
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedFieldMedicAndAirborneLoadoutContinuesWithLiveSupportHud()
         {
             float previousScale = Time.timeScale;
@@ -2211,7 +2282,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(qualified.DevelopmentInjuryRemaining(Injury.Bleeding), Is.Zero);
                 Assert.That(qualified.DevelopmentInjuryRemaining(Injury.AdvancedInfection), Is.GreaterThan(0));
 
-                var treatment = ApprovedCommonTraits.SelfAid(true).Treatment;
+                var treatment = InjuryTreatment.FieldMedicSelfAid;
                 Assert.That(InjuryRules.Treats(treatment, Injury.ArmFracture), Is.True);
                 Assert.That(InjuryRules.Treats(treatment, Injury.Minor), Is.True);
                 Assert.That(InjuryRules.Treats(treatment, Injury.AdvancedBleeding), Is.False);

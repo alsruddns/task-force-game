@@ -51,8 +51,9 @@ namespace TaskForce.Rts
             return index < 0 ? 0 : (int)Value(CommonTrait.CartridgeCapacity, index);
         }
 
-        internal static (InjuryTreatment Treatment, int? Healing) SelfAid(bool fieldMedic) => fieldMedic
-            ? (InjuryTreatment.FieldMedicSelfAid, (int)Value(CommonTrait.FieldMedic, 1))
+        internal static (InjuryTreatment Treatment, int? Healing) SelfAid(TraitRun traits) =>
+            traits?.Equipped(CommonTrait.FieldMedic) == true
+            ? (InjuryTreatment.FieldMedicSelfAid, (int)traits.EquippedBalanceValue(CommonTrait.FieldMedic, 1))
             : (InjuryTreatment.SelfAid, null);
 
         private static Dictionary<CommonTrait, Entry> Load()

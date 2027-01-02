@@ -410,6 +410,7 @@ namespace TaskForce.Rts
             CommonTrait.WeatherAdaptation or CommonTrait.SupplyManagement => 1,
             CommonTrait.Physical or CommonTrait.EnergyCirculation or CommonTrait.LongMarch => 2,
             CommonTrait.SteelHeart => 3,
+            CommonTrait.FieldMedic => 4,
             _ => 0
         };
 
@@ -422,6 +423,7 @@ namespace TaskForce.Rts
             CommonTrait.EnergyCirculation => new[] { .5f, 100f },
             CommonTrait.LongMarch => new[] { 30f, .5f },
             CommonTrait.SteelHeart => new[] { 30f, 30f, .5f },
+            CommonTrait.FieldMedic => new[] { 25f, 50f, 20f, 30f },
             _ => null
         };
 
@@ -433,7 +435,8 @@ namespace TaskForce.Rts
             return trait switch
             {
                 CommonTrait.WeatherAdaptation => values[0] <= 100,
-                CommonTrait.EnergyCirculation or CommonTrait.SteelHeart => values[1] == MathF.Truncate(values[1]),
+                CommonTrait.EnergyCirculation or CommonTrait.SteelHeart or CommonTrait.FieldMedic =>
+                    values[1] == MathF.Truncate(values[1]),
                 CommonTrait.Physical or CommonTrait.SupplyManagement => values[0] == MathF.Truncate(values[0]),
                 _ => true
             };
@@ -447,16 +450,24 @@ namespace TaskForce.Rts
                     passiveValues[slot] = LegacyPassiveValues(At(slot));
                 return true;
             }
-            if (saved.Length != passiveValues.Count(values => values != null)) return false;
-            for (int slot = 0, index = 0; slot < CommonTraits.Slots; slot++)
+            int index = 0;
+            for (int slot = 0; slot < CommonTraits.Slots; slot++)
             {
                 var trait = At(slot);
                 if (passiveValues[slot] == null) continue;
+                string id = CommonTraits.Id(trait);
+                if (index == saved.Length || saved[index].id != id)
+                {
+                    // Older saves can contain other passive rows without a Field Medic snapshot.
+                    if (trait != CommonTrait.FieldMedic) return false;
+                    passiveValues[slot] = LegacyPassiveValues(trait);
+                    continue;
+                }
                 var row = saved[index++];
-                if (row.id != CommonTraits.Id(trait) || !ValidPassiveValues(trait, row.values)) return false;
+                if (!ValidPassiveValues(trait, row.values)) return false;
                 passiveValues[slot] = (float[])row.values.Clone();
             }
-            return true;
+            return index == saved.Length;
         }
 
         internal float WeatherResistance => EquippedBalanceValue(CommonTrait.WeatherAdaptation, 0) / 100;
