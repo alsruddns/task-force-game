@@ -20,8 +20,16 @@ namespace TaskForce.Rts
             return true;
         }
 
-        // Only explicit primary game-status results enter here. Secondary HP changes do not publish a new result.
-        private void ApplyResonanceHealthResult(Guid primaryId, Vector3 primaryPoint, double healthLoss)
+        internal void ConsumeResonanceResult(HealthEffectResult result, Guid creatureId, Vector3 point)
+        {
+            if (result.EventId == Guid.Empty || result.IsSecondary || result.Blocked || result.IsPeriodic ||
+                result.Classification.Source != GameDamageSource.BasicAttack ||
+                result.SourceEntityId != squadMember?.UnitId) return;
+            ApplyResonanceHealthResult(creatureId, point, -result.HealthDelta, result.EventId);
+        }
+
+        private void ApplyResonanceHealthResult(Guid primaryId, Vector3 primaryPoint, double healthLoss,
+            Guid? primaryEventId = null)
         {
             if (!ResonanceEnabled || !CanUseIsolatedVitalSkill(MatchCoreRules.EnergySpecialistId) ||
                 ActiveSkillSuppressed || Time.timeScale <= 0 || primaryId == Guid.Empty ||
@@ -39,7 +47,12 @@ namespace TaskForce.Rts
                 if (next == null) break;
                 visited.Add(next.WorldEntityId);
                 point = next.transform.position;
+                double before = next.Health;
                 next.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status, classification: classification);
+                if (primaryEventId.HasValue)
+                    encounter.PublishHealthEffectResult(squadMember.UnitId, next.WorldEntityId.ToString("N"),
+                        ClassSkills.ResonanceId, classification, next.Health - before,
+                        primaryEventId: primaryEventId, activationId: primaryEventId);
             }
         }
 

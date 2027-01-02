@@ -75,16 +75,27 @@ namespace TaskForce.Rts
         internal event Action<HealthEffectResult> HealthEffectResolved;
         private readonly DamageReadouts damageReadouts = new();
 
-        internal void PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,
+        internal void PublishBasicCreatureHealthChange(Combatant creature, SquadUnit owner, double delta, bool critical)
+        {
+            var creatureId = creature.WorldEntityId;
+            var point = creature.transform.position;
+            var result = PublishHealthEffectResult(owner.UnitId, creatureId.ToString("N"), null,
+                GameDamageClassification.BasicPhysical, delta, critical: critical);
+            if (owner.TryGetComponent(out Combatant actor))
+                actor.ConsumeResonanceResult(result, creatureId, point);
+        }
+
+        internal HealthEffectResult PublishHealthEffectResult(string sourceEntityId, string targetEntityId, string effectId,
             GameDamageClassification classification, double healthDelta, bool blocked = false, Guid? primaryEventId = null,
             Guid? activationId = null, bool periodic = false, bool critical = false)
         {
-            if (healthDelta == 0 && !blocked) return;
+            if (healthDelta == 0 && !blocked) return default;
             var result = new HealthEffectResult(Guid.NewGuid(), primaryEventId, sourceEntityId,
                 targetEntityId, effectId, classification, healthDelta, blocked, activationId, periodic, critical);
             Statistics?.RecordHealthEffect(result);
             if (IsProductionSurvival) damageReadouts.Record(result, Time.timeAsDouble);
             HealthEffectResolved?.Invoke(result);
+            return result;
         }
     }
 }

@@ -2529,6 +2529,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ResonanceConsumesOnlyOwnedPrimaryHealthResults()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-ResonanceHealthResult-" + Guid.NewGuid().ToString("N"));
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                ClickRosterTestButton("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Health results";
+                ClickRosterTestButton("Map01 Test Add rifleman");
+                ClickRosterTestButton("Map01 Test Add advanced-weapons-specialist");
+                ClickRosterTestButton("Leader 1");
+                ClickRosterTestButton("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.IsolatedRoleRoster, Is.True);
+                var other = command.SquadMembers[0];
+                var owner = command.SquadMembers[1];
+                other.GetComponent<Combatant>().ApplyOrder(Order.Stop, null, playerIssued: true);
+                owner.GetComponent<Combatant>().ApplyOrder(Order.Stop, null, playerIssued: true);
+                var origin = owner.transform.position;
+                var primary = Spawn(100);
+                var secondary = Spawn(104);
+                var extra = Spawn(108);
+                var initial = (primary.Health, secondary.Health, extra.Health);
+
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                owner.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 4; rank++)
+                    Assert.That(command.InvestSkill(owner, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+
+                var results = new System.Collections.Generic.List<HealthEffectResult>();
+                encounter.HealthEffectResolved += results.Add;
+                var submitResult = typeof(Combatant).GetMethod("ApplyDamage", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(submitResult, Is.Not.Null);
+
+                SubmitHealthLoss(other, 20);
+                Assert.That(secondary.Health, Is.EqualTo(initial.Item2));
+                Assert.That(results.Count, Is.EqualTo(1));
+
+                results.Clear();
+                SubmitHealthLoss(owner, 100);
+                Assert.That(primary.Health, Is.EqualTo(initial.Item1 - 120));
+                Assert.That(secondary.Health, Is.EqualTo(initial.Item2 - 80).Within(.001));
+                Assert.That(extra.Health, Is.EqualTo(initial.Item3));
+                Assert.That(results.Count, Is.EqualTo(2));
+                Assert.That(results[0].IsCritical, Is.False);
+                Assert.That(results[0].IsSecondary, Is.False);
+                Assert.That(results[0].Classification.Source, Is.EqualTo(GameDamageSource.BasicAttack));
+                Assert.That(results[0].SourceEntityId, Is.EqualTo(owner.UnitId));
+                Assert.That(results[1].PrimaryEventId, Is.EqualTo(results[0].EventId));
+                Assert.That(results[1].EffectId, Is.EqualTo(ClassSkills.ResonanceId));
+
+                // Submit adjudicated RPG health changes without simulating any action that caused them.
+                void SubmitHealthLoss(SquadUnit source, double amount) =>
+                    submitResult.Invoke(primary, new object[] { new DamageResult(true, false, amount, 0, amount),
+                        true, source, MatchDamageOrigin.Actor, default(GameDamageClassification), false, true });
+
+                Combatant Spawn(float offset)
+                {
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(origin + Vector3.forward * offset), out var ground), Is.True);
+                    var creature = encounter.SpawnMonster(ground, "infected-standard");
+                    Assert.That(creature, Is.Not.Null);
+                    creature.SetOrder(Order.Stop);
+                    return creature;
+                }
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ResonanceUsesExplicitStatusResultsAndNeverRevisitsAnId()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Map01Resonance-" + Guid.NewGuid().ToString("N"));

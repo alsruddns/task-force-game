@@ -541,7 +541,8 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
                 Defense, CriticalDefense, Shield + TemporaryShield, health);
-            result = ApplyDamage(result, source: source?.squadMember, origin: MatchDamageOrigin.Actor);
+            result = ApplyDamage(result, source: source?.squadMember, origin: MatchDamageOrigin.Actor,
+                primaryBasicResult: true);
             if (carriesInfection && result.HealthLoss > 0 && Alive && !Enemy)
             {
                 if (UsesInjuries)
@@ -708,7 +709,7 @@ namespace TaskForce.Rts
 
         private DamageResult ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
             MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default,
-            bool bypassBioProtection = false)
+            bool bypassBioProtection = false, bool primaryBasicResult = false)
         {
             if (IsBuriedAbyssWorm)
             {
@@ -763,9 +764,15 @@ namespace TaskForce.Rts
                 Health <= 0, encounter.StatisticsTime, classification);
             if (health < beforeHp || Shield + TemporaryShield < beforeShield)
                 RecordGhillieDamage(now);
-            if (Enemy && source != null && result.Critical && origin == MatchDamageOrigin.Actor && health < beforeHp)
-                encounter.PublishHealthEffectResult(source.UnitId, WorldEntityId.ToString("N"), null,
-                    GameDamageClassification.BasicPhysical, System.Math.Max(0, health) - beforeHp, critical: true);
+            if (Enemy && source != null && origin == MatchDamageOrigin.Actor && health < beforeHp)
+            {
+                double delta = System.Math.Max(0, health) - beforeHp;
+                if (primaryBasicResult)
+                    encounter.PublishBasicCreatureHealthChange(this, source, delta, result.Critical);
+                else if (result.Critical)
+                    encounter.PublishHealthEffectResult(source.UnitId, WorldEntityId.ToString("N"), null,
+                        GameDamageClassification.BasicPhysical, delta, critical: true);
+            }
             HealthChanged?.Invoke();
             if (Health > 0) return result;
             traits?.ClearLastStandBuff();
