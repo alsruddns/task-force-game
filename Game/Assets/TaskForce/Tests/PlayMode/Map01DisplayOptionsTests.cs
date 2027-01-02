@@ -1281,6 +1281,85 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01WireInvestmentComparisonReadsCurrentTrainingBeforeAndAfterContinue()
+        {
+            string key = "taskforce.wire-rank-preview." + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add infiltration-specialist");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                member.Progression.AwardExperience(100000);
+                Assert.That(command.InvestSkill(member, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                ExpectRanges(150, 200, 250, 300);
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 3), Is.EqualTo(InvestmentResult.Applied));
+                ExpectRanges(200, 250, 300, 350);
+                Assert.That(hud.CloseSkillInvestment(), Is.True);
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Click("Match Save Browser");
+                if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                member = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                ExpectRanges(200, 250, 300, 350);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+
+            static void ExpectRanges(params int[] expected)
+            {
+                var trigger = GameObject.Find("Growth E").GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                trigger.OnPointerEnter(data);
+                string text = GameObject.Find("Investment Skill Tooltip").GetComponent<Text>().text;
+                var ranks = text.Split('\n').Skip(1).ToArray();
+                Assert.That(ranks, Has.Length.EqualTo(expected.Length));
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.That(ranks[i], Does.Contain(UiText.Get("SkillTooltipRange", expected[i]))
+                        .And.Contain(UiText.Get("SkillTooltipMp", 40)).And.Contain(UiText.Get("SkillTooltipCd", 45)));
+                trigger.OnPointerExit(data);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

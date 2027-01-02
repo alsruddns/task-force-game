@@ -307,9 +307,7 @@ namespace TaskForce.Rts
                 data = default;
                 return false;
             }
-            if (!TryGetRank(rank, out data)) return false;
-            if (Id == ClassSkills.InfiltrationFloorMoveId && progress.SkillRank(GrowthSkill.Training) >= ClassSkills.WireMasteryRank)
-                data = data.WithAdditionalRange(SkillCatalog.InfiltrationWireRangeBonus);
+            if (!TryGetRank(rank, out data, progress?.SkillRank(GrowthSkill.Training) ?? 0)) return false;
             if (Id == ClassSkills.PyroBurnTrainingId)
                 data = data.WithAdditionalDuration(ClassSkills.PyroBurnTrainingExtension(progress.SkillRank(GrowthSkill.Training)));
             if (Id == ClassSkills.GrenadierSlowAreaId && progress.SkillRank(GrowthSkill.Training) >= ClassSkills.AreaSupportMasteryRank)
@@ -319,11 +317,13 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool TryGetRank(int rank, out SkillRankData data)
+        internal bool TryGetRank(int rank, out SkillRankData data, int trainingRank = 0)
         {
             data = default;
             if (rank < RequiredRank) return false;
             data = ranks[Math.Min(rank - 1, ranks.Length - 1)];
+            if (Id == ClassSkills.InfiltrationFloorMoveId && trainingRank >= ClassSkills.WireMasteryRank)
+                data = data.WithAdditionalRange(SkillCatalog.InfiltrationWireRangeBonus);
             return true;
         }
 

@@ -325,6 +325,7 @@ namespace TaskForce.Rts
             var progress = subject.InstallationOwner.Progression;
             var skill = slot.Value;
             int current = progress.SkillRank(skill);
+            int trainingRank = progress.SkillRank(GrowthSkill.Training);
             var definition = ClassSkills.Resolve(subject.ClassRole, skill);
             string label = skill == GrowthSkill.Training ? UiText.Get("GrowthTraining")
                 : definition == null ? skill.ToString() : UiText.Get(definition.LabelKey);
@@ -338,7 +339,7 @@ namespace TaskForce.Rts
                     : rank == current + 1 ? UiText.Get("SkillTooltipNext", rank)
                     : UiText.Get("SkillTooltipRank", rank);
                 string summary = skill == GrowthSkill.Training ? FormatTrainingTooltip(subject, rank)
-                    : definition != null && definition.TryGetRank(rank, out var data)
+                    : definition != null && definition.TryGetRank(rank, out var data, trainingRank)
                         ? FormatSkillRank(subject, definition, data, rank, Time.timeAsDouble)
                         : UiText.Get("SkillTooltipUnlinked");
                 if (rank == current + 1 && availability != InvestmentResult.Applied)
