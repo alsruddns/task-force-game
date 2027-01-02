@@ -20898,6 +20898,66 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01RadioSurveyDescribesTerrainAndSuppliesInBothSkillTooltips()
+        {
+            string language = UiText.PreferredLanguage;
+            UnitCommand.SelectMap01RosterTest(false);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio survey tooltip";
+                Click("Map01 Test Add " + ClassSkills.Radio);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                SkipRoamingFixture(command.ActiveEncounter);
+                var radio = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(radio, false);
+                radio.Progression.AwardExperience(450);
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return ReadEffect("Growth E", "Investment Skill Tooltip", "Brightens eligible terrain",
+                    "ordinary supplies");
+                Click("Invest E");
+                if (hud.SkillInvestmentOpen) Assert.That(hud.CloseSkillInvestment(), Is.True);
+                yield return ReadEffect("Skill E", "Training Tooltip", "Brightens eligible terrain", "ordinary supplies");
+
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    yield return ReadEffect("Skill E", "Training Tooltip", "지면을 밝히고", "일반 물자");
+                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    yield return ReadEffect("Growth E", "Investment Skill Tooltip", "지면을 밝히고", "일반 물자");
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+            }
+
+            static IEnumerator ReadEffect(string button, string tooltip, string terrain, string supplies)
+            {
+                yield return new WaitForSecondsRealtime(.15f);
+                var trigger = GameObject.Find(button).GetComponent<EventTrigger>();
+                trigger.OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                string text = GameObject.Find(tooltip).GetComponent<Text>().text;
+                Assert.That(text, Does.Contain(terrain).And.Contain(supplies));
+                trigger.OnPointerExit(null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ScoutRadarTooltipDistinguishesCapacityFromReadiness()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

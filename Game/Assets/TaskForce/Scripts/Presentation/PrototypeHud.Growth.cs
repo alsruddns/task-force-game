@@ -333,6 +333,7 @@ namespace TaskForce.Rts
             string label = skill == GrowthSkill.Training ? UiText.Get("GrowthTraining")
                 : definition == null ? skill.ToString() : UiText.Get(definition.LabelKey);
             var lines = new System.Text.StringBuilder(label);
+            if (definition == ClassSkills.RadioSurvey) lines.AppendLine().Append(UiText.Get("SkillRadioSurveyEffect"));
             if (skill != GrowthSkill.Training && definition?.Implemented != true)
                 lines.Append(" — ").Append(UiText.Get("SkillTooltipUnlinked"));
             var availability = command.CheckSkillInvestment(inspectedUnit, skill, current);

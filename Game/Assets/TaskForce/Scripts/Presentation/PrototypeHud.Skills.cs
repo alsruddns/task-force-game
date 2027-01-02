@@ -402,7 +402,8 @@ namespace TaskForce.Rts
                         details += " · " + UiText.Get("SkillBarricadeAtLimit");
                 }
                 else if (definition == ClassSkills.RadioSurvey)
-                    details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, SupportEnergy(), cooldown);
+                    details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration,
+                        SupportEnergy(), cooldown, UiText.Get("SkillRadioSurveyEffect"));
                 else if (definition.Id == ClassSkills.StaticSupportId)
                     details = UiText.Get("SkillStaticSupportTooltip", ClassSkills.StaticSupportRules.DurationAtSkillRank(
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Q)),
