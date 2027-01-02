@@ -163,7 +163,9 @@ namespace TaskForce.Rts
             bool canPlan = selected && encounter?.CanPlanRecovery(value) == true;
             planInstallationRecovery.gameObject.SetActive(canPlan);
             bool tankSeat = selected && value.Kind == InstallationKind.TrainingTankSupport;
-            installationPanel.sizeDelta = new Vector2(300, tankSeat ? 228 : canPlan ? 164 : 132);
+            bool recoverySite = selected && value.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary;
+            float recoveryOffset = recoverySite ? 24 : 0;
+            installationPanel.sizeDelta = new Vector2(300, (tankSeat ? 228 : canPlan ? 164 : 132) + recoveryOffset);
             tankSpecializationStatus.gameObject.SetActive(tankSeat);
             if (canPlan)
                 planInstallationRecoveryLabel.text = UiText.Get(value.RecoveryPlanned ? "InstallationPlanChecked" : "InstallationPlanUnchecked");
@@ -176,15 +178,18 @@ namespace TaskForce.Rts
             bool station = selected && value.Kind == InstallationKind.OccupiedStation;
             bool hasSeat = station || tankSeat;
             bool resourceControl = station && encounter.StationResourceQaEnabled;
-            if (stationResource.gameObject.activeSelf != resourceControl)
+            bool campfire = selected && value.Kind == InstallationKind.Campfire;
+            float statusHeight = campfire ? 85 : 56 + recoveryOffset;
+            if (installationStatus.rectTransform.rect.height != statusHeight || stationResource.gameObject.activeSelf != resourceControl)
             {
+                installationStatus.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, statusHeight);
                 stationResource.gameObject.SetActive(resourceControl);
-                PositionTop((RectTransform)installationCancel.transform, 8, 95, resourceControl ? 140 : 284, 28);
+                PositionTop((RectTransform)installationRecover.transform, 152, 62 + recoveryOffset, 140, 28);
+                PositionTop((RectTransform)installationCancel.transform, 8, 95 + recoveryOffset, resourceControl ? 140 : 284, 28);
+                PositionTop((RectTransform)planInstallationRecovery.transform, 8, 128 + recoveryOffset, 284, 28);
             }
             installationToggle.gameObject.SetActive(selected &&
                 (hasSeat || value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage));
-            bool campfire = selected && value.Kind == InstallationKind.Campfire;
-            installationStatus.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, campfire ? 85 : 56);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
@@ -214,7 +219,15 @@ namespace TaskForce.Rts
             string facilityName = UiText.Get("Installation" + value.Kind);
             string ownerRole = UiText.Role(owner?.RoleId, owner?.RoleLabel ?? "");
             int displayedHealth = Mathf.CeilToInt((float)value.Health);
-            if (value.Storage is { } storage)
+            if (recoverySite)
+            {
+                var (radius, rate) = value.RecoveryArea;
+                string ownerName = value.Owner != null ? UiText.MemberDisplayName(value.Owner) : "—";
+                installationStatus.text = UiText.Get("InstallationRecoveryHud", facilityName, ownerName, displayedHealth,
+                    value.MaximumHealth) + "\n" +
+                    UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);
+            }
+            else if (value.Storage is { } storage)
             {
                 int occupied = 0;
                 for (int slot = 0; slot < storage.Capacity; slot++)
@@ -230,13 +243,6 @@ namespace TaskForce.Rts
                 string state = value.LightOn ? "InstallationLightRunning" :
                     value.Energy < value.MaximumEnergy ? "InstallationLightRecharging" : "InstallationLightIdle";
                 installationStatus.text += " · " + UiText.Get(state);
-            }
-            if (value.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
-            {
-                var (radius, rate) = value.RecoveryArea;
-                installationStatus.text = UiText.Get("InstallationRecoveryHud", UiText.Get("Installation" + value.Kind),
-                    Mathf.CeilToInt((float)value.Health), value.MaximumHealth) + "\n" +
-                    UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);
             }
             if (station)
                 installationStatus.text += "\n" + UiText.Get(value.Occupant == null ? "StationVacant" : "StationOccupied");

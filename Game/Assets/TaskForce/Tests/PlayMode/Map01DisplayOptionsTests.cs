@@ -1430,6 +1430,81 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01RecoveryFacilityShowsItsOwnerInTheSelectedFacilityHud()
+        {
+            string key = "TaskForce-RecoveryFacilityOwner-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            string previousLanguage = UiText.PreferredLanguage;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                Assert.That(UiText.KoreanAvailable, Is.True);
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add engineer");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var owner = command.SquadMembers[0];
+                owner.name = "Engineer " + owner.DeploymentMember.Id;
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(owner, false);
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+                var kit = new ItemInstance(InventoryCatalog.FindPickup("field-infirmary"));
+                Assert.That(owner.Inventory.TryStore(kit), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => owner.Inventory.At(index) == kit);
+                Assert.That(command.PlaceInventoryFlare(owner, slot, kit, pad), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + kit.Definition.Duration + .01, .01f);
+                var clinic = encounter.Installations.Single();
+                selection.SelectSingle(command.SquadMembers[1], false);
+                yield return null;
+
+                Click("Combat Inventory Details");
+                yield return null;
+                Click("Open allied supplies");
+                Click("Allied supply 1");
+                Assert.That(command.GetComponent<RtsInputController>().SelectedInstallation, Is.SameAs(clinic));
+                var status = GameObject.Find("Installation status").GetComponent<Text>();
+                ExpectStatus("Owner ");
+                Click("HUD Language Button");
+                Assert.That(UiText.IsKorean, Is.True);
+                ExpectStatus("소유자 ");
+                Assert.That(status.text, Does.Not.Contain("Engineer"));
+
+                void ExpectStatus(string ownerLabel)
+                {
+                    var (radius, rate) = clinic.RecoveryArea;
+                    Assert.That(status.text, Does.Contain(UiText.Get("InstallationFieldInfirmary"))
+                        .And.Contain(ownerLabel + UiText.MemberDisplayName(owner))
+                        .And.Contain($"HP {Mathf.CeilToInt((float)clinic.Health)}/{clinic.MaximumHealth}")
+                        .And.Contain(UiText.Get("FieldInfirmaryGuide", radius, rate)));
+                    Assert.That(status.rectTransform.rect.height, Is.GreaterThanOrEqualTo(status.preferredHeight));
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static void Click(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();

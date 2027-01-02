@@ -458,7 +458,7 @@ namespace TaskForce.Rts
             ["ItemNightVision"] = ("Night vision", "야간투시경"),
             ["InstallationRestSite"] = ("Rest site", "휴식 지점"),
             ["InstallationFieldInfirmary"] = ("Field infirmary", "야전 의무소"),
-            ["InstallationRecoveryHud"] = ("{0} · HP {1}/{2}", "{0} · HP {1}/{2}"),
+            ["InstallationRecoveryHud"] = ("{0}\nOwner {1} · HP {2}/{3}", "{0}\n소유자 {1} · HP {2}/{3}"),
             ["RestSiteGuide"] = ("Stamina +{1:0.#}/s within {0} m.", "반경 {0}m에서 스태미나 +{1:0.#}/초."),
             ["FieldInfirmaryGuide"] = ("HP +{1:0.#}/s within {0} m.", "반경 {0}m에서 HP +{1:0.#}/초."),
             ["CampfireGuide"] = ("Blizzard recovery: +{2:0.#} HP/s within {0} m. Lasts {1} s. Cannot be recovered.", "블리자드 중 반경 {0}m에서 초당 HP +{2:0.#}. 설치 후 {1}초 지속. 회수 불가."),
