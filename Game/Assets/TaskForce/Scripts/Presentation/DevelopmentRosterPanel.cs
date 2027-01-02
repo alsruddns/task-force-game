@@ -521,7 +521,7 @@ namespace TaskForce.Rts
             GUI.enabled = true;
             DrawTrainingDropZone(member, eligible);
             if (command.GetComponent<RtsInputController>().AimingManualAid)
-                GUILayout.Label(UiText.Get("InventoryAimAid"));
+                GUILayout.Label(UiText.Get("InventoryAimAid", command.Display.Shortcuts.KeyLabel(ShortcutAction.Cancel)));
             for (int slot = 0; slot < inventory.Capacity; slot++)
             {
                 var item = inventory.At(slot);

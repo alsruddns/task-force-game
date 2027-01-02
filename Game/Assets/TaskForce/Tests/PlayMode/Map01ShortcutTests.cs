@@ -22,6 +22,80 @@ namespace TaskForce.Rts.Tests
                 label.text.Contains("조정간", System.StringComparison.Ordinal)), Is.False);
         }
         [UnityTest]
+        public IEnumerator Map01InventoryTargetPromptUsesTheSavedCancelKeyInBothLanguages()
+        {
+            string key = "TaskForce-InventoryCancelPrompt-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            float previousScale = Time.timeScale;
+            string previousLanguage = UiText.PreferredLanguage;
+            Keyboard keyboard = null;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestShortcutPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                var shortcuts = new ShortcutBindings();
+                Assert.That(shortcuts.Bind(ShortcutAction.Cancel, Key.F9, out _), Is.EqualTo(ShortcutBindResult.Applied));
+                PlayerPrefs.SetString(key, JsonUtility.ToJson(shortcuts.Capture()));
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add rifleman");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers.Single();
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                var treatment = new ItemInstance(ItemDefinition.ForSupply(new TreatmentDefinition { id = "treatment" }));
+                Assert.That(member.Inventory.TryStore(treatment), Is.True);
+                Assert.That(command.Display.Shortcuts[ShortcutAction.Cancel], Is.EqualTo(Key.F9));
+                yield return null;
+
+                var router = command.GetComponent<RtsInputController>();
+                var menu = command.GetComponent<FormationPanel>();
+                Click("Inventory F1");
+                Assert.That(router.AimingManualAid, Is.True);
+                var status = GameObject.Find("Status").GetComponent<Text>();
+                Assert.That(status.text, Is.EqualTo("Select yourself or a squad member / F9 cancels"));
+
+                Click("HUD Language Button");
+                Assert.That(status.text, Is.EqualTo("본인 또는 아군 대원을 클릭하세요 / F9 취소"));
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return Tap(keyboard, () =>
+                {
+                    if (!Application.isFocused) router.ReadControlShortcuts(menu, keyboard, focused: true);
+                }, Key.F9);
+                Assert.That(router.AimingManualAid, Is.False);
+                Assert.That(member.Inventory.At(0), Is.SameAs(treatment));
+            }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.timeScale = previousScale;
+                UiText.SetLanguage(previousLanguage, persist: false);
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestShortcutPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01SavedCancelKeyLeavesAnotherShortcutCaptureWithoutChangingItsBinding()
         {
             string key = "TaskForce-ShortcutCaptureCancel-" + System.Guid.NewGuid().ToString("N");

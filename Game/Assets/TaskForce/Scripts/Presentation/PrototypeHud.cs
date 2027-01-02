@@ -534,7 +534,9 @@ namespace TaskForce.Rts
                             ? UiText.Get(statusKey, UiText.CheckpointMoveNotice(command.SkippedCheckpointMoves)) +
                                 (statusArguments is { Length: > 0 } && statusArguments[0] is true
                                     ? " · " + UiText.Get("SupplyRestoreSkipped") : "")
-                            : UiText.Get(statusKey, statusArguments);
+                            : statusKey is "InventoryAimAid" or "InventoryAimItem"
+                                ? UiText.Get(statusKey, command.Display.Shortcuts.KeyLabel(ShortcutAction.Cancel))
+                                : UiText.Get(statusKey, statusArguments);
                     shownInstallationWork = null;
                 }
                 shownSupport = null;
@@ -1239,7 +1241,7 @@ namespace TaskForce.Rts
             RefreshInjuryTimers();
             RefreshInventoryVisibility();
             RefreshAutomaticRecoveryOptions();
-            RefreshStatusText(force: false);
+            RefreshStatusText(force: shortcutsChanged && (statusKey is "InventoryAimAid" or "InventoryAimItem"));
             RefreshSupportCooldowns();
             RefreshArmorStatus();
             RefreshSkills();
