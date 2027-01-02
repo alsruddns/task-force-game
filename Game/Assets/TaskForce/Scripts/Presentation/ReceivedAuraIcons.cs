@@ -45,6 +45,7 @@ namespace TaskForce.Rts
                 navigation != null && !navigation.IsSprinting && !navigation.Exhausted && actor.RestSiteRecovery > 0,
                 actor.ReceivesLeaderDefense(leader), silenced: actor.ActiveSkillSuppressed,
                 receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
+            if (actor.NaturalEnergyRecoveryBlocked) state &= ~ReceivedAura.Energy;
             if (actor.StimulantMovementAt(now).Bonus > 0) state |= ReceivedAura.Movement;
             if (leader.FireEffectBonus > 0) state |= ReceivedAura.FireEffect;
             if (leader.ExplosiveEffectBonus > 0) state |= ReceivedAura.ExplosiveEffect;

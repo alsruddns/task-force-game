@@ -116,6 +116,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ManaAuraBadgePausesOnlyForTheMemberDoingFacilityRepair()
+        {
+            string key = "taskforce.repair-aura-test." + Guid.NewGuid().ToString("N");
+            string folder = Path.Combine(Path.GetTempPath(), key);
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add advanced-weapons-specialist");
+                Click("Map01 Test Add engineer");
+                Click("Map01 Test Add medic");
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                var encounter = command.ActiveEncounter;
+                var engineer = command.SquadMembers[1];
+                var observer = command.SquadMembers[2];
+                var actor = engineer.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(engineer, false);
+                engineer.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(engineer, GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(engineer, point, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup("rest-site");
+                var item = new ItemInstance(definition);
+                Assert.That(engineer.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => engineer.Inventory.At(index) == item);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, slot, item, point, 0, now), Is.True);
+                encounter.AdvanceInstallations(now + definition.Duration + .01, .01f);
+                var rest = encounter.Installations.Single();
+                rest.Damage(150);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.ActiveLeaderAura.EnergyRecovery, Is.EqualTo(.5f));
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+
+                command.ToggleAuxiliarySkills();
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(point, structure: rest)), Is.EqualTo(SkillResult.Applied));
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.ActiveLeaderAura.EnergyRecovery, Is.EqualTo(.5f));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.Zero);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Null);
+
+                selection.SelectSingle(observer, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+                selection.SelectSingle(engineer, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.NaturalEnergyRecoveryBlocked, Is.True);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Null);
+
+                Assert.That(command.CancelSelectedTreatment(), Is.True);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.Positive);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+            }
+            finally
+            {
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            static void Click(string name)
+            {
+                var button = GameObject.Find(name)?.GetComponent<Button>();
+                Assert.That(button != null && button.interactable, Is.True, name);
+                button.onClick.Invoke();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01EngineerRepairPausesNaturalManaRecoveryThroughContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-RepairRecovery-" + Guid.NewGuid().ToString("N"));
