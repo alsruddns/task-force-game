@@ -483,6 +483,9 @@ namespace TaskForce.Rts
             mapSurveyFacilities.gameObject.SetActive(showFacilities);
             mapSupportFacilities.gameObject.SetActive(showFacilities);
             mapStaticSupport.gameObject.SetActive(showFacilities);
+            bool colorCues = command.Display.UsesColorVisionCues;
+            mapSupplyScan.OutlineMarker = colorCues;
+            mapStaticSupport.OutlineMarker = colorCues;
             if (showSupplies) mapSupplyScan.Show(bounds, encounter, now);
             if (showSurveyAreas) mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(now));
             if (showFacilities)
@@ -511,7 +514,6 @@ namespace TaskForce.Rts
 
             var members = command.SquadMembers;
             bool showSquad = command.Display.Shows(HudDisplay.MapSquad);
-            bool colorCues = command.Display.UsesColorVisionCues;
             var palette = ColorVisionPalette.For(command.Display.ColorVision);
             bool emphasize = colorCues || (command.Display.Emphasis & SelectionEmphasis.Minimap) != 0;
             var lead = command.ActiveSkillUnit;
@@ -604,6 +606,8 @@ namespace TaskForce.Rts
 
     internal sealed class StaticSupportMapGraphic : MinimapPointGraphic
     {
+        protected override bool Square => OutlineMarker;
+
         protected override void ReadPoints(Encounter encounter, List<Vector3> points, double now) =>
             encounter.ReadStaticSupportMarkers(points, now);
     }
@@ -655,8 +659,20 @@ namespace TaskForce.Rts
     {
         private List<Vector3> markers = new(), buffer = new();
         private Rect bounds;
+        private bool outlineMarker;
 
         internal int MarkerCount => markers.Count;
+        internal bool OutlineMarker
+        {
+            get => outlineMarker;
+            set
+            {
+                if (outlineMarker == value) return;
+                outlineMarker = value;
+                SetVerticesDirty();
+            }
+        }
+
         protected virtual bool Square => false;
         protected virtual bool Triangle => false;
         protected virtual float HalfSize => Square ? 2.5f : 2f;
@@ -698,14 +714,22 @@ namespace TaskForce.Rts
                     continue;
                 }
 
-                int index = mesh.currentVertCount;
-                mesh.AddVert(center + top * halfSize, color, Vector2.zero);
-                mesh.AddVert(center + right * halfSize, color, Vector2.zero);
-                mesh.AddVert(center - top * halfSize, color, Vector2.zero);
-                mesh.AddVert(center - right * halfSize, color, Vector2.zero);
-                mesh.AddTriangle(index, index + 1, index + 2);
-                mesh.AddTriangle(index + 2, index + 3, index);
+                if (OutlineMarker)
+                    AddMarkerQuad(mesh, center, top, right, halfSize + 1, ColorVisionPalette.Outline);
+                AddMarkerQuad(mesh, center, top, right, halfSize, color);
             }
+        }
+
+        private static void AddMarkerQuad(VertexHelper mesh, Vector2 center, Vector2 top, Vector2 right,
+            float halfSize, Color tint)
+        {
+            int index = mesh.currentVertCount;
+            mesh.AddVert(center + top * halfSize, tint, Vector2.zero);
+            mesh.AddVert(center + right * halfSize, tint, Vector2.zero);
+            mesh.AddVert(center - top * halfSize, tint, Vector2.zero);
+            mesh.AddVert(center - right * halfSize, tint, Vector2.zero);
+            mesh.AddTriangle(index, index + 1, index + 2);
+            mesh.AddTriangle(index + 2, index + 3, index);
         }
 
         private static void AddTriangle(VertexHelper mesh, Vector2 center, float halfSize, Color tint)

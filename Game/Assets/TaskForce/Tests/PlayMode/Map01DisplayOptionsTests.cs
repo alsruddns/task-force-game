@@ -509,6 +509,102 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01ColorVisionDistinguishesSupplyAndFixedSupportMinimapMeshes()
+        {
+            string key = "TaskForce-MinimapResourceShapes-" + System.Guid.NewGuid().ToString("N");
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), key);
+            float previousScale = Time.timeScale;
+            UnitCommand.Map01RosterTestHudPreferenceOverride = key;
+            UnitCommand.Map01RosterTestDirectoryOverride = folder;
+            UnitCommand.SelectMap01RosterTest(false);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                Click("Toggle Map01 roster test");
+                yield return null;
+                yield return null;
+                Click("Map01 Test Add " + DevelopmentRoleCatalog.SupplyScanRoleId);
+                Click("Leader 1");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var member = command.SquadMembers[0];
+                Assert.That(member.Navigation.TrySpawnPosition(Map01Probe.CampfirePad + Vector3.back * 3,
+                    .6f, out var launch), Is.True);
+                Assert.That(member.Navigation.Agent.Warp(launch), Is.True);
+                member.transform.rotation = Quaternion.identity;
+                Physics.SyncTransforms();
+                Assert.That(command.ActiveEncounter.PlaceStaticSupport(member, 300), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(member.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("energy"))), Is.True);
+                Assert.That(command.DropInventory(member, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                Assert.That(ClassSkills.SupplyScan.TryGetRank(1, out var scanRank), Is.True);
+                Assert.That(command.ActiveEncounter.StartSupplyScan(member, scanRank), Is.True);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                var supplies = Object.FindFirstObjectByType<SupplyScanMapGraphic>().canvasRenderer;
+                var support = Object.FindFirstObjectByType<StaticSupportMapGraphic>().canvasRenderer;
+                var originalSupplies = supplies.GetMesh().vertices;
+                var originalSupport = support.GetMesh().vertices;
+                var supplyTint = supplies.GetMesh().colors32;
+                var supportTint = support.GetMesh().colors32;
+                Assert.That(originalSupplies.Length, Is.GreaterThanOrEqualTo(4));
+                Assert.That(originalSupport, Has.Length.EqualTo(4));
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                var outlinedSupplies = supplies.GetMesh();
+                var outlinedSupport = support.GetMesh();
+                Assert.That(outlinedSupplies.vertexCount, Is.EqualTo(originalSupplies.Length * 2));
+                Assert.That(outlinedSupport.vertexCount, Is.EqualTo(originalSupport.Length * 2));
+                var outline = (Color32)ColorVisionPalette.Outline;
+                Assert.That(outlinedSupplies.colors32.Take(4), Is.All.EqualTo(outline));
+                Assert.That(outlinedSupport.colors32.Take(4), Is.All.EqualTo(outline));
+                CollectionAssert.AreEqual(originalSupplies.Take(4), outlinedSupplies.vertices.Skip(4).Take(4));
+                var originalCenter = (originalSupport[0] + originalSupport[2]) / 2;
+                var updatedSupport = outlinedSupport.vertices;
+                Assert.That(((updatedSupport[4] + updatedSupport[6]) / 2 - originalCenter).sqrMagnitude,
+                    Is.LessThan(.00001f));
+                Assert.That(updatedSupport[4].y, Is.EqualTo(updatedSupport[5].y), "The support marker has a flat top.");
+
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Display Color Vision");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                Assert.That(command.Display.ColorVision, Is.EqualTo(ColorVisionMode.Off));
+                CollectionAssert.AreEqual(originalSupplies, supplies.GetMesh().vertices);
+                CollectionAssert.AreEqual(originalSupport, support.GetMesh().vertices);
+                CollectionAssert.AreEqual(supplyTint, supplies.GetMesh().colors32);
+                CollectionAssert.AreEqual(supportTint, support.GetMesh().colors32);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                UnitCommand.SelectMap01RosterTest(false);
+                UnitCommand.Map01RosterTestDirectoryOverride = null;
+                UnitCommand.Map01RosterTestHudPreferenceOverride = null;
+                PlayerPrefs.DeleteKey(key);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01ShowsApprovedExtremeContaminationNameInBothLanguages()
         {
             string key = "TaskForce-TerrainTierLabel-" + System.Guid.NewGuid().ToString("N");
