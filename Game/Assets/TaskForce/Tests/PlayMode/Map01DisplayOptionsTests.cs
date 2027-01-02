@@ -560,6 +560,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator TerrainDisplayDrawsTheVisiblePortionOfAMixedFloorTerraceCell()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, new TraitProfile()), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var floors = command.FloorRules;
+            var unit = command.SquadMembers[0];
+            var deck = GameObject.Find("Forward base | Terrace 3 landing").GetComponent<BoxCollider>().bounds;
+            var deckTop = new Vector3(deck.center.x, deck.max.y, deck.center.z);
+            Assert.That(unit.Navigation.TrySpawnPosition(deckTop, .75f, out var position), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            floors.CycleFloor();
+            floors.CycleFloor();
+            floors.CycleFloor();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(3));
+            yield return null;
+
+            var rules = TerrainContaminationRules.Default;
+            float size = rules.cellSize;
+            var xCells = Mathf.FloorToInt(deck.min.x / size);
+            var zCells = Mathf.FloorToInt(deck.min.z / size);
+            TerrainContaminationCell cell = default;
+            Vector3 center = default;
+            for (int x = xCells; x <= Mathf.FloorToInt(deck.max.x / size) && cell.floor == 0; x++)
+            for (int z = zCells; z <= Mathf.FloorToInt(deck.max.z / size) && cell.floor == 0; z++)
+            {
+                var area = new Rect(x * size, z * size, size, size);
+                if (!encounter.TryVisibleTerrainSurface(area.center, 3, out var visibleCenter)) continue;
+                var corners = new[] { area.min, new Vector2(area.min.x, area.max.y), area.max,
+                    new Vector2(area.max.x, area.min.y) };
+                bool crossesFloor = corners.Any(corner =>
+                    floors.TryDisplayedTerrainSurface(Vector2.MoveTowards(corner, area.center, .255f), out _, out int floor) &&
+                    floor != 3);
+                if (!crossesFloor) continue;
+                cell = new TerrainContaminationCell { x = x, z = z, floor = 3, value = 55 };
+                center = visibleCenter;
+            }
+            Assert.That(cell.floor, Is.EqualTo(3), "An authored terrace cell must be visible at its center but cross a floor at a corner.");
+            var saved = new TerrainContaminationCheckpoint { version = 1, rules = rules, cells = new[] { cell } };
+            Assert.That(TerrainContamination.TryRestore(saved, command.MinimapLayout, 0, out var terrain), Is.True);
+            typeof(Encounter).GetField("terrainContamination",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(encounter, terrain);
+
+            var view = command.GetComponent<RtsInputController>().CameraController;
+            view.FocusMapPoint(center);
+            yield return null;
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(encounter.TryReadVisibleTerrainContamination(center, out var hovered), Is.True);
+            Assert.That(hovered.Value, Is.EqualTo(55));
+            Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.True);
+            var mesh = (Mesh)typeof(PrototypeHud).GetField("terrainMesh",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hud);
+            foreach (var vertex in mesh.vertices)
+            {
+                Assert.That(encounter.TryReadVisibleTerrainContamination(vertex - Vector3.up * .045f, out var sample), Is.True);
+                Assert.That(sample.Value, Is.EqualTo(55));
+            }
+
+            floors.CycleFloor();
+            floors.CycleFloor();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(encounter.TryReadVisibleTerrainContamination(center, out _), Is.False);
+            Assert.That(hud.BuildTerrainDisplay(encounter, view.ViewCamera), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator TerrainDisplayUsesLiveVisibilityAndKeepsPreviewSeparateFromPreferences()
         {
             string key = "taskforce.qa-terrain-display." + System.Guid.NewGuid().ToString("N");

@@ -112,37 +112,21 @@ namespace TaskForce.Rts
                 // Broad height bounds keep stacked and sloped surfaces eligible for the precise surface query.
                 var bounds = new Bounds(center, new Vector3(area.width, layout.Bounds.width, area.height));
                 if (cell.Floor > displayedFloor || !GeometryUtility.TestPlanesAABB(terrainFrustum, bounds)) continue;
-                float inset = Mathf.Min(.18f, Mathf.Min(area.width, area.height) * .05f);
-                var bottomLeft = area.min + Vector2.one * inset;
-                var topRight = area.max - Vector2.one * inset;
-                if (!encounter.TryVisibleTerrainSurface(area.center, cell.Floor, out var middle) ||
-                    !encounter.TryVisibleTerrainSurface(bottomLeft, cell.Floor, out var a) ||
-                    !encounter.TryVisibleTerrainSurface(new Vector2(bottomLeft.x, topRight.y), cell.Floor, out var b) ||
-                    !encounter.TryVisibleTerrainSurface(topRight, cell.Floor, out var c) ||
-                    !encounter.TryVisibleTerrainSurface(new Vector2(topRight.x, bottomLeft.y), cell.Floor, out var d)) continue;
-
+                if (!encounter.TryVisibleTerrainSurface(area.center, cell.Floor, out var middle)) continue;
                 var tint = TerrainDisplayTint(cell.Tier, cell.Strength);
-                int index = terrainVertices.Count;
-                AddVertex(a, tint);
-                AddVertex(b, tint);
-                AddVertex(c, tint);
-                AddVertex(d, tint);
-                AddVertex(middle, tint);
-                if (showTierMarkers)
+                float marker = showTierMarkers ? cell.Tier + 1 : 0;
+                if (TryAddTerrainPatch(encounter, area, cell.Floor, middle, tint, showTierMarkers, marker)) continue;
+
+                // At a terrace edge, a visible cell can straddle another floor. Check smaller pieces
+                // against the same terrain and visibility rules before drawing any of them.
+                Vector2 halfSize = area.size * .5f;
+                for (int part = 0; part < 4; part++)
                 {
-                    // Zero in the shader means no marker. Encode the existing tier as tier + 1.
-                    float marker = cell.Tier + 1;
-                    terrainMarkerUvs.Add(new Vector3(0, 0, marker));
-                    terrainMarkerUvs.Add(new Vector3(0, 1, marker));
-                    terrainMarkerUvs.Add(new Vector3(1, 1, marker));
-                    terrainMarkerUvs.Add(new Vector3(1, 0, marker));
-                    terrainMarkerUvs.Add(new Vector3(.5f, .5f, marker));
-                }
-                for (int corner = 0; corner < 4; corner++)
-                {
-                    terrainTriangles.Add(index + corner);
-                    terrainTriangles.Add(index + (corner + 1) % 4);
-                    terrainTriangles.Add(index + 4);
+                    var offset = new Vector2(part % 2 * halfSize.x, part / 2 * halfSize.y);
+                    var patch = new Rect(area.min + offset, halfSize);
+                    if (encounter.TryVisibleTerrainSurface(patch.center, cell.Floor, out var patchMiddle) &&
+                        TryAddTerrainPatch(encounter, patch, cell.Floor, patchMiddle, tint, showTierMarkers, marker))
+                        marker = 0;
                 }
             }
 
@@ -158,6 +142,41 @@ namespace TaskForce.Rts
             terrainMesh.SetColors(terrainColors);
             if (showTierMarkers) terrainMesh.SetUVs(0, terrainMarkerUvs);
             terrainMesh.SetTriangles(terrainTriangles, 0);
+            return true;
+        }
+
+        private bool TryAddTerrainPatch(Encounter encounter, Rect area, int floor, Vector3 middle, Color tint,
+            bool showTierMarkers, float marker)
+        {
+            float inset = Mathf.Min(.18f, Mathf.Min(area.width, area.height) * .05f);
+            var bottomLeft = area.min + Vector2.one * inset;
+            var topRight = area.max - Vector2.one * inset;
+            if (!encounter.TryVisibleTerrainSurface(bottomLeft, floor, out var a) ||
+                !encounter.TryVisibleTerrainSurface(new Vector2(bottomLeft.x, topRight.y), floor, out var b) ||
+                !encounter.TryVisibleTerrainSurface(topRight, floor, out var c) ||
+                !encounter.TryVisibleTerrainSurface(new Vector2(topRight.x, bottomLeft.y), floor, out var d)) return false;
+
+            int index = terrainVertices.Count;
+            AddVertex(a, tint);
+            AddVertex(b, tint);
+            AddVertex(c, tint);
+            AddVertex(d, tint);
+            AddVertex(middle, tint);
+            if (showTierMarkers)
+            {
+                // Zero in the shader means no marker. Show the existing tier once per cell.
+                terrainMarkerUvs.Add(new Vector3(0, 0, marker));
+                terrainMarkerUvs.Add(new Vector3(0, 1, marker));
+                terrainMarkerUvs.Add(new Vector3(1, 1, marker));
+                terrainMarkerUvs.Add(new Vector3(1, 0, marker));
+                terrainMarkerUvs.Add(new Vector3(.5f, .5f, marker));
+            }
+            for (int corner = 0; corner < 4; corner++)
+            {
+                terrainTriangles.Add(index + corner);
+                terrainTriangles.Add(index + (corner + 1) % 4);
+                terrainTriangles.Add(index + 4);
+            }
             return true;
         }
 
