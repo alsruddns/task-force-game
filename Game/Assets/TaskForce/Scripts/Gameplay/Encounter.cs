@@ -510,7 +510,7 @@ namespace TaskForce.Rts
             }
             DrawInstallationCaptions(display);
             DrawInventorySmokeAreas(now);
-            damageReadouts.Draw(view, squad, now);
+            damageReadouts.Draw(view, squad, now, display?.ColorVision ?? ColorVisionMode.Off);
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);

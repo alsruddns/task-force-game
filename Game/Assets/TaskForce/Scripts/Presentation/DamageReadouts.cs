@@ -17,14 +17,33 @@ namespace TaskForce.Rts
         {
             internal string Source { get; }
             internal double Started { get; }
-            internal double Amount { get; set; }
-            internal bool Critical { get; }
+            internal double Amount { get; private set; }
+            internal bool Critical { get; private set; }
+            internal bool Explosive { get; private set; }
 
-            internal Entry(string source, double started, bool critical)
+            internal Entry(string source, double started)
             {
                 Source = source;
                 Started = started;
-                Critical = critical;
+            }
+
+            internal void Accumulate(HealthEffectResult result)
+            {
+                Amount -= result.HealthDelta;
+                Critical |= result.IsCritical;
+                Explosive |= result.Classification.Type == GameDamageType.Explosive;
+            }
+
+            internal (string Text, Color Tint) Presentation(ColorVisionMode mode, float alpha)
+            {
+                string number = Amount.ToString("0.##", CultureInfo.CurrentCulture);
+                if (Explosive) number = $"[{UiText.DamageGlyph(GameDamageType.Explosive)}] {number}";
+                if (Critical) number = "! " + number;
+                Color tint = Color.white;
+                if (Critical || Explosive)
+                    tint = mode == ColorVisionMode.Off ? new Color(1, .25f, .25f) : ColorVisionPalette.For(mode).Effect;
+                tint.a = alpha;
+                return (number, tint);
             }
         }
 
@@ -44,10 +63,10 @@ namespace TaskForce.Rts
             var key = (result.SourceEntityId, result.ActivationId ?? result.EventId);
             if (!entries.TryGetValue(key, out var entry))
             {
-                entry = new Entry(result.SourceEntityId, now, result.IsCritical);
+                entry = new Entry(result.SourceEntityId, now);
                 entries.Add(key, entry);
             }
-            entry.Amount -= result.HealthDelta;
+            entry.Accumulate(result);
         }
 
         internal IReadOnlyCollection<Entry> Visible(double now)
@@ -59,7 +78,7 @@ namespace TaskForce.Rts
             return entries.Values;
         }
 
-        internal void Draw(Camera view, IReadOnlyList<SquadUnit> squad, double now)
+        internal void Draw(Camera view, IReadOnlyList<SquadUnit> squad, double now, ColorVisionMode mode)
         {
             var visible = Visible(now);
             if (visible.Count == 0) return;
@@ -75,10 +94,10 @@ namespace TaskForce.Rts
                 {
                     if (member.UnitId != entry.Source) continue;
                     float progress = Mathf.Clamp01((float)((now - entry.Started) / VisibleSeconds));
-                    GUI.color = entry.Critical ? new Color(1, .78f, .3f, 1 - progress) : new Color(1, 1, 1, 1 - progress);
+                    var (number, tint) = entry.Presentation(mode, 1 - progress);
+                    GUI.color = tint;
                     float y = Screen.height - point.y - 62 - row * 18 - progress * 18;
-                    GUI.Label(new Rect(point.x - 66, y, 132, 22),
-                        entry.Amount.ToString("0.##", CultureInfo.CurrentCulture), labelStyle);
+                    GUI.Label(new Rect(point.x - 66, y, 132, 22), number, labelStyle);
                     row++;
                 }
             }

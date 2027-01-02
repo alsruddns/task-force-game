@@ -46,6 +46,45 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void DamageReadoutPresentationDistinguishesRedValuesAndAccessibleCues()
+        {
+            var readouts = new DamageReadouts();
+            var mixed = Guid.NewGuid();
+            Record("ordinary", GameDamageType.Energy);
+            Record("critical", GameDamageType.Physical, critical: true);
+            Record("explosive", GameDamageType.Explosive);
+            Record("mixed", GameDamageType.Energy, activation: mixed);
+            Record("mixed", GameDamageType.Explosive, activation: mixed, periodic: true);
+            Assert.That(Read("mixed").Presentation(ColorVisionMode.Off, .4f).Text, Is.EqualTo("7"));
+            Record("mixed", GameDamageType.Explosive, critical: true, activation: mixed);
+
+            Color white = new(1, 1, 1, .4f), red = new(1, .25f, .25f, .4f);
+            Assert.That(Read("ordinary").Presentation(ColorVisionMode.Off, .4f), Is.EqualTo(("7", white)));
+            Assert.That(Read("critical").Presentation(ColorVisionMode.Off, .4f), Is.EqualTo(("! 7", red)));
+            Assert.That(Read("explosive").Presentation(ColorVisionMode.Off, .4f), Is.EqualTo(("[X] 7", red)));
+            Assert.That(Read("mixed").Presentation(ColorVisionMode.Off, .4f), Is.EqualTo(("! [X] 14", red)));
+
+            foreach (var mode in new[] { ColorVisionMode.Protan, ColorVisionMode.Deutan, ColorVisionMode.Tritan })
+            {
+                var tint = ColorVisionPalette.For(mode).Effect;
+                tint.a = .4f;
+                Assert.That(Read("ordinary").Presentation(mode, .4f), Is.EqualTo(("7", white)));
+                Assert.That(Read("critical").Presentation(mode, .4f), Is.EqualTo(("! 7", tint)));
+                Assert.That(Read("explosive").Presentation(mode, .4f), Is.EqualTo(("[X] 7", tint)));
+                Assert.That(Read("mixed").Presentation(mode, .4f), Is.EqualTo(("! [X] 14", tint)));
+            }
+
+            DamageReadouts.Entry Read(string source) => readouts.Visible(0).Single(entry => entry.Source == source);
+
+            void Record(string source, GameDamageType type, bool critical = false, Guid? activation = null, bool periodic = false)
+            {
+                var classification = new GameDamageClassification(type, GameDamageSource.Skill);
+                readouts.Record(new HealthEffectResult(Guid.NewGuid(), null, source, "fixture", null,
+                    classification, -7, false, activation, periodic: periodic, critical: critical), 0);
+            }
+        }
+
+        [Test]
         public void ClassifiedEnvironmentAndStatusHealthLossRoundTripWithoutChangingTotals()
         {
             var host = new GameObject("Health record fixture");
