@@ -40,7 +40,8 @@ namespace TaskForce.Rts
                 return SandboxMember?.Inventory?.Count(definition.Id) < definition.StackLimit;
             }
         }
-        internal bool SandboxCanRetrieveInstallation => SandboxInstallation?.Recoverable == true && CanReachSandboxInstallation();
+        internal bool SandboxCanRetrieveInstallation => SandboxInstallation?.Recoverable == true &&
+            CanReachSandboxInstallation() && SandboxInstallation.HasSupportRecoverySpace(SandboxMember.Inventory);
 
         internal void SelectSandboxInstallation(InstallationKind kind)
         {

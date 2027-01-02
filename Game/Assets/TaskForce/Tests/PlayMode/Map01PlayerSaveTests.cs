@@ -3774,6 +3774,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxRejectsStartingFacilityRecoveryWhenTheInventoryCannotReceiveTheKit()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+            try
+            {
+                var member = command.SandboxMember;
+                var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                var input = command.GetComponent<RtsInputController>();
+                var point = Map01Probe.CampfirePad;
+                var definition = EquipmentContent.Find("rest-site");
+                Click("Select Sandbox RestSite");
+                Click("Grant Sandbox Storage");
+                var kit = Enumerable.Range(0, member.Inventory.Capacity)
+                    .Select(member.Inventory.At).Single(item => item != null);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+                camera.FocusMapPoint(point);
+                yield return null;
+                Click("Aim Sandbox Storage");
+                input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
+                Assert.That(command.SandboxInstallationWorking, Is.True);
+                command.AdvanceSandboxInstallations(Time.timeAsDouble + definition.Duration + .01, 0);
+                var site = command.SandboxInstallation;
+                Assert.That(site, Is.Not.Null);
+                Assert.That(command.SandboxCanRetrieveInstallation, Is.True);
+
+                var filler = EquipmentContent.Find("field-infirmary");
+                for (int i = 0; i < member.Inventory.Capacity; i++)
+                    Assert.That(member.Inventory.TryStore(new ItemInstance(filler)), Is.True);
+                var originalItems = Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At).ToArray();
+                yield return null;
+                Click("Retrieve Sandbox Storage");
+
+                Assert.That(command.SandboxInstallationWorking, Is.False);
+                Assert.That(command.SandboxSupplyNotice, Is.EqualTo("SandboxStorageBlocked"));
+                Assert.That(command.SandboxInstallation, Is.SameAs(site));
+                Assert.That(site.Item, Is.SameAs(kit));
+                CollectionAssert.AreEqual(originalItems,
+                    Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At));
+            }
+            finally
+            {
+                if (command.SandboxMember != null) Click("Exit Sandbox Session");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxRestSiteUsesExistingSupportRules() =>
             VerifySandboxRecoveryInstallation(InstallationKind.RestSite, "rest-site", 200, 2, 10, 3);
 
